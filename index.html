@@ -4,242 +4,724 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Unblocked Games Hub</title>
+<link rel="icon" type="image/png" href="favicon.png">
 <style>
-  body {
+  :root {
+    --bg-base: #07090f;
+    --glass-bg: rgba(255, 255, 255, 0.045);
+    --glass-bg-hover: rgba(255, 255, 255, 0.085);
+    --glass-border: rgba(255, 255, 255, 0.12);
+    --glass-highlight: rgba(255, 255, 255, 0.28);
+    --text-main: #f4f7fb;
+    --text-muted: rgba(244, 247, 251, 0.62);
+    --accent: #38bdf8;
+    --accent-glow: rgba(56, 189, 248, 0.35);
+    --anix-accent: #2dd4bf;
+    --radius-lg: 24px;
+    --radius-md: 16px;
+    --radius-pill: 999px;
+    --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  * {
+    box-sizing: border-box;
     margin: 0;
-    padding: 20px;
-    font-family: Arial, sans-serif;
-    color: #fff;
-    background: linear-gradient(45deg, #ff0000, #ff7300, #fffb00, #00ff00, #00bfff, #0000ff, #8a00d4);
-    background-size: 400% 400%;
-    animation: gradientAnimation 15s ease infinite;
-    transition: background 0.5s, color 0.5s;
+    padding: 0;
   }
 
-  @keyframes gradientAnimation {
-    0%{background-position:0% 50%;}
-    50%{background-position:100% 50%;}
-    100%{background-position:0% 50%;}
+  body {
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif;
+    background-color: var(--bg-base);
+    color: var(--text-main);
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    padding: 32px 20px 64px;
   }
 
-  h1 { text-align:center; font-size:3rem; margin-bottom:30px; cursor: pointer; }
+  /* Ambient Liquid Orbs Background (GPU composited) */
+  .liquid-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    background: radial-gradient(circle at 50% 0%, #0f172a 0%, #05070c 100%);
+  }
+
+  .orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(90px);
+    opacity: 0.45;
+    will-change: transform;
+    animation: floatOrb 22s ease-in-out infinite alternate;
+  }
+
+  .orb-1 {
+    width: 480px;
+    height: 480px;
+    background: radial-gradient(circle, #0284c7, transparent 70%);
+    top: -120px;
+    left: -100px;
+  }
+
+  .orb-2 {
+    width: 540px;
+    height: 540px;
+    background: radial-gradient(circle, #6366f1, transparent 70%);
+    bottom: -160px;
+    right: -120px;
+    animation-delay: -7s;
+    animation-duration: 28s;
+  }
+
+  .orb-3 {
+    width: 360px;
+    height: 360px;
+    background: radial-gradient(circle, #14b8a6, transparent 70%);
+    top: 40%;
+    left: 55%;
+    opacity: 0.25;
+    animation-delay: -14s;
+    animation-duration: 25s;
+  }
+
+  @keyframes floatOrb {
+    0% { transform: translate3d(0, 0, 0) scale(1); }
+    50% { transform: translate3d(45px, -35px, 0) scale(1.08); }
+    100% { transform: translate3d(-30px, 40px, 0) scale(0.95); }
+  }
+
+  body.ultra-minimal .orb {
+    animation: none;
+    opacity: 0.15;
+  }
+
+  /* Liquid Glass Surface Primitive */
+  .liquid-glass {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%);
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    border: 1px solid var(--glass-border);
+    box-shadow:
+      inset 0 1px 1px var(--glass-highlight),
+      inset 0 -1px 1px rgba(0, 0, 0, 0.35),
+      0 18px 40px -12px rgba(0, 0, 0, 0.6);
+  }
+
+  /* Header */
+  header {
+    max-width: 1120px;
+    margin: 0 auto 36px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .brand-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 16px var(--accent);
+  }
+
+  h1 {
+    font-size: clamp(1.35rem, 2.5vw, 1.85rem);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    background: linear-gradient(180deg, #ffffff 0%, rgba(255, 255, 255, 0.72) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .icon-btn {
+    padding: 10px 16px;
+    border-radius: var(--radius-pill);
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.35s var(--ease-fluid);
+  }
+
+  .icon-btn:hover {
+    color: var(--text-main);
+    background: var(--glass-bg-hover);
+    transform: translateY(-1px);
+  }
+
+  /* Login Card */
+  .login-wrapper {
+    min-height: calc(100vh - 180px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
 
   .login-container {
-    width:100%; max-width:400px; margin:0 auto;
-    background: rgba(0,0,0,0.6);
-    padding:20px; border-radius:10px;
-    text-align:center; backdrop-filter: blur(5px);
+    width: 100%;
+    max-width: 380px;
+    padding: 36px 32px;
+    border-radius: var(--radius-lg);
+    text-align: center;
+    animation: cardReveal 0.7s var(--ease-fluid) both;
   }
 
-  .login-input {
-    width:100%; padding:10px; margin:10px 0;
-    border:none; border-radius:5px;
+  .login-container h2 {
+    font-size: 1.5rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    margin-bottom: 6px;
   }
 
-  .login-button {
-    width:100%; padding:12px;
-    background:#ff4500; color:#fff;
-    border:none; border-radius:5px; cursor:pointer;
-    font-size:18px;
+  .login-subtitle {
+    font-size: 0.875rem;
+    color: var(--text-muted);
+    margin-bottom: 24px;
   }
 
-  #error-message { color:red; margin-top:10px; }
-
-  #gameSection { display:none; opacity:0; transition:opacity 0.8s ease; }
-  
-  #darkModeButton {
-    position:absolute; top:20px; right:20px;
-    padding:12px; background:#333; color:#fff;
-    border:none; border-radius:5px; cursor:pointer;
-    z-index: 1001;
+  .glass-input {
+    width: 100%;
+    padding: 13px 16px;
+    margin-bottom: 12px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--glass-border);
+    background: rgba(0, 0, 0, 0.28);
+    color: var(--text-main);
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color 0.3s var(--ease-fluid), box-shadow 0.3s var(--ease-fluid);
   }
 
-  #searchContainer {
-    display:flex; justify-content:center; gap:10px;
-    margin-bottom:30px; flex-wrap:wrap;
+  .glass-input::placeholder {
+    color: rgba(255, 255, 255, 0.35);
   }
 
-  #searchBox {
-    width:100%; max-width:300px;
-    padding:12px; border:none; border-radius:5px;
-    background: rgba(255,255,255,0.2); color:white;
-    backdrop-filter: blur(5px);
+  .glass-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
   }
 
-  #searchButton {
-    padding:14px 22px; background:#e63900;
-    border:none; border-radius:5px; color:white; cursor:pointer;
+  .primary-btn {
+    width: 100%;
+    padding: 13px;
+    margin-top: 6px;
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.85), rgba(99, 102, 241, 0.85));
+    color: #fff;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 10px 25px -6px rgba(56, 189, 248, 0.45);
+    transition: transform 0.3s var(--ease-fluid), box-shadow 0.3s var(--ease-fluid), filter 0.3s;
   }
 
-  #categoryFilterContainer { text-align:center; margin-bottom:20px; }
-  .categoryButton {
-    padding:10px; background:#333; color:white;
-    border:none; border-radius:5px; cursor:pointer; margin:5px;
+  .primary-btn:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.08);
+    box-shadow: 0 14px 30px -6px rgba(56, 189, 248, 0.6);
   }
 
-  .categoryButton:hover { background:#e63900; }
+  .primary-btn:active {
+    transform: scale(0.98);
+  }
 
+  #error-message {
+    color: #fb7185;
+    font-size: 0.85rem;
+    margin-top: 12px;
+    min-height: 18px;
+  }
+
+  /* Main Hub Section */
+  #gameSection {
+    display: none;
+    max-width: 1120px;
+    margin: 0 auto;
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity 0.65s var(--ease-fluid), transform 0.65s var(--ease-fluid);
+  }
+
+  #gameSection.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Controls Bar */
+  .controls-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    margin-bottom: 36px;
+  }
+
+  .search-pill {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    max-width: 460px;
+    padding: 6px 6px 6px 18px;
+    border-radius: var(--radius-pill);
+    transition: border-color 0.3s var(--ease-fluid), box-shadow 0.3s var(--ease-fluid);
+  }
+
+  .search-pill:focus-within {
+    border-color: rgba(56, 189, 248, 0.5);
+    box-shadow:
+      inset 0 1px 1px var(--glass-highlight),
+      0 12px 32px -8px rgba(56, 189, 248, 0.25);
+  }
+
+  .search-pill input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: var(--text-main);
+    font-size: 0.95rem;
+    outline: none;
+  }
+
+  .search-pill input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .search-pill button {
+    padding: 9px 18px;
+    border-radius: var(--radius-pill);
+    border: none;
+    background: rgba(255, 255, 255, 0.12);
+    color: var(--text-main);
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.25s, opacity 0.25s;
+  }
+
+  .search-pill button:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  .search-pill button:not(:disabled):hover {
+    background: var(--accent);
+    color: #041019;
+  }
+
+  /* Category Pills */
+  #categoryFilterContainer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .category-btn {
+    padding: 8px 16px;
+    border-radius: var(--radius-pill);
+    border: 1px solid transparent;
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-muted);
+    font-size: 0.84rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s var(--ease-fluid);
+  }
+
+  .category-btn:hover {
+    color: var(--text-main);
+    background: rgba(255, 255, 255, 0.09);
+  }
+
+  .category-btn.active {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: var(--glass-highlight);
+    color: #fff;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  }
+
+  /* Game Grid */
   #gameList {
-    display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr));
-    gap:20px; width:90%; max-width:1000px; margin:30px auto 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 20px;
   }
 
-  .game {
-    background: rgba(255,255,255,0.05);
-    padding:20px 15px; border-radius:15px; text-align:center;
-    backdrop-filter: blur(8px);
-    transition: transform 0.3s, box-shadow 0.3s;
+  .game-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 22px;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(18px) scale(0.98);
+    transition:
+      transform 0.45s var(--ease-fluid),
+      opacity 0.45s var(--ease-fluid),
+      border-color 0.35s var(--ease-fluid),
+      box-shadow 0.45s var(--ease-fluid);
   }
 
-  .game:hover {
-    transform: scale(1.05);
-    box-shadow: 0 0 15px rgba(255,69,0,0.7);
+  .game-card.in-view {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 
-  .game img { width: 100%; border-radius: 10px; margin-bottom: 10px; aspect-ratio: 2/3; object-fit: cover; }
-
-  .game a {
-    display:inline-block; background:#ff4500; padding:10px 20px;
-    color:white; border-radius:5px; text-decoration:none; border: none;
-    cursor: pointer; font-size: 16px; font-weight: bold;
+  /* Specular cursor sheen */
+  .game-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      280px circle at var(--mx, 50%) var(--my, 0%),
+      rgba(255, 255, 255, 0.14),
+      transparent 70%
+    );
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    pointer-events: none;
   }
 
-  .game a.anix-btn { background: #00bcd4; color: #000; }
+  .game-card:hover::before {
+    opacity: 1;
+  }
 
-  .dark-mode { background:#121212; color:#fff; }
+  .game-card:hover {
+    transform: translateY(-5px) scale(1.01);
+    border-color: rgba(255, 255, 255, 0.26);
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.35),
+      0 24px 48px -12px rgba(0, 0, 0, 0.7),
+      0 0 24px -6px var(--accent-glow);
+  }
+
+  .card-poster {
+    width: 100%;
+    height: 150px;
+    object-fit: cover;
+    border-radius: var(--radius-md);
+    margin-bottom: 16px;
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  .card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .badge {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--text-muted);
+  }
+
+  .game-card h3 {
+    font-size: 1.12rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    margin-bottom: 6px;
+  }
+
+  .game-card p {
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: var(--text-muted);
+    margin-bottom: 20px;
+  }
+
+  .play-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 11px 16px;
+    border-radius: var(--radius-md);
+    background: rgba(255, 255, 255, 0.09);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: var(--text-main);
+    text-decoration: none;
+    font-size: 0.88rem;
+    font-weight: 600;
+    transition: all 0.3s var(--ease-fluid);
+  }
+
+  .play-btn:hover {
+    background: #ffffff;
+    color: #07090f;
+    border-color: #ffffff;
+    box-shadow: 0 8px 20px rgba(255, 255, 255, 0.22);
+  }
+
+  .play-btn.anix-btn:hover {
+    background: var(--anix-accent);
+    border-color: var(--anix-accent);
+    color: #041311;
+    box-shadow: 0 8px 20px rgba(45, 212, 191, 0.35);
+  }
+
+  /* Empty State */
+  .empty-state {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 48px 20px;
+    color: var(--text-muted);
+    font-size: 0.95rem;
+  }
+
+  /* Footer */
+  footer {
+    margin-top: 56px;
+    text-align: center;
+  }
+
+  .discord-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 22px;
+    border-radius: var(--radius-pill);
+    color: var(--text-main);
+    text-decoration: none;
+    font-size: 0.88rem;
+    font-weight: 500;
+    transition: transform 0.3s var(--ease-fluid), background 0.3s;
+  }
+
+  .discord-link:hover {
+    transform: translateY(-2px);
+    background: var(--glass-bg-hover);
+  }
+
+  @keyframes cardReveal {
+    from { opacity: 0; transform: translateY(16px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .orb, .game-card, .login-container { animation: none !important; transition: none !important; }
+  }
 </style>
 </head>
 <body>
 
-<h1 onclick="location.reload()">Unblocked Games Hub</h1>
-
-<div id="loginContainer" class="login-container">
-  <h2>Login</h2>
-  <input id="username" class="login-input" placeholder="Username" />
-  <input id="password" class="login-input" type="password" placeholder="Password" />
-  <button class="login-button" onclick="validateLogin()">Login</button>
-  <p id="error-message"></p>
+<div class="liquid-canvas" aria-hidden="true">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
 </div>
 
-<div id="gameSection">
-  <button id="darkModeButton">Toggle Dark Mode</button>
-
-  <div id="searchContainer">
-    <input type="text" id="searchBox" placeholder="Search privately..." />
-    <button id="searchButton" onclick="searchWeb()" disabled>🔍 Search</button>
+<header>
+  <div class="brand" onclick="location.reload()">
+    <span class="brand-dot"></span>
+    <h1>Unblocked Games Hub</h1>
   </div>
+  <button id="motionToggle" class="icon-btn liquid-glass" type="button" style="display:none;">Reduce Motion</button>
+</header>
 
-  <div id="categoryFilterContainer">
-    <button class="categoryButton" onclick="loadGames('All')">All</button>
-    <button class="categoryButton" onclick="loadGames('Anix')">Anix</button>
-    <button class="categoryButton" onclick="loadGames('Arcade')">Arcade</button>
-    <button class="categoryButton" onclick="loadGames('Puzzle')">Puzzle</button>
-    <button class="categoryButton" onclick="loadGames('Sports')">Sports</button>
-    <button class="categoryButton" onclick="loadGames('Sandbox')">Sandbox</button>
-    <button class="categoryButton" onclick="loadGames('Shooter')">Shooter</button>
-    <button class="categoryButton" onclick="loadGames('Strategy')">Strategy</button>
-    <button class="categoryButton" onclick="loadGames('Platformer')">Platformer</button>
-    <button class="categoryButton" onclick="loadGames('Fighting')">Fighting</button>
+<div id="loginContainer" class="login-wrapper">
+  <form class="login-container liquid-glass" onsubmit="event.preventDefault(); validateLogin();">
+    <h2>Welcome Back</h2>
+    <p class="login-subtitle">Enter your credentials to access the hub</p>
+    <input id="username" class="glass-input" placeholder="Username" autocomplete="username" />
+    <input id="password" class="glass-input" type="password" placeholder="Password" autocomplete="current-password" />
+    <button type="submit" class="primary-btn">Unlock Hub</button>
+    <p id="error-message"></p>
+  </form>
+</div>
+
+<main id="gameSection">
+  <div class="controls-bar">
+    <div class="search-pill liquid-glass">
+      <input type="text" id="searchBox" placeholder="Filter games or search web..." />
+      <button id="searchButton" type="button" onclick="searchWeb()" disabled>Web Search</button>
+    </div>
+
+    <div id="categoryFilterContainer"></div>
   </div>
 
   <div id="gameList"></div>
 
-  <div style="text-align:center; margin-top:40px;">
-    <h2>Join Our Discord</h2>
-    <p>
-      <a href="https://discord.gg/D9ASGfSjk4" target="_blank" style="color:white;font-size:18px;">Click Me</a>
-    </p>
-  </div>
-</div>
+  <footer>
+    <a class="discord-link liquid-glass" href="https://discord.gg/D9ASGfSjk4" target="_blank" rel="noopener noreferrer">
+      Join Our Discord
+    </a>
+  </footer>
+</main>
 
 <script>
-// Login Logic
-function validateLogin(auto=false){
-    const u = document.getElementById("username").value.trim();
-    const p = document.getElementById("password").value.trim();
-    const err = document.getElementById("error-message");
-
-    if(u==="ryzen" && p==="4060"){
-      if(!auto){
-        localStorage.setItem('ugHub_user', u);
-        localStorage.setItem('ugHub_pass', p);
-      }
-      document.getElementById("loginContainer").style.display="none";
-      const sec=document.getElementById("gameSection");
-      sec.style.display="block";
-      setTimeout(()=>sec.style.opacity=1,100);
-    } else if(!auto){
-      err.textContent="Invalid username or password.";
-    }
-}
-
-window.addEventListener('DOMContentLoaded', () => {
-    const savedUser = localStorage.getItem('ugHub_user');
-    const savedPass = localStorage.getItem('ugHub_pass');
-    if(savedUser && savedPass) validateLogin(true);
-});
-
-// Database
-const games = [
-    {id:'anix', name:'ANIX Streaming', category:'Anix', description:'Watch AOT, Dr. Stone & More!', url:'games/anix/index.html', poster:'https://image.tmdb.org/t/p/w500/8C9wYwN7G1E5Y5E4Y8v6Y9E6E8.jpg'},
-    {id:'2048',name:'2048',category:'Puzzle',description:'Combine tiles to reach 2048.',url:'games/2048/index.html'},
-    {id:'advanced-parkour',name:'Advanced Parkour',category:'Platformer',description:'Jump and run through parkour.',url:'games/advanced-parkour/index.html'},
-    {id:'afterblast',name:'Afterblast',category:'Shooter',description:'Action-packed blasting fun!',url:'games/afterblast/index.html'},
-    {id:'agar-io',name:'Agar.io',category:'Arcade',description:'Eat cells and grow bigger.',url:'games/agar-io/index.html'},
-    {id:'car-racing',name:'Car Racing',category:'Sports',description:'Race cars and beat your best time.',url:'games/car-racing/index.html'},
-    {id:'checkers',name:'Checkers',category:'Strategy',description:'Classic board game.',url:'games/checkers/index.html'},
-    {id:'chess',name:'Chess',category:'Strategy',description:'Classic strategy game.',url:'games/chess/index.html'},
-    {id:'crossy-road',name:'Crossy Road',category:'Arcade',description:'Cross the road!',url:'games/crossy-road/index.html'},
-    {id:'doodle-jump',name:'Doodle Jump',category:'Arcade',description:'Jump up and avoid falling.',url:'games/doodle-jump/index.html'},
-    {id:'flappybird',name:'Flappy Bird',category:'Arcade',description:'Fly the bird through pipes!',url:'games/flappybird/index.html'},
-    {id:'galaga',name:'Galaga',category:'Shooter',description:'Defend the galaxy.',url:'games/galaga/index.html'},
-    {id:'minecraft',name:'Minecraft',category:'Sandbox',description:'Build and explore.',url:'games/mine/index.html'},
-    {id:'pacman',name:'Pac-Man',category:'Arcade',description:'Classic maze chase game.',url:'games/pacman/index.html'},
-    {id:'pong',name:'Pong',category:'Sports',description:'Classic ping-pong!',url:'games/pong/index.html'},
-    {id:'snake',name:'Snake',category:'Arcade',description:'Eat to grow!',url:'games/snake/index.html'},
-    {id:'space-invaders',name:'Space Invaders',category:'Shooter',description:'Defend against aliens!',url:'games/space-invaders/index.html'},
-    {id:'street-fighter',name:'Street Fighter',category:'Fighting',description:'Battle arcade style.',url:'games/street-fighter/index.html'},
-    {id:'super-mario',name:'Super Mario',category:'Platformer',description:'Classic platforming.',url:'games/super-mario/index.html'},
-    {id:'tetris',name:'Tetris',category:'Puzzle',description:'Fit the falling blocks!',url:'games/tetris/index.html'},
-    {id:'tiktok',name:'TikTok',category:'Social',description:'Watch trending videos!',url:'games/tiktok/index.html'},
-    {id:'void',name:'Void Network v5',category:'Puzzle',description:'Roblox, Minecraft & More!',url:'https://poxel.idisk.space'}
+const GAMES = [
+  { id: 'anix', name: 'ANIX Streaming', category: 'Anix', description: 'Watch AOT, Dr. Stone & More.', url: 'games/anix/index.html', poster: 'https://image.tmdb.org/t/p/w500/8C9wYwN7G1E5Y5E4Y8v6Y9E6E8.jpg' },
+  { id: '2048', name: '2048', category: 'Puzzle', description: 'Combine tiles to reach 2048.', url: 'games/2048/index.html' },
+  { id: 'advanced-parkour', name: 'Advanced Parkour', category: 'Platformer', description: 'Jump and run through parkour.', url: 'games/advanced-parkour/index.html' },
+  { id: 'afterblast', name: 'Afterblast', category: 'Shooter', description: 'Action-packed blasting fun.', url: 'games/afterblast/index.html' },
+  { id: 'agar-io', name: 'Agar.io', category: 'Arcade', description: 'Eat cells and grow bigger.', url: 'games/agar-io/index.html' },
+  { id: 'car-racing', name: 'Car Racing', category: 'Sports', description: 'Race cars and beat your best time.', url: 'games/car-racing/index.html' },
+  { id: 'checkers', name: 'Checkers', category: 'Strategy', description: 'Classic board game.', url: 'games/checkers/index.html' },
+  { id: 'chess', name: 'Chess', category: 'Strategy', description: 'Classic strategy game.', url: 'games/chess/index.html' },
+  { id: 'crossy-road', name: 'Crossy Road', category: 'Arcade', description: 'Cross the road safely.', url: 'games/crossy-road/index.html' },
+  { id: 'doodle-jump', name: 'Doodle Jump', category: 'Arcade', description: 'Jump up and avoid falling.', url: 'games/doodle-jump/index.html' },
+  { id: 'flappybird', name: 'Flappy Bird', category: 'Arcade', description: 'Fly through the pipes.', url: 'games/flappybird/index.html' },
+  { id: 'galaga', name: 'Galaga', category: 'Shooter', description: 'Defend the galaxy.', url: 'games/galaga/index.html' },
+  { id: 'minecraft', name: 'Minecraft', category: 'Sandbox', description: 'Build and explore.', url: 'games/mine/index.html' },
+  { id: 'pacman', name: 'Pac-Man', category: 'Arcade', description: 'Classic maze chase game.', url: 'games/pacman/index.html' },
+  { id: 'pong', name: 'Pong', category: 'Sports', description: 'Classic ping-pong.', url: 'games/pong/index.html' },
+  { id: 'snake', name: 'Snake', category: 'Arcade', description: 'Eat to grow longer.', url: 'games/snake/index.html' },
+  { id: 'space-invaders', name: 'Space Invaders', category: 'Shooter', description: 'Defend against aliens.', url: 'games/space-invaders/index.html' },
+  { id: 'street-fighter', name: 'Street Fighter', category: 'Fighting', description: 'Battle arcade style.', url: 'games/street-fighter/index.html' },
+  { id: 'super-mario', name: 'Super Mario', category: 'Platformer', description: 'Classic platforming.', url: 'games/super-mario/index.html' },
+  { id: 'tetris', name: 'Tetris', category: 'Puzzle', description: 'Fit the falling blocks.', url: 'games/tetris/index.html' },
+  { id: 'tiktok', name: 'TikTok', category: 'Social', description: 'Watch trending videos.', url: 'games/tiktok/index.html' },
+  { id: 'void', name: 'Void Network v5', category: 'Puzzle', description: 'Roblox, Minecraft & More.', url: 'https://poxel.idisk.space' }
 ];
 
-function loadGames(cat='All'){
-    const list=document.getElementById("gameList");
-    list.innerHTML="";
-    const filtered=cat==='All'?games:games.filter(g=>g.category===cat);
-    
-    filtered.forEach(g=>{
-      const isAnix = g.category === 'Anix';
-      list.innerHTML+=`
-      <div class="game">
-        ${g.poster ? `<img src="${g.poster}" alt="${g.name}">` : ''}
+const CATEGORIES = ['All', 'Anix', 'Arcade', 'Puzzle', 'Sports', 'Sandbox', 'Shooter', 'Strategy', 'Platformer', 'Fighting'];
+let currentCategory = 'All';
+
+// IntersectionObserver for lazy card entrance animations
+const cardObserver = new IntersectionObserver((entries, obs) => {
+  entries.forEach((entry, idx) => {
+    if (entry.isIntersecting) {
+      entry.target.style.transitionDelay = `${Math.min(idx * 35, 240)}ms`;
+      entry.target.classList.add('in-view');
+      obs.unobserve(entry.target);
+    }
+  });
+}, { threshold: 0.08, rootMargin: '0px 0px 40px 0px' });
+
+function validateLogin(auto = false) {
+  const u = auto ? localStorage.getItem('ugHub_user') : document.getElementById('username').value.trim();
+  const p = auto ? localStorage.getItem('ugHub_pass') : document.getElementById('password').value.trim();
+  const err = document.getElementById('error-message');
+
+  if (u === 'ryzen' && p === '4060') {
+    if (!auto) {
+      localStorage.setItem('ugHub_user', u);
+      localStorage.setItem('ugHub_pass', p);
+    }
+    document.getElementById('loginContainer').style.display = 'none';
+    document.getElementById('motionToggle').style.display = 'inline-block';
+    const sec = document.getElementById('gameSection');
+    sec.style.display = 'block';
+    requestAnimationFrame(() => sec.classList.add('visible'));
+  } else if (!auto) {
+    err.textContent = 'Invalid username or password.';
+  }
+}
+
+function renderCategories() {
+  const container = document.getElementById('categoryFilterContainer');
+  container.innerHTML = CATEGORIES.map(cat =>
+    `<button type="button" class="category-btn ${cat === currentCategory ? 'active' : ''}" data-cat="${cat}">${cat}</button>`
+  ).join('');
+
+  container.addEventListener('click', (e) => {
+    const btn = e.target.closest('.category-btn');
+    if (!btn) return;
+    currentCategory = btn.dataset.cat;
+    container.querySelectorAll('.category-btn').forEach(b => b.classList.toggle('active', b === btn));
+    renderGames();
+  });
+}
+
+function renderGames() {
+  const list = document.getElementById('gameList');
+  const query = document.getElementById('searchBox').value.trim().toLowerCase();
+
+  const filtered = GAMES.filter(g => {
+    const matchesCat = currentCategory === 'All' || g.category === currentCategory;
+    const matchesQuery = !query || g.name.toLowerCase().includes(query) || g.description.toLowerCase().includes(query);
+    return matchesCat && matchesQuery;
+  });
+
+  if (!filtered.length) {
+    list.innerHTML = `<div class="empty-state liquid-glass">No games match "${query}". Click <strong>Web Search</strong> to search online.</div>`;
+    return;
+  }
+
+  const frag = document.createDocumentFragment();
+  filtered.forEach(g => {
+    const isAnix = g.category === 'Anix';
+    const card = document.createElement('article');
+    card.className = 'game-card liquid-glass';
+    card.innerHTML = `
+      <div>
+        ${g.poster ? `<img class="card-poster" src="${g.poster}" alt="${g.name}" loading="lazy" decoding="async" onerror="this.remove()">` : ''}
+        <div class="card-meta">
+          <span class="badge">${g.category}</span>
+        </div>
         <h3>${g.name}</h3>
         <p>${g.description}</p>
-        <a href="${g.url}" class="${isAnix ? 'anix-btn' : ''}">${isAnix ? 'Watch Now' : 'Play Now'}</a>
-      </div>`;
-    });
+      </div>
+      <a href="${g.url}" class="play-btn ${isAnix ? 'anix-btn' : ''}">${isAnix ? 'Watch Now' : 'Play Now'}</a>
+    `;
+    cardObserver.observe(card);
+    frag.appendChild(card);
+  });
+
+  list.innerHTML = '';
+  list.appendChild(frag);
 }
 
-// Search
-function searchWeb(){
-    const q=document.getElementById("searchBox").value.trim();
-    if(q){
-        window.open("https://www.bing.com/search?q=" + encodeURIComponent(q), "_blank");
-    }
-}
-
-// Dark Mode
-document.getElementById("darkModeButton").addEventListener("click", ()=>{
-    document.body.classList.toggle("dark-mode");
+// Liquid specular highlight tracking on pointer move
+document.getElementById('gameList').addEventListener('pointermove', (e) => {
+  const card = e.target.closest('.game-card');
+  if (!card) return;
+  const rect = card.getBoundingClientRect();
+  card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+  card.style.setProperty('--my', `${e.clientY - rect.top}px`);
 });
 
-document.addEventListener("DOMContentLoaded",()=>{
-    loadGames();
-    const box=document.getElementById("searchBox");
-    const btn=document.getElementById("searchButton");
-    box.addEventListener("input",()=> btn.disabled = box.value.trim()==="");
+function searchWeb() {
+  const q = document.getElementById('searchBox').value.trim();
+  if (q) window.open('https://www.bing.com/search?q=' + encodeURIComponent(q), '_blank', 'noopener,noreferrer');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  if (localStorage.getItem('ugHub_user') && localStorage.getItem('ugHub_pass')) {
+    validateLogin(true);
+  }
+
+  renderCategories();
+  renderGames();
+
+  const box = document.getElementById('searchBox');
+  const btn = document.getElementById('searchButton');
+  box.addEventListener('input', () => {
+    btn.disabled = box.value.trim() === '';
+    renderGames();
+  });
+
+  box.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && box.value.trim()) searchWeb();
+  });
+
+  const motionBtn = document.getElementById('motionToggle');
+  motionBtn.addEventListener('click', () => {
+    const minimal = document.body.classList.toggle('ultra-minimal');
+    motionBtn.textContent = minimal ? 'Full Motion' : 'Reduce Motion';
+  });
 });
 </script>
 </body>
