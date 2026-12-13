@@ -7,38 +7,45 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <style>
   :root {
-    --bg-base: #06080e;
-    --bg-deep: #04060b;
-    --glass-surface: linear-gradient(155deg, rgba(255, 255, 255, 0.095) 0%, rgba(255, 255, 255, 0.025) 55%, rgba(255, 255, 255, 0.045) 100%);
-    --glass-surface-hover: linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.04) 60%, rgba(255, 255, 255, 0.065) 100%);
-    --glass-border: rgba(255, 255, 255, 0.13);
-    --glass-border-strong: rgba(255, 255, 255, 0.26);
-    --glass-highlight: rgba(255, 255, 255, 0.30);
-    --glass-inset-dark: rgba(0, 0, 0, 0.38);
-    --text-main: #f5f8fc;
-    --text-secondary: rgba(245, 248, 252, 0.72);
-    --text-muted: rgba(245, 248, 252, 0.56);
+    --bg-base: #050811;
+    --bg-deep: #03050a;
+    --glass-surface: linear-gradient(
+      148deg,
+      rgba(255, 255, 255, 0.14) 0%,
+      rgba(125, 211, 252, 0.05) 38%,
+      rgba(255, 255, 255, 0.025) 68%,
+      rgba(129, 140, 248, 0.07) 100%
+    );
+    --glass-border: rgba(255, 255, 255, 0.16);
+    --glass-border-strong: rgba(255, 255, 255, 0.34);
+    --glass-highlight: rgba(255, 255, 255, 0.44);
+    --glass-inset-dark: rgba(0, 0, 0, 0.45);
+    --text-main: #f7faff;
+    --text-secondary: rgba(247, 250, 255, 0.74);
+    --text-muted: rgba(247, 250, 255, 0.56);
     --accent-blue: #38bdf8;
     --accent-cyan: #22d3ee;
     --accent-violet: #818cf8;
-    --accent-glow: rgba(56, 189, 248, 0.28);
+    --accent-glow: rgba(56, 189, 248, 0.34);
     --anix-accent: #2dd4bf;
-    --anix-glow: rgba(45, 212, 191, 0.34);
+    --anix-glow: rgba(45, 212, 191, 0.42);
     --error-text: #fda4af;
-    --radius-xl: 28px;
-    --radius-lg: 22px;
-    --radius-md: 15px;
-    --radius-sm: 10px;
+    --radius-xl: 30px;
+    --radius-lg: 24px;
+    --radius-md: 16px;
+    --radius-sm: 11px;
     --radius-pill: 999px;
     --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
-    --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
-    --glass-blur: blur(22px) saturate(165%);
+    --ease-pop: cubic-bezier(0.34, 1.42, 0.64, 1);
+    --ease-press: cubic-bezier(0.2, 0.9, 0.3, 1);
+    --glass-blur: blur(26px) saturate(185%);
   }
 
   * {
     box-sizing: border-box;
     margin: 0;
     padding: 0;
+    -webkit-tap-highlight-color: transparent;
   }
 
   html {
@@ -53,7 +60,7 @@
     overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    padding: clamp(18px, 3vw, 36px) clamp(14px, 3vw, 24px) 72px;
+    padding: clamp(18px, 3vw, 36px) clamp(14px, 3vw, 24px) 76px;
     line-height: 1.45;
   }
 
@@ -70,33 +77,34 @@
     overflow: hidden;
     pointer-events: none;
     background:
-      radial-gradient(ellipse 80% 55% at 50% -8%, rgba(56, 189, 248, 0.14), transparent 70%),
-      radial-gradient(ellipse 65% 50% at 85% 95%, rgba(129, 140, 248, 0.12), transparent 65%),
-      linear-gradient(180deg, #090e1a 0%, var(--bg-base) 48%, var(--bg-deep) 100%);
+      radial-gradient(ellipse 85% 58% at 50% -10%, rgba(56, 189, 248, 0.18), transparent 72%),
+      radial-gradient(ellipse 70% 55% at 88% 92%, rgba(129, 140, 248, 0.15), transparent 68%),
+      radial-gradient(ellipse 55% 45% at 12% 78%, rgba(34, 211, 238, 0.1), transparent 70%),
+      linear-gradient(180deg, #090f1d 0%, var(--bg-base) 48%, var(--bg-deep) 100%);
   }
 
   .orb {
     position: absolute;
     border-radius: 50%;
     filter: blur(88px);
-    opacity: 0.36;
+    opacity: 0.4;
     transform: translate3d(0, 0, 0);
     will-change: transform, opacity;
     animation: floatOrb 26s var(--ease-apple) infinite alternate;
   }
 
   .orb-1 {
-    width: min(460px, 75vw);
-    height: min(460px, 75vw);
-    background: radial-gradient(circle at 35% 35%, rgba(56, 189, 248, 0.65), rgba(34, 211, 238, 0.18) 55%, transparent 75%);
+    width: min(480px, 78vw);
+    height: min(480px, 78vw);
+    background: radial-gradient(circle at 35% 35%, rgba(56, 189, 248, 0.72), rgba(34, 211, 238, 0.2) 55%, transparent 75%);
     top: -120px;
     left: -100px;
   }
 
   .orb-2 {
-    width: min(520px, 82vw);
-    height: min(520px, 82vw);
-    background: radial-gradient(circle at 40% 40%, rgba(129, 140, 248, 0.58), rgba(99, 102, 241, 0.16) 58%, transparent 76%);
+    width: min(540px, 84vw);
+    height: min(540px, 84vw);
+    background: radial-gradient(circle at 40% 40%, rgba(129, 140, 248, 0.64), rgba(99, 102, 241, 0.18) 58%, transparent 76%);
     bottom: -160px;
     right: -120px;
     animation-delay: -9s;
@@ -104,30 +112,31 @@
   }
 
   .orb-3 {
-    width: min(340px, 60vw);
-    height: min(340px, 60vw);
-    background: radial-gradient(circle at 50% 50%, rgba(45, 212, 191, 0.42), rgba(34, 211, 238, 0.1) 60%, transparent 78%);
+    width: min(360px, 62vw);
+    height: min(360px, 62vw);
+    background: radial-gradient(circle at 50% 50%, rgba(45, 212, 191, 0.48), rgba(34, 211, 238, 0.12) 60%, transparent 78%);
     top: 38%;
     left: 54%;
-    opacity: 0.2;
+    opacity: 0.24;
     animation-delay: -16s;
     animation-duration: 29s;
   }
 
   @keyframes floatOrb {
     0% { transform: translate3d(0, 0, 0) scale(1); }
-    50% { transform: translate3d(32px, -26px, 0) scale(1.05); }
-    100% { transform: translate3d(-24px, 28px, 0) scale(0.97); }
+    50% { transform: translate3d(34px, -28px, 0) scale(1.06); }
+    100% { transform: translate3d(-26px, 30px, 0) scale(0.97); }
   }
 
-  /* Liquid Glass Surface Primitive with progressive fallback */
+  /* Liquid Glass Surface Primitive */
   .liquid-glass {
-    background: rgba(15, 21, 36, 0.78);
+    position: relative;
+    background: rgba(14, 21, 38, 0.82);
     border: 1px solid var(--glass-border);
     box-shadow:
-      inset 0 1px 0.5px var(--glass-highlight),
-      inset 0 -1px 0.5px var(--glass-inset-dark),
-      0 18px 38px -14px rgba(0, 0, 0, 0.65);
+      inset 0 1.5px 1px var(--glass-highlight),
+      inset 0 -1px 1px var(--glass-inset-dark),
+      0 20px 44px -14px rgba(0, 0, 0, 0.72);
   }
 
   @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
@@ -136,6 +145,63 @@
       backdrop-filter: var(--glass-blur);
       -webkit-backdrop-filter: var(--glass-blur);
     }
+  }
+
+  /* iPhone-Style Touch & Pointer Glow Layer */
+  .ios-glow {
+    --gx: 50%;
+    --gy: 50%;
+    --glow-color: rgba(125, 211, 252, 0.42);
+    --glow-size: 170px;
+    position: relative;
+    overflow: hidden;
+    transition:
+      transform 0.34s var(--ease-pop),
+      border-color 0.28s var(--ease-apple),
+      box-shadow 0.34s var(--ease-apple),
+      background 0.28s var(--ease-apple),
+      color 0.24s var(--ease-apple);
+  }
+
+  .ios-glow::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(
+      var(--glow-size) circle at var(--gx) var(--gy),
+      var(--glow-color),
+      rgba(129, 140, 248, 0.14) 48%,
+      transparent 76%
+    );
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.45s var(--ease-apple);
+  }
+
+  .ios-glow.is-pressed {
+    transform: scale(0.962) !important;
+    border-color: rgba(255, 255, 255, 0.46) !important;
+    box-shadow:
+      inset 0 1.5px 1.5px rgba(255, 255, 255, 0.65),
+      inset 0 -1px 1px rgba(0, 0, 0, 0.5),
+      0 10px 28px -6px rgba(0, 0, 0, 0.75),
+      0 0 28px -2px var(--glow-color) !important;
+    transition:
+      transform 0.14s var(--ease-press),
+      border-color 0.14s var(--ease-press),
+      box-shadow 0.14s var(--ease-press);
+  }
+
+  .ios-glow.is-pressed::after,
+  .ios-glow.glow-linger::after {
+    opacity: 1;
+    transition: opacity 0.12s var(--ease-press);
+  }
+
+  .ios-glow:not(.is-pressed).glow-linger::after {
+    opacity: 0.72;
+    transition: opacity 0.65s var(--ease-apple);
   }
 
   /* Header & Floating Navigation Bar */
@@ -151,6 +217,7 @@
     position: sticky;
     top: 14px;
     z-index: 20;
+    animation: popInSoft 0.6s var(--ease-pop) both;
   }
 
   .brand {
@@ -164,17 +231,14 @@
     text-align: left;
     cursor: pointer;
     user-select: none;
-    padding: 4px 8px 4px 2px;
+    padding: 4px 10px 4px 4px;
     border-radius: var(--radius-pill);
-    transition: transform 0.28s var(--ease-apple), opacity 0.25s ease;
+    --glow-color: rgba(56, 189, 248, 0.45);
+    --glow-size: 130px;
   }
 
   .brand:hover {
-    transform: translateY(-1px);
-  }
-
-  .brand:active {
-    transform: scale(0.98);
+    transform: translateY(-1.5px) scale(1.015);
   }
 
   .brand-mark {
@@ -184,26 +248,26 @@
     display: grid;
     place-items: center;
     flex-shrink: 0;
-    background: linear-gradient(145deg, rgba(56, 189, 248, 0.28), rgba(129, 140, 248, 0.22));
-    border: 1px solid rgba(255, 255, 255, 0.24);
+    background: linear-gradient(145deg, rgba(56, 189, 248, 0.34), rgba(129, 140, 248, 0.28));
+    border: 1px solid rgba(255, 255, 255, 0.3);
     box-shadow:
-      inset 0 1px 1px rgba(255, 255, 255, 0.45),
-      0 6px 16px -4px rgba(56, 189, 248, 0.4);
+      inset 0 1px 1px rgba(255, 255, 255, 0.55),
+      0 6px 18px -4px rgba(56, 189, 248, 0.5);
   }
 
   .brand-dot {
     width: 10px;
     height: 10px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #7dd3fc, var(--accent-blue));
-    box-shadow: 0 0 12px var(--accent-cyan);
+    background: linear-gradient(135deg, #bae6fd, var(--accent-blue));
+    box-shadow: 0 0 14px var(--accent-cyan);
   }
 
   .brand-title {
     font-size: clamp(1.12rem, 2.2vw, 1.48rem);
     font-weight: 600;
     letter-spacing: -0.025em;
-    background: linear-gradient(180deg, #ffffff 0%, rgba(245, 248, 252, 0.76) 100%);
+    background: linear-gradient(180deg, #ffffff 0%, rgba(247, 250, 255, 0.78) 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
   }
@@ -219,7 +283,7 @@
     padding: 9px 15px;
     border-radius: var(--radius-pill);
     border: 1px solid var(--glass-border);
-    background: rgba(255, 255, 255, 0.06);
+    background: rgba(255, 255, 255, 0.07);
     color: var(--text-secondary);
     font-family: inherit;
     font-size: 0.82rem;
@@ -227,28 +291,21 @@
     letter-spacing: -0.01em;
     cursor: pointer;
     white-space: nowrap;
-    transition:
-      color 0.25s var(--ease-apple),
-      background 0.25s var(--ease-apple),
-      border-color 0.25s var(--ease-apple),
-      transform 0.28s var(--ease-apple);
+    --glow-color: rgba(125, 211, 252, 0.45);
+    --glow-size: 110px;
   }
 
   .pill-btn:hover {
     color: var(--text-main);
-    background: rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.13);
     border-color: var(--glass-border-strong);
-    transform: translateY(-1px);
-  }
-
-  .pill-btn:active {
-    transform: scale(0.97);
+    transform: translateY(-1.5px) scale(1.02);
   }
 
   .pill-btn[aria-pressed="true"] {
     color: #05111a;
     background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue));
-    border-color: rgba(255, 255, 255, 0.35);
+    border-color: rgba(255, 255, 255, 0.45);
     font-weight: 600;
   }
 
@@ -267,7 +324,7 @@
     padding: clamp(26px, 5vw, 38px) clamp(22px, 5vw, 34px);
     border-radius: var(--radius-xl);
     text-align: center;
-    animation: cardReveal 0.65s var(--ease-apple) both;
+    animation: popInCard 0.68s var(--ease-pop) both;
   }
 
   .login-badge {
@@ -281,8 +338,8 @@
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--accent-cyan);
-    background: rgba(34, 211, 238, 0.1);
-    border: 1px solid rgba(34, 211, 238, 0.24);
+    background: rgba(34, 211, 238, 0.12);
+    border: 1px solid rgba(34, 211, 238, 0.28);
     margin-bottom: 14px;
   }
 
@@ -321,7 +378,7 @@
     padding: 13px 16px;
     border-radius: var(--radius-md);
     border: 1px solid var(--glass-border);
-    background: rgba(5, 8, 15, 0.45);
+    background: rgba(5, 8, 15, 0.5);
     color: var(--text-main);
     font-family: inherit;
     font-size: 0.94rem;
@@ -336,13 +393,13 @@
   }
 
   .glass-input:hover {
-    border-color: rgba(255, 255, 255, 0.22);
+    border-color: rgba(255, 255, 255, 0.26);
   }
 
   .glass-input:focus {
     border-color: var(--accent-cyan);
-    background: rgba(8, 13, 24, 0.65);
-    box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.18);
+    background: rgba(8, 13, 24, 0.72);
+    box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.2);
   }
 
   .primary-btn {
@@ -350,34 +407,27 @@
     padding: 13px 18px;
     margin-top: 6px;
     border-radius: var(--radius-md);
-    border: 1px solid rgba(255, 255, 255, 0.26);
-    background: linear-gradient(135deg, rgba(56, 189, 248, 0.9), rgba(129, 140, 248, 0.88));
+    border: 1px solid rgba(255, 255, 255, 0.34);
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.92), rgba(129, 140, 248, 0.9));
     color: #ffffff;
     font-family: inherit;
     font-size: 0.95rem;
     font-weight: 600;
     letter-spacing: -0.01em;
     cursor: pointer;
+    --glow-color: rgba(255, 255, 255, 0.55);
+    --glow-size: 190px;
     box-shadow:
-      inset 0 1px 0.5px rgba(255, 255, 255, 0.45),
-      0 10px 24px -6px rgba(56, 189, 248, 0.45);
-    transition:
-      transform 0.28s var(--ease-apple),
-      box-shadow 0.28s var(--ease-apple),
-      filter 0.25s ease,
-      opacity 0.2s ease;
+      inset 0 1px 1px rgba(255, 255, 255, 0.55),
+      0 10px 26px -6px rgba(56, 189, 248, 0.5);
   }
 
   .primary-btn:hover:not(:disabled) {
-    transform: translateY(-1.5px);
+    transform: translateY(-2px) scale(1.012);
     filter: brightness(1.06);
     box-shadow:
-      inset 0 1px 0.5px rgba(255, 255, 255, 0.55),
-      0 14px 28px -6px rgba(56, 189, 248, 0.58);
-  }
-
-  .primary-btn:active:not(:disabled) {
-    transform: scale(0.985);
+      inset 0 1px 1px rgba(255, 255, 255, 0.65),
+      0 14px 30px -6px rgba(56, 189, 248, 0.64);
   }
 
   .primary-btn:disabled {
@@ -389,8 +439,8 @@
     margin-top: 16px;
     padding: 11px 14px;
     border-radius: var(--radius-md);
-    background: rgba(255, 255, 255, 0.035);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.09);
     font-size: 0.76rem;
     line-height: 1.45;
     color: var(--text-muted);
@@ -410,13 +460,15 @@
     max-width: 1160px;
     margin: 0 auto;
     opacity: 0;
-    transform: translateY(10px);
-    transition: opacity 0.55s var(--ease-apple), transform 0.55s var(--ease-apple);
+    transform: translateY(16px) scale(0.985);
+    transition:
+      opacity 0.55s var(--ease-apple),
+      transform 0.62s var(--ease-pop);
   }
 
   #gameSection.visible {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 
   /* Controls Bar */
@@ -438,14 +490,16 @@
     border-radius: var(--radius-pill);
     transition:
       border-color 0.28s var(--ease-apple),
-      box-shadow 0.28s var(--ease-apple);
+      box-shadow 0.28s var(--ease-apple),
+      transform 0.32s var(--ease-pop);
   }
 
   .search-pill:focus-within {
-    border-color: rgba(34, 211, 238, 0.55);
+    border-color: rgba(34, 211, 238, 0.6);
+    transform: translateY(-1px) scale(1.008);
     box-shadow:
-      inset 0 1px 0.5px var(--glass-highlight),
-      0 12px 30px -8px rgba(34, 211, 238, 0.24);
+      inset 0 1px 1px var(--glass-highlight),
+      0 14px 32px -8px rgba(34, 211, 238, 0.28);
   }
 
   .search-icon {
@@ -484,7 +538,7 @@
     height: 28px;
     border-radius: 50%;
     border: none;
-    background: rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.11);
     color: var(--text-secondary);
     font-family: inherit;
     font-size: 0.95rem;
@@ -493,24 +547,26 @@
     place-items: center;
     cursor: pointer;
     flex-shrink: 0;
-    transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+    --glow-color: rgba(255, 255, 255, 0.45);
+    --glow-size: 65px;
   }
 
   .clear-btn.visible {
     display: grid;
+    animation: popInSoft 0.28s var(--ease-pop) both;
   }
 
   .clear-btn:hover {
-    background: rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.22);
     color: var(--text-main);
-    transform: scale(1.05);
+    transform: scale(1.08);
   }
 
   #searchButton {
     padding: 9px 17px;
     border-radius: var(--radius-pill);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(255, 255, 255, 0.11);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.12);
     color: var(--text-main);
     font-family: inherit;
     font-size: 0.84rem;
@@ -518,12 +574,8 @@
     cursor: pointer;
     white-space: nowrap;
     flex-shrink: 0;
-    transition:
-      background 0.25s var(--ease-apple),
-      color 0.25s var(--ease-apple),
-      border-color 0.25s var(--ease-apple),
-      opacity 0.2s ease,
-      transform 0.25s var(--ease-apple);
+    --glow-color: rgba(34, 211, 238, 0.5);
+    --glow-size: 110px;
   }
 
   #searchButton:disabled {
@@ -533,10 +585,10 @@
 
   #searchButton:not(:disabled):hover {
     background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue));
-    border-color: rgba(255, 255, 255, 0.3);
+    border-color: rgba(255, 255, 255, 0.36);
     color: #04111a;
     font-weight: 600;
-    transform: translateY(-1px);
+    transform: translateY(-1.5px) scale(1.02);
   }
 
   /* Category Filter Pills */
@@ -549,42 +601,37 @@
   }
 
   .category-btn {
-    position: relative;
     padding: 8px 16px;
     border-radius: var(--radius-pill);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.05);
     color: var(--text-secondary);
     font-family: inherit;
     font-size: 0.84rem;
     font-weight: 500;
     cursor: pointer;
-    transition:
-      color 0.25s var(--ease-apple),
-      background 0.25s var(--ease-apple),
-      border-color 0.25s var(--ease-apple),
-      transform 0.25s var(--ease-apple),
-      box-shadow 0.28s var(--ease-apple);
+    --glow-color: rgba(125, 211, 252, 0.45);
+    --glow-size: 100px;
   }
 
   .category-btn:hover {
     color: var(--text-main);
-    background: rgba(255, 255, 255, 0.09);
-    border-color: rgba(255, 255, 255, 0.18);
-    transform: translateY(-1px);
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.22);
+    transform: translateY(-1.5px) scale(1.03);
   }
 
   .category-btn.active {
     color: #ffffff;
-    background: linear-gradient(145deg, rgba(56, 189, 248, 0.24), rgba(129, 140, 248, 0.22));
+    background: linear-gradient(145deg, rgba(56, 189, 248, 0.28), rgba(129, 140, 248, 0.26));
     border-color: var(--glass-border-strong);
     box-shadow:
-      inset 0 1px 0.5px rgba(255, 255, 255, 0.38),
-      0 6px 18px -6px var(--accent-glow);
+      inset 0 1px 1px rgba(255, 255, 255, 0.45),
+      0 8px 20px -6px var(--accent-glow);
     font-weight: 600;
   }
 
-  /* Game Grid */
+  /* Game Grid & Pop-Up Cards */
   #gameList {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
@@ -592,19 +639,20 @@
   }
 
   .game-card {
-    position: relative;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     padding: 20px;
     border-radius: var(--radius-lg);
-    overflow: hidden;
+    cursor: pointer;
     opacity: 0;
-    transform: translateY(14px) scale(0.985);
+    transform: translateY(22px) scale(0.93);
+    --glow-color: rgba(125, 211, 252, 0.36);
+    --glow-size: 230px;
     transition:
-      transform 0.42s var(--ease-apple),
-      opacity 0.42s var(--ease-apple),
-      border-color 0.3s var(--ease-apple),
+      transform 0.52s var(--ease-pop),
+      opacity 0.38s var(--ease-apple),
+      border-color 0.28s var(--ease-apple),
       box-shadow 0.38s var(--ease-apple);
   }
 
@@ -614,45 +662,27 @@
   }
 
   .game-card.is-anix {
-    border-color: rgba(45, 212, 191, 0.28);
+    border-color: rgba(45, 212, 191, 0.32);
+    --glow-color: rgba(45, 212, 191, 0.46);
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .game-card::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      border-radius: inherit;
-      background: radial-gradient(
-        260px circle at var(--mx, 50%) var(--my, 0%),
-        rgba(255, 255, 255, 0.13),
-        transparent 72%
-      );
-      opacity: 0;
-      transition: opacity 0.3s ease;
-      pointer-events: none;
-    }
-
-    .game-card:hover::before {
-      opacity: 1;
-    }
-
-    .game-card:hover {
-      transform: translateY(-4px) scale(1.01);
+    .game-card.in-view:hover {
+      transform: translateY(-5px) scale(1.018);
       border-color: var(--glass-border-strong);
       box-shadow:
-        inset 0 1px 0.5px rgba(255, 255, 255, 0.38),
-        inset 0 -1px 0.5px var(--glass-inset-dark),
-        0 22px 44px -14px rgba(0, 0, 0, 0.72),
-        0 0 22px -8px var(--accent-glow);
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.48),
+        inset 0 -1px 1px var(--glass-inset-dark),
+        0 24px 48px -14px rgba(0, 0, 0, 0.78),
+        0 0 26px -6px var(--accent-glow);
     }
 
-    .game-card.is-anix:hover {
-      border-color: rgba(45, 212, 191, 0.55);
+    .game-card.in-view.is-anix:hover {
+      border-color: rgba(45, 212, 191, 0.6);
       box-shadow:
-        inset 0 1px 0.5px rgba(255, 255, 255, 0.38),
-        0 22px 44px -14px rgba(0, 0, 0, 0.72),
-        0 0 26px -6px var(--anix-glow);
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.48),
+        0 24px 48px -14px rgba(0, 0, 0, 0.78),
+        0 0 30px -4px var(--anix-glow);
     }
   }
 
@@ -669,7 +699,7 @@
     overflow: hidden;
     margin-bottom: 14px;
     background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.1);
   }
 
   .card-poster {
@@ -677,6 +707,11 @@
     height: 100%;
     object-fit: cover;
     display: block;
+    transition: transform 0.5s var(--ease-pop);
+  }
+
+  .game-card:hover .card-poster {
+    transform: scale(1.04);
   }
 
   .card-meta {
@@ -696,15 +731,15 @@
     text-transform: uppercase;
     padding: 4px 10px;
     border-radius: var(--radius-pill);
-    background: rgba(255, 255, 255, 0.07);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.1);
     color: var(--text-secondary);
   }
 
   .badge.anix-badge {
     color: var(--anix-accent);
-    background: rgba(45, 212, 191, 0.12);
-    border-color: rgba(45, 212, 191, 0.3);
+    background: rgba(45, 212, 191, 0.14);
+    border-color: rgba(45, 212, 191, 0.34);
   }
 
   .game-card h3 {
@@ -730,43 +765,37 @@
     width: 100%;
     padding: 11px 16px;
     border-radius: var(--radius-md);
-    background: rgba(255, 255, 255, 0.09);
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.18);
     color: var(--text-main);
     text-decoration: none;
     font-size: 0.88rem;
     font-weight: 600;
     letter-spacing: -0.01em;
-    transition:
-      background 0.25s var(--ease-apple),
-      color 0.25s var(--ease-apple),
-      border-color 0.25s var(--ease-apple),
-      box-shadow 0.28s var(--ease-apple),
-      transform 0.2s var(--ease-apple);
+    --glow-color: rgba(255, 255, 255, 0.52);
+    --glow-size: 160px;
   }
 
   .play-btn:hover {
     background: #ffffff;
     color: #06080e;
     border-color: #ffffff;
-    box-shadow: 0 8px 20px rgba(255, 255, 255, 0.2);
-  }
-
-  .play-btn:active {
-    transform: scale(0.985);
+    transform: translateY(-1px) scale(1.015);
+    box-shadow: 0 8px 22px rgba(255, 255, 255, 0.24);
   }
 
   .play-btn.anix-btn {
-    background: rgba(45, 212, 191, 0.14);
-    border-color: rgba(45, 212, 191, 0.38);
+    background: rgba(45, 212, 191, 0.16);
+    border-color: rgba(45, 212, 191, 0.42);
     color: #99f6e4;
+    --glow-color: rgba(45, 212, 191, 0.58);
   }
 
   .play-btn.anix-btn:hover {
     background: var(--anix-accent);
     border-color: var(--anix-accent);
     color: #041412;
-    box-shadow: 0 8px 22px var(--anix-glow);
+    box-shadow: 0 8px 24px var(--anix-glow);
   }
 
   /* Empty State */
@@ -777,6 +806,7 @@
     border-radius: var(--radius-lg);
     color: var(--text-secondary);
     font-size: 0.94rem;
+    animation: popInCard 0.45s var(--ease-pop) both;
   }
 
   /* Footer */
@@ -796,28 +826,45 @@
     text-decoration: none;
     font-size: 0.88rem;
     font-weight: 500;
-    transition:
-      transform 0.28s var(--ease-apple),
-      background 0.25s var(--ease-apple),
-      border-color 0.25s var(--ease-apple);
+    --glow-color: rgba(129, 140, 248, 0.5);
+    --glow-size: 140px;
   }
 
   .discord-link:hover {
-    transform: translateY(-2px);
-    background: rgba(255, 255, 255, 0.12);
+    transform: translateY(-2px) scale(1.025);
+    background: rgba(255, 255, 255, 0.13);
     border-color: var(--glass-border-strong);
   }
 
-  @keyframes cardReveal {
-    from { opacity: 0; transform: translateY(14px) scale(0.98); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
+  @keyframes popInCard {
+    from {
+      opacity: 0;
+      transform: translateY(18px) scale(0.93);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes popInSoft {
+    from {
+      opacity: 0;
+      transform: scale(0.92);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
   }
 
   /* Reduced Motion & Low-Spec Mode */
   body.reduced-motion .orb,
   body.reduced-motion .game-card,
   body.reduced-motion .login-container,
-  body.reduced-motion #gameSection {
+  body.reduced-motion #gameSection,
+  body.reduced-motion .ios-glow,
+  body.reduced-motion .ios-glow::after {
     animation: none !important;
     transition: none !important;
   }
@@ -831,7 +878,7 @@
     transform: none;
   }
 
-  body.reduced-motion .game-card::before {
+  body.reduced-motion .ios-glow::after {
     display: none;
   }
 
@@ -850,7 +897,9 @@
     .orb,
     .game-card,
     .login-container,
-    #gameSection {
+    #gameSection,
+    .ios-glow,
+    .ios-glow::after {
       animation: none !important;
       transition: none !important;
     }
@@ -864,7 +913,7 @@
       transform: none;
     }
 
-    .game-card::before {
+    .ios-glow::after {
       display: none;
     }
   }
@@ -935,7 +984,7 @@
 </div>
 
 <header class="site-header liquid-glass">
-  <button id="brandReset" class="brand" type="button" aria-label="Unblocked Games Hub home">
+  <button id="brandReset" class="brand ios-glow" type="button" aria-label="Unblocked Games Hub home">
     <span class="brand-mark" aria-hidden="true">
       <span class="brand-dot"></span>
     </span>
@@ -943,13 +992,13 @@
   </button>
 
   <div class="header-actions">
-    <button id="perfToggle" class="pill-btn" type="button" aria-pressed="false" title="Toggle lighter glass rendering for lower-spec devices">
+    <button id="perfToggle" class="pill-btn ios-glow" type="button" aria-pressed="false" title="Toggle lighter glass rendering for lower-spec devices">
       Eco Glass
     </button>
-    <button id="motionToggle" class="pill-btn" type="button" aria-pressed="false" style="display:none;">
+    <button id="motionToggle" class="pill-btn ios-glow" type="button" aria-pressed="false" style="display:none;">
       Reduce Motion
     </button>
-    <button id="lockBtn" class="pill-btn" type="button" style="display:none;">
+    <button id="lockBtn" class="pill-btn ios-glow" type="button" style="display:none;">
       Lock
     </button>
   </div>
@@ -971,11 +1020,11 @@
       <input id="password" class="glass-input" type="password" placeholder="Passcode" autocomplete="current-password" required />
     </div>
 
-    <button id="loginSubmit" type="submit" class="primary-btn">Unlock Hub</button>
+    <button id="loginSubmit" type="submit" class="primary-btn ios-glow">Unlock Hub</button>
     <p id="error-message" role="status" aria-live="polite"></p>
 
     <div class="auth-note">
-      <strong>Static Hosting Notice:</strong> On static sites (such as GitHub Pages), browser-side checks cannot provide real credential security or store passwords safely. Genuine accounts require a trusted backend or identity provider.
+      <strong>Cloudflare Worker Auth:</strong> Credentials are verified against your Worker using PBKDF2 password hashing and signed session tokens.
     </div>
   </form>
 </div>
@@ -989,8 +1038,8 @@
       </svg>
       <label for="searchBox" class="sr-only">Filter games or search the web</label>
       <input type="search" id="searchBox" placeholder="Filter games or search web..." autocomplete="off" />
-      <button id="clearSearchBtn" class="clear-btn" type="button" aria-label="Clear search">&times;</button>
-      <button id="searchButton" type="button" disabled>Web Search</button>
+      <button id="clearSearchBtn" class="clear-btn ios-glow" type="button" aria-label="Clear search">&times;</button>
+      <button id="searchButton" class="ios-glow" type="button" disabled>Web Search</button>
     </div>
 
     <div id="categoryFilterContainer" role="group" aria-label="Filter games by category"></div>
@@ -999,13 +1048,21 @@
   <div id="gameList"></div>
 
   <footer>
-    <a class="discord-link liquid-glass" href="https://discord.gg/D9ASGfSjk4" target="_blank" rel="noopener noreferrer">
+    <a class="discord-link liquid-glass ios-glow" href="https://discord.gg/D9ASGfSjk4" target="_blank" rel="noopener noreferrer">
       Join Our Discord
     </a>
   </footer>
 </main>
 
-<script>
+<script type="module">
+import {
+  initAuth,
+  loginWithWorker,
+  logoutWorker,
+  onAuthStateChange,
+  isWorkerConfigured
+} from './auth.js';
+
 const GAMES = [
   { id: 'anix', name: 'ANIX Streaming', category: 'Anix', description: 'Watch AOT, Dr. Stone & More.', url: 'games/anix/index.html', poster: 'https://image.tmdb.org/t/p/w500/8C9wYwN7G1E5Y5E4Y8v6Y9E6E8.jpg' },
   { id: '2048', name: '2048', category: 'Puzzle', description: 'Combine tiles to reach 2048.', url: 'games/2048/index.html' },
@@ -1032,21 +1089,16 @@ const GAMES = [
 ];
 
 const CATEGORIES = ['All', 'Anix', 'Arcade', 'Puzzle', 'Sports', 'Sandbox', 'Shooter', 'Strategy', 'Platformer', 'Fighting'];
-const SESSION_KEY = 'ugHub_unlocked_v1';
 const MOTION_KEY = 'ugHub_reduce_motion_v1';
 const PERF_KEY = 'ugHub_eco_glass_v1';
 
 let currentCategory = 'All';
 let isUnlocked = false;
-let observedCards = new Set();
+const observedCards = new Set();
+const lingerTimers = new WeakMap();
 
 function prefersReducedMotion() {
   return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
-function isTouchDevice() {
-  return ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) ||
-    (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 }
 
 function isSafeDestinationUrl(rawUrl) {
@@ -1061,6 +1113,67 @@ function isSafeDestinationUrl(rawUrl) {
   }
 }
 
+function setGlowCoords(el, clientX, clientY) {
+  if (!el) return;
+  const rect = el.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const x = typeof clientX === 'number' && clientX > 0 ? clientX - rect.left : rect.width / 2;
+  const y = typeof clientY === 'number' && clientY > 0 ? clientY - rect.top : rect.height / 2;
+  el.style.setProperty('--gx', `${Math.round(x)}px`);
+  el.style.setProperty('--gy', `${Math.round(y)}px`);
+}
+
+function triggerPressGlow(el, clientX, clientY) {
+  if (!el || document.body.classList.contains('reduced-motion') || prefersReducedMotion()) return;
+  setGlowCoords(el, clientX, clientY);
+  const prevTimer = lingerTimers.get(el);
+  if (prevTimer) window.clearTimeout(prevTimer);
+  el.classList.remove('glow-linger');
+  el.classList.add('is-pressed');
+}
+
+function releasePressGlow(el) {
+  if (!el) return;
+  el.classList.remove('is-pressed');
+  if (document.body.classList.contains('reduced-motion') || prefersReducedMotion()) return;
+  el.classList.add('glow-linger');
+  const timer = window.setTimeout(() => {
+    el.classList.remove('glow-linger');
+  }, 550);
+  lingerTimers.set(el, timer);
+}
+
+function bindIosGlowInteractions() {
+  document.addEventListener('pointerdown', (e) => {
+    const target = e.target.closest('.ios-glow');
+    if (!target) return;
+    triggerPressGlow(target, e.clientX, e.clientY);
+  }, { passive: true });
+
+  document.addEventListener('pointermove', (e) => {
+    const target = e.target.closest('.ios-glow');
+    if (!target) return;
+    if (target.classList.contains('is-pressed') || e.pointerType === 'mouse') {
+      setGlowCoords(target, e.clientX, e.clientY);
+    }
+  }, { passive: true });
+
+  const endPress = (e) => {
+    const target = e.target && e.target.closest ? e.target.closest('.ios-glow') : null;
+    if (target) {
+      releasePressGlow(target);
+      return;
+    }
+    document.querySelectorAll('.ios-glow.is-pressed').forEach((el) => releasePressGlow(el));
+  };
+
+  document.addEventListener('pointerup', endPress, { passive: true });
+  document.addEventListener('pointercancel', endPress, { passive: true });
+  window.addEventListener('blur', () => {
+    document.querySelectorAll('.ios-glow.is-pressed').forEach((el) => releasePressGlow(el));
+  });
+}
+
 const cardObserver = new IntersectionObserver((entries, obs) => {
   const noMotion = document.body.classList.contains('reduced-motion') || prefersReducedMotion();
   let batchIndex = 0;
@@ -1069,7 +1182,7 @@ const cardObserver = new IntersectionObserver((entries, obs) => {
     if (!entry.isIntersecting) return;
     const target = entry.target;
     if (!noMotion) {
-      target.style.transitionDelay = `${Math.min(batchIndex * 28, 196)}ms`;
+      target.style.transitionDelay = `${Math.min(batchIndex * 34, 240)}ms`;
       batchIndex += 1;
     } else {
       target.style.transitionDelay = '0ms';
@@ -1088,13 +1201,13 @@ function clearObservedCards() {
 }
 
 function setHubUnlocked(unlocked, animate = true) {
-  isUnlocked = unlocked;
+  isUnlocked = Boolean(unlocked);
   const loginWrapper = document.getElementById('loginContainer');
   const gameSection = document.getElementById('gameSection');
   const motionBtn = document.getElementById('motionToggle');
   const lockBtn = document.getElementById('lockBtn');
 
-  if (unlocked) {
+  if (isUnlocked) {
     loginWrapper.style.display = 'none';
     motionBtn.style.display = 'inline-flex';
     lockBtn.style.display = 'inline-flex';
@@ -1118,7 +1231,7 @@ function setHubUnlocked(unlocked, animate = true) {
   }
 }
 
-function handleLoginSubmit(event) {
+async function handleLoginSubmit(event) {
   event.preventDefault();
   const userInput = document.getElementById('username');
   const passInput = document.getElementById('password');
@@ -1136,31 +1249,30 @@ function handleLoginSubmit(event) {
     return;
   }
 
+  if (!isWorkerConfigured()) {
+    errEl.textContent = 'Worker URL is not configured in auth.js.';
+    return;
+  }
+
   submitBtn.disabled = true;
   const originalLabel = submitBtn.textContent;
-  submitBtn.textContent = 'Unlocking...';
+  submitBtn.textContent = 'Verifying...';
 
-  window.setTimeout(() => {
-    submitBtn.disabled = false;
-    submitBtn.textContent = originalLabel;
-
-    try {
-      sessionStorage.setItem(SESSION_KEY, '1');
-    } catch {
-      // Ignore storage restrictions
-    }
-
+  try {
+    await loginWithWorker(u, p);
     passInput.value = '';
     setHubUnlocked(true, true);
-  }, 180);
+  } catch (err) {
+    errEl.textContent = err && err.message ? err.message : 'Invalid username or passcode.';
+    passInput.focus();
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = originalLabel;
+  }
 }
 
 function lockHub() {
-  try {
-    sessionStorage.removeItem(SESSION_KEY);
-  } catch {
-    // Ignore storage restrictions
-  }
+  logoutWorker();
   const passInput = document.getElementById('password');
   if (passInput) passInput.value = '';
   document.getElementById('error-message').textContent = '';
@@ -1175,7 +1287,7 @@ function renderCategories() {
   CATEGORIES.forEach((cat) => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = `category-btn${cat === currentCategory ? ' active' : ''}`;
+    btn.className = `category-btn ios-glow${cat === currentCategory ? ' active' : ''}`;
     btn.dataset.cat = cat;
     btn.setAttribute('aria-pressed', String(cat === currentCategory));
     btn.textContent = cat;
@@ -1197,7 +1309,7 @@ function syncCategoryButtons() {
 function buildGameCard(game) {
   const isAnix = game.category === 'Anix';
   const card = document.createElement('article');
-  card.className = `game-card liquid-glass${isAnix ? ' is-anix' : ''}`;
+  card.className = `game-card liquid-glass ios-glow${isAnix ? ' is-anix' : ''}`;
   card.dataset.gameId = game.id;
 
   const body = document.createElement('div');
@@ -1239,7 +1351,7 @@ function buildGameCard(game) {
   body.appendChild(desc);
 
   const actionLink = document.createElement('a');
-  actionLink.className = `play-btn${isAnix ? ' anix-btn' : ''}`;
+  actionLink.className = `play-btn ios-glow${isAnix ? ' anix-btn' : ''}`;
   actionLink.textContent = isAnix ? 'Watch Now' : 'Play Now';
   actionLink.setAttribute('aria-label', `${isAnix ? 'Watch' : 'Play'} ${game.name}`);
 
@@ -1254,6 +1366,17 @@ function buildGameCard(game) {
     actionLink.setAttribute('aria-disabled', 'true');
     actionLink.addEventListener('click', (e) => e.preventDefault());
   }
+
+  card.addEventListener('click', (e) => {
+    if (e.target.closest('a, button')) return;
+    if (isSafeDestinationUrl(game.url)) {
+      if (/^https?:\/\//i.test(game.url)) {
+        window.open(game.url, '_blank', 'noopener,noreferrer');
+      } else {
+        window.location.href = game.url;
+      }
+    }
+  });
 
   card.appendChild(body);
   card.appendChild(actionLink);
@@ -1294,13 +1417,20 @@ function renderGames() {
   const frag = document.createDocumentFragment();
   const immediateMotion = document.body.classList.contains('reduced-motion') || prefersReducedMotion();
 
-  filtered.forEach((game) => {
+  filtered.forEach((game, idx) => {
     const card = buildGameCard(game);
     if (immediateMotion) {
       card.classList.add('in-view');
     } else {
-      cardObserver.observe(card);
-      observedCards.add(card);
+      if (idx < 8) {
+        requestAnimationFrame(() => {
+          card.style.transitionDelay = `${idx * 35}ms`;
+          card.classList.add('in-view');
+        });
+      } else {
+        cardObserver.observe(card);
+        observedCards.add(card);
+      }
     }
     frag.appendChild(card);
   });
@@ -1354,15 +1484,7 @@ function applyPerfPreference(eco) {
   }
 }
 
-function initHub() {
-  // Clean up any legacy stored credentials if present from earlier versions
-  try {
-    localStorage.removeItem('ugHub_user');
-    localStorage.removeItem('ugHub_pass');
-  } catch {
-    // Ignore storage restrictions
-  }
-
+async function initHub() {
   let savedMotion = prefersReducedMotion();
   let savedEco = false;
   try {
@@ -1376,10 +1498,9 @@ function initHub() {
 
   applyPerfPreference(savedEco);
   applyMotionPreference(savedMotion);
-
+  bindIosGlowInteractions();
   renderCategories();
 
-  // Event delegation for categories
   document.getElementById('categoryFilterContainer').addEventListener('click', (e) => {
     const btn = e.target.closest('.category-btn');
     if (!btn || !btn.dataset.cat) return;
@@ -1388,21 +1509,6 @@ function initHub() {
     renderGames();
   });
 
-  // Pointer-following specular sheen on non-touch desktop pointers
-  const gameList = document.getElementById('gameList');
-  if (!isTouchDevice()) {
-    gameList.addEventListener('pointermove', (e) => {
-      if (document.body.classList.contains('reduced-motion') || prefersReducedMotion()) return;
-      if (e.pointerType && e.pointerType !== 'mouse') return;
-      const card = e.target.closest('.game-card');
-      if (!card) return;
-      const rect = card.getBoundingClientRect();
-      card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
-      card.style.setProperty('--my', `${e.clientY - rect.top}px`);
-    }, { passive: true });
-  }
-
-  // Search controls
   const searchBox = document.getElementById('searchBox');
   const searchBtn = document.getElementById('searchButton');
   const clearBtn = document.getElementById('clearSearchBtn');
@@ -1438,7 +1544,6 @@ function initHub() {
 
   searchBtn.addEventListener('click', searchWeb);
 
-  // Header & form actions
   document.getElementById('brandReset').addEventListener('click', () => {
     if (isUnlocked) {
       currentCategory = 'All';
@@ -1463,16 +1568,12 @@ function initHub() {
   document.getElementById('lockBtn').addEventListener('click', lockHub);
   document.getElementById('loginForm').addEventListener('submit', handleLoginSubmit);
 
-  // Restore session state if unlocked in this browser session
-  let sessionUnlocked = false;
-  try {
-    sessionUnlocked = sessionStorage.getItem(SESSION_KEY) === '1';
-  } catch {
-    sessionUnlocked = false;
-  }
+  onAuthStateChange((user) => {
+    setHubUnlocked(Boolean(user), true);
+  });
 
-  setHubUnlocked(sessionUnlocked, false);
   syncSearchControls();
+  await initAuth();
 }
 
 if (document.readyState === 'loading') {
