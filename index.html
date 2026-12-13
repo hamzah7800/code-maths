@@ -29,9 +29,7 @@
     -webkit-tap-highlight-color: transparent;
   }
 
-  html {
-    color-scheme: dark;
-  }
+  html { color-scheme: dark; }
 
   body {
     min-height: 100vh;
@@ -50,7 +48,6 @@
     outline-offset: 3px;
   }
 
-  /* Ambient Liquid Glass Atmosphere */
   .liquid-canvas {
     position: fixed;
     inset: 0;
@@ -109,7 +106,6 @@
     100% { transform: translate3d(-26px, 30px, 0) scale(0.97); }
   }
 
-  /* Core Liquid Glass Surface */
   .liquid-glass {
     position: relative;
     isolation: isolate;
@@ -122,6 +118,7 @@
       inset 0 1px 2px #ffffff99,
       inset 0 -1px 2px #ffffff44,
       0 18px 50px #00000055;
+    /* Reliable frosted-glass fallback for every browser. */
     backdrop-filter: blur(35px) saturate(1.5);
     -webkit-backdrop-filter: blur(35px) saturate(1.5);
     transition:
@@ -142,12 +139,25 @@
     z-index: 0;
   }
 
-  .liquid-glass > * {
-    position: relative;
-    z-index: 1;
+  .liquid-glass > * { position: relative; z-index: 1; }
+
+  .glass-filter-defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    pointer-events: none;
   }
 
-  /* iPhone-Style Touch & Pointer Glow Layer */
+  /* Chromium can apply the SVG displacement map to the backdrop for a liquid-lens look.
+     Browsers that reject this declaration keep the blur/saturation fallback above. */
+  @supports (backdrop-filter: url("#liquid-glass-refraction")) {
+    .liquid-glass {
+      backdrop-filter: blur(22px) saturate(1.65) url("#liquid-glass-refraction");
+      -webkit-backdrop-filter: blur(22px) saturate(1.65) url("#liquid-glass-refraction");
+    }
+  }
+
   .ios-glow {
     --gx: 50%;
     --gy: 50%;
@@ -173,9 +183,7 @@
     transition: opacity 0.45s var(--ease-apple);
   }
 
-  .ios-glow:hover::after {
-    opacity: 0.48;
-  }
+  .ios-glow:hover::after { opacity: 0.48; }
 
   .ios-glow.is-pressed {
     transform: scale(0.955) !important;
@@ -216,7 +224,6 @@
     outline-offset: 3px;
   }
 
-  /* Header Bar */
   .site-header {
     max-width: 1160px;
     margin: 0 auto 32px;
@@ -332,7 +339,6 @@
     border-color: #ffffff;
   }
 
-  /* Login Card */
   .login-wrapper {
     min-height: calc(100vh - 165px);
     display: flex;
@@ -410,9 +416,7 @@
       box-shadow 0.24s var(--ease-apple);
   }
 
-  .glass-input::placeholder {
-    color: var(--text-muted);
-  }
+  .glass-input::placeholder { color: var(--text-muted); }
 
   .glass-input:hover {
     border-color: rgba(255, 255, 255, 0.72);
@@ -477,7 +481,6 @@
     min-height: 20px;
   }
 
-  /* Main Hub Section */
   #gameSection {
     display: none;
     max-width: 1160px;
@@ -494,7 +497,6 @@
     transform: translateY(0) scale(1);
   }
 
-  /* Controls Bar */
   .controls-bar {
     display: flex;
     flex-direction: column;
@@ -541,13 +543,8 @@
     padding: 6px 2px;
   }
 
-  .search-pill input::placeholder {
-    color: var(--text-muted);
-  }
-
-  .search-pill input:focus-visible {
-    outline: none;
-  }
+  .search-pill input::placeholder { color: var(--text-muted); }
+  .search-pill input:focus-visible { outline: none; }
 
   .clear-btn {
     width: 34px;
@@ -609,7 +606,6 @@
     border-color: #ffffff;
   }
 
-  /* Category Filter Pills */
   #categoryFilterContainer {
     display: flex;
     flex-wrap: wrap;
@@ -662,7 +658,6 @@
     color: var(--text-muted);
   }
 
-  /* Liquid Glass Card + Bouncy Pop-Up */
   #gameList {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
@@ -740,9 +735,7 @@
     transition: transform 0.5s var(--ease-pop);
   }
 
-  .glass-card:hover .card-poster {
-    transform: scale(1.05);
-  }
+  .glass-card:hover .card-poster { transform: scale(1.05); }
 
   .glass-card small {
     display: inline-block;
@@ -753,9 +746,7 @@
     color: var(--text-secondary);
   }
 
-  .glass-card.is-anix small {
-    color: var(--anix-accent);
-  }
+  .glass-card.is-anix small { color: var(--anix-accent); }
 
   .glass-card h3 {
     font-size: 32px;
@@ -833,7 +824,6 @@
     border-color: #ffffff;
   }
 
-  /* In-Hub Player Overlay */
   .player-backdrop {
     position: fixed;
     inset: 0;
@@ -923,7 +913,6 @@
     display: block;
   }
 
-  /* Empty State */
   .empty-state {
     grid-column: 1 / -1;
     width: 100%;
@@ -936,7 +925,6 @@
     animation: popInCard 0.45s var(--ease-pop) both;
   }
 
-  /* Footer */
   footer {
     margin-top: 56px;
     text-align: center;
@@ -964,25 +952,13 @@
   }
 
   @keyframes popInCard {
-    from {
-      opacity: 0;
-      transform: translateY(20px) scale(0.92);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
+    from { opacity: 0; transform: translateY(20px) scale(0.92); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
   }
 
   @keyframes popInSoft {
-    from {
-      opacity: 0;
-      transform: scale(0.92);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1);
-    }
+    from { opacity: 0; transform: scale(0.92); }
+    to { opacity: 1; transform: scale(1); }
   }
 
   @keyframes fadeBackdrop {
@@ -991,80 +967,176 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .liquid-glass,
-    .orb,
-    .glass-card,
-    .login-container,
-    #gameSection,
-    .player-backdrop,
-    .player-shell,
-    .ios-glow,
-    .ios-glow::before,
-    .ios-glow::after {
+    .liquid-glass, .orb, .glass-card, .login-container, #gameSection,
+    .player-backdrop, .player-shell, .ios-glow, .ios-glow::before, .ios-glow::after {
       animation: none !important;
       transition: none !important;
     }
-
-    .glass-card {
-      opacity: 1;
-      transform: none;
-    }
-
-    .ios-glow::after {
-      display: none;
-    }
+    .glass-card { opacity: 1; transform: none; }
+    .ios-glow::after { display: none; }
   }
 
   @media (max-width: 640px) {
-    .site-header {
-      border-radius: 32px;
-      padding: 10px 14px;
-      margin-bottom: 24px;
-      top: 10px;
-    }
-
-    .brand {
-      padding: 6px 12px 6px 10px;
-      min-height: 40px;
-      gap: 8px;
-    }
-
-    .user-chip {
-      padding: 6px 10px;
-      font-size: 0.72rem;
-    }
-
-    .header-btn {
-      padding: 8px 15px;
-      min-height: 40px;
-      font-size: 0.78rem;
-    }
-
-    #gameList {
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      gap: 16px;
-    }
-
-    .glass-card {
-      padding: 20px;
-      border-radius: 36px;
-    }
-
-    .glass-card h3 {
-      font-size: 26px;
-      margin: 18px 0 6px;
-    }
-
-    .glass-button {
-      padding: 12px 18px;
-      min-height: 48px;
-    }
-
-    .player-shell {
-      height: 90vh;
-      border-radius: 26px;
-    }
+    .site-header { border-radius: 32px; padding: 10px 14px; margin-bottom: 24px; top: 10px; }
+    .brand { padding: 6px 12px 6px 10px; min-height: 40px; gap: 8px; }
+    .user-chip { padding: 6px 10px; font-size: 0.72rem; }
+    .header-btn { padding: 8px 15px; min-height: 40px; font-size: 0.78rem; }
+    #gameList { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+    .glass-card { padding: 20px; border-radius: 36px; }
+    .glass-card h3 { font-size: 26px; margin: 18px 0 6px; }
+    .glass-button { padding: 12px 18px; min-height: 48px; }
+    .player-shell { height: 90vh; border-radius: 26px; }
   }
+
+  /* ===== DARK BLUE LIQUID GLASS THEME ===== */
+  :root {
+    --bg-base: #030817;
+    --bg-deep: #01040d;
+    --text-main: #edf6ff;
+    --text-secondary: rgba(219, 234, 254, 0.78);
+    --text-muted: rgba(191, 219, 254, 0.52);
+    --accent-cyan: #38bdf8;
+    --accent-sky: #60a5fa;
+    --accent-lime: #60a5fa;
+    --anix-accent: #38bdf8;
+    --error-text: #fda4af;
+  }
+
+  body {
+    background:
+      radial-gradient(ellipse at 50% -20%, rgba(20, 76, 145, 0.18), transparent 58%),
+      linear-gradient(180deg, #030817 0%, #020612 58%, #01040d 100%);
+    color: var(--text-main);
+  }
+
+  .liquid-canvas {
+    background:
+      radial-gradient(ellipse 82% 52% at 50% -12%, rgba(37, 99, 235, 0.20), transparent 72%),
+      radial-gradient(ellipse 68% 54% at 92% 88%, rgba(14, 116, 206, 0.16), transparent 70%),
+      radial-gradient(ellipse 58% 48% at 8% 78%, rgba(30, 64, 175, 0.13), transparent 72%),
+      linear-gradient(180deg, #07142b 0%, #030817 52%, #01040d 100%);
+  }
+
+  .orb { opacity: 0.34; filter: blur(105px); }
+  .orb-1 {
+    background: radial-gradient(circle at 35% 35%, rgba(37, 99, 235, 0.72), rgba(14, 165, 233, 0.16) 58%, transparent 76%);
+  }
+  .orb-2 {
+    background: radial-gradient(circle at 40% 40%, rgba(29, 78, 216, 0.62), rgba(30, 64, 175, 0.16) 60%, transparent 78%);
+  }
+  .orb-3 {
+    background: radial-gradient(circle at 50% 50%, rgba(14, 165, 233, 0.34), rgba(37, 99, 235, 0.10) 62%, transparent 80%);
+    opacity: 0.20;
+  }
+
+  .liquid-glass {
+    background: linear-gradient(145deg, rgba(12, 29, 57, 0.76), rgba(5, 15, 34, 0.68));
+    border-color: rgba(96, 165, 250, 0.22);
+    box-shadow:
+      inset 0 1px 1px rgba(191, 219, 254, 0.17),
+      inset 0 -1px 1px rgba(37, 99, 235, 0.10),
+      0 18px 50px rgba(0, 0, 0, 0.48),
+      0 0 28px rgba(37, 99, 235, 0.045);
+    backdrop-filter: blur(35px) saturate(1.35);
+    -webkit-backdrop-filter: blur(35px) saturate(1.35);
+  }
+
+  .liquid-glass::before {
+    background: linear-gradient(135deg,
+      rgba(147, 197, 253, 0.13),
+      rgba(30, 64, 175, 0.035) 42%,
+      rgba(56, 189, 248, 0.08));
+  }
+
+  .ios-glow {
+    --glow-color: rgba(59, 130, 246, 0.72);
+    --glow-secondary: rgba(56, 189, 248, 0.20);
+  }
+  .ios-glow:hover::after { opacity: 0.30; }
+  .ios-glow.is-pressed {
+    border-color: rgba(96, 165, 250, 0.72) !important;
+    background: rgba(30, 64, 125, 0.62) !important;
+    box-shadow:
+      inset 0 1px 2px rgba(191, 219, 254, 0.22),
+      inset 0 -1px 2px rgba(37, 99, 235, 0.20),
+      0 12px 32px rgba(0, 0, 0, 0.58),
+      0 0 30px 2px rgba(59, 130, 246, 0.25) !important;
+  }
+
+  .site-header,
+  .login-container,
+  .game-card,
+  .modal-content,
+  .glass-panel {
+    border-color: rgba(96, 165, 250, 0.22);
+  }
+
+  .brand {
+    background: rgba(15, 35, 67, 0.72);
+    border-color: rgba(96, 165, 250, 0.30);
+    --glow-color: rgba(56, 189, 248, 0.72);
+    --glow-secondary: rgba(37, 99, 235, 0.22);
+  }
+  .brand-dot {
+    background: #60a5fa;
+    box-shadow: 0 0 12px rgba(96, 165, 250, 0.85), 0 0 24px rgba(56, 189, 248, 0.52);
+  }
+
+  .header-btn,
+  .glass-button {
+    background: linear-gradient(145deg, rgba(30, 64, 115, 0.62), rgba(10, 27, 55, 0.78));
+    border-color: rgba(96, 165, 250, 0.34);
+    box-shadow:
+      inset 0 1px 1px rgba(191, 219, 254, 0.20),
+      inset 0 -1px 1px rgba(37, 99, 235, 0.16),
+      0 10px 28px rgba(0, 0, 0, 0.36);
+    --glow-color: rgba(59, 130, 246, 0.78);
+    --glow-secondary: rgba(56, 189, 248, 0.20);
+  }
+  .header-btn:hover,
+  .glass-button:hover {
+    background: linear-gradient(145deg, rgba(37, 99, 180, 0.72), rgba(12, 35, 72, 0.86));
+    border-color: rgba(125, 211, 252, 0.62);
+  }
+
+  .login-badge,
+  .user-chip {
+    background: rgba(30, 64, 115, 0.38);
+    border-color: rgba(96, 165, 250, 0.30);
+    color: #bfdbfe;
+  }
+  .user-dot {
+    background: #38bdf8;
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.85);
+  }
+
+  .glass-input {
+    background: rgba(3, 12, 29, 0.72);
+    border-color: rgba(96, 165, 250, 0.30);
+    box-shadow: inset 0 1px 2px rgba(147, 197, 253, 0.08), inset 0 -1px 2px rgba(0, 0, 0, 0.38);
+  }
+  .glass-input:focus {
+    border-color: rgba(56, 189, 248, 0.78);
+    background: rgba(5, 20, 43, 0.90);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15), inset 0 1px 2px rgba(147, 197, 253, 0.08);
+  }
+
+  :focus-visible {
+    outline-color: #60a5fa;
+  }
+  .glass-button:focus-visible {
+    outline-color: #60a5fa;
+  }
+
+  /* Keep highlights cool blue instead of bright white. */
+  .liquid-glass::after {
+    background: linear-gradient(180deg, rgba(147, 197, 253, 0.10), transparent 58%);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .orb { animation: none !important; }
+  }
+
 </style>
 </head>
 <body>
@@ -1074,6 +1146,16 @@
   <div class="orb orb-2"></div>
   <div class="orb orb-3"></div>
 </div>
+
+<!-- SVG displacement map used by Chromium-based browsers for subtle glass refraction.
+     The ordinary backdrop blur remains the fallback when SVG backdrop filters are unsupported. -->
+<svg class="glass-filter-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <filter id="liquid-glass-refraction" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency="0.012 0.018" numOctaves="1" seed="8" result="glassNoise" />
+    <feGaussianBlur in="glassNoise" stdDeviation="2" result="softNoise" />
+    <feDisplacementMap in="SourceGraphic" in2="softNoise" scale="13" xChannelSelector="R" yChannelSelector="G" />
+  </filter>
+</svg>
 
 <header class="site-header liquid-glass">
   <button id="brandReset" class="brand ios-glow" type="button" aria-label="Unblocked Games Hub home">
@@ -1194,7 +1276,7 @@ const GAMES = [
   { id: 'void', name: 'Void Network v5', category: 'Puzzle', description: 'Roblox, Minecraft & More.', url: 'https://poxel.idisk.space' }
 ];
 
-const CATEGORIES = ['All', 'Anix', 'Arcade', 'Puzzle', 'Sports', 'Sandbox', 'Shooter', 'Strategy', 'Platformer', 'Fighting'];
+const CATEGORIES = ['All', 'Anix', 'Arcade', 'Puzzle', 'Sports', 'Sandbox', 'Shooter', 'Strategy', 'Platformer', 'Fighting', 'Social'];
 
 let currentCategory = 'All';
 let isUnlocked = false;
@@ -1327,29 +1409,27 @@ function closeGamePlayer() {
   }, 180);
 }
 
-const cardObserver = new IntersectionObserver((entries, obs) => {
-  const noMotion = prefersReducedMotion();
-  let batchIndex = 0;
+const cardObserver = 'IntersectionObserver' in window
+  ? new IntersectionObserver((entries, obs) => {
+      const noMotion = prefersReducedMotion();
+      let batchIndex = 0;
 
-  entries.forEach((entry) => {
-    if (!entry.isIntersecting) return;
-    const target = entry.target;
-    if (!noMotion) {
-      target.style.transitionDelay = `${Math.min(batchIndex * 36, 250)}ms`;
-      batchIndex += 1;
-    } else {
-      target.style.transitionDelay = '0ms';
-    }
-    target.classList.add('in-view');
-    obs.unobserve(target);
-    observedCards.delete(target);
-  });
-}, { threshold: 0.06, rootMargin: '0px 0px 48px 0px' });
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        const target = entry.target;
+        target.style.transitionDelay = noMotion ? '0ms' : `${Math.min(batchIndex * 36, 250)}ms`;
+        if (!noMotion) batchIndex += 1;
+        target.classList.add('in-view');
+        obs.unobserve(target);
+        observedCards.delete(target);
+      });
+    }, { threshold: 0.06, rootMargin: '0px 0px 48px 0px' })
+  : null;
 
 function clearObservedCards() {
-  observedCards.forEach((card) => {
-    cardObserver.unobserve(card);
-  });
+  if (cardObserver) {
+    observedCards.forEach((card) => cardObserver.unobserve(card));
+  }
   observedCards.clear();
 }
 
@@ -1597,7 +1677,7 @@ function renderGames() {
 
   filtered.forEach((game, idx) => {
     const card = buildGameCard(game, idx);
-    if (immediateMotion) {
+    if (immediateMotion || !cardObserver) {
       card.classList.add('in-view');
     } else if (idx < 8) {
       requestAnimationFrame(() => {
@@ -1702,7 +1782,13 @@ async function initHub() {
   });
 
   syncSearchControls();
-  await initAuth();
+  try {
+    await initAuth();
+  } catch (err) {
+    console.error('Authentication initialisation failed:', err);
+    const errEl = document.getElementById('error-message');
+    errEl.textContent = 'Could not connect to the authentication service. Check your connection and try again.';
+  }
 }
 
 if (document.readyState === 'loading') {
