@@ -10,9 +10,10 @@
     --bg-base: #060913;
     --bg-deep: #03050b;
     --text-main: #ffffff;
-    --text-secondary: rgba(255, 255, 255, 0.84);
+    --text-secondary: rgba(255, 255, 255, 0.85);
     --text-muted: rgba(255, 255, 255, 0.62);
     --accent-cyan: #22d3ee;
+    --accent-sky: #38bdf8;
     --accent-lime: #caff45;
     --anix-accent: #5eead4;
     --error-text: #fda4af;
@@ -49,7 +50,7 @@
     outline-offset: 3px;
   }
 
-  /* Ambient Atmosphere so Glass Refraction Pops */
+  /* Ambient Liquid Glass Atmosphere */
   .liquid-canvas {
     position: fixed;
     inset: 0;
@@ -57,8 +58,8 @@
     overflow: hidden;
     pointer-events: none;
     background:
-      radial-gradient(ellipse 85% 58% at 50% -10%, rgba(56, 189, 248, 0.28), transparent 72%),
-      radial-gradient(ellipse 70% 55% at 88% 92%, rgba(129, 140, 248, 0.24), transparent 68%),
+      radial-gradient(ellipse 85% 58% at 50% -10%, rgba(56, 189, 248, 0.3), transparent 72%),
+      radial-gradient(ellipse 70% 55% at 88% 92%, rgba(129, 140, 248, 0.25), transparent 68%),
       radial-gradient(ellipse 55% 45% at 14% 76%, rgba(45, 212, 191, 0.18), transparent 70%),
       linear-gradient(180deg, #0b1224 0%, var(--bg-base) 50%, var(--bg-deep) 100%);
   }
@@ -67,7 +68,7 @@
     position: absolute;
     border-radius: 50%;
     filter: blur(86px);
-    opacity: 0.52;
+    opacity: 0.54;
     transform: translate3d(0, 0, 0);
     will-change: transform;
     animation: floatOrb 26s var(--ease-apple) infinite alternate;
@@ -76,7 +77,7 @@
   .orb-1 {
     width: min(480px, 78vw);
     height: min(480px, 78vw);
-    background: radial-gradient(circle at 35% 35%, rgba(56, 189, 248, 0.78), rgba(34, 211, 238, 0.22) 58%, transparent 76%);
+    background: radial-gradient(circle at 35% 35%, rgba(56, 189, 248, 0.8), rgba(34, 211, 238, 0.24) 58%, transparent 76%);
     top: -120px;
     left: -100px;
   }
@@ -84,7 +85,7 @@
   .orb-2 {
     width: min(540px, 84vw);
     height: min(540px, 84vw);
-    background: radial-gradient(circle at 40% 40%, rgba(129, 140, 248, 0.7), rgba(99, 102, 241, 0.2) 60%, transparent 78%);
+    background: radial-gradient(circle at 40% 40%, rgba(129, 140, 248, 0.72), rgba(99, 102, 241, 0.22) 60%, transparent 78%);
     bottom: -160px;
     right: -120px;
     animation-delay: -9s;
@@ -94,10 +95,10 @@
   .orb-3 {
     width: min(360px, 62vw);
     height: min(360px, 62vw);
-    background: radial-gradient(circle at 50% 50%, rgba(45, 212, 191, 0.56), rgba(202, 255, 69, 0.12) 62%, transparent 80%);
+    background: radial-gradient(circle at 50% 50%, rgba(45, 212, 191, 0.58), rgba(202, 255, 69, 0.12) 62%, transparent 80%);
     top: 38%;
     left: 54%;
-    opacity: 0.3;
+    opacity: 0.32;
     animation-delay: -16s;
     animation-duration: 29s;
   }
@@ -150,9 +151,9 @@
   .ios-glow {
     --gx: 50%;
     --gy: 50%;
-    --glow-color: rgba(255, 255, 255, 0.72);
-    --glow-secondary: rgba(125, 211, 252, 0.34);
-    --glow-size: 165px;
+    --glow-color: rgba(255, 255, 255, 0.76);
+    --glow-secondary: rgba(125, 211, 252, 0.36);
+    --glow-size: 170px;
   }
 
   .ios-glow::after {
@@ -173,18 +174,18 @@
   }
 
   .ios-glow:hover::after {
-    opacity: 0.45;
+    opacity: 0.48;
   }
 
   .ios-glow.is-pressed {
     transform: scale(0.955) !important;
-    border-color: rgba(255, 255, 255, 0.92) !important;
-    background: rgba(255, 255, 255, 0.36) !important;
+    border-color: rgba(255, 255, 255, 0.94) !important;
+    background: rgba(255, 255, 255, 0.38) !important;
     box-shadow:
       inset 0 1px 2px #ffffffcc,
       inset 0 -1px 2px #ffffff66,
       0 12px 32px rgba(0, 0, 0, 0.65),
-      0 0 32px 2px var(--glow-color) !important;
+      0 0 34px 3px var(--glow-color) !important;
     transition:
       transform 0.13s var(--ease-press),
       border-color 0.13s var(--ease-press),
@@ -203,7 +204,6 @@
     transition: opacity 0.65s var(--ease-apple);
   }
 
-  /* Liquid Glass Button Recipe */
   .glass-button {
     padding: 15px 28px;
     min-height: 54px;
@@ -245,8 +245,8 @@
     font-weight: 800;
     cursor: pointer;
     user-select: none;
-    --glow-color: rgba(125, 211, 252, 0.78);
-    --glow-secondary: rgba(255, 255, 255, 0.28);
+    --glow-color: rgba(125, 211, 252, 0.82);
+    --glow-secondary: rgba(255, 255, 255, 0.3);
     --glow-size: 150px;
   }
 
@@ -273,8 +273,36 @@
   .header-actions {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     flex-shrink: 0;
+  }
+
+  .user-chip {
+    display: none;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: rgba(34, 211, 238, 0.14);
+    border: 1px solid rgba(153, 246, 228, 0.55);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: #e0f2fe;
+    white-space: nowrap;
+  }
+
+  .user-chip.visible {
+    display: inline-flex;
+    animation: popInSoft 0.35s var(--ease-pop) both;
+  }
+
+  .user-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #caff45;
+    box-shadow: 0 0 10px #caff45;
   }
 
   .header-btn {
@@ -293,8 +321,8 @@
       inset 0 1px 2px #ffffff99,
       inset 0 -1px 2px #ffffff44,
       0 10px 28px #00000044;
-    --glow-color: rgba(255, 255, 255, 0.82);
-    --glow-secondary: rgba(125, 211, 252, 0.36);
+    --glow-color: rgba(255, 255, 255, 0.86);
+    --glow-secondary: rgba(125, 211, 252, 0.38);
     --glow-size: 120px;
   }
 
@@ -413,7 +441,7 @@
       inset 0 -1px 2px #ffffff55,
       0 18px 42px #00000066,
       0 0 26px rgba(125, 211, 252, 0.38);
-    --glow-color: rgba(255, 255, 255, 0.9);
+    --glow-color: rgba(255, 255, 255, 0.92);
     --glow-secondary: rgba(34, 211, 238, 0.45);
     --glow-size: 220px;
   }
@@ -471,7 +499,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 18px;
+    gap: 16px;
     margin-bottom: 34px;
   }
 
@@ -626,7 +654,15 @@
       0 0 24px rgba(125, 211, 252, 0.48);
   }
 
-  /* Liquid Glass Card Recipe + Bouncy Pop-Up */
+  .catalogue-meta {
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  /* Liquid Glass Card + Bouncy Pop-Up */
   #gameList {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
@@ -645,8 +681,8 @@
     cursor: pointer;
     opacity: 0;
     transform: translateY(26px) scale(0.9);
-    --glow-color: rgba(255, 255, 255, 0.72);
-    --glow-secondary: rgba(125, 211, 252, 0.32);
+    --glow-color: rgba(255, 255, 255, 0.74);
+    --glow-secondary: rgba(125, 211, 252, 0.34);
     --glow-size: 240px;
     transition:
       transform 0.56s var(--ease-pop),
@@ -663,7 +699,7 @@
 
   .glass-card.is-anix {
     border-color: rgba(153, 246, 228, 0.78);
-    --glow-color: rgba(153, 246, 228, 0.85);
+    --glow-color: rgba(153, 246, 228, 0.86);
     --glow-secondary: rgba(45, 212, 191, 0.42);
   }
 
@@ -738,8 +774,14 @@
     flex: 1 1 auto;
   }
 
+  .card-actions {
+    display: flex;
+    gap: 10px;
+    align-items: stretch;
+  }
+
   .card-action {
-    width: 100%;
+    flex: 1 1 auto;
     text-align: center;
     text-decoration: none;
     border-radius: 45px;
@@ -766,6 +808,119 @@
     background: rgba(45, 212, 191, 0.28);
     --glow-color: rgba(153, 246, 228, 0.94);
     --glow-secondary: rgba(45, 212, 191, 0.48);
+  }
+
+  .popout-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 54px;
+    padding: 0 16px;
+    border-radius: 45px;
+    border: 1px solid rgba(255, 255, 255, 0.58);
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    text-decoration: none;
+    font-size: 0.88rem;
+    font-weight: 800;
+    --glow-color: rgba(255, 255, 255, 0.86);
+    --glow-size: 110px;
+  }
+
+  .popout-link:hover {
+    transform: translateY(-2px) scale(1.03);
+    background: rgba(255, 255, 255, 0.28);
+    border-color: #ffffff;
+  }
+
+  /* In-Hub Player Overlay */
+  .player-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(12px, 2.5vw, 24px);
+    background: rgba(3, 5, 11, 0.82);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+
+  .player-backdrop.open {
+    display: flex;
+    animation: fadeBackdrop 0.24s var(--ease-apple) both;
+  }
+
+  .player-shell {
+    width: min(1240px, 100%);
+    height: min(86vh, 860px);
+    border-radius: 36px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: popInCard 0.42s var(--ease-pop) both;
+  }
+
+  .player-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 18px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.24);
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .player-title {
+    font-size: 1rem;
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .player-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .player-btn {
+    padding: 8px 15px;
+    min-height: 38px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.62);
+    background: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+    text-decoration: none;
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 800;
+    cursor: pointer;
+    --glow-color: rgba(255, 255, 255, 0.88);
+    --glow-size: 110px;
+  }
+
+  .player-btn:hover {
+    transform: translateY(-1px) scale(1.03);
+    background: rgba(255, 255, 255, 0.34);
+    border-color: #ffffff;
+  }
+
+  .player-frame-wrap {
+    position: relative;
+    flex: 1 1 auto;
+    background: #020409;
+  }
+
+  .player-frame {
+    width: 100%;
+    height: 100%;
+    border: none;
+    display: block;
   }
 
   /* Empty State */
@@ -830,12 +985,19 @@
     }
   }
 
+  @keyframes fadeBackdrop {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .liquid-glass,
     .orb,
     .glass-card,
     .login-container,
     #gameSection,
+    .player-backdrop,
+    .player-shell,
     .ios-glow,
     .ios-glow::before,
     .ios-glow::after {
@@ -867,6 +1029,11 @@
       gap: 8px;
     }
 
+    .user-chip {
+      padding: 6px 10px;
+      font-size: 0.72rem;
+    }
+
     .header-btn {
       padding: 8px 15px;
       min-height: 40px;
@@ -889,8 +1056,13 @@
     }
 
     .glass-button {
-      padding: 12px 20px;
+      padding: 12px 18px;
       min-height: 48px;
+    }
+
+    .player-shell {
+      height: 90vh;
+      border-radius: 26px;
     }
   }
 </style>
@@ -910,6 +1082,10 @@
   </button>
 
   <div class="header-actions">
+    <span id="userChip" class="user-chip" aria-live="polite">
+      <span class="user-dot" aria-hidden="true"></span>
+      <span id="userNameLabel"></span>
+    </span>
     <button id="lockBtn" class="header-btn ios-glow" type="button" style="display:none;">
       Lock
     </button>
@@ -957,6 +1133,7 @@
     </div>
 
     <div id="categoryFilterContainer" role="group" aria-label="Filter games by category"></div>
+    <p id="catalogueCount" class="catalogue-meta" aria-live="polite"></p>
   </div>
 
   <div id="gameList"></div>
@@ -967,6 +1144,21 @@
     </a>
   </footer>
 </main>
+
+<div id="playerModal" class="player-backdrop" role="dialog" aria-modal="true" aria-labelledby="playerTitle" hidden>
+  <div class="player-shell liquid-glass">
+    <div class="player-bar">
+      <h2 id="playerTitle" class="player-title">Game</h2>
+      <div class="player-controls">
+        <a id="playerNewTab" class="player-btn ios-glow" href="#" target="_blank" rel="noopener noreferrer">New Tab ↗</a>
+        <button id="playerClose" class="player-btn ios-glow" type="button">Close</button>
+      </div>
+    </div>
+    <div class="player-frame-wrap">
+      <iframe id="playerFrame" class="player-frame" title="Game player" allow="autoplay; fullscreen; gamepad"></iframe>
+    </div>
+  </div>
+</div>
 
 <script type="module">
 import {
@@ -1006,6 +1198,7 @@ const CATEGORIES = ['All', 'Anix', 'Arcade', 'Puzzle', 'Sports', 'Sandbox', 'Sho
 
 let currentCategory = 'All';
 let isUnlocked = false;
+let lastTriggerEl = null;
 const observedCards = new Set();
 const lingerTimers = new WeakMap();
 
@@ -1022,6 +1215,15 @@ function isSafeDestinationUrl(rawUrl) {
     return resolved.protocol === 'https:' || resolved.protocol === 'http:';
   } catch {
     return false;
+  }
+}
+
+function isExternalUrl(rawUrl) {
+  try {
+    const resolved = new URL(rawUrl, window.location.href);
+    return resolved.origin !== window.location.origin;
+  } catch {
+    return true;
   }
 }
 
@@ -1086,6 +1288,45 @@ function bindIosGlowInteractions() {
   });
 }
 
+function openGamePlayer(game, triggerEl) {
+  if (!isSafeDestinationUrl(game.url)) return;
+  if (isExternalUrl(game.url)) {
+    window.open(game.url, '_blank', 'noopener,noreferrer');
+    return;
+  }
+
+  const modal = document.getElementById('playerModal');
+  const titleEl = document.getElementById('playerTitle');
+  const frameEl = document.getElementById('playerFrame');
+  const newTabEl = document.getElementById('playerNewTab');
+
+  lastTriggerEl = triggerEl || null;
+  titleEl.textContent = game.name;
+  newTabEl.href = game.url;
+  frameEl.src = game.url;
+  modal.hidden = false;
+  requestAnimationFrame(() => {
+    modal.classList.add('open');
+  });
+  document.getElementById('playerClose').focus();
+}
+
+function closeGamePlayer() {
+  const modal = document.getElementById('playerModal');
+  const frameEl = document.getElementById('playerFrame');
+  modal.classList.remove('open');
+  window.setTimeout(() => {
+    if (!modal.classList.contains('open')) {
+      modal.hidden = true;
+      frameEl.src = 'about:blank';
+      if (lastTriggerEl && document.contains(lastTriggerEl)) {
+        lastTriggerEl.focus();
+      }
+      lastTriggerEl = null;
+    }
+  }, 180);
+}
+
 const cardObserver = new IntersectionObserver((entries, obs) => {
   const noMotion = prefersReducedMotion();
   let batchIndex = 0;
@@ -1112,11 +1353,29 @@ function clearObservedCards() {
   observedCards.clear();
 }
 
-function setHubUnlocked(unlocked, animate = true) {
+function syncUserChip(user) {
+  const chip = document.getElementById('userChip');
+  const label = document.getElementById('userNameLabel');
+  const username = user && typeof user === 'object'
+    ? (user.username || user.user || user.sub || '')
+    : (typeof user === 'string' ? user : '');
+
+  if (isUnlocked && username) {
+    label.textContent = username;
+    chip.classList.add('visible');
+  } else {
+    label.textContent = '';
+    chip.classList.remove('visible');
+  }
+}
+
+function setHubUnlocked(unlocked, animate = true, user = null) {
   isUnlocked = Boolean(unlocked);
   const loginWrapper = document.getElementById('loginContainer');
   const gameSection = document.getElementById('gameSection');
   const lockBtn = document.getElementById('lockBtn');
+
+  syncUserChip(user);
 
   if (isUnlocked) {
     loginWrapper.style.display = 'none';
@@ -1132,6 +1391,7 @@ function setHubUnlocked(unlocked, animate = true) {
     }
     renderGames();
   } else {
+    closeGamePlayer();
     gameSection.classList.remove('visible');
     gameSection.style.display = 'none';
     lockBtn.style.display = 'none';
@@ -1168,9 +1428,9 @@ async function handleLoginSubmit(event) {
   submitBtn.textContent = 'Verifying...';
 
   try {
-    await loginWithWorker(u, p);
+    const sessionUser = await loginWithWorker(u, p);
     passInput.value = '';
-    setHubUnlocked(true, true);
+    setHubUnlocked(true, true, sessionUser || { username: u });
   } catch (err) {
     errEl.textContent = err && err.message ? err.message : 'Invalid username or passcode.';
     passInput.focus();
@@ -1185,7 +1445,7 @@ function lockHub() {
   const passInput = document.getElementById('password');
   if (passInput) passInput.value = '';
   document.getElementById('error-message').textContent = '';
-  setHubUnlocked(false, false);
+  setHubUnlocked(false, false, null);
   document.getElementById('username').focus();
 }
 
@@ -1254,42 +1514,54 @@ function buildGameCard(game, index) {
   desc.textContent = game.description;
   body.appendChild(desc);
 
-  const actionLink = document.createElement('a');
-  actionLink.className = `liquid-glass glass-button card-action ios-glow${isAnix ? ' anix-btn' : ''}`;
-  actionLink.textContent = isAnix ? 'Watch Now ↗' : 'Explore Game ↗';
-  actionLink.setAttribute('aria-label', `${isAnix ? 'Watch' : 'Play'} ${game.name}`);
+  const actions = document.createElement('div');
+  actions.className = 'card-actions';
+
+  const primaryAction = document.createElement('button');
+  primaryAction.type = 'button';
+  primaryAction.className = `liquid-glass glass-button card-action ios-glow${isAnix ? ' anix-btn' : ''}`;
+  primaryAction.textContent = isAnix ? 'Watch Now ↗' : 'Play Now ↗';
+  primaryAction.setAttribute('aria-label', `${isAnix ? 'Watch' : 'Play'} ${game.name}`);
 
   if (isSafeDestinationUrl(game.url)) {
-    actionLink.href = game.url;
-    if (/^https?:\/\//i.test(game.url)) {
-      actionLink.target = '_blank';
-      actionLink.rel = 'noopener noreferrer';
-    }
+    primaryAction.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openGamePlayer(game, primaryAction);
+    });
   } else {
-    actionLink.href = '#';
-    actionLink.setAttribute('aria-disabled', 'true');
-    actionLink.addEventListener('click', (e) => e.preventDefault());
+    primaryAction.disabled = true;
+  }
+
+  actions.appendChild(primaryAction);
+
+  if (isSafeDestinationUrl(game.url) && !isExternalUrl(game.url)) {
+    const tabLink = document.createElement('a');
+    tabLink.className = 'popout-link ios-glow';
+    tabLink.href = game.url;
+    tabLink.target = '_blank';
+    tabLink.rel = 'noopener noreferrer';
+    tabLink.textContent = 'Tab';
+    tabLink.setAttribute('aria-label', `Open ${game.name} in a new tab`);
+    tabLink.addEventListener('click', (e) => e.stopPropagation());
+    actions.appendChild(tabLink);
   }
 
   card.addEventListener('click', (e) => {
     if (e.target.closest('a, button')) return;
     if (isSafeDestinationUrl(game.url)) {
-      if (/^https?:\/\//i.test(game.url)) {
-        window.open(game.url, '_blank', 'noopener,noreferrer');
-      } else {
-        window.location.href = game.url;
-      }
+      openGamePlayer(game, card);
     }
   });
 
   card.appendChild(body);
-  card.appendChild(actionLink);
+  card.appendChild(actions);
   return card;
 }
 
 function renderGames() {
   const list = document.getElementById('gameList');
   const searchBox = document.getElementById('searchBox');
+  const countEl = document.getElementById('catalogueCount');
   const query = searchBox.value.trim().toLowerCase();
 
   clearObservedCards();
@@ -1303,6 +1575,8 @@ function renderGames() {
       g.category.toLowerCase().includes(query);
     return matchesCat && matchesQuery;
   });
+
+  countEl.textContent = `${filtered.length} ${filtered.length === 1 ? 'item' : 'items'} • ${currentCategory}`;
 
   if (!filtered.length) {
     const empty = document.createElement('div');
@@ -1412,8 +1686,19 @@ async function initHub() {
   document.getElementById('lockBtn').addEventListener('click', lockHub);
   document.getElementById('loginForm').addEventListener('submit', handleLoginSubmit);
 
+  const playerModal = document.getElementById('playerModal');
+  document.getElementById('playerClose').addEventListener('click', closeGamePlayer);
+  playerModal.addEventListener('click', (e) => {
+    if (e.target === playerModal) closeGamePlayer();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !playerModal.hidden) {
+      closeGamePlayer();
+    }
+  });
+
   onAuthStateChange((user) => {
-    setHubUnlocked(Boolean(user), true);
+    setHubUnlocked(Boolean(user), true, user);
   });
 
   syncSearchControls();
