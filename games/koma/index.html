@@ -1,1520 +1,1599 @@
+
 <!doctype html>
 <html lang="en" data-theme="midnight">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#050b18">
-<title>Koma</title>
+<meta name="theme-color" content="#030817">
+<title>Koma — Manga & Manhwa</title>
 <style>
 :root{
-  color-scheme:dark;
-  --bg:#040916;
-  --panel:rgba(12,27,56,.82);
-  --panel-hover:rgba(20,45,88,.94);
-  --line:rgba(96,165,250,.22);
-  --line-strong:rgba(56,189,248,.58);
-  --text:#f0f6ff;
-  --muted:#94add0;
-  --cyan:#38bdf8;
-  --blue:#3b82f6;
-  --green:#34d399;
-  --red:#fb7185;
-  --radius:18px;
-  --sidebar:248px;
-  --ease:cubic-bezier(.22,1,.36,1);
+ color-scheme:dark;
+ --bg:#030817;
+ --panel:rgba(12,29,57,.82);
+ --panel2:rgba(5,15,34,.88);
+ --line:rgba(96,165,250,.23);
+ --bright:rgba(56,189,248,.65);
+ --text:#eff6ff;
+ --muted:#9db4d3;
+ --blue:#3b82f6;
+ --cyan:#38bdf8;
+ --green:#34d399;
+ --red:#fb7185;
+ --radius:17px;
+ --sidebar:235px;
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{
-  margin:0;
-  background:
-    radial-gradient(ellipse 80% 50% at 75% -10%,rgba(37,99,235,.26),transparent),
-    radial-gradient(ellipse 60% 45% at 0% 85%,rgba(14,165,233,.16),transparent),
-    var(--bg);
-  color:var(--text);
-  font:14px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  min-height:100vh;
+ margin:0;min-height:100vh;color:var(--text);
+ font:14px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+ background:
+ radial-gradient(ellipse 75% 48% at 75% -10%,rgba(37,99,235,.25),transparent),
+ radial-gradient(ellipse 55% 45% at 0 85%,rgba(14,165,233,.13),transparent),
+ var(--bg);
 }
 button,input,select{font:inherit}
 button{cursor:pointer;color:inherit}
 a{color:inherit}
 .hidden{display:none!important}
 .muted{color:var(--muted)}
-.brand{font-weight:950;letter-spacing:-1.8px;font-size:27px}
-.brand span{background:linear-gradient(135deg,#38bdf8,#818cf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+button:disabled{opacity:.45;cursor:not-allowed;transform:none!important}
 .app{min-height:100vh}
-
 .sidebar{
-  position:fixed;
-  inset:0 auto 0 0;
-  width:var(--sidebar);
-  padding:24px 15px 18px;
-  background:rgba(4,12,28,.9);
-  border-right:1px solid var(--line);
-  backdrop-filter:blur(24px);
-  z-index:20;
-  display:flex;
-  flex-direction:column;
+ position:fixed;inset:0 auto 0 0;width:var(--sidebar);
+ padding:23px 14px 17px;z-index:20;
+ display:flex;flex-direction:column;
+ background:rgba(3,12,29,.91);
+ border-right:1px solid var(--line);
+ backdrop-filter:blur(24px);
 }
-.brandbox{padding:0 12px 20px;border-bottom:1px solid rgba(96,165,250,.12);margin-bottom:8px}
-.nav{display:grid;gap:5px;margin-top:6px}
+.brandbox{padding:0 12px 20px;margin-bottom:9px;border-bottom:1px solid var(--line)}
+.brand{font-size:28px;font-weight:950;letter-spacing:-1.8px}
+.brand span,.mobile-brand span{
+ background:linear-gradient(135deg,#38bdf8,#818cf8);
+ -webkit-background-clip:text;-webkit-text-fill-color:transparent
+}
+.nav{display:grid;gap:5px;margin-top:5px}
 .nav button{
-  display:flex;
-  align-items:center;
-  gap:11px;
-  width:100%;
-  border:1px solid transparent;
-  background:transparent;
-  border-radius:12px;
-  text-align:left;
-  padding:10px 12px;
-  color:#a9bdd6;
-  font-weight:650;
-  transition:all .18s var(--ease);
+ display:flex;align-items:center;gap:11px;width:100%;
+ padding:10px 12px;border:1px solid transparent;border-radius:12px;
+ text-align:left;background:transparent;color:#a9bdd6;font-weight:650;
 }
-.nav button:hover{background:rgba(30,64,115,.36);color:#fff}
+.nav button:hover{background:rgba(30,64,115,.36);color:white}
 .nav button.active{
-  background:linear-gradient(105deg,rgba(37,99,235,.32),rgba(14,165,233,.16));
-  border-color:rgba(96,165,250,.4);
-  color:#fff;
-  box-shadow:inset 3px 0 var(--cyan);
+ background:linear-gradient(105deg,rgba(37,99,235,.32),rgba(14,165,233,.16));
+ border-color:rgba(96,165,250,.4);color:white;
+ box-shadow:inset 3px 0 var(--cyan)
 }
 .nav-ico{width:20px;text-align:center;font-size:16px}
 .side-bottom{
-  margin-top:auto;
-  padding:13px 14px;
-  border:1px solid var(--line);
-  background:rgba(10,24,52,.82);
-  border-radius:14px;
-  display:flex;
-  align-items:center;
-  gap:9px;
-  font-size:12px;
-  color:var(--muted);
+ margin-top:auto;padding:12px 13px;border:1px solid var(--line);
+ background:var(--panel);border-radius:13px;
+ display:flex;align-items:center;gap:9px;font-size:12px;color:var(--muted)
 }
-.dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);flex:0 0 8px}
-
-.main{margin-left:var(--sidebar);min-height:100vh;padding:20px clamp(18px,3.2vw,46px) 84px;max-width:1680px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);flex:none}
+.main{margin-left:var(--sidebar);min-height:100vh;padding:20px clamp(16px,3vw,42px) 90px;max-width:1700px}
 .topbar{
-  display:flex;
-  align-items:center;
-  gap:12px;
-  margin:0 0 22px;
-  background:rgba(4,12,28,.78);
-  border:1px solid rgba(96,165,250,.16);
-  border-radius:15px;
-  padding:8px 12px;
+ display:flex;align-items:center;gap:12px;margin-bottom:21px;
+ background:rgba(3,12,29,.82);border:1px solid var(--line);
+ border-radius:15px;padding:8px 12px;backdrop-filter:blur(20px)
 }
-.mobile-brand{display:none}
-.global-search{position:relative;flex:1;max-width:560px}
+.mobile-brand{display:none;font-size:20px;font-weight:950;letter-spacing:-1px}
+.global-search{position:relative;flex:1;max-width:650px}
 .global-search input{
-  width:100%;
-  padding:10px 14px 10px 38px;
-  border:1px solid rgba(96,165,250,.24);
-  border-radius:11px;
-  background:rgba(3,10,24,.85);
-  color:var(--text);
-  outline:none;
+ width:100%;padding:10px 13px 10px 38px;
+ border:1px solid var(--line);border-radius:11px;
+ background:rgba(3,10,24,.86);color:var(--text);outline:none
 }
-.global-search input:focus,.field:focus,.select:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(56,189,248,.16)}
-.search-symbol{position:absolute;left:12px;top:9px;font-size:16px;color:#7dd3fc}
-.top-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
+.search-symbol{position:absolute;left:12px;top:8px;color:#7dd3fc;font-size:18px}
+.top-actions{margin-left:auto;display:flex;gap:8px}
 .icon-btn,.btn{
-  border:1px solid rgba(96,165,250,.26);
-  background:rgba(6,17,38,.85);
-  border-radius:11px;
-  padding:10px 14px;
-  color:#eff6ff;
-  font-weight:600;
-  transition:all .18s var(--ease);
-  text-decoration:none;
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  gap:7px;
+ border:1px solid var(--line);background:rgba(6,17,38,.88);
+ border-radius:10px;padding:9px 13px;color:var(--text);
+ font-weight:650;text-decoration:none;display:inline-flex;
+ align-items:center;justify-content:center;gap:7px;
+ transition:background .18s,border-color .18s,transform .18s
 }
 .icon-btn{width:40px;height:40px;padding:0;font-size:17px}
-.btn:hover,.icon-btn:hover{border-color:var(--line-strong);background:var(--panel-hover);transform:translateY(-1px)}
-.btn.primary{
-  background:linear-gradient(135deg,#2563eb,#0284c7);
-  border:1px solid rgba(125,211,252,.35);
-  font-weight:800;
-}
+.btn:hover,.icon-btn:hover{border-color:var(--bright);background:rgba(20,45,88,.94);transform:translateY(-1px)}
+.btn.primary{background:linear-gradient(135deg,#2563eb,#0284c7);border-color:rgba(125,211,252,.35);font-weight:800}
 .btn.danger{color:#fecdd3;border-color:rgba(251,113,133,.35);background:rgba(76,20,38,.55)}
-.btn.small{padding:7px 11px;font-size:12px;border-radius:9px}
-
-.view{display:none;animation:fade .2s var(--ease)}
+.btn.small{padding:7px 10px;font-size:12px}
+.view{display:none;animation:fade .18s ease}
 .view.active{display:block}
-@keyframes fade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
-.pagehead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px;flex-wrap:wrap}
-.pagehead h1{font-size:clamp(26px,3vw,35px);letter-spacing:-1.1px;line-height:1.12;margin:0 0 4px}
-.pagehead p{margin:0;color:var(--muted)}
-.panel{
-  background:linear-gradient(145deg,rgba(13,30,62,.84),rgba(5,14,32,.88));
-  border:1px solid var(--line);
-  border-radius:var(--radius);
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.pagehead{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:17px;flex-wrap:wrap}
+.pagehead h1{font-size:clamp(26px,3vw,35px);letter-spacing:-1px;line-height:1.12;margin:0}
+.pagehead p{margin:5px 0 0;color:var(--muted)}
+.panel,.card{
+ background:linear-gradient(145deg,rgba(13,30,62,.84),rgba(5,14,32,.9));
+ border:1px solid var(--line);border-radius:var(--radius)
 }
-
-.hero{padding:30px;position:relative;overflow:hidden;min-height:190px;display:flex;align-items:center}
-.hero h1{font-size:clamp(30px,4vw,44px);letter-spacing:-1.6px;line-height:1.08;margin:0 0 12px}
+.hero{padding:29px;min-height:190px;display:flex;align-items:center;position:relative;overflow:hidden}
+.hero:after{
+ content:"";position:absolute;width:320px;height:320px;right:-80px;top:-120px;
+ background:radial-gradient(circle,rgba(37,99,235,.25),transparent 68%);pointer-events:none
+}
+.hero h1{font-size:clamp(31px,4vw,45px);letter-spacing:-1.5px;line-height:1.08;margin:0 0 12px}
 .hero h1 span{background:linear-gradient(120deg,#7dd3fc,#a5b4fc);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-.hero p{color:#b8cae0;max-width:620px;margin:0 0 20px}
-.hero-actions{display:flex;flex-wrap:wrap;gap:10px}
-
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0 22px}
-.stat{padding:16px 18px}
-.stat .num{font-size:26px;font-weight:900;letter-spacing:-.8px}
-.stat .label{font-size:11.5px;color:var(--muted);margin-top:2px}
-.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:24px 0 12px}
+.hero p{color:#b8cae0;max-width:620px;margin:0 0 19px}
+.hero-actions{display:flex;flex-wrap:wrap;gap:9px;position:relative;z-index:1}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin:15px 0 22px}
+.stat{padding:15px 17px}
+.stat .num{font-size:26px;font-weight:900;letter-spacing:-.7px}
+.stat .label{font-size:11px;color:var(--muted);margin-top:2px}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:23px 0 11px}
 .section-head h2{font-size:17px;margin:0}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:13px}
-.card{
-  background:linear-gradient(155deg,rgba(14,32,66,.84),rgba(6,15,34,.9));
-  border:1px solid var(--line);
-  border-radius:15px;
-  padding:14px;
-  min-width:0;
-  transition:all .18s var(--ease);
-  display:flex;
-  flex-direction:column;
-}
-.card:hover{transform:translateY(-2px);border-color:var(--line-strong)}
-.ext-top{display:flex;gap:12px;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:12px}
+.card{padding:14px;min-width:0;display:flex;flex-direction:column;transition:.18s}
+.card:hover{transform:translateY(-2px);border-color:var(--bright)}
+.ext-top,.library-item{display:flex;gap:11px;align-items:center}
 .ext-icon{
-  width:44px;
-  height:44px;
-  flex:0 0 44px;
-  border:1px solid rgba(96,165,250,.32);
-  border-radius:12px;
-  background:linear-gradient(135deg,#173d70,#081a34);
-  display:grid;
-  place-items:center;
-  color:#9dc8ff;
-  font-weight:900;
-  font-size:18px;
-  overflow:hidden;
+ width:44px;height:44px;flex:0 0 44px;border-radius:12px;
+ background:linear-gradient(135deg,#173d70,#081a34);
+ border:1px solid rgba(96,165,250,.32);display:grid;place-items:center;
+ color:#9dc8ff;font-weight:900;font-size:17px;overflow:hidden
 }
-.ext-icon img{width:100%;height:100%;object-fit:cover}
-.ext-title{font-weight:800;overflow-wrap:anywhere;line-height:1.25}
-.ext-pkg{color:#7994b3;font-size:10.5px;overflow-wrap:anywhere;margin-top:3px}
+.ext-icon img,.cover img{width:100%;height:100%;object-fit:cover}
+.ext-title{font-weight:800;line-height:1.3;overflow-wrap:anywhere}
+.ext-pkg{color:#829bbb;font-size:10.5px;overflow-wrap:anywhere;margin-top:3px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
-.chip{font-size:10.5px;padding:3px 8px;border-radius:999px;border:1px solid rgba(96,165,250,.25);background:rgba(15,38,68,.85);color:#b6cce4;font-weight:600}
-.chip.good{color:#6ee7b7;border-color:rgba(52,211,153,.35);background:rgba(16,43,38,.85)}
-.chip.warn{color:#fcd34d;border-color:rgba(251,191,36,.35);background:rgba(48,35,21,.85)}
-.chip.blue{color:#93c5fd;border-color:rgba(96,165,250,.38);background:rgba(18,34,73,.85)}
-.chip.ok{color:#6ee7b7;border-color:rgba(52,211,153,.45);background:rgba(12,48,40,.9)}
-.chip.fail{color:#fda4af;border-color:rgba(251,113,133,.45);background:rgba(68,18,32,.9)}
+.chip{
+ font-size:10px;padding:3px 8px;border-radius:999px;
+ border:1px solid rgba(96,165,250,.25);background:rgba(15,38,68,.85);
+ color:#b6cce4;font-weight:650
+}
+.chip.good{color:#6ee7b7;border-color:rgba(52,211,153,.35)}
+.chip.blue{color:#93c5fd}
 .card-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto;padding-top:12px}
 .card-actions .btn{flex:1;text-align:center}
-
-.filters{display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding:12px;margin:14px 0}
+.filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:11px;margin:13px 0}
 .field,.select{
-  border:1px solid rgba(96,165,250,.28);
-  border-radius:11px;
-  padding:10px 12px;
-  background:rgba(3,11,26,.85);
-  color:var(--text);
-  outline:none;
-  min-width:0;
+ border:1px solid var(--line);border-radius:10px;padding:10px 12px;
+ background:rgba(3,11,26,.88);color:var(--text);outline:none;min-width:0
 }
-.filters .field{flex:1;min-width:210px}
-.filters .select{min-width:140px}
-.empty{padding:44px 18px;text-align:center;color:var(--muted);border:1px dashed rgba(96,165,250,.3);border-radius:15px;grid-column:1/-1}
-.empty .big{font-size:30px;margin-bottom:6px}
-.source-meta{font-size:11.5px;color:var(--muted);margin-top:5px}
-.tabletop{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0;color:var(--muted);font-size:12px;flex-wrap:wrap}
-
-.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.setting-card{padding:18px}
-.setting-card h3{margin:0 0 10px;font-size:15.5px}
-.setting-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid rgba(96,165,250,.14)}
+.field:focus,.select:focus,.global-search input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(56,189,248,.14)}
+.filters .field{flex:1;min-width:180px}
+.filters .select{min-width:115px}
+.empty{padding:37px 17px;text-align:center;color:var(--muted);border:1px dashed rgba(96,165,250,.3);border-radius:14px;grid-column:1/-1}
+.empty .big{font-size:29px;margin-bottom:6px}
+.status{min-height:19px;color:#7dd3fc;font-size:12px;margin:8px 0;overflow-wrap:anywhere}
+.tabletop{display:flex;justify-content:space-between;gap:9px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin:10px 0}
+.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.setting-card{padding:17px}
+.setting-card h3{margin:0 0 9px;font-size:15px}
+.setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid rgba(96,165,250,.13)}
 .setting-row:first-of-type{border-top:0}
-.setting-row strong{font-size:13.5px}
-.setting-row small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
-.switch{appearance:none;width:44px;height:24px;background:#2b3e57;border-radius:30px;position:relative;flex:0 0 44px;cursor:pointer;transition:.2s}
-.switch:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;border-radius:50%;background:#fff;transition:.2s}
+.setting-row strong{font-size:13px}
+.setting-row small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.switch{appearance:none;width:43px;height:23px;background:#2b3e57;border-radius:30px;position:relative;flex:0 0 43px;cursor:pointer}
+.switch:before{content:"";position:absolute;width:17px;height:17px;left:3px;top:3px;border-radius:50%;background:white;transition:.2s}
 .switch:checked{background:linear-gradient(135deg,#2563eb,#0ea5e9)}
 .switch:checked:before{left:23px}
-.box{padding:18px;margin-bottom:14px}
-.box .row{display:flex;gap:9px;margin-top:10px;flex-wrap:wrap}
-.box input{flex:1;min-width:220px}
-.status{min-height:20px;color:#7dd3fc;font-size:12px;margin-top:8px;overflow-wrap:anywhere}
-
-.library-item{display:flex;gap:12px;align-items:center}
-.cover{
-  width:60px;
-  height:82px;
-  flex:0 0 60px;
-  border-radius:10px;
-  background:linear-gradient(135deg,#173d70,#081a34);
-  border:1px solid rgba(96,165,250,.32);
-  display:grid;
-  place-items:center;
-  font-size:20px;
-  overflow:hidden;
-}
-.cover img{width:100%;height:100%;object-fit:cover}
-
+.box{padding:17px;margin-bottom:13px}
+.box .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
+.box input{flex:1;min-width:180px}
+.cover{width:60px;height:82px;flex:0 0 60px;border-radius:10px;background:linear-gradient(135deg,#173d70,#081a34);border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;font-size:20px}
+.source-meta{font-size:11px;color:var(--muted);margin-top:5px}
 .reader-screen{position:fixed;inset:0;background:#01040d;z-index:50;display:none;flex-direction:column}
 .reader-screen.active{display:flex}
-.readerbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:10px 14px;background:rgba(3,12,29,.95);border-bottom:1px solid var(--line)}
-.reader-title{font-weight:800;flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.readerbar select{max-width:250px}
-.reader-scroll{-webkit-overflow-scrolling:touch;overflow:auto;flex:1;overscroll-behavior:contain;touch-action:pan-y pinch-zoom}
-.reader-pages{max-width:950px;margin:auto;padding:12px 8px 80px}
-.reader-pages img{display:block;width:100%;height:auto;margin:0 auto 5px;object-fit:contain;background:#0d1119;user-select:none;-webkit-user-drag:none}
+.readerbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:9px 12px;background:rgba(3,12,29,.96);border-bottom:1px solid var(--line)}
+.reader-title{font-weight:800;flex:1;min-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.readerbar select{max-width:230px}
 .reader-progress{height:3px;background:#132743}
-.reader-progress i{display:block;height:100%;background:linear-gradient(90deg,#2563eb,#38bdf8);width:0}
-.reader-foot{display:flex;justify-content:center;gap:9px;padding:9px 12px calc(9px + env(safe-area-inset-bottom));background:rgba(3,12,29,.95);border-top:1px solid var(--line)}
+.reader-progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2563eb,#38bdf8)}
+.reader-scroll{overflow:auto;flex:1;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y pinch-zoom}
+.reader-pages{max-width:950px;margin:auto;padding:10px 7px 70px}
+.reader-pages img{display:block;width:100%;height:auto;margin:0 auto 4px;background:#0d1119;user-select:none;-webkit-user-drag:none}
+.reader-foot{display:flex;justify-content:center;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(3,12,29,.96);border-top:1px solid var(--line)}
 .reader-foot button{min-width:100px}
-
+.chapter-list{display:grid;gap:7px;margin-top:11px;max-height:450px;overflow:auto}
+.chapter-row{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:10px 13px;border-radius:10px;border:1px solid var(--line);background:rgba(3,12,29,.72);flex-wrap:wrap}
+.toast{position:fixed;right:17px;bottom:18px;z-index:100;background:rgba(15,38,72,.97);border:1px solid var(--bright);padding:11px 15px;border-radius:11px;max-width:min(420px,calc(100vw - 34px))}
 .mobile-nav{display:none}
-.toast{
-  position:fixed;
-  right:20px;
-  bottom:20px;
-  z-index:100;
-  background:rgba(15,38,72,.96);
-  border:1px solid var(--line-strong);
-  padding:11px 16px;
-  border-radius:12px;
-  max-width:min(420px,calc(100vw - 40px));
-}
-.count-pill{font-size:11px;padding:2px 8px;border:1px solid rgba(96,165,250,.3);border-radius:99px;background:rgba(19,41,66,.9);color:#bae6fd;margin-left:auto}
-.chapter-list{display:grid;gap:8px;margin-top:12px;max-height:500px;overflow-y:auto}
-.chapter-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:11px;border:1px solid rgba(96,165,250,.2);background:rgba(3,12,29,.72);flex-wrap:wrap}
-
-@media(max-width:900px){:root{--sidebar:220px}.main{padding:18px 18px 85px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){:root{--sidebar:215px}.main{padding:17px 16px 85px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:680px){
-  .sidebar{display:none}
-  .main{margin-left:0;padding:12px 12px 90px}
-  .topbar{margin-bottom:16px}
-  .mobile-brand{display:flex;font-size:19px;font-weight:950;letter-spacing:-1px}
-  .global-search{max-width:none}
-  .global-search input{padding:10px 12px 10px 35px}
-  .search-symbol{left:11px;top:8px}
-  .top-actions .icon-btn{width:38px;height:38px}
-  .top-actions .desktop-only{display:none}
-  .hero{padding:22px;min-height:0}
-  .hero h1{font-size:32px}
-  .stats{gap:8px;margin-bottom:16px}
-  .stat{padding:13px}
-  .stat .num{font-size:22px}
-  .pagehead{align-items:flex-start;flex-direction:column}
-  .settings-grid{grid-template-columns:1fr}
-  .filters{padding:10px}
-  .filters .field{min-width:100%;flex-basis:100%}
-  .filters .select{flex:1;min-width:calc(50% - 8px)}
-  .box .row{flex-direction:column}
-  .box .row .btn{width:100%}
-  .mobile-nav{
-    position:fixed;
-    display:flex;
-    inset:auto 0 0 0;
-    padding:7px 7px calc(7px + env(safe-area-inset-bottom));
-    background:rgba(3,12,29,.96);
-    border-top:1px solid var(--line);
-    z-index:25;
-    justify-content:space-around;
-  }
-  .mobile-nav button{flex:1;border:0;background:transparent;padding:5px 2px;color:#8fa6c2;font-size:10px;display:grid;gap:2px;justify-items:center}
-  .mobile-nav button b{font-size:17px}
-  .mobile-nav button.active{color:#7dd3fc}
-  .readerbar{gap:6px;padding:8px}
-  .readerbar select{max-width:42vw}
-  .reader-pages{padding:3px 0 60px}
-  .reader-pages img{margin-bottom:2px}
-  .reader-foot button{min-width:0;flex:1;padding:9px 8px}
-  .card-actions .btn{flex:1 1 42%}
+ .sidebar{display:none}.main{margin-left:0;padding:11px 11px 88px}
+ .topbar{margin-bottom:15px}.mobile-brand{display:block}
+ .global-search{max-width:none}.top-actions .desktop-only{display:none}
+ .hero{padding:22px;min-height:0}.hero h1{font-size:32px}
+ .stats{gap:8px}.stat{padding:12px}.stat .num{font-size:22px}
+ .pagehead{align-items:flex-start;flex-direction:column}.settings-grid{grid-template-columns:1fr}
+ .filters .field{flex-basis:100%;min-width:100%}.filters .select{flex:1;min-width:calc(50% - 7px)}
+ .mobile-nav{position:fixed;display:flex;inset:auto 0 0;padding:7px 6px calc(7px + env(safe-area-inset-bottom));background:rgba(3,12,29,.97);border-top:1px solid var(--line);z-index:25;justify-content:space-around}
+ .mobile-nav button{flex:1;border:0;background:none;padding:5px 2px;color:#8fa6c2;font-size:10px;display:grid;gap:2px;justify-items:center}
+ .mobile-nav button b{font-size:17px}.mobile-nav button.active{color:#7dd3fc}
+ .readerbar{gap:5px;padding:7px}.reader-title{order:2;flex-basis:100%}
+ .readerbar select{max-width:45vw}.reader-pages{padding:3px 0 55px}
+ .reader-foot button{min-width:0;flex:1;padding:9px 7px}
+ .card-actions .btn{flex:1 1 43%}
 }
 </style>
 </head>
 <body>
 <div class="app">
 <aside class="sidebar">
-  <div class="brandbox">
-    <div class="brand">K<span>O</span>MA</div>
-  </div>
-  <nav class="nav" aria-label="Main navigation">
-    <button class="active" data-view="home"><span class="nav-ico">⌂</span> Home</button>
-    <button data-view="discover"><span class="nav-ico">✦</span> Discover</button>
-    <button data-view="extensions"><span class="nav-ico">▦</span> Extensions <span class="count-pill" id="navExtCount">—</span></button>
-    <button data-view="sources"><span class="nav-ico">◉</span> Sources</button>
-    <button data-view="library"><span class="nav-ico">▤</span> Library</button>
-    <button data-view="history"><span class="nav-ico">◷</span> History</button>
-    <button data-view="settings"><span class="nav-ico">⚙</span> Settings</button>
-  </nav>
-  <div class="side-bottom">
-    <span class="dot"></span>
-    <span id="sideStatus">30 Sources</span>
-  </div>
+ <div class="brandbox"><div class="brand">K<span>O</span>MA</div></div>
+ <nav class="nav">
+  <button class="active" data-view="home"><span class="nav-ico">⌂</span>Home</button>
+  <button data-view="discover"><span class="nav-ico">✦</span>Discover</button>
+  <button data-view="extensions"><span class="nav-ico">▦</span>Extensions <span id="navExtCount" class="chip">—</span></button>
+  <button data-view="sources"><span class="nav-ico">◉</span>Sources</button>
+  <button data-view="library"><span class="nav-ico">▤</span>Library</button>
+  <button data-view="history"><span class="nav-ico">◷</span>History</button>
+  <button data-view="settings"><span class="nav-ico">⚙</span>Settings</button>
+ </nav>
+ <div class="side-bottom"><span class="dot"></span><span id="sideStatus">Ready</span></div>
 </aside>
 
 <main class="main">
-  <header class="topbar">
-    <div class="mobile-brand">K<span>O</span>MA</div>
-    <div class="global-search">
-      <span class="search-symbol">⌕</span>
-      <input id="globalSearch" type="search" placeholder="Search manga or manhwa…" autocomplete="off" aria-label="Global search">
-    </div>
-    <div class="top-actions">
-      <button class="icon-btn" id="refreshTop" title="Refresh" aria-label="Refresh">↻</button>
-      <button class="icon-btn desktop-only" data-view="settings" title="Settings" aria-label="Settings">⚙</button>
-    </div>
-  </header>
+ <header class="topbar">
+  <div class="mobile-brand">K<span>O</span>MA</div>
+  <div class="global-search"><span class="search-symbol">⌕</span><input id="globalSearch" type="search" placeholder="Search manga or manhwa…" autocomplete="off"></div>
+  <div class="top-actions"><button class="icon-btn" id="refreshTop" title="Refresh">↻</button><button class="icon-btn desktop-only" data-view="settings" title="Settings">⚙</button></div>
+ </header>
 
-  <section class="view active" id="view-home">
-    <section class="hero panel">
-      <div>
-        <h1>Manga &amp; manhwa.<br><span>30 live sources.</span></h1>
-        <p>Search titles, test all 30 providers live, and read chapters directly in the browser.</p>
-        <div class="hero-actions">
-          <button class="btn primary" data-view="discover">Discover</button>
-          <button class="btn" data-view="library">Library</button>
-          <button class="btn" data-view="extensions">Extensions</button>
-        </div>
-      </div>
-    </section>
-    <div class="stats">
-      <div class="stat panel"><div class="num">30</div><div class="label">Sources</div></div>
-      <div class="stat panel"><div class="num" id="statExtensions">—</div><div class="label">Extensions</div></div>
-      <div class="stat panel"><div class="num" id="statSources">—</div><div class="label">Providers</div></div>
-      <div class="stat panel"><div class="num" id="statLibrary">0</div><div class="label">Saved</div></div>
-    </div>
-    <div class="section-head"><h2>Library</h2><button class="btn small" data-view="library">All</button></div>
-    <div class="grid" id="homeLibrary"><div class="empty"><div class="big">▤</div>No saved titles yet.</div></div>
-    <div class="section-head"><h2>Languages</h2></div>
-    <div class="grid" id="languageCards"><div class="empty">No catalogue loaded yet.</div></div>
+ <section class="view active" id="view-home">
+  <section class="hero panel">
+   <div><h1>Manga &amp; manhwa.<br><span>Your reading space.</span></h1>
+    <p>Discover titles, organise your library, download chapters and continue reading.</p>
+    <div class="hero-actions"><button class="btn primary" data-view="discover">Discover titles</button><button class="btn" data-view="library">My library</button><button class="btn" data-view="extensions">Extensions</button></div>
+   </div>
   </section>
+  <div class="stats">
+   <div class="stat panel"><div class="num" id="statProviders">2</div><div class="label">Catalogue providers</div></div>
+   <div class="stat panel"><div class="num" id="statExtensions">—</div><div class="label">Extensions</div></div>
+   <div class="stat panel"><div class="num" id="statSources">—</div><div class="label">Sources listed</div></div>
+   <div class="stat panel"><div class="num" id="statLibrary">0</div><div class="label">Saved titles</div></div>
+  </div>
+  <div class="section-head"><h2>Continue reading</h2><button class="btn small" data-view="history">History</button></div>
+  <div class="grid" id="homeHistory"><div class="empty">Your reading history will appear here.</div></div>
+  <div class="section-head"><h2>Your library</h2><button class="btn small" data-view="library">View all</button></div>
+  <div class="grid" id="homeLibrary"><div class="empty">Your library is empty.</div></div>
+ </section>
 
-  <section class="view" id="view-discover">
-    <div class="pagehead">
-      <div>
-        <h1>Discover</h1>
-      </div>
-      <div class="page-actions">
-        <button class="btn" id="testAll30Btn">Test all 30 sources</button>
-      </div>
-    </div>
-
-    <div class="filters panel">
-      <select class="select" id="sourceSelect" aria-label="Source"></select>
-      <input class="field" id="discoverQuery" type="search" placeholder="Search title (e.g. Boruto, Solo Leveling, Frieren)…">
-      <select class="select" id="discoverLang" aria-label="Language">
-        <option value="en">EN</option>
-        <option value="ja">JA</option>
-        <option value="ko">KO</option>
-        <option value="es">ES</option>
-        <option value="fr">FR</option>
-        <option value="pt-br">PT-BR</option>
-        <option value="">All</option>
-      </select>
-      <button class="btn primary" id="discoverSearchBtn">Search</button>
-    </div>
-
-    <div class="status" id="discoverStatus" role="status"></div>
-    <div class="grid" id="discoverGrid" style="margin-top:12px"></div>
-
-    <div id="seriesDetailPanel" class="panel box hidden" style="margin-top:18px">
-      <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
-        <div>
-          <h2 id="detailTitle" style="margin:0 0 6px;font-size:21px">Title</h2>
-          <p id="detailDesc" class="muted" style="margin:0;max-width:780px;font-size:12.5px"></p>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn small primary" id="detailSaveLibrary">+ Library</button>
-          <button class="btn small" id="detailClose">Close</button>
-        </div>
-      </div>
-      <div class="status" id="detailStatus"></div>
-      <div class="chapter-list" id="detailChapters"></div>
-    </div>
+ <section class="view" id="view-discover">
+  <div class="pagehead"><div><h1>Discover</h1><p>Search manga and manhwa catalogues.</p></div></div>
+  <div class="filters panel">
+   <input id="discoverQuery" class="field" type="search" placeholder="Search title…">
+   <select id="discoverType" class="select"><option value="all">All types</option><option value="manga">Manga</option><option value="manhwa">Manhwa</option></select>
+   <button id="discoverSearchBtn" class="btn primary">Search</button>
+  </div>
+  <div class="status" id="discoverStatus"></div>
+  <div class="grid" id="discoverGrid"><div class="empty">Search for a manga or manhwa title.</div></div>
+  <section class="panel box hidden" id="detailPanel">
+   <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
+    <div><h2 id="detailTitle" style="margin:0 0 7px"></h2><div id="detailMeta" class="source-meta"></div></div>
+    <button class="btn small" id="detailClose">Close</button>
+   </div>
+   <p id="detailDescription" class="muted"></p>
+   <div class="card-actions"><button class="btn primary" id="detailSave">Add to library</button><a id="detailExternal" class="btn hidden" target="_blank" rel="noopener noreferrer">Open title page</a></div>
+   <div id="detailChapters" class="status"></div>
   </section>
+ </section>
 
-  <section class="view" id="view-extensions">
-    <div class="pagehead">
-      <div><h1>Extensions</h1></div>
-      <div class="page-actions"><button class="btn" id="refreshCatalog">↻ Refresh</button></div>
-    </div>
-    <div class="filters panel">
-      <input class="field" id="extensionSearch" type="search" placeholder="Search extensions…">
-      <select class="select" id="languageFilter"><option value="">All</option></select>
-      <select class="select" id="extensionSort"><option value="name">Name</option><option value="language">Language</option><option value="version">Version</option></select>
-    </div>
-    <div class="status" id="catalogStatusText" role="status"></div>
-    <div class="tabletop"><span id="extensionResultCount">0</span><span id="extensionPageStatus"></span></div>
-    <div class="grid" id="extensionGrid"><div class="empty"><div class="big">▦</div>No extensions loaded.</div></div>
-    <div style="text-align:center;margin:18px 0"><button class="btn hidden" id="loadMore">Load more</button></div>
+ <section class="view" id="view-extensions">
+  <div class="pagehead"><div><h1>Extensions</h1><p>Browse and download Mihon-compatible extension packages.</p></div><button class="btn" id="refreshCatalog">↻ Refresh</button></div>
+  <div class="filters panel">
+   <input id="extensionSearch" class="field" type="search" placeholder="Search extensions…">
+   <select id="languageFilter" class="select"><option value="">All languages</option></select>
+   <select id="extensionSort" class="select"><option value="name">Name</option><option value="language">Language</option><option value="version">Version</option></select>
+  </div>
+  <div class="status" id="catalogStatus"></div>
+  <div class="tabletop"><span id="extensionCount">0</span><span id="extensionPages"></span></div>
+  <div class="grid" id="extensionGrid"><div class="empty">Load the extension catalogue.</div></div>
+  <div style="text-align:center;margin:16px"><button class="btn hidden" id="loadMoreExtensions">Load more</button></div>
+ </section>
+
+ <section class="view" id="view-sources">
+  <div class="pagehead"><div><h1>Sources</h1><p>Source names included in the extension catalogue.</p></div></div>
+  <div class="filters panel"><input id="sourceSearch" class="field" type="search" placeholder="Search sources…"><select id="sourceLanguage" class="select"><option value="">All languages</option></select></div>
+  <div class="tabletop"><span id="sourceCount">0 sources</span></div>
+  <div class="grid" id="sourceGrid"><div class="empty">No sources loaded.</div></div>
+ </section>
+
+ <section class="view" id="view-library">
+  <div class="pagehead"><div><h1>My library</h1><p>Your saved titles and imported manga chapters.</p></div>
+   <div class="hero-actions"><button class="btn" id="importImagesButton">Import folder / images</button><button class="btn" id="importArchiveButton">Import ZIP / CBZ</button><button class="btn primary" id="exportBackupButton">Export backup</button></div>
+  </div>
+  <input id="imageFiles" type="file" accept="image/*" multiple webkitdirectory hidden>
+  <input id="archiveFile" type="file" accept=".zip,.cbz,application/zip" hidden>
+  <div class="status" id="importStatus"></div>
+  <div class="filters panel"><input id="librarySearch" class="field" type="search" placeholder="Filter your library…"><select id="libraryType" class="select"><option value="all">All titles</option><option value="manga">Manga</option><option value="manhwa">Manhwa</option><option value="local">Imported chapters</option></select><button class="btn" id="importBackupButton">Import backup</button></div>
+  <input id="backupFile" type="file" accept=".zip,.json,application/zip,application/json" hidden>
+  <div class="tabletop"><span id="libraryCount">0 titles</span></div>
+  <div class="grid" id="libraryGrid"><div class="empty">Your library is empty.</div></div>
+ </section>
+
+ <section class="view" id="view-history">
+  <div class="pagehead"><div><h1>Reading history</h1></div><button class="btn danger small" id="clearHistory">Clear history</button></div>
+  <div class="grid" id="historyGrid"><div class="empty">No reading history yet.</div></div>
+ </section>
+
+ <section class="view" id="view-settings">
+  <div class="pagehead"><div><h1>Settings</h1><p>Repository, reading preferences and saved data.</p></div></div>
+  <section class="panel box">
+   <h3 style="margin:0 0 8px">Extension repository</h3>
+   <div class="row"><input class="field" id="repositoryInput" value="https://github.com/keiyoushi/extensions/raw/repo/index.pb" spellcheck="false"><button class="btn primary" id="saveRepository">Save &amp; load</button></div>
+   <div class="status" id="repositoryStatus"></div>
   </section>
-
-  <section class="view" id="view-sources">
-    <div class="pagehead"><div><h1>Sources</h1></div></div>
-    <div class="filters panel">
-      <input class="field" id="sourceSearch" type="search" placeholder="Search sources…">
-      <select class="select" id="sourceLanguageFilter"><option value="">All</option></select>
-      <select class="select" id="sourceSort"><option value="name">Name</option><option value="language">Language</option></select>
-    </div>
-    <div class="tabletop"><span id="sourceResultCount">0</span><span></span></div>
-    <div class="grid" id="sourceGrid"><div class="empty">No sources loaded.</div></div>
-    <div style="text-align:center;margin:18px 0"><button class="btn hidden" id="loadMoreSources">Load more</button></div>
-  </section>
-
-  <section class="view" id="view-library">
-    <div class="pagehead"><div><h1>Library</h1></div></div>
-    <section class="panel box">
-      <div class="row">
-        <input class="field" id="mangaRepoInput" placeholder="Repository collection target">
-        <button class="btn primary" id="addMangaRepo">Add</button>
-      </div>
-      <div class="status" id="mangaImportStatus" role="status"></div>
-    </section>
-    <div class="section-head"><h2>Titles</h2><small id="libraryCountLabel">0</small></div>
-    <div class="grid" id="libraryGrid"><div class="empty">No titles saved.</div></div>
-    <div class="section-head"><h2>Saved sources</h2><small id="favouriteCountLabel">0</small></div>
-    <div class="grid" id="favouriteGrid"><div class="empty">No saved sources.</div></div>
-  </section>
-
-  <section class="view" id="view-history">
-    <div class="pagehead"><div><h1>History</h1></div><button class="btn danger small" id="clearHistory">Clear</button></div>
-    <div class="grid" id="historyGrid"><div class="empty">No history yet.</div></div>
-  </section>
-
-  <section class="view" id="view-settings">
-    <div class="pagehead"><div><h1>Settings</h1></div></div>
-
-    <section class="panel box">
-      <div class="row">
-        <input class="field" id="repositoryInput" placeholder="Extension feed target" spellcheck="false">
-        <button class="btn primary" id="saveRepository">Save &amp; load</button>
-      </div>
-      <div class="status" id="repositoryStatus" role="status"></div>
-    </section>
-
-    <div class="settings-grid">
-      <section class="panel setting-card"><h3>Content</h3>
-        <div class="setting-row"><div><strong>Hide 18+ content</strong><small>Default on</small></div><input class="switch" type="checkbox" id="settingHideNsfw" checked></div>
-        <div class="setting-row"><div><strong>Language</strong><small>Default filter</small></div><select class="select" id="settingLanguage"><option value="">All</option><option value="en">EN</option></select></div>
-        <div class="setting-row"><div><strong>Save library &amp; history</strong><small>Local browser storage</small></div><input class="switch" type="checkbox" id="settingRemember" checked></div>
-      </section>
-      <section class="panel setting-card"><h3>Reader</h3>
-        <div class="setting-row"><div><strong>Direction</strong><small>Scroll or page order</small></div><select class="select" id="settingDirection"><option value="vertical">Vertical</option><option value="ltr">LTR</option><option value="rtl">RTL</option></select></div>
-        <div class="setting-row"><div><strong>Width</strong><small>Page sizing</small></div><select class="select" id="settingWidth"><option value="width">Fit width</option><option value="original">Original</option><option value="medium">Medium</option></select></div>
-        <div class="setting-row"><div><strong>Quality</strong><small>Page resolution</small></div><select class="select" id="settingQuality"><option value="data">Full</option><option value="dataSaver">Compact</option></select></div>
-        <div class="setting-row"><div><strong>Keys scroll</strong><small>PageUp / PageDown</small></div><input class="switch" type="checkbox" id="settingVolume" checked></div>
-      </section>
-      <section class="panel setting-card"><h3>Appearance</h3>
-        <div class="setting-row"><div><strong>Theme</strong><small>Dark palette</small></div><select class="select" id="settingTheme"><option value="midnight">Midnight</option><option value="black">Black</option></select></div>
-      </section>
-      <section class="panel setting-card"><h3>Storage</h3>
-        <div class="setting-row"><div><strong>Refresh</strong><small>Reload catalogue</small></div><button class="btn small" id="settingsRefresh">Refresh</button></div>
-        <div class="setting-row"><div><strong>Export</strong><small>Download JSON</small></div><button class="btn small" id="exportData">Export</button></div>
-        <div class="setting-row"><div><strong>Clear</strong><small>Reset local data</small></div><button class="btn small danger" id="clearData">Clear</button></div>
-      </section>
-    </div>
-  </section>
+  <div class="settings-grid">
+   <section class="panel setting-card"><h3>Library</h3>
+    <div class="setting-row"><div><strong>Remember my library</strong><small>Save library and progress on this device.</small></div><input id="rememberSetting" class="switch" type="checkbox" checked></div>
+    <div class="setting-row"><div><strong>Hide adult-marked titles</strong><small>Filter 18+ catalogue results.</small></div><input id="adultSetting" class="switch" type="checkbox" checked></div>
+   </section>
+   <section class="panel setting-card"><h3>Reader</h3>
+    <div class="setting-row"><div><strong>Page width</strong><small>Reader page sizing.</small></div><select id="widthSetting" class="select"><option value="fit">Fit width</option><option value="medium">Medium</option><option value="original">Original</option></select></div>
+    <div class="setting-row"><div><strong>Page order</strong><small>Reading direction.</small></div><select id="directionSetting" class="select"><option value="vertical">Vertical scroll</option><option value="ltr">Left to right</option><option value="rtl">Right to left</option></select></div>
+    <div class="setting-row"><div><strong>Volume keys</strong><small>Scroll when the browser exposes key events.</small></div><input id="volumeSetting" class="switch" type="checkbox" checked></div>
+   </section>
+   <section class="panel setting-card"><h3>Appearance</h3>
+    <div class="setting-row"><div><strong>Theme</strong><small>Dark reading interface.</small></div><select id="themeSetting" class="select"><option value="midnight">Midnight blue</option><option value="black">Pure black</option></select></div>
+   </section>
+   <section class="panel setting-card"><h3>Data</h3>
+    <div class="setting-row"><div><strong>Export full backup</strong><small>Include manga pages and progress.</small></div><button class="btn small" id="settingsExport">Export</button></div>
+    <div class="setting-row"><div><strong>Import backup</strong><small>Restore a previous Koma backup.</small></div><button class="btn small" id="settingsImport">Import</button></div>
+    <div class="setting-row"><div><strong>Clear saved data</strong><small>Remove library, pages and settings.</small></div><button class="btn small danger" id="clearData">Clear</button></div>
+   </section>
+  </div>
+ </section>
 </main>
 
-<nav class="mobile-nav" aria-label="Mobile navigation">
-  <button class="active" data-view="home"><b>⌂</b>Home</button>
-  <button data-view="discover"><b>✦</b>Discover</button>
-  <button data-view="extensions"><b>▦</b>Exts</button>
-  <button data-view="library"><b>▤</b>Library</button>
-  <button data-view="settings"><b>⚙</b>Settings</button>
+<nav class="mobile-nav">
+ <button class="active" data-view="home"><b>⌂</b>Home</button>
+ <button data-view="discover"><b>✦</b>Discover</button>
+ <button data-view="extensions"><b>▦</b>Exts</button>
+ <button data-view="library"><b>▤</b>Library</button>
+ <button data-view="settings"><b>⚙</b>Settings</button>
 </nav>
 </div>
 
-<section class="reader-screen" id="readerScreen" aria-label="Reader">
-  <div class="readerbar">
-    <button class="btn small" id="readerBack">← Back</button>
-    <div class="reader-title" id="readerTitle">Reader</div>
-    <select class="select" id="chapterSelect" aria-label="Chapter"></select>
-    <button class="btn small" id="readerFit">Fit width</button>
-    <button class="btn small" id="readerBookmark">☆ Save</button>
-  </div>
-  <div class="reader-progress"><i id="readerProgressFill"></i></div>
-  <div class="reader-scroll" id="readerScroll"><div class="reader-pages" id="readerPages"><div class="empty">No pages.</div></div></div>
-  <div class="reader-foot">
-    <button class="btn small" id="previousChapter">← Prev</button>
-    <button class="btn small" id="readerTop">↑ Top</button>
-    <button class="btn small primary" id="nextChapter">Next →</button>
-  </div>
+<section class="reader-screen" id="readerScreen">
+ <div class="readerbar">
+  <button class="btn small" id="readerBack">← Back</button>
+  <div class="reader-title" id="readerTitle">Reader</div>
+  <select id="chapterSelect" class="select" aria-label="Chapter"></select>
+  <button class="btn small" id="downloadChapter">Download chapter</button>
+  <button class="btn small" id="downloadAll">Download all</button>
+ </div>
+ <div class="reader-progress"><i id="readerProgressFill"></i></div>
+ <div class="reader-scroll" id="readerScroll"><div class="reader-pages" id="readerPages"></div></div>
+ <div class="reader-foot">
+  <button class="btn small" id="previousChapter">← Previous</button>
+  <button class="btn small" id="readerTop">↑ Top</button>
+  <button class="btn small" id="nextChapter">Next →</button>
+ </div>
 </section>
 
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
 <script>
-(()=>{
 'use strict';
-const $=id=>document.getElementById(id);
-const KEYS={
-  settings:'koma.settings.v7',
-  library:'koma.library.v7',
-  favourites:'koma.favourites.v7',
-  history:'koma.history.v7',
-  catalog:'koma.catalog.v7',
-  repo:'koma.repo.v7'
+
+/* ==================== KOMA CORE ==================== */
+const $ = id => document.getElementById(id);
+const DEFAULT_REPO = 'https://github.com/keiyoushi/extensions/raw/repo/index.pb';
+const KEYS = {
+ settings:'koma.v10.settings',
+ library:'koma.v10.library',
+ history:'koma.v10.history',
+ favourites:'koma.v10.favourites',
+ repo:'koma.v10.repo',
+ catalogue:'koma.v10.catalogue'
 };
-
-/* Obfuscated / Encoded Upstream Endpoints (no plaintext URLs in source) */
-const _e={
-  repo:'aHR0cHM6Ly9naXRodWIuY29tL2tlaXlvdXNoaS9leHRlbnNpb25zL3Jhdy9yZXBvL2luZGV4LnBi',
-  ghRaw:'aHR0cHM6Ly9yYXcuZ2l0aHVidXNlcmNvbnRlbnQuY29t',
-  jsDelivr:'aHR0cHM6Ly9jZG4uanNkZWxpdnIubmV0L2do',
-  mdApi:'aHR0cHM6Ly9hcGkubWFuZ2FkZXgub3Jn',
-  mdImg:'aHR0cHM6Ly91cGxvYWRzLm1hbmdhZGV4Lm9yZw==',
-  aniGql:'aHR0cHM6Ly9ncmFwaHFsLmFuaWxpc3QuY28=',
-  jikanApi:'aHR0cHM6Ly9hcGkuamlrYW4ubW9lL3Y0',
-  kitsuApi:'aHR0cHM6Ly9raXRzdS5pby9hcGkvZWRnZQ==',
-  shikiApi:'aHR0cHM6Ly9zaGlraW1vcmkub25l',
-  muApi:'aHR0cHM6Ly9hcGkubWFuZ2F1cGRhdGVzLmNvbS92MQ==',
-  ghApi:'aHR0cHM6Ly9hcGkuZ2l0aHVicy5jb20='
+const DEFAULT_SETTINGS = {
+ remember:true,hideAdult:true,width:'fit',direction:'vertical',
+ volume:true,theme:'midnight'
 };
-const _d=k=>{try{return atob(_e[k]||'')}catch{return''}};
-const DEFAULT_REPO=_d('repo');
-const DEFAULTS={hideNsfw:true,language:'',remember:true,direction:'vertical',width:'width',quality:'data',volume:true,theme:'midnight'};
+let settings = {...DEFAULT_SETTINGS,...load(KEYS.settings,{})};
+let library = load(KEYS.library,[]);
+let history = load(KEYS.history,[]);
+let favourites = load(KEYS.favourites,[]);
+let currentRepo = load(KEYS.repo,DEFAULT_REPO);
+let catalogue = load(KEYS.catalogue,[]);
+let extensionIndex = [];
+let sourceIndex = [];
+let visibleExtensions = 60;
+let currentManga = null;
+let chapters = [];
+let activeChapter = 0;
+let activeObjectUrls = [];
+let saveTimer = 0;
+let toastTimer = 0;
+let detailItem = null;
+let apiCache = new Map();
+let mediaDBPromise = null;
 
-/* 30 Sources */
-const SOURCES=[
-  {id:'s01',name:'01 · Multi-Feed Aggregator',engine:'multi'},
-  {id:'s02',name:'02 · AniList Manga',engine:'anilist'},
-  {id:'s03',name:'03 · Jikan / MAL Manga',engine:'jikan',subtype:'manga'},
-  {id:'s04',name:'04 · Jikan / MAL Manhwa',engine:'jikan',subtype:'manhwa'},
-  {id:'s05',name:'05 · Jikan / MAL Manhua',engine:'jikan',subtype:'manhua'},
-  {id:'s06',name:'06 · Jikan / MAL Novel',engine:'jikan',subtype:'novel'},
-  {id:'s07',name:'07 · Jikan / MAL Doujinshi',engine:'jikan',subtype:'doujin'},
-  {id:'s08',name:'08 · Jikan / MAL One-Shot',engine:'jikan',subtype:'oneshot'},
-  {id:'s09',name:'09 · Kitsu Manga',engine:'kitsu'},
-  {id:'s10',name:'10 · Shikimori Manga',engine:'shikimori'},
-  {id:'s11',name:'11 · MangaUpdates Series',engine:'mangaupdates'},
-  {id:'s12',name:'12 · MangaDex Followed',engine:'mangadex',sort:'followed'},
-  {id:'s13',name:'13 · MangaDex Latest',engine:'mangadex',sort:'latest'},
-  {id:'s14',name:'14 · MangaDex Rating',engine:'mangadex',sort:'rating'},
-  {id:'s15',name:'15 · AniList Korea (KR)',engine:'anilist',country:'KR'},
-  {id:'s16',name:'16 · AniList Japan (JP)',engine:'anilist',country:'JP'},
-  {id:'s17',name:'17 · AniList China (CN)',engine:'anilist',country:'CN'},
-  {id:'s18',name:'18 · AniList Taiwan (TW)',engine:'anilist',country:'TW'},
-  {id:'s19',name:'19 · AniList Action',engine:'anilist',genre:'Action'},
-  {id:'s20',name:'20 · AniList Adventure',engine:'anilist',genre:'Adventure'},
-  {id:'s21',name:'21 · AniList Comedy',engine:'anilist',genre:'Comedy'},
-  {id:'s22',name:'22 · AniList Drama',engine:'anilist',genre:'Drama'},
-  {id:'s23',name:'23 · AniList Fantasy',engine:'anilist',genre:'Fantasy'},
-  {id:'s24',name:'24 · AniList Mystery',engine:'anilist',genre:'Mystery'},
-  {id:'s25',name:'25 · AniList Sci-Fi',engine:'anilist',genre:'Sci-Fi'},
-  {id:'s26',name:'26 · AniList Slice of Life',engine:'anilist',genre:'Slice of Life'},
-  {id:'s27',name:'27 · AniList Sports',engine:'anilist',genre:'Sports'},
-  {id:'s28',name:'28 · AniList Isekai',engine:'anilist',tag:'Isekai'},
-  {id:'s29',name:'29 · AniList Martial Arts',engine:'anilist',tag:'Martial Arts'},
-  {id:'s30',name:'30 · Repo Search',engine:'github'}
-];
-
-let settings={...DEFAULTS,...load(KEYS.settings,{})};
-if(typeof settings.hideNsfw!=='boolean')settings.hideNsfw=true;
-let library=load(KEYS.library,load('koma.library.v6',[]));
-let favourites=load(KEYS.favourites,load('koma.favourites.v6',[]));
-let history=load(KEYS.history,load('koma.history.v6',[]));
-if(!Array.isArray(history))history=[];
-let catalog=load(KEYS.catalog,load('koma.catalog.v6',[]));
-let currentRepo=load(KEYS.repo,DEFAULT_REPO);
-
-let currentManga=null, chapters=[], activeChapter=0, activeSeries=null;
-let readerFit=settings.width, toastTimer=0, scrollSaveTimer=0;
-let visibleExtensions=72, visibleSources=72, extIndex=[], sourceIndex=[];
-
-function load(k,f){try{const x=localStorage.getItem(k);return x===null?f:JSON.parse(x)}catch{return f}}
+/* ==================== GENERAL HELPERS ==================== */
+function load(key,fallback){
+ try {
+  const value = localStorage.getItem(key);
+  return value === null ? fallback : JSON.parse(value);
+ } catch {
+  return fallback;
+ }
+}
 function persist(){
-  try{
-    localStorage.setItem(KEYS.settings,JSON.stringify(settings));
-    if(settings.remember){
-      localStorage.setItem(KEYS.library,JSON.stringify(library));
-      localStorage.setItem(KEYS.favourites,JSON.stringify(favourites));
-      localStorage.setItem(KEYS.history,JSON.stringify(history));
-    }else{
-      localStorage.removeItem(KEYS.library);
-      localStorage.removeItem(KEYS.favourites);
-      localStorage.removeItem(KEYS.history);
-    }
-  }catch{toast('Storage full')}
-}
-function toast(msg){const el=$('toast');el.textContent=msg;el.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.add('hidden'),3200)}
-function setStatus(id,msg){const el=$(id);if(el)el.textContent=msg}
-function isAdultText(str){
-  return /\b(hentai|erotica|porn|smut|nsfw|18\+|adult only|ecchi\+)\b/i.test(String(str||''));
-}
-function langName(code){
-  const map={all:'All',en:'EN',ja:'JA',jp:'JA',zh:'ZH',ko:'KO',fr:'FR',es:'ES',pt:'PT','pt-br':'PT-BR','pt-BR':'PT-BR',id:'ID',ru:'RU',ar:'AR',it:'IT',de:'DE',tr:'TR',th:'TH',vi:'VI',uk:'UK',pl:'PL',hi:'HI'};
-  return map[code]||String(code||'').toUpperCase();
-}
-
-function populateSourcesDropdown(){
-  const sel=$('sourceSelect');
-  if(!sel)return;
-  sel.replaceChildren();
-  SOURCES.forEach(s=>{
-    const op=document.createElement('option');
-    op.value=s.id;
-    op.textContent=s.name;
-    sel.append(op);
-  });
-}
-
-/* ---------------- Catalogue & Sources ---------------- */
-function normaliseBaseUrl(v){
-  if(typeof v==='string')return v;
-  if(Array.isArray(v))return String(v[0]||'');
-  if(v&&typeof v==='object'){
-    if(typeof v.url==='string')return v.url;
-    if(Array.isArray(v.mirrors)){const first=v.mirrors[0];return typeof first==='string'?first:(first&&typeof first==='object'?String(first.url||Object.values(first)[0]||''):'')}
+ try {
+  localStorage.setItem(KEYS.settings,JSON.stringify(settings));
+  localStorage.setItem(KEYS.repo,currentRepo);
+  if(settings.remember){
+   localStorage.setItem(KEYS.library,JSON.stringify(library));
+   localStorage.setItem(KEYS.history,JSON.stringify(history));
+   localStorage.setItem(KEYS.favourites,JSON.stringify(favourites));
+  }else{
+   localStorage.removeItem(KEYS.library);
+   localStorage.removeItem(KEYS.history);
+   localStorage.removeItem(KEYS.favourites);
   }
+ } catch {
+  toast('Could not save browser data.');
+ }
+}
+function toast(message){
+ const el=$('toast');
+ el.textContent=message;
+ el.classList.remove('hidden');
+ clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>el.classList.add('hidden'),3200);
+}
+function status(id,message){
+ const el=$(id);
+ if(el)el.textContent=message;
+}
+function uid(){
+ return crypto.randomUUID ? crypto.randomUUID() :
+  Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+}
+function escapeText(value){
+ return String(value??'');
+}
+function isAdult(text){
+ return /\b(hentai|erotica|porn|nsfw|18\+|adult only)\b/i.test(String(text||''));
+}
+function languageName(code){
+ const names={en:'English',ja:'Japanese',ko:'Korean',zh:'Chinese',fr:'French',es:'Spanish',pt:'Portuguese','pt-br':'Portuguese (Brazil)',id:'Indonesian',ru:'Russian',ar:'Arabic',de:'German',it:'Italian',th:'Thai',vi:'Vietnamese'};
+ return names[String(code||'').toLowerCase()]||String(code||'').toUpperCase();
+}
+async function fetchJSON(url,options={},timeout=12000){
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),timeout);
+ try {
+  const response=await fetch(url,{...options,signal:controller.signal});
+  if(response.status===429){
+   const retry=response.headers.get('Retry-After');
+   throw new Error(`Rate limit reached${retry?`. Try again in ${retry} seconds`:''}.`);
+  }
+  if(!response.ok)throw new Error(`HTTP ${response.status}`);
+  return await response.json();
+ } catch(error){
+  if(error.name==='AbortError')throw new Error('Request timed out.');
+  throw error;
+ } finally {
+  clearTimeout(timer);
+ }
+}
+function safeURL(value){
+ try {
+  const u=new URL(value);
+  return u.protocol==='https:'?u.href:'';
+ } catch {
   return '';
-}
-function normaliseCatalog(data){
-  const list=Array.isArray(data)?data:(data?.extensions||data?.sources||data?.entries||[]);
-  return list.filter(x=>x&&typeof x==='object'&&x.name).map(x=>({
-    ...x,
-    name:String(x.name),
-    pkg:String(x.pkg||''),
-    apk:String(x.apk||''),
-    lang:String(x.lang||'all'),
-    version:String(x.version||''),
-    code:Number(x.code||0),
-    nsfw:Number(x.nsfw||0),
-    sources:Array.isArray(x.sources)?x.sources.filter(Boolean).map(s=>({...s,name:String(s.name||x.name),lang:String(s.lang||x.lang||'all'),id:String(s.id??''),baseUrl:normaliseBaseUrl(s.baseUrl)})):[]
-  }));
-}
-function repoManifestUrl(value){
-  let raw=String(value||'').trim();
-  if(!raw)throw Error('Missing source');
-  let u;try{u=new URL(raw)}catch{throw Error('Invalid source')}
-  if(u.protocol!=='https:')throw Error('HTTPS required');
-  if(u.hostname==='github.com'){
-    const p=u.pathname.split('/').filter(Boolean);
-    if(p.length>=5&&(p[2]==='raw'||p[2]==='blob')){
-      const file=p.slice(4).join('/').replace(/\.pb$/i,'.json');
-      return `${_d('ghRaw')}/${p[0]}/${p[1]}/${p[3]}/${file}`;
-    }
-  }
-  if(u.hostname==='raw.githubusercontent.com'&&u.pathname.endsWith('.pb'))u.pathname=u.pathname.replace(/\.pb$/i,'.json');
-  if(u.pathname.endsWith('/index.pb'))u.pathname=u.pathname.replace(/\/index\.pb$/i,'/index.json');
-  return u.href;
-}
-function rootFromManifest(url){const u=new URL(url);const parts=u.pathname.split('/').filter(Boolean);if(parts.at(-1)==='index.json')parts.pop();u.pathname='/'+parts.join('/');u.search='';u.hash='';return u.href.replace(/\/$/,'')}
-function manifestFallbacks(url){
-  try{
-    const u=new URL(url);
-    if(u.hostname!=='raw.githubusercontent.com')return[];
-    const p=u.pathname.split('/').filter(Boolean);
-    if(p.length<4)return[];
-    const [owner,repo,branch,...file]=p;
-    return[`${_d('jsDelivr')}/${owner}/${repo}@${branch}/${file.join('/')}`];
-  }catch{return[]}
-}
-function updateCounts(){
-  const safeCatalog=settings.hideNsfw?catalog.filter(x=>!x.nsfw):catalog;
-  $('sideStatus').textContent=safeCatalog.length?`${safeCatalog.length.toLocaleString()} exts`:'30 sources';
-  $('navExtCount').textContent=safeCatalog.length?safeCatalog.length.toLocaleString():'—';
-  $('statExtensions').textContent=safeCatalog.length?safeCatalog.length.toLocaleString():'—';
-  const srcCount=safeCatalog.reduce((n,x)=>n+x.sources.length,0);
-  $('statSources').textContent=safeCatalog.length?srcCount.toLocaleString():'—';
-  $('statLibrary').textContent=library.length;
-}
-async function fetchCatalog({quiet=false}={}){
-  const input=$('repositoryInput');if(input)currentRepo=input.value.trim()||DEFAULT_REPO;
-  let manifest;try{manifest=repoManifestUrl(currentRepo)}catch(e){setStatus('repositoryStatus',e.message);return false}
-  setStatus('repositoryStatus','Loading…');
-  try{
-    let response=null,lastError=null;
-    for(const candidate of [manifest,...manifestFallbacks(manifest)]){
-      try{
-        const r=await fetch(candidate,{cache:candidate===manifest?'no-store':'default',headers:{'Accept':'application/json'}});
-        if(!r.ok){lastError=Error(`HTTP ${r.status}`);continue}
-        response=r;break;
-      }catch(err){lastError=err}
-    }
-    if(!response)throw Error(lastError?.message||'Fetch failed');
-    const data=JSON.parse(await response.text());
-    const next=normaliseCatalog(data);
-    if(!next.length)throw Error('Empty catalogue');
-    catalog=next;
-    try{localStorage.setItem(KEYS.catalog,JSON.stringify(catalog));localStorage.setItem(KEYS.repo,currentRepo)}catch{}
-    rebuildIndexes();populateLanguageFilters();renderExtensions();renderSources();renderLanguageCards();updateCounts();
-    setStatus('repositoryStatus',`${catalog.length.toLocaleString()} loaded`);
-    setStatus('catalogStatusText',`${catalog.length.toLocaleString()} loaded`);
-    if(!quiet)toast('Catalogue updated');
-    return true;
-  }catch(e){
-    setStatus('repositoryStatus',e.message);
-    setStatus('catalogStatusText',e.message);
-    if(!quiet)toast(e.message);
-    updateCounts();return false;
-  }
-}
-function rebuildIndexes(){
-  extIndex=catalog.map((e,i)=>({e,i,hay:[e.name,e.pkg,e.apk,e.lang,e.version,...e.sources.map(s=>s.name)].join(' ').toLowerCase()}));
-  sourceIndex=[];
-  catalog.forEach((e,ei)=>e.sources.forEach((s,si)=>sourceIndex.push({e,s,ei,si,hay:[s.name,e.name,s.lang,s.id].join(' ').toLowerCase()})));
-}
-function populateLanguageFilters(){
-  const langs=[...new Set(catalog.map(e=>e.lang).filter(Boolean))].sort((a,b)=>langName(a).localeCompare(langName(b)));
-  for(const id of ['languageFilter','sourceLanguageFilter','settingLanguage']){
-    const el=$(id);if(!el)continue;
-    const old=el.value;const baseOpts=[...el.querySelectorAll('option')].filter(o=>o.value==='');
-    el.innerHTML='';baseOpts.forEach(o=>el.append(o));
-    langs.forEach(l=>{const op=document.createElement('option');op.value=l;op.textContent=langName(l);el.append(op)});
-    el.value=langs.includes(old)?old:(langs.includes(settings.language)?settings.language:'');
-  }
-}
-function apkUrl(ext){return `${rootFromManifest(repoManifestUrl(currentRepo))}/apk/${encodeURIComponent(ext.apk)}`}
-function iconUrl(ext){return ext.pkg?`${rootFromManifest(repoManifestUrl(currentRepo))}/icon/${encodeURIComponent(ext.pkg)}.png`:''}
-
-function extensionCard(ext){
-  const article=document.createElement('article');article.className='card';
-  const top=document.createElement('div');top.className='ext-top';
-  const icon=document.createElement('div');icon.className='ext-icon';icon.textContent=ext.name.slice(0,1).toUpperCase();
-  const imgUrl=iconUrl(ext);
-  if(imgUrl){const img=new Image();img.loading='lazy';img.alt='';img.src=imgUrl;img.onerror=()=>img.remove();icon.replaceChildren(img)}
-  const text=document.createElement('div');text.style.minWidth='0';
-  const name=document.createElement('div');name.className='ext-title';name.textContent=ext.name;
-  const pkg=document.createElement('div');pkg.className='ext-pkg';pkg.textContent=ext.pkg;
-  text.append(name,pkg);top.append(icon,text);article.append(top);
-  const chips=document.createElement('div');chips.className='chips';
-  const tags=[[langName(ext.lang),'blue'],[`v${ext.version||'?'}`,''],[`${ext.sources.length}`,'good']];
-  if(ext.nsfw)tags.push(['18+','warn']);
-  tags.forEach(([v,c])=>{const s=document.createElement('span');s.className='chip '+c;s.textContent=v;chips.append(s)});
-  article.append(chips);
-  const actions=document.createElement('div');actions.className='card-actions';
-  const dl=document.createElement('a');dl.className='btn primary small';dl.textContent='APK';dl.href=apkUrl(ext);dl.target='_blank';dl.rel='noopener noreferrer';
-  const btn=document.createElement('button');btn.className='btn small';btn.textContent='Sources';btn.onclick=()=>{navigate('sources');$('sourceSearch').value=ext.name;renderSources()};
-  actions.append(dl,btn);article.append(actions);return article;
-}
-function renderExtensions(){
-  const grid=$('extensionGrid');if(!grid)return;
-  const q=$('extensionSearch').value.trim().toLowerCase(),lang=$('languageFilter').value,hide=settings.hideNsfw;
-  let found=extIndex.filter(x=>(!q||x.hay.includes(q))&&(!lang||x.e.lang===lang)&&(!hide||!x.e.nsfw)).map(x=>x.e);
-  const sort=$('extensionSort').value;
-  if(sort==='language')found.sort((a,b)=>langName(a.lang).localeCompare(langName(b.lang))||a.name.localeCompare(b.name));
-  else if(sort==='version')found.sort((a,b)=>b.code-a.code||a.name.localeCompare(b.name));
-  else found.sort((a,b)=>a.name.localeCompare(b.name));
-  const total=found.length,shown=found.slice(0,visibleExtensions);
-  grid.replaceChildren();
-  if(!shown.length)grid.innerHTML='<div class="empty"><div class="big">⌕</div>No results</div>';
-  else shown.forEach(e=>grid.append(extensionCard(e)));
-  $('extensionResultCount').textContent=`${shown.length.toLocaleString()} / ${total.toLocaleString()}`;
-  $('extensionPageStatus').textContent=total?`${catalog.length.toLocaleString()} total`:'';
-  $('loadMore').classList.toggle('hidden',shown.length>=total);
-  updateCounts();
-}
-function sourceKey(item){return `${item.e.pkg}|${item.s.id}|${item.s.name}`}
-function toggleFavourite(item){
-  const key=sourceKey(item);
-  if(favourites.some(f=>f.key===key))favourites=favourites.filter(f=>f.key!==key);
-  else favourites.push({key,name:item.s.name,extension:item.e.name,pkg:item.e.pkg,lang:item.s.lang||item.e.lang,url:item.s.baseUrl||''});
-  persist();renderSources();renderLibrary();updateCounts();toast('Updated');
-}
-function sourceCard(item){
-  const {e,s}=item;
-  const article=document.createElement('article');article.className='card';
-  const name=document.createElement('div');name.className='ext-title';name.textContent=s.name;
-  const meta=document.createElement('div');meta.className='source-meta';meta.textContent=`${e.name} · ${langName(s.lang||e.lang)}`;
-  article.append(name,meta);
-  const actions=document.createElement('div');actions.className='card-actions';
-  const isSaved=favourites.some(f=>f.key===sourceKey(item));
-  const fav=document.createElement('button');fav.className='btn primary small';fav.textContent=isSaved?'★ Saved':'☆ Save';fav.onclick=()=>toggleFavourite(item);
-  actions.append(fav);article.append(actions);return article;
-}
-function renderSources(){
-  const grid=$('sourceGrid');if(!grid)return;
-  const q=$('sourceSearch').value.trim().toLowerCase(),lang=$('sourceLanguageFilter').value;
-  let found=sourceIndex.filter(x=>(!q||x.hay.includes(q))&&(!lang||(x.s.lang||x.e.lang)===lang)&&(!settings.hideNsfw||!x.e.nsfw));
-  if($('sourceSort').value==='language')found.sort((a,b)=>langName(a.s.lang||a.e.lang).localeCompare(langName(b.s.lang||b.e.lang))||a.s.name.localeCompare(b.s.name));
-  else found.sort((a,b)=>a.s.name.localeCompare(b.s.name));
-  const total=found.length,shown=found.slice(0,visibleSources);
-  grid.replaceChildren();
-  if(!shown.length)grid.innerHTML='<div class="empty">No sources</div>';
-  else shown.forEach(x=>grid.append(sourceCard(x)));
-  $('sourceResultCount').textContent=`${shown.length.toLocaleString()} / ${total.toLocaleString()}`;
-  $('loadMoreSources').classList.toggle('hidden',shown.length>=total);
+ }
 }
 
-/* ---------------- 30 Source Engines ---------------- */
-function mdTitle(attr){
-  if(!attr?.title)return 'Untitled';
-  return attr.title.en||attr.title['ja-ro']||attr.title.ja||Object.values(attr.title)[0]||'Untitled';
+/* ==================== NAVIGATION ==================== */
+function navigate(view){
+ document.querySelectorAll('.view').forEach(section=>{
+  section.classList.toggle('active',section.id===`view-${view}`);
+ });
+ document.querySelectorAll('[data-view]').forEach(button=>{
+  button.classList.toggle('active',button.dataset.view===view);
+ });
+ if(view==='library')renderLibrary();
+ if(view==='history')renderHistory();
+ if(view==='extensions')renderExtensions();
+ if(view==='sources')renderSources();
+ window.scrollTo({top:0,behavior:'smooth'});
 }
-function mdCoverUrl(manga){
-  const rel=manga.relationships?.find(r=>r.type==='cover_art');
-  const file=rel?.attributes?.fileName;
-  return file?`${_d('mdImg')}/covers/${manga.id}/${file}.256.jpg`:'';
-}
-async function searchMangaDex(query,lang,sort='followed'){
-  const params=new URLSearchParams({limit:'24','includes[]':'cover_art'});
-  if(query)params.set('title',query);
-  else if(sort==='latest')params.set('order[latestUploadedChapter]','desc');
-  else if(sort==='rating')params.set('order[rating]','desc');
-  else params.set('order[followedCount]','desc');
-  params.append('contentRating[]','safe');
-  if(!settings.hideNsfw){
-    params.append('contentRating[]','suggestive');
-    params.append('contentRating[]','erotica');
-  }
-  if(lang)params.append('availableTranslatedLanguage[]',lang);
-  const r=await fetch(`${_d('mdApi')}/manga?${params.toString()}`,{headers:{'Accept':'application/json'}});
-  if(!r.ok)throw Error(`HTTP ${r.status}`);
-  const json=await r.json();
-  return (json.data||[]).filter(m=>!settings.hideNsfw||m.attributes?.contentRating==='safe').map(m=>({
-    provider:'mangadex',
-    id:m.id,
-    title:mdTitle(m.attributes),
-    subtitle:m.attributes?.status||'ongoing',
-    description:m.attributes?.description?.en||Object.values(m.attributes?.description||{})[0]||'',
-    cover:mdCoverUrl(m),
-    lang:lang||'en'
-  }));
-}
-async function loadMangaDexChapters(mangaId,lang){
-  const params=new URLSearchParams({limit:'100','order[chapter]':'asc','order[volume]':'asc'});
-  if(lang)params.append('translatedLanguage[]',lang);
-  params.append('contentRating[]','safe');
-  if(!settings.hideNsfw)params.append('contentRating[]','suggestive');
-  const r=await fetch(`${_d('mdApi')}/manga/${encodeURIComponent(mangaId)}/feed?${params.toString()}`,{headers:{'Accept':'application/json'}});
-  if(!r.ok)throw Error(`HTTP ${r.status}`);
-  const json=await r.json();
-  const list=(json.data||[]).filter(c=>c.attributes?.pages>0);
-  return list.map((c,idx)=>({
-    id:c.id,
-    name:`Ch. ${c.attributes.chapter||'?'}${c.attributes.title?` — ${c.attributes.title}`:''}`||`Ch. ${idx+1}`,
-    loadPages:async()=>{
-      const atHome=await fetch(`${_d('mdApi')}/at-home/server/${encodeURIComponent(c.id)}`,{headers:{'Accept':'application/json'}});
-      if(!atHome.ok)throw Error(`HTTP ${atHome.status}`);
-      const info=await atHome.json();
-      const qKey=settings.quality==='dataSaver'?'dataSaver':'data';
-      const qPath=settings.quality==='dataSaver'?'data-saver':'data';
-      const files=info.chapter?.[qKey]||info.chapter?.data||[];
-      const host=info.baseUrl;
-      return files.map(fn=>`${host}/${qPath}/${info.chapter.hash}/${fn}`);
-    }
-  }));
-}
+document.querySelectorAll('[data-view]').forEach(button=>{
+ button.addEventListener('click',()=>navigate(button.dataset.view));
+});
+$('globalSearch').addEventListener('keydown',event=>{
+ if(event.key==='Enter'){
+  $('discoverQuery').value=$('globalSearch').value.trim();
+  navigate('discover');
+  searchTitles();
+ }
+});
 
-async function searchAniList(query,opts={}){
-  const gql=`query ($search: String, $isAdult: Boolean, $country: CountryCode, $genre: String, $tag: String) {
-    Page(page: 1, perPage: 24) {
-      media(type: MANGA, search: $search, isAdult: $isAdult, countryOfOrigin: $country, genre: $genre, tag: $tag, sort: [SEARCH_MATCH, POPULARITY_DESC]) {
-        id
-        isAdult
-        genres
-        title { romaji english native }
-        description(asHtml: false)
-        coverImage { large }
-        averageScore
-        format
-        countryOfOrigin
-      }
-    }
-  }`;
-  const variables={
-    search:query||undefined,
-    isAdult:settings.hideNsfw?false:undefined,
-    country:opts.country||undefined,
-    genre:opts.genre||undefined,
-    tag:opts.tag||undefined
+/* ==================== MANGA METADATA APIs ==================== */
+/*
+ * AniList and Kitsu are catalogue/metadata APIs.
+ * They do not provide the actual chapter image files.
+ * Results are merged and cached to reduce requests.
+ */
+const API_CACHE_MS=180000;
+function getCached(key){
+ const item=apiCache.get(key);
+ if(!item)return null;
+ if(Date.now()-item.time>API_CACHE_MS){apiCache.delete(key);return null}
+ return item.data;
+}
+function setCached(key,data){
+ apiCache.set(key,{time:Date.now(),data});
+ if(apiCache.size>80)apiCache.delete(apiCache.keys().next().value);
+}
+function detectKind(item){
+ const country=String(item.country||'').toUpperCase();
+ const subtype=String(item.subtype||'').toLowerCase();
+ const format=String(item.format||'').toLowerCase();
+ if(country==='KR'||subtype.includes('manhwa')||format.includes('manhwa'))return 'manhwa';
+ return 'manga';
+}
+async function searchAniList(query){
+ const cacheKey='ani:'+query.toLowerCase();
+ const cached=getCached(cacheKey);
+ if(cached)return cached;
+ const gql=`
+ query($search:String,$adult:Boolean){
+  Page(page:1,perPage:20){
+   media(type:MANGA,search:$search,isAdult:$adult,sort:[SEARCH_MATCH,POPULARITY_DESC]){
+    id
+    isAdult
+    countryOfOrigin
+    format
+    status
+    genres
+    title{english romaji native}
+    description(asHtml:false)
+    coverImage{large}
+    averageScore
+    siteUrl
+    startDate{year}
+   }
+  }
+ }`;
+ const variables={};
+ if(query)variables.search=query;
+ if(settings.hideAdult)variables.adult=false;
+ const data=await fetchJSON('https://graphql.anilist.co',{
+  method:'POST',
+  headers:{'Content-Type':'application/json','Accept':'application/json'},
+  body:JSON.stringify({query:gql,variables})
+ });
+ if(data.errors?.length)throw new Error(data.errors[0].message||'AniList request failed.');
+ const items=(data.data?.Page?.media||[]).map(item=>{
+  const title=item.title?.english||item.title?.romaji||item.title?.native||'Untitled';
+  const kind=detectKind({country:item.countryOfOrigin,format:item.format});
+  return {
+   id:'anilist:'+item.id,provider:'AniList',providerId:String(item.id),
+   title,kind,format:item.format||'',status:item.status||'',
+   genres:item.genres||[],description:item.description||'',
+   cover:item.coverImage?.large||'',url:item.siteUrl||'',
+   score:item.averageScore||null,year:item.startDate?.year||''
   };
-  const r=await fetch(_d('aniGql'),{
-    method:'POST',
-    headers:{'Content-Type':'application/json','Accept':'application/json'},
-    body:JSON.stringify({query:gql,variables})
-  });
-  if(!r.ok)throw Error(`HTTP ${r.status}`);
-  const json=await r.json();
-  if(json.errors?.length)throw Error(json.errors[0].message);
-  return (json.data?.Page?.media||[])
-    .filter(m=>!settings.hideNsfw||(!m.isAdult&&!(m.genres||[]).includes('Hentai')&&!(m.genres||[]).includes('Ecchi')))
-    .map(m=>({
-      provider:'anilist',
-      id:String(m.id),
-      title:m.title?.english||m.title?.romaji||m.title?.native||'Untitled',
-      subtitle:`${m.countryOfOrigin||m.format||'MANGA'}${m.averageScore?` · ★ ${m.averageScore}%`:''}`,
-      description:m.description||'',
-      cover:m.coverImage?.large||''
-    }));
+ }).filter(item=>!settings.hideAdult||!isAdult(item.title+' '+item.description));
+ setCached(cacheKey,items);
+ return items;
 }
-
-async function searchJikan(query,opts={}){
-  const params=new URLSearchParams({limit:'24'});
-  if(query)params.set('q',query);
-  else{params.set('order_by','popularity');params.set('sort','asc')}
-  if(opts.subtype)params.set('type',opts.subtype);
-  if(settings.hideNsfw)params.set('sfw','true');
-  const r=await fetch(`${_d('jikanApi')}/manga?${params.toString()}`,{headers:{'Accept':'application/json'}});
-  if(!r.ok)throw Error(`HTTP ${r.status}`);
-  const json=await r.json();
-  return (json.data||[])
-    .filter(m=>!settings.hideNsfw||!(m.genres||[]).some(g=>['Hentai','Erotica','Ecchi'].includes(g.name)))
-    .map(m=>({
-      provider:'jikan',
-      id:String(m.mal_id),
-      title:m.title_english||m.title||'Untitled',
-      subtitle:`${m.type||'Manga'}${m.score?` · ★ ${m.score}`:''}`,
-      description:m.synopsis||'',
-      cover:m.images?.jpg?.image_url||''
-    }));
-}
-
 async function searchKitsu(query){
-  const params=new URLSearchParams({'page[limit]':'20'});
-  if(query)params.set('filter[text]',query);
-  else params.set('sort','-userCount');
-  const r=await fetch(`${_d('kitsuApi')}/manga?${params.toString()}`,{headers:{'Accept':'application/vnd.api+json'}});
-  if(!r.ok)throw Error(`HTTP ${r.status}`);
-  const json=await r.json();
-  return (json.data||[])
-    .filter(m=>!settings.hideNsfw||(m.attributes?.ageRating!=='R'&&m.attributes?.ageRating!=='R18'&&!isAdultText(m.attributes?.synopsis)))
-    .map(m=>({
-      provider:'kitsu',
-      id:String(m.id),
-      title:m.attributes?.titles?.en||m.attributes?.titles?.en_jp||m.attributes?.canonicalTitle||'Untitled',
-      subtitle:`${m.attributes?.subtype||'manga'}${m.attributes?.averageRating?` · ★ ${Math.round(Number(m.attributes.averageRating))}%`:''}`,
-      description:m.attributes?.synopsis||'',
-      cover:m.attributes?.posterImage?.small||m.attributes?.posterImage?.medium||''
-    }));
+ const cacheKey='kitsu:'+query.toLowerCase();
+ const cached=getCached(cacheKey);
+ if(cached)return cached;
+ const params=new URLSearchParams({'page[limit]':'20','sort':'-userCount'});
+ if(query)params.set('filter[text]',query);
+ const data=await fetchJSON('https://kitsu.io/api/edge/manga?'+params,{
+  headers:{'Accept':'application/vnd.api+json'}
+ });
+ const items=(data.data||[]).map(item=>{
+  const a=item.attributes||{};
+  const title=a.titles?.en||a.titles?.en_jp||a.canonicalTitle||'Untitled';
+  const kind=detectKind({subtype:a.subtype});
+  return {
+   id:'kitsu:'+item.id,provider:'Kitsu',providerId:String(item.id),
+   title,kind,format:a.subtype||'Manga',status:a.status||'',
+   genres:[],description:a.synopsis||'',
+   cover:a.posterImage?.large||a.posterImage?.medium||'',
+   url:a.canonicalUrl||'',
+   score:a.averageRating?Math.round(Number(a.averageRating)):null,
+   year:a.startDate?String(a.startDate).slice(0,4):''
+  };
+ }).filter(item=>!settings.hideAdult||!isAdult(item.title+' '+item.description));
+ setCached(cacheKey,items);
+ return items;
 }
-
-async function searchShikimori(query){
-  const params=new URLSearchParams({limit:'20',order:'popularity',censored:settings.hideNsfw?'true':'false'});
-  if(query)params.set('search',query);
-  const r=await fetch(`${_d('shikiApi')}/api/mangas?${params.toString()}`,{headers:{'Accept':'application/json'}});
-  if(!r.ok)throw Error(`HTTP ${r.status}`);
-  const list=await r.json();
-  return (Array.isArray(list)?list:[])
-    .filter(m=>!settings.hideNsfw||!isAdultText(m.name))
-    .map(m=>({
-      provider:'shikimori',
-      id:String(m.id),
-      title:m.name||m.russian||'Untitled',
-      subtitle:`${m.kind||'manga'}${m.score?` · ★ ${m.score}`:''}`,
-      description:'',
-      cover:m.image?.preview?`${_d('shikiApi')}${m.image.preview}`:''
-    }));
+async function searchTitles(){
+ const query=$('discoverQuery').value.trim();
+ const type=$('discoverType').value;
+ $('detailPanel').classList.add('hidden');
+ status('discoverStatus','Searching AniList and Kitsu…');
+ const grid=$('discoverGrid');
+ grid.innerHTML='<div class="empty">Searching…</div>';
+ const providers=[
+  ['AniList',()=>searchAniList(query)],
+  ['Kitsu',()=>searchKitsu(query)]
+ ];
+ const responses=await Promise.allSettled(providers.map(([,fn])=>fn()));
+ const results=[];
+ const errors=[];
+ responses.forEach((result,index)=>{
+  if(result.status==='fulfilled')results.push(...result.value);
+  else errors.push(`${providers[index][0]}: ${result.reason?.message||'Failed'}`);
+ });
+ const unique=new Map();
+ for(const item of results){
+  const key=item.title.toLowerCase().replace(/[^a-z0-9]+/g,'');
+  if(!unique.has(key))unique.set(key,item);
+ }
+ const finalResults=[...unique.values()].filter(item=>type==='all'||item.kind===type);
+ renderDiscover(finalResults);
+ let message=`${finalResults.length} results from ${responses.filter(x=>x.status==='fulfilled').length} providers.`;
+ if(errors.length)message+=' '+errors.join(' | ');
+ status('discoverStatus',message);
 }
-
-async function searchMangaUpdates(query){
-  const r=await fetch(`${_d('muApi')}/series/search`,{
-    method:'POST',
-    headers:{'Content-Type':'application/json','Accept':'application/json'},
-    body:JSON.stringify({search:query||'solo',perpage:20,filter_types:settings.hideNsfw?['Hentai','Adult']:[]})
+function renderDiscover(items){
+ const grid=$('discoverGrid');
+ grid.replaceChildren();
+ if(!items.length){
+  grid.innerHTML='<div class="empty">No titles found. Try another search.</div>';
+  return;
+ }
+ items.forEach(item=>{
+  const card=document.createElement('article');
+  card.className='card';
+  const top=document.createElement('div');
+  top.className='library-item';
+  const cover=document.createElement('div');
+  cover.className='cover';
+  if(item.cover){
+   const image=new Image();
+   image.src=item.cover;
+   image.alt='';
+   image.loading='lazy';
+   image.onerror=()=>image.remove();
+   cover.append(image);
+  }else cover.textContent='✦';
+  const body=document.createElement('div');
+  body.style.minWidth='0';
+  const title=document.createElement('div');
+  title.className='ext-title';
+  title.textContent=item.title;
+  const meta=document.createElement('div');
+  meta.className='source-meta';
+  meta.textContent=[item.kind.toUpperCase(),item.provider,item.year||''].filter(Boolean).join(' · ');
+  body.append(title,meta);
+  top.append(cover,body);
+  card.append(top);
+  const chips=document.createElement('div');
+  chips.className='chips';
+  [item.format,item.status,item.score?'★ '+item.score:''].filter(Boolean).forEach(value=>{
+   const chip=document.createElement('span');
+   chip.className='chip blue';
+   chip.textContent=value;
+   chips.append(chip);
   });
-  if(!r.ok)throw Error(`HTTP ${r.status}`);
-  const json=await r.json();
-  return (json.results||[])
-    .map(x=>x.record)
-    .filter(m=>m&&(!settings.hideNsfw||!isAdultText(m.description)))
-    .map(m=>({
-      provider:'mangaupdates',
-      id:String(m.series_id),
-      title:m.title||'Untitled',
-      subtitle:`${m.type||'Series'}${m.bayesian_rating?` · ★ ${m.bayesian_rating}`:''}`,
-      description:m.description||'',
-      cover:m.image?.url?.thumb||m.image?.url?.original||''
-    }));
+  card.append(chips);
+  const actions=document.createElement('div');
+  actions.className='card-actions';
+  const details=document.createElement('button');
+  details.className='btn primary small';
+  details.textContent='Details';
+  details.onclick=()=>showDetails(item);
+  const save=document.createElement('button');
+  save.className='btn small';
+  save.textContent='＋ Library';
+  save.onclick=()=>saveTitle(item);
+  actions.append(details,save);
+  card.append(actions);
+  grid.append(card);
+ });
 }
-
-async function searchGitHubRepos(query){
-  const q=encodeURIComponent(`${query||'manga'} manga chapters in:name,description`);
-  const r=await fetch(`${_d('ghApi')}/search/repositories?q=${q}&per_page=15`,{headers:{'Accept':'application/vnd.github+json'}});
-  if(!r.ok)throw Error(`HTTP ${r.status}`);
-  const json=await r.json();
-  return (json.items||[])
-    .filter(repo=>!settings.hideNsfw||!isAdultText(`${repo.full_name} ${repo.description}`))
-    .map(repo=>({
-      provider:'github',
-      id:repo.full_name,
-      title:repo.name,
-      subtitle:`★ ${repo.stargazers_count}`,
-      description:repo.description||'',
-      cover:repo.owner?.avatar_url||''
-    }));
+function showDetails(item){
+ detailItem=item;
+ $('detailTitle').textContent=item.title;
+ $('detailMeta').textContent=[item.kind.toUpperCase(),item.provider,item.format,item.status,item.year].filter(Boolean).join(' · ');
+ $('detailDescription').textContent=item.description||'No description available.';
+ $('detailChapters').textContent='Catalogue information loaded. Import chapter files to read this title in Koma.';
+ $('detailExternal').classList.toggle('hidden',!safeURL(item.url));
+ $('detailExternal').href=safeURL(item.url)||'#';
+ $('detailSave').onclick=()=>saveTitle(item);
+ $('detailPanel').classList.remove('hidden');
+ $('detailPanel').scrollIntoView({behavior:'smooth',block:'nearest'});
 }
+$('detailClose').onclick=()=>$('detailPanel').classList.add('hidden');
+$('discoverSearchBtn').onclick=searchTitles;
+$('discoverQuery').addEventListener('keydown',e=>{if(e.key==='Enter')searchTitles()});
 
-async function executeSource(src,query,lang){
-  if(src.engine==='multi'){
-    const fns=[()=>searchAniList(query),()=>searchJikan(query),()=>searchKitsu(query),()=>searchMangaDex(query,lang)];
-    for(const fn of fns){
-      try{const res=await fn();if(res&&res.length)return res}catch{}
-    }
-    return [];
-  }
-  if(src.engine==='anilist')return await searchAniList(query,src);
-  if(src.engine==='jikan')return await searchJikan(query,src);
-  if(src.engine==='kitsu')return await searchKitsu(query);
-  if(src.engine==='shikimori')return await searchShikimori(query);
-  if(src.engine==='mangaupdates')return await searchMangaUpdates(query);
-  if(src.engine==='github')return await searchGitHubRepos(query);
-  return await searchMangaDex(query,lang,src.sort||'followed');
-}
-
-/* ---------------- Reachability Test for All 30 Sources ---------------- */
-async function testAll30Sources(){
-  const q=$('discoverQuery').value.trim()||'naruto';
-  const lang=$('discoverLang').value;
-  $('seriesDetailPanel').classList.add('hidden');
-  setStatus('discoverStatus','Testing all 30 sources…');
-  const grid=$('discoverGrid');
-  grid.replaceChildren();
-
-  const cards=new Map();
-  SOURCES.forEach(s=>{
-    const card=document.createElement('article');
-    card.className='card';
-    const title=document.createElement('div');
-    title.className='ext-title';
-    title.textContent=s.name;
-    const chips=document.createElement('div');
-    chips.className='chips';
-    const badge=document.createElement('span');
-    badge.className='chip';
-    badge.textContent='Testing…';
-    chips.append(badge);
-    const info=document.createElement('div');
-    info.className='source-meta';
-    info.textContent='Checking provider';
-    const act=document.createElement('div');
-    act.className='card-actions';
-    const useBtn=document.createElement('button');
-    useBtn.className='btn small primary';
-    useBtn.textContent='Use';
-    useBtn.onclick=()=>{$('sourceSelect').value=s.id;runSearch()};
-    act.append(useBtn);
-    card.append(title,chips,info,act);
-    grid.append(card);
-    cards.set(s.id,{badge,info});
+/* ==================== INDEXEDDB MANGA PAGE STORAGE ==================== */
+function mediaDB(){
+ if(!('indexedDB' in window))return Promise.reject(new Error('Local manga storage is unavailable in this browser.'));
+ if(!mediaDBPromise){
+  mediaDBPromise=new Promise((resolve,reject)=>{
+   const request=indexedDB.open('koma-media-v1',1);
+   request.onupgradeneeded=()=>{
+    const db=request.result;
+    if(!db.objectStoreNames.contains('pages'))db.createObjectStore('pages',{keyPath:'key'});
+   };
+   request.onsuccess=()=>resolve(request.result);
+   request.onerror=()=>reject(request.error);
   });
-
-  let okCount=0;
-  for(const s of SOURCES){
-    const ref=cards.get(s.id);
-    const t0=performance.now();
-    try{
-      const res=await executeSource(s,q,lang);
-      const ms=Math.round(performance.now()-t0);
-      okCount++;
-      ref.badge.className='chip ok';
-      ref.badge.textContent=`OK · ${ms}ms`;
-      ref.info.textContent=`${res.length} items`;
-    }catch(e){
-      const ms=Math.round(performance.now()-t0);
-      ref.badge.className='chip fail';
-      ref.badge.textContent=`FAIL · ${ms}ms`;
-      ref.info.textContent=e.message||'Error';
-    }
-  }
-  setStatus('discoverStatus',`${okCount} / ${SOURCES.length} sources reachable`);
+ }
+ return mediaDBPromise;
+}
+async function putMedia(items){
+ const db=await mediaDB();
+ await new Promise((resolve,reject)=>{
+  const tx=db.transaction('pages','readwrite');
+  const store=tx.objectStore('pages');
+  items.forEach(item=>store.put(item));
+  tx.oncomplete=resolve;
+  tx.onerror=()=>reject(tx.error);
+  tx.onabort=()=>reject(tx.error);
+ });
+}
+async function getMedia(key){
+ const db=await mediaDB();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('pages','readonly');
+  const request=tx.objectStore('pages').get(key);
+  request.onsuccess=()=>resolve(request.result?.blob||null);
+  request.onerror=()=>reject(request.error);
+ });
+}
+async function getAllMedia(){
+ const db=await mediaDB();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('pages','readonly');
+  const request=tx.objectStore('pages').getAll();
+  request.onsuccess=()=>resolve(request.result||[]);
+  request.onerror=()=>reject(request.error);
+ });
+}
+async function deleteMediaFor(id){
+ const db=await mediaDB();
+ await new Promise((resolve,reject)=>{
+  const tx=db.transaction('pages','readwrite');
+  const store=tx.objectStore('pages');
+  const request=store.openCursor();
+  request.onsuccess=()=>{
+   const cursor=request.result;
+   if(cursor){
+    if(cursor.value.key.startsWith(id+'::'))cursor.delete();
+    cursor.continue();
+   }
+  };
+  tx.oncomplete=resolve;
+  tx.onerror=()=>reject(tx.error);
+ });
 }
 
-/* ---------------- Search & Chapters ---------------- */
-async function runSearch(){
-  const srcId=$('sourceSelect').value;
-  const src=SOURCES.find(s=>s.id===srcId)||SOURCES[0];
-  const query=$('discoverQuery').value.trim();
-  const lang=$('discoverLang').value;
-  $('seriesDetailPanel').classList.add('hidden');
-  setStatus('discoverStatus','Loading…');
-  $('discoverGrid').innerHTML='<div class="empty">Loading…</div>';
-  try{
-    let items=await executeSource(src,query,lang);
-    if(settings.hideNsfw)items=items.filter(x=>!isAdultText(`${x.title} ${x.description}`));
-    setStatus('discoverStatus',`${items.length} results`);
-    const grid=$('discoverGrid');grid.replaceChildren();
-    if(!items.length){grid.innerHTML='<div class="empty">No results</div>';return}
-
-    items.forEach(item=>{
-      const card=document.createElement('article');card.className='card';
-      const top=document.createElement('div');top.className='library-item';
-      const cov=document.createElement('div');cov.className='cover';
-      if(item.cover){const im=new Image();im.src=item.cover;im.alt='';im.loading='lazy';im.onerror=()=>im.remove();cov.append(im)}else cov.textContent='✦';
-      const body=document.createElement('div');body.style.minWidth='0';
-      const t=document.createElement('div');t.className='ext-title';t.textContent=item.title;
-      const m=document.createElement('div');m.className='source-meta';m.textContent=item.subtitle;
-      body.append(t,m);top.append(cov,body);card.append(top);
-      const act=document.createElement('div');act.className='card-actions';
-      const openBtn=document.createElement('button');openBtn.className='btn primary small';openBtn.textContent='Chapters';openBtn.onclick=()=>openSeriesDetail(item);
-      const saveBtn=document.createElement('button');saveBtn.className='btn small';saveBtn.textContent='+ Library';saveBtn.onclick=()=>resolveAndSaveSeries(item);
-      act.append(openBtn,saveBtn);card.append(act);grid.append(card);
-    });
-  }catch(e){
-    setStatus('discoverStatus',e.message);
-    $('discoverGrid').innerHTML=`<div class="empty">${e.message}</div>`;
-  }
+/* ==================== ZIP / CBZ READER AND WRITER ==================== */
+function u16(n){return new Uint8Array([n&255,(n>>>8)&255])}
+function u32(n){return new Uint8Array([n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255])}
+function joinBytes(parts){
+ const length=parts.reduce((sum,p)=>sum+p.length,0);
+ const output=new Uint8Array(length);
+ let offset=0;
+ for(const part of parts){output.set(part,offset);offset+=part.length}
+ return output;
+}
+const crcTable=(()=>{
+ const table=new Uint32Array(256);
+ for(let i=0;i<256;i++){
+  let c=i;
+  for(let j=0;j<8;j++)c=(c&1)?0xedb88320^(c>>>1):c>>>1;
+  table[i]=c>>>0;
+ }
+ return table;
+})();
+function crc32(bytes){
+ let crc=0xffffffff;
+ for(const byte of bytes)crc=crcTable[(crc^byte)&255]^(crc>>>8);
+ return (crc^0xffffffff)>>>0;
+}
+function zipStamp(){
+ const d=new Date();
+ return {
+  time:(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1),
+  date:((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate()
+ };
+}
+async function makeZip(entries){
+ const local=[];
+ const central=[];
+ let offset=0;
+ const stamp=zipStamp();
+ for(const entry of entries){
+  const name=new TextEncoder().encode(entry.name.replace(/\\/g,'/'));
+  const data=entry.data instanceof Uint8Array?entry.data:new Uint8Array(await entry.data.arrayBuffer());
+  const crc=crc32(data);
+  const size=data.length;
+  const header=joinBytes([
+   u32(0x04034b50),u16(20),u16(0x0800),u16(0),
+   u16(stamp.time),u16(stamp.date),u32(crc),u32(size),u32(size),
+   u16(name.length),u16(0),name
+  ]);
+  local.push(header,data);
+  const directory=joinBytes([
+   u32(0x02014b50),u16(20),u16(20),u16(0x0800),u16(0),
+   u16(stamp.time),u16(stamp.date),u32(crc),u32(size),u32(size),
+   u16(name.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(offset),name
+  ]);
+  central.push(directory);
+  offset+=header.length+data.length;
+ }
+ const directoryBytes=joinBytes(central);
+ const end=joinBytes([
+  u32(0x06054b50),u16(0),u16(0),u16(entries.length),u16(entries.length),
+  u32(directoryBytes.length),u32(offset),u16(0)
+ ]);
+ return new Blob([joinBytes(local),directoryBytes,end],{type:'application/zip'});
+}
+async function readZip(file){
+ const bytes=new Uint8Array(await file.arrayBuffer());
+ const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+ let end=-1;
+ const lower=Math.max(0,bytes.length-65557);
+ for(let p=lower;p<=bytes.length-22;p++){
+  if(view.getUint32(p,true)===0x06054b50)end=p;
+ }
+ if(end<0)throw new Error('Invalid ZIP / CBZ archive.');
+ const count=view.getUint16(end+10,true);
+ let position=view.getUint32(end+16,true);
+ const result=[];
+ for(let i=0;i<count;i++){
+  if(view.getUint32(position,true)!==0x02014b50)throw new Error('Archive directory is damaged.');
+  const method=view.getUint16(position+10,true);
+  const packedSize=view.getUint32(position+20,true);
+  const nameLength=view.getUint16(position+28,true);
+  const extraLength=view.getUint16(position+30,true);
+  const commentLength=view.getUint16(position+32,true);
+  const localOffset=view.getUint32(position+42,true);
+  const name=new TextDecoder().decode(bytes.subarray(position+46,position+46+nameLength));
+  position+=46+nameLength+extraLength+commentLength;
+  if(name.endsWith('/')||!/\.(jpe?g|png|webp|gif|avif)$/i.test(name))continue;
+  if(view.getUint32(localOffset,true)!==0x04034b50)continue;
+  const localName=view.getUint16(localOffset+26,true);
+  const localExtra=view.getUint16(localOffset+28,true);
+  const dataStart=localOffset+30+localName+localExtra;
+  const packed=bytes.slice(dataStart,dataStart+packedSize);
+  let data;
+  if(method===0)data=packed;
+  else if(method===8){
+   if(!('DecompressionStream' in window))throw new Error('This browser cannot decompress this ZIP archive.');
+   const stream=new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+   data=new Uint8Array(await new Response(stream).arrayBuffer());
+  }else continue;
+  result.push({name,blob:new Blob([data])});
+ }
+ return result;
+}
+function downloadBlob(blob,name){
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement('a');
+ link.href=url;link.download=name;
+ document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 
-async function resolveMangaDexSeries(item){
-  if(item.provider==='mangadex')return item;
-  const matches=await searchMangaDex(item.title,$('discoverLang').value||'en');
-  if(!matches.length)throw Error('No chapters found');
-  return{...matches[0],title:item.title,cover:item.cover||matches[0].cover,description:item.description||matches[0].description};
+/* ==================== LOCAL MANGA IMPORT ==================== */
+function normalizeFiles(files){
+ let list=files.map(file=>({
+  name:file.webkitRelativePath||file.name,
+  blob:file
+ }));
+ if(!list.length)return list;
+ const firstParts=list.map(f=>f.name.split('/').filter(Boolean));
+ if(firstParts.every(p=>p.length>1)&&new Set(firstParts.map(p=>p[0])).size===1){
+  list=list.map((f,i)=>({...f,name:firstParts[i].slice(1).join('/')}));
+ }
+ return list.filter(f=>/\.(jpe?g|png|webp|gif|avif)$/i.test(f.name));
 }
-
-async function resolveAndSaveSeries(item){
-  try{
-    const md=await resolveMangaDexSeries(item);
-    const key=`mangadex:${md.id}`;
-    const entry={
-      id:key,
-      backend:'mangadex',
-      externalId:md.id,
-      title:md.title,
-      description:md.description||'',
-      cover:md.cover||'',
-      lang:$('discoverLang').value||'en'
-    };
-    const idx=library.findIndex(x=>x.id===key);
-    if(idx>=0)library[idx]=entry;else library.unshift(entry);
-    persist();renderLibrary();updateCounts();toast('Saved');
-  }catch(e){toast(e.message)}
+function chapterName(path){
+ const parts=path.split('/').filter(Boolean);
+ return parts.length>1?parts.slice(0,-1).join('/'):'Chapter 1';
 }
-
-async function openSeriesDetail(item){
-  $('seriesDetailPanel').classList.remove('hidden');
-  $('detailTitle').textContent=item.title;
-  $('detailDesc').textContent=item.description||'';
-  $('detailSaveLibrary').onclick=()=>resolveAndSaveSeries(item);
-  setStatus('detailStatus','Loading chapters…');
-  const listEl=$('detailChapters');listEl.innerHTML='';
-  try{
-    const md=await resolveMangaDexSeries(item);
-    activeSeries=md;
-    const lang=$('discoverLang').value;
-    const chs=await loadMangaDexChapters(md.id,lang);
-    setStatus('detailStatus',`${chs.length} chapters`);
-    if(!chs.length){listEl.innerHTML='<div class="empty">No chapters</div>';return}
-    chs.forEach((ch,idx)=>{
-      const row=document.createElement('div');row.className='chapter-row';
-      const label=document.createElement('strong');label.textContent=ch.name;label.style.fontSize='13px';
-      const readBtn=document.createElement('button');readBtn.className='btn primary small';readBtn.textContent='Read';
-      readBtn.onclick=()=>openSeriesAtChapter(md,chs,idx);
-      row.append(label,readBtn);listEl.append(row);
-    });
-  }catch(e){setStatus('detailStatus',e.message)}
+async function importImageFiles(fileList,titleHint){
+ const files=normalizeFiles([...fileList]);
+ if(!files.length)throw new Error('No supported image files found.');
+ const id='local-'+uid();
+ const title=titleHint||files[0].name.split('/')[0]||'Imported manga';
+ const media=[];
+ const metadata=[];
+ for(const file of files){
+  const path=file.name;
+  const chapter=chapterName(path);
+  media.push({key:id+'::'+path,blob:file.blob,path});
+  metadata.push({path,chapter});
+ }
+ await putMedia(media);
+ const item={
+  id,title:title.replace(/\.(zip|cbz)$/i,''),
+  kind:'local',files:metadata,added:Date.now()
+ };
+ library.unshift(item);
+ persist();renderLibrary();updateCounts();
+ toast(`${item.title} added to library.`);
+ return item;
 }
+async function importArchive(file){
+ const entries=await readZip(file);
+ if(!entries.length)throw new Error('No supported manga pages found in this archive.');
+ return importImageFiles(
+  entries.map(entry=>Object.assign(new File([entry.blob],entry.name),{webkitRelativePath:entry.name})),
+  file.name.replace(/\.(zip|cbz)$/i,'')
+ );
+}
+$('importImagesButton').onclick=()=>$('imageFiles').click();
+$('importArchiveButton').onclick=()=>$('archiveFile').click();
+$('imageFiles').onchange=async()=>{
+ if(!$('imageFiles').files.length)return;
+ status('importStatus','Importing images…');
+ try{await importImageFiles($('imageFiles').files,'');status('importStatus','Import complete.')}
+ catch(error){status('importStatus',error.message)}
+ $('imageFiles').value='';
+};
+$('archiveFile').onchange=async()=>{
+ const file=$('archiveFile').files[0];
+ if(!file)return;
+ status('importStatus','Reading archive…');
+ try{await importArchive(file);status('importStatus','Archive imported.')}
+ catch(error){status('importStatus',error.message)}
+ $('archiveFile').value='';
+};
 
-/* ---------------- Library & Repo Folder ---------------- */
+/* ==================== LIBRARY ==================== */
+function saveTitle(item){
+ const entry={
+  id:item.id,provider:item.provider,providerId:item.providerId,
+  title:item.title,kind:item.kind,format:item.format,
+  description:item.description,cover:item.cover,url:item.url,
+  genres:item.genres,year:item.year,added:Date.now()
+ };
+ const index=library.findIndex(x=>x.id===entry.id);
+ if(index>=0)library[index]={...library[index],...entry};
+ else library.unshift(entry);
+ persist();renderLibrary();updateCounts();toast('Added to library.');
+}
 function renderLibrary(){
-  const grid=$('libraryGrid'),home=$('homeLibrary');grid.replaceChildren();home.replaceChildren();
-  $('libraryCountLabel').textContent=`${library.length}`;
-  $('favouriteCountLabel').textContent=`${favourites.length}`;
-  $('statLibrary').textContent=library.length;
-  if(!library.length){
-    grid.innerHTML='<div class="empty"><div class="big">▤</div>Empty</div>';
-    home.innerHTML='<div class="empty"><div class="big">▤</div>Empty</div>';
-  }else{
-    library.forEach(m=>grid.append(mangaCard(m)));
-    library.slice(0,4).forEach(m=>home.append(mangaCard(m,true)));
-  }
-  const favGrid=$('favouriteGrid');favGrid.replaceChildren();
-  if(!favourites.length)favGrid.innerHTML='<div class="empty">Empty</div>';
-  else favourites.forEach(f=>{
-    const card=document.createElement('article');card.className='card';
-    const name=document.createElement('div');name.className='ext-title';name.textContent=f.name;
-    const meta=document.createElement('div');meta.className='source-meta';meta.textContent=`${f.extension} · ${langName(f.lang)}`;
-    const row=document.createElement('div');row.className='card-actions';
-    const remove=document.createElement('button');remove.className='btn small';remove.textContent='Remove';remove.onclick=()=>{favourites=favourites.filter(x=>x.key!==f.key);persist();renderLibrary();renderSources();updateCounts()};
-    row.append(remove);card.append(name,meta,row);favGrid.append(card);
-  });
+ const grid=$('libraryGrid');
+ const q=$('librarySearch').value.trim().toLowerCase();
+ const type=$('libraryType').value;
+ const results=library.filter(item=>{
+  const match=!q||`${item.title} ${item.kind||''}`.toLowerCase().includes(q);
+  const local=item.kind==='local'||Array.isArray(item.files);
+  const kindMatch=type==='all'||
+   (type==='local'&&local)||
+   (type!=='local'&&!local&&item.kind===type);
+  return match&&kindMatch;
+ });
+ grid.replaceChildren();
+ if(!results.length)grid.innerHTML='<div class="empty">No titles in this section.</div>';
+ else results.forEach(item=>grid.append(libraryCard(item)));
+ $('libraryCount').textContent=`${results.length} titles`;
+ $('statLibrary').textContent=library.length;
+ const home=$('homeLibrary');
+ home.replaceChildren();
+ library.slice(0,4).forEach(item=>home.append(libraryCard(item,true)));
+ if(!library.length)home.innerHTML='<div class="empty">Your library is empty.</div>';
 }
-function mangaCard(m,compact=false){
-  const card=document.createElement('article');card.className='card';
-  const top=document.createElement('div');top.className='library-item';
-  const cover=document.createElement('div');cover.className='cover';
-  if(m.cover){const im=new Image();im.src=m.cover;im.alt='';im.loading='lazy';im.onerror=()=>im.remove();cover.append(im)}else cover.textContent='▤';
-  const body=document.createElement('div');body.style.minWidth='0';
-  const title=document.createElement('div');title.className='ext-title';title.textContent=m.title;
-  const info=document.createElement('div');info.className='source-meta';
-  const prog=loadProgress(m.id);
-  info.textContent=prog?`Ch. ${prog.chapter+1}`:'New';
-  body.append(title,info);top.append(cover,body);card.append(top);
-  if(!compact){
-    const actions=document.createElement('div');actions.className='card-actions';
-    const open=document.createElement('button');open.className='btn primary small';open.textContent='Read';open.onclick=()=>openLibraryItem(m);
-    const remove=document.createElement('button');remove.className='btn small';remove.textContent='Remove';remove.onclick=()=>{if(confirm('Remove?')){library=library.filter(x=>x.id!==m.id);persist();renderLibrary();updateCounts()}};
-    actions.append(open,remove);card.append(actions);
-  }else{
-    const open=document.createElement('button');open.className='btn small primary';open.textContent='Read';open.style.marginTop='12px';open.onclick=()=>openLibraryItem(m);card.append(open);
-  }
-  return card;
+function libraryCard(item,compact=false){
+ const card=document.createElement('article');card.className='card';
+ const top=document.createElement('div');top.className='library-item';
+ const cover=document.createElement('div');cover.className='cover';
+ if(item.cover){
+  const img=new Image();img.src=item.cover;img.alt='';img.loading='lazy';img.onerror=()=>img.remove();cover.append(img);
+ }else cover.textContent='▤';
+ const body=document.createElement('div');body.style.minWidth='0';
+ const title=document.createElement('div');title.className='ext-title';title.textContent=item.title;
+ const meta=document.createElement('div');meta.className='source-meta';
+ const local=Array.isArray(item.files);
+ meta.textContent=local?`${item.files.length} pages · Offline`:`${String(item.kind||'manga').toUpperCase()} · ${item.provider||'Saved title'}`;
+ body.append(title,meta);top.append(cover,body);card.append(top);
+ const actions=document.createElement('div');actions.className='card-actions';
+ if(local){
+  const read=document.createElement('button');read.className='btn primary small';read.textContent='Read';read.onclick=()=>openLocalManga(item);actions.append(read);
+ }
+ if(item.url){
+  const open=document.createElement('a');open.className='btn small';open.textContent='Title page';open.href=safeURL(item.url)||'#';open.target='_blank';open.rel='noopener noreferrer';actions.append(open);
+ }
+ if(!compact){
+  const remove=document.createElement('button');remove.className='btn danger small';remove.textContent='Remove';remove.onclick=()=>removeLibraryItem(item);actions.append(remove);
+ }
+ if(!actions.children.length){
+  const label=document.createElement('span');label.className='source-meta';label.textContent='Catalogue entry';actions.append(label);
+ }
+ card.append(actions);
+ return card;
 }
-async function parseMangaUrl(raw){
-  let u;try{u=new URL(raw.trim())}catch{throw Error('Invalid target')}
-  if(u.hostname!=='github.com')throw Error('Invalid target');
-  const p=u.pathname.split('/').filter(Boolean);
-  if(p.length<2)throw Error('Invalid path');
-  const owner=p[0],repo=p[1].replace(/\.git$/,'');
-  let branch='',path='';
-  if(p[2]==='tree'||p[2]==='blob'){branch=p[3]||'';path=p.slice(4).join('/')}
-  return{owner,repo,branch,path};
+async function removeLibraryItem(item){
+ if(!confirm(`Remove ${item.title} from your library?`))return;
+ if(item.kind==='local'||Array.isArray(item.files))await deleteMediaFor(item.id).catch(()=>{});
+ library=library.filter(x=>x.id!==item.id);
+ history=history.filter(x=>x.id!==item.id);
+ persist();renderLibrary();renderHistory();updateCounts();
 }
-async function getJson(url){const r=await fetch(url,{headers:{'Accept':'application/vnd.github+json'}});if(!r.ok)throw Error(`HTTP ${r.status}`);return r.json()}
-async function fetchMangaFiles(src){
-  const base=`${_d('ghApi')}/repos/${src.owner}/${src.repo}`;
-  let branch=src.branch;
-  if(!branch){const meta=await getJson(base);branch=meta.default_branch}
-  const branchData=await getJson(`${base}/branches/${encodeURIComponent(branch)}`);
-  const treeSha=branchData.commit.commit.tree.sha;
-  const data=await getJson(`${base}/git/trees/${treeSha}?recursive=1`);
-  if(data.truncated)throw Error('Tree too large');
-  const prefix=src.path?src.path.replace(/\/$/,'')+'/':'';
-  return{branch,files:(data.tree||[]).filter(x=>x.type==='blob'&&x.path.startsWith(prefix)&&/\.(jpe?g|png|webp|gif|avif)$/i.test(x.path)).map(x=>({path:x.path,relative:x.path.slice(prefix.length)}))};
-}
-function groupManga(files){
-  const groups=new Map();
-  for(const f of files){const parts=f.relative.split('/');const name=parts.length>1?parts.slice(0,-1).join('/'):'Chapter 1';if(!groups.has(name))groups.set(name,[]);groups.get(name).push(f)}
-  for(const arr of groups.values())arr.sort((a,b)=>a.path.localeCompare(b.path,undefined,{numeric:true,sensitivity:'base'}));
-  return [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],undefined,{numeric:true,sensitivity:'base'}));
-}
-async function addManga(){
-  const input=$('mangaRepoInput'),status=$('mangaImportStatus');
-  let src;try{src=await parseMangaUrl(input.value)}catch(e){status.textContent=e.message;return}
-  const btn=$('addMangaRepo');btn.disabled=true;status.textContent='Loading…';
-  try{
-    const res=await fetchMangaFiles(src);
-    if(!res.files.length)throw Error('No images');
-    const item={id:`${src.owner}/${src.repo}@${src.path}`,owner:src.owner,repo:src.repo,branch:res.branch,path:src.path,title:src.path.split('/').filter(Boolean).at(-1)||src.repo,files:res.files};
-    const idx=library.findIndex(m=>m.id===item.id);
-    if(idx>=0)library[idx]=item;else library.unshift(item);
-    persist();input.value='';status.textContent=`${res.files.length} pages`;renderLibrary();updateCounts();toast('Added');
-  }catch(e){status.textContent=e.message}finally{btn.disabled=false}
-}
+$('librarySearch').addEventListener('input',renderLibrary);
+$('libraryType').onchange=renderLibrary;
 
-/* ---------------- Reader ---------------- */
-function loadProgress(id){return history.find(h=>h.id===id)||null}
-function saveProgress(){
-  if(!currentManga)return;
-  const item=history.find(h=>h.id===currentManga.id)||{id:currentManga.id,title:currentManga.title,backend:currentManga.backend||'github'};
-  item.chapter=activeChapter;
-  item.scroll=$('readerScroll').scrollTop;
-  item.updated=Date.now();
-  history=history.filter(h=>h.id!==item.id);
-  history.unshift(item);
-  history=history.slice(0,100);
-  persist();
-}
-function renderHistory(){
-  const grid=$('historyGrid');grid.replaceChildren();
-  if(!history.length){grid.innerHTML='<div class="empty">Empty</div>';return}
-  history.forEach(h=>{
-    const m=library.find(x=>x.id===h.id)||(activeSeries&&`mangadex:${activeSeries.id}`===h.id?{...activeSeries,id:h.id,backend:'mangadex',externalId:activeSeries.id}:null);
-    const card=document.createElement('article');card.className='card';
-    const name=document.createElement('div');name.className='ext-title';name.textContent=h.title;
-    const info=document.createElement('div');info.className='source-meta';info.textContent=`Ch. ${(h.chapter||0)+1}`;
-    const actions=document.createElement('div');actions.className='card-actions';
-    const open=document.createElement('button');open.className='btn primary small';open.textContent='Open';open.disabled=!m;open.onclick=()=>openLibraryItem(m);
-    actions.append(open);card.append(name,info,actions);grid.append(card);
-  });
-}
-async function openLibraryItem(m){
-  if(!m)return;
-  if(m.backend==='mangadex'){
-    try{
-      const extId=m.externalId||m.id.split(':')[1];
-      const chs=await loadMangaDexChapters(extId,m.lang||'en');
-      const saved=loadProgress(m.id);
-      openSeriesAtChapter({id:extId,title:m.title},chs,Math.min(saved?.chapter||0,Math.max(0,chs.length-1)),true);
-    }catch(e){toast(e.message)}
-    return;
-  }
-  currentManga=m;
-  const groups=groupManga(m.files||[]);
-  if(!groups.length){toast('No chapters');return}
-  chapters=groups.map(([name,files])=>({
-    name,
-    loadPages:async()=>files.map(f=>`${_d('ghRaw')}/${m.owner}/${m.repo}/${encodeURIComponent(m.branch)}/${f.path.split('/').map(encodeURIComponent).join('/')}`)
+/* ==================== READER ==================== */
+function buildChapters(item){
+ const groups=new Map();
+ for(const file of item.files||[]){
+  const name=file.chapter||'Chapter 1';
+  if(!groups.has(name))groups.set(name,[]);
+  groups.get(name).push(file);
+ }
+ return [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],undefined,{numeric:true,sensitivity:'base'}))
+  .map(([name,files])=>({
+   name,
+   files:files.sort((a,b)=>a.path.localeCompare(b.path,undefined,{numeric:true,sensitivity:'base'}))
   }));
-  const saved=loadProgress(m.id);
-  activeChapter=Math.min(saved?.chapter||0,chapters.length-1);
-  setupReaderShell(m.title);
-  showChapter(activeChapter,true);
 }
-async function openSeriesAtChapter(seriesObj,chs,idx,restore=false){
-  if(!chs.length){toast('No chapters');return}
-  currentManga={id:seriesObj.id.startsWith('mangadex:')?seriesObj.id:`mangadex:${seriesObj.id}`,title:seriesObj.title,backend:'mangadex'};
-  chapters=chs;
-  activeChapter=Math.max(0,Math.min(idx,chs.length-1));
-  setupReaderShell(seriesObj.title);
-  showChapter(activeChapter,restore);
+function saveProgress(){
+ if(!currentManga)return;
+ const item={
+  id:currentManga.id,title:currentManga.title,
+  chapter:activeChapter,scroll:$('readerScroll').scrollTop,
+  updated:Date.now()
+ };
+ history=history.filter(x=>x.id!==item.id);
+ history.unshift(item);
+ history=history.slice(0,100);
+ persist();
 }
-function setupReaderShell(title){
-  $('readerTitle').textContent=title;
-  $('chapterSelect').replaceChildren();
-  chapters.forEach((ch,i)=>{const op=document.createElement('option');op.value=i;op.textContent=ch.name;$('chapterSelect').append(op)});
-  $('readerScreen').classList.add('active');
-  document.body.style.overflow='hidden';
+async function openLocalManga(item){
+ if(!Array.isArray(item.files)||!item.files.length){toast('No imported pages.');return}
+ currentManga=item;
+ chapters=buildChapters(item);
+ if(!chapters.length){toast('No chapters found.');return}
+ const saved=history.find(x=>x.id===item.id);
+ activeChapter=Math.min(saved?.chapter||0,chapters.length-1);
+ $('readerTitle').textContent=item.title;
+ $('chapterSelect').replaceChildren();
+ chapters.forEach((chapter,index)=>{
+  const option=document.createElement('option');
+  option.value=index;option.textContent=chapter.name;
+  $('chapterSelect').append(option);
+ });
+ $('readerScreen').classList.add('active');
+ document.body.style.overflow='hidden';
+ await showChapter(activeChapter,true);
 }
 async function showChapter(index,restore=false){
-  if(!currentManga||!chapters[index])return;
-  activeChapter=Math.max(0,Math.min(index,chapters.length-1));
-  $('chapterSelect').value=activeChapter;
-  const ch=chapters[activeChapter];
-  $('readerTitle').textContent=`${currentManga.title} · ${ch.name}`;
-  $('readerPages').innerHTML='<div class="empty">Loading…</div>';
+ if(!currentManga||!chapters[index])return;
+ activeChapter=Math.max(0,Math.min(index,chapters.length-1));
+ $('chapterSelect').value=activeChapter;
+ const chapter=chapters[activeChapter];
+ $('readerTitle').textContent=`${currentManga.title} · ${chapter.name}`;
+ $('readerPages').replaceChildren();
+ activeObjectUrls.forEach(url=>URL.revokeObjectURL(url));
+ activeObjectUrls=[];
+ const loading=document.createElement('div');
+ loading.className='empty';loading.textContent='Loading pages…';
+ $('readerPages').append(loading);
+ try{
+  const files=settings.direction==='rtl'?[...chapter.files].reverse():chapter.files;
+  const fragment=document.createDocumentFragment();
+  for(let i=0;i<files.length;i++){
+   const file=files[i];
+   const blob=await getMedia(`${currentManga.id}::${file.path}`);
+   if(!blob)continue;
+   const url=URL.createObjectURL(blob);
+   activeObjectUrls.push(url);
+   const image=document.createElement('img');
+   image.src=url;image.alt=`${chapter.name} page ${i+1}`;
+   image.loading=i<3?'eager':'lazy';
+   image.decoding='async';
+   fragment.append(image);
+  }
+  $('readerPages').replaceChildren(fragment);
+  $('readerScroll').scrollTop=restore?(history.find(x=>x.id===currentManga.id)?.scroll||0):0;
   $('previousChapter').disabled=activeChapter===0;
   $('nextChapter').disabled=activeChapter===chapters.length-1;
-  try{
-    let urls=await ch.loadPages();
-    if(settings.direction==='rtl')urls=[...urls].reverse();
-    $('readerPages').replaceChildren();
-    const frag=document.createDocumentFragment();
-    urls.forEach((src,i)=>{
-      const img=document.createElement('img');
-      img.loading=i<3?'eager':'lazy';
-      img.decoding='async';
-      img.alt=`${i+1}`;
-      img.src=src;
-      img.onerror=()=>{img.alt=`Error ${i+1}`;img.style.minHeight='60px'};
-      frag.append(img);
-    });
-    $('readerPages').append(frag);
-    $('readerScroll').scrollTop=restore?(loadProgress(currentManga.id)?.scroll||0):0;
-    applyReaderStyle();saveProgress();updateReaderProgress();
-  }catch(e){
-    $('readerPages').innerHTML=`<div class="empty">${e.message}</div>`;
-  }
+  applyReaderWidth();
+  updateReaderProgress();
+  saveProgress();
+ }catch(error){
+  $('readerPages').textContent=error.message;
+ }
 }
-function applyReaderStyle(){
-  const pages=$('readerPages');
-  pages.style.maxWidth=readerFit==='medium'?'720px':readerFit==='original'?'none':'950px';
-  pages.querySelectorAll('img').forEach(img=>{
-    img.style.width=readerFit==='original'?'auto':readerFit==='medium'?'min(100%,720px)':'100%';
-    img.style.maxWidth='100%';
-  });
+function applyReaderWidth(){
+ const pages=$('readerPages');
+ const value=settings.width;
+ pages.style.maxWidth=value==='medium'?'720px':value==='original'?'none':'950px';
+ pages.querySelectorAll('img').forEach(img=>{
+  img.style.width=value==='original'?'auto':value==='medium'?'min(100%,720px)':'100%';
+  img.style.maxWidth='100%';
+ });
 }
 function updateReaderProgress(){
-  const el=$('readerScroll'),max=el.scrollHeight-el.clientHeight,pct=max>0?el.scrollTop/max*100:0;
-  $('readerProgressFill').style.width=`${pct}%`;
-  clearTimeout(scrollSaveTimer);scrollSaveTimer=setTimeout(saveProgress,250);
+ const el=$('readerScroll');
+ const max=el.scrollHeight-el.clientHeight;
+ const percent=max>0?(el.scrollTop/max)*100:0;
+ $('readerProgressFill').style.width=percent+'%';
+ clearTimeout(saveTimer);
+ saveTimer=setTimeout(saveProgress,350);
 }
-function goChapter(delta){const next=activeChapter+delta;if(next>=0&&next<chapters.length)showChapter(next,false)}
-function closeReader(){saveProgress();$('readerScreen').classList.remove('active');document.body.style.overflow='';renderHistory()}
+function goChapter(delta){
+ const next=activeChapter+delta;
+ if(next>=0&&next<chapters.length)showChapter(next,false);
+}
+function closeReader(){
+ saveProgress();
+ $('readerScreen').classList.remove('active');
+ document.body.style.overflow='';
+ activeObjectUrls.forEach(url=>URL.revokeObjectURL(url));
+ activeObjectUrls=[];
+ renderHistory();
+}
+$('readerBack').onclick=closeReader;
+$('chapterSelect').onchange=()=>showChapter(Number($('chapterSelect').value));
+$('previousChapter').onclick=()=>goChapter(-1);
+$('nextChapter').onclick=()=>goChapter(1);
+$('readerTop').onclick=()=>$('readerScroll').scrollTo({top:0,behavior:'smooth'});
+$('readerScroll').addEventListener('scroll',updateReaderProgress,{passive:true});
 
-/* ---------------- Navigation, Settings & Init ---------------- */
-function navigate(name){
-  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===`view-${name}`));
-  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===name));
-  if(name==='library')renderLibrary();
-  if(name==='history')renderHistory();
-  if(name==='extensions')renderExtensions();
-  if(name==='sources')renderSources();
-  window.scrollTo({top:0,behavior:'smooth'});
-}
-function renderLanguageCards(){
-  const box=$('languageCards');box.replaceChildren();
-  const safeList=settings.hideNsfw?catalog.filter(x=>!x.nsfw):catalog;
-  if(!safeList.length){box.innerHTML='<div class="empty">Empty</div>';return}
-  const counts=new Map();safeList.forEach(e=>counts.set(e.lang,(counts.get(e.lang)||0)+1));
-  [...counts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8).forEach(([lang,count])=>{
-    const card=document.createElement('button');card.className='card';card.style.textAlign='left';
-    card.onclick=()=>{navigate('extensions');$('languageFilter').value=lang;renderExtensions()};
-    const name=document.createElement('div');name.className='ext-title';name.textContent=langName(lang);
-    const meta=document.createElement('div');meta.className='source-meta';meta.textContent=`${count.toLocaleString()}`;
-    card.append(name,meta);box.append(card);
+/* ==================== CHAPTER DOWNLOADS ==================== */
+async function chapterAsZip(chapter){
+ const entries=[];
+ for(let i=0;i<chapter.files.length;i++){
+  const file=chapter.files[i];
+  const blob=await getMedia(`${currentManga.id}::${file.path}`);
+  if(!blob)continue;
+  const extension=(file.path.match(/\.[a-z0-9]+$/i)||['.jpg'])[0];
+  entries.push({
+   name:String(i+1).padStart(4,'0')+extension,
+   data:blob
   });
+ }
+ if(!entries.length)throw new Error('No pages available to download.');
+ return makeZip(entries);
 }
-function applySettings(){
-  document.documentElement.dataset.theme=settings.theme==='black'?'black':'midnight';
-  if(settings.theme==='black'){document.documentElement.style.setProperty('--bg','#000')}
-  else{document.documentElement.style.removeProperty('--bg')}
-  $('settingHideNsfw').checked=settings.hideNsfw;
-  $('settingLanguage').value=settings.language;
-  $('settingRemember').checked=settings.remember;
-  $('settingDirection').value=settings.direction;
-  $('settingWidth').value=settings.width;
-  $('settingQuality').value=settings.quality;
-  $('settingVolume').checked=settings.volume;
-  $('settingTheme').value=settings.theme;
-  readerFit=settings.width;
-  updateCounts();
+function safeFilename(value){
+ return String(value).replace(/[\\/:*?"<>|]+/g,'_').slice(0,100);
 }
-function bind(){
-  document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.view)));
-  $('refreshTop').onclick=()=>fetchCatalog();
-  $('refreshCatalog').onclick=()=>fetchCatalog();
-  $('settingsRefresh').onclick=()=>fetchCatalog();
-  $('saveRepository').onclick=async()=>{if(await fetchCatalog())toast('Saved')};
-
-  $('discoverSearchBtn').onclick=runSearch;
-  $('testAll30Btn').onclick=testAll30Sources;
-  $('sourceSelect').onchange=runSearch;
-  $('discoverQuery').addEventListener('keydown',e=>{if(e.key==='Enter')runSearch()});
-  $('detailClose').onclick=()=>$('seriesDetailPanel').classList.add('hidden');
-
-  $('extensionSearch').addEventListener('input',()=>{visibleExtensions=72;renderExtensions()});
-  $('languageFilter').onchange=renderExtensions;
-  $('extensionSort').onchange=renderExtensions;
-  $('sourceSearch').addEventListener('input',()=>{visibleSources=72;renderSources()});
-  $('sourceLanguageFilter').onchange=renderSources;
-  $('sourceSort').onchange=renderSources;
-  $('loadMore').onclick=()=>{visibleExtensions+=72;renderExtensions()};
-  $('loadMoreSources').onclick=()=>{visibleSources+=72;renderSources()};
-  $('addMangaRepo').onclick=addManga;
-  $('mangaRepoInput').addEventListener('keydown',e=>{if(e.key==='Enter')addManga()});
-
-  $('globalSearch').addEventListener('keydown',e=>{
-    if(e.key==='Enter'){
-      const q=$('globalSearch').value.trim();if(!q)return;
-      $('discoverQuery').value=q;navigate('discover');runSearch();
-    }
+$('downloadChapter').onclick=async()=>{
+ if(!currentManga||!chapters[activeChapter])return;
+ const button=$('downloadChapter');
+ button.disabled=true;button.textContent='Preparing…';
+ try{
+  const blob=await chapterAsZip(chapters[activeChapter]);
+  const name=safeFilename(currentManga.title+' - '+chapters[activeChapter].name)+'.cbz';
+  downloadBlob(blob,name);
+  toast('Chapter downloaded.');
+ }catch(error){toast(error.message)}
+ finally{button.disabled=false;button.textContent='Download chapter'}
+};
+$('downloadAll').onclick=async()=>{
+ if(!currentManga||!chapters.length)return;
+ const button=$('downloadAll');
+ button.disabled=true;button.textContent='Preparing…';
+ try{
+  const entries=[];
+  for(const chapter of chapters){
+   const blob=await chapterAsZip(chapter);
+   entries.push({name:safeFilename(chapter.name)+'.cbz',data:blob});
+  }
+  downloadBlob(await makeZip(entries),safeFilename(currentManga.title)+' - chapters.zip');
+  toast('All chapters downloaded.');
+ }catch(error){toast(error.message)}
+ finally{button.disabled=false;button.textContent='Download all'}
+};
+window.addEventListener('keydown',event=>{
+ if(!$('readerScreen').classList.contains('active')||!settings.volume)return;
+ const down=['PageDown','AudioVolumeUp','VolumeUp'].includes(event.key);
+ const up=['PageUp','AudioVolumeDown','VolumeDown'].includes(event.key);
+ if(down||up){
+  event.preventDefault();
+  $('readerScroll').scrollBy({
+   top:(down?1:-1)*Math.max(320,$('readerScroll').clientHeight*.82),
+   behavior:'smooth'
   });
-
-  $('readerBack').onclick=closeReader;
-  $('chapterSelect').onchange=()=>showChapter(Number($('chapterSelect').value));
-  $('previousChapter').onclick=()=>goChapter(-1);
-  $('nextChapter').onclick=()=>goChapter(1);
-  $('readerTop').onclick=()=>$('readerScroll').scrollTo({top:0,behavior:'smooth'});
-  $('readerFit').onclick=()=>{
-    const modes=['width','medium','original'];
-    readerFit=modes[(modes.indexOf(readerFit)+1)%modes.length];
-    $('readerFit').textContent=readerFit==='width'?'Fit width':readerFit==='medium'?'Medium':'Original';
-    applyReaderStyle();
-  };
-  $('readerBookmark').onclick=()=>{saveProgress();toast('Saved')};
-  $('readerScroll').addEventListener('scroll',updateReaderProgress,{passive:true});
-  $('clearHistory').onclick=()=>{if(confirm('Clear?')){history=[];persist();renderHistory()}};
-
-  $('settingHideNsfw').onchange=()=>{
-    settings.hideNsfw=$('settingHideNsfw').checked;
-    applySettings();persist();renderExtensions();renderSources();renderLanguageCards();
-  };
-  $('settingLanguage').onchange=()=>{settings.language=$('settingLanguage').value;persist();renderExtensions();renderSources()};
-  $('settingRemember').onchange=()=>{settings.remember=$('settingRemember').checked;persist()};
-  $('settingDirection').onchange=()=>{settings.direction=$('settingDirection').value;persist()};
-  $('settingWidth').onchange=()=>{settings.width=$('settingWidth').value;readerFit=settings.width;persist();applyReaderStyle()};
-  $('settingQuality').onchange=()=>{settings.quality=$('settingQuality').value;persist()};
-  $('settingVolume').onchange=()=>{settings.volume=$('settingVolume').checked;persist()};
-  $('settingTheme').onchange=()=>{settings.theme=$('settingTheme').value;persist();applySettings()};
-  $('exportData').onclick=()=>{
-    const blob=new Blob([JSON.stringify({version:7,exportedAt:new Date().toISOString(),settings,library,favourites,history,repository:currentRepo},null,2)],{type:'application/json'});
-    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='koma-backup.json';a.click();URL.revokeObjectURL(a.href);toast('Exported');
-  };
-  $('clearData').onclick=()=>{
-    if(!confirm('Clear all?'))return;
-    Object.values(KEYS).forEach(k=>localStorage.removeItem(k));
-    settings={...DEFAULTS};library=[];favourites=[];history=[];currentRepo=DEFAULT_REPO;
-    applySettings();renderLibrary();renderHistory();renderSources();updateCounts();toast('Cleared');
-  };
-}
-window.addEventListener('keydown',e=>{
-  if(!$('readerScreen').classList.contains('active')||!settings.volume)return;
-  if(['AudioVolumeUp','VolumeUp','PageDown'].includes(e.key)){e.preventDefault();$('readerScroll').scrollBy({top:Math.max(320,$('readerScroll').clientHeight*.82),behavior:'smooth'})}
-  else if(['AudioVolumeDown','VolumeDown','PageUp'].includes(e.key)){e.preventDefault();$('readerScroll').scrollBy({top:-Math.max(320,$('readerScroll').clientHeight*.82),behavior:'smooth'})}
+ }
 },{passive:false});
 
-function init(){
-  populateSourcesDropdown();
-  $('repositoryInput').value=currentRepo||DEFAULT_REPO;
-  applySettings();bind();renderLibrary();renderHistory();updateCounts();
-  if(catalog.length){
-    catalog=normaliseCatalog(catalog);rebuildIndexes();populateLanguageFilters();renderExtensions();renderSources();renderLanguageCards();updateCounts();
+/* ==================== HISTORY ==================== */
+function renderHistory(){
+ const grid=$('historyGrid');grid.replaceChildren();
+ const home=$('homeHistory');home.replaceChildren();
+ if(!history.length){
+  grid.innerHTML='<div class="empty">No reading history yet.</div>';
+  home.innerHTML='<div class="empty">Your reading history will appear here.</div>';
+  return;
+ }
+ history.forEach(entry=>{
+  const item=library.find(m=>m.id===entry.id);
+  if(!item)return;
+  const card=document.createElement('article');card.className='card';
+  const title=document.createElement('div');title.className='ext-title';title.textContent=entry.title;
+  const meta=document.createElement('div');meta.className='source-meta';meta.textContent=`${buildChapters(item)[entry.chapter]?.name||'Chapter 1'}`;
+  const button=document.createElement('button');button.className='btn primary small';button.textContent='Continue';
+  button.onclick=()=>openLocalManga(item);
+  card.append(title,meta,button);grid.append(card);
+ });
+ history.slice(0,4).forEach(entry=>{
+  const item=library.find(m=>m.id===entry.id);
+  if(!item)return;
+  const card=document.createElement('article');card.className='card';
+  const title=document.createElement('div');title.className='ext-title';title.textContent=entry.title;
+  const button=document.createElement('button');button.className='btn primary small';button.textContent='Continue';button.onclick=()=>openLocalManga(item);
+  card.append(title,button);home.append(card);
+ });
+ if(!grid.children.length)grid.innerHTML='<div class="empty">No saved manga in history.</div>';
+ if(!home.children.length)home.innerHTML='<div class="empty">No reading sessions yet.</div>';
+}
+$('clearHistory').onclick=()=>{
+ if(confirm('Clear your reading history?')){
+  history=[];persist();renderHistory();
+ }
+};
+
+/* ==================== EXTENSION CATALOGUE ==================== */
+function jsonManifestURL(input){
+ const u=new URL(input);
+ if(u.protocol!=='https:')throw new Error('Use an HTTPS repository address.');
+ if(u.hostname==='github.com'){
+  const parts=u.pathname.split('/').filter(Boolean);
+  if(parts.length>=5&&(parts[2]==='raw'||parts[2]==='blob')){
+   const [owner,repo,,branch,...path]=parts;
+   const filename=path.join('/').replace(/\.pb$/i,'.json');
+   return `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${filename}`;
   }
-  fetchCatalog({quiet:true});
+ }
+ if(u.hostname==='raw.githubusercontent.com'&&u.pathname.endsWith('.pb')){
+  u.pathname=u.pathname.replace(/\.pb$/i,'.json');
+ }
+ if(u.pathname.endsWith('/index.pb')){
+  u.pathname=u.pathname.replace(/\/index\.pb$/i,'/index.json');
+ }
+ return u.href;
+}
+function manifestRoot(url){
+ const u=new URL(url);
+ const parts=u.pathname.split('/').filter(Boolean);
+ if(parts.at(-1)==='index.json')parts.pop();
+ u.pathname='/'+parts.join('/');
+ u.search='';u.hash='';
+ return u.href.replace(/\/$/,'');
+}
+function normalizeCatalogue(data){
+ const list=Array.isArray(data)?data:(data?.extensions||data?.sources||data?.entries||[]);
+ return list.filter(item=>item&&item.name).map(item=>({
+  ...item,
+  name:String(item.name),
+  pkg:String(item.pkg||''),
+  apk:String(item.apk||''),
+  lang:String(item.lang||'all'),
+  version:String(item.version||''),
+  code:Number(item.code||0),
+  nsfw:Number(item.nsfw||0),
+  sources:Array.isArray(item.sources)?item.sources.filter(Boolean).map(source=>({
+   ...source,
+   name:String(source.name||item.name),
+   lang:String(source.lang||item.lang||'all'),
+   id:String(source.id??'')
+  })):[]
+ }));
+}
+function apkURL(item){
+ const root=manifestRoot(jsonManifestURL(currentRepo));
+ const path=String(item.apk||'').replace(/^\/+/,'');
+ return root+'/apk/'+path.split('/').map(encodeURIComponent).join('/');
+}
+function iconURL(item){
+ if(!item.pkg)return '';
+ const root=manifestRoot(jsonManifestURL(currentRepo));
+ return root+'/icon/'+encodeURIComponent(item.pkg)+'.png';
+}
+async function loadCatalogue(){
+ const input=$('repositoryInput');
+ currentRepo=(input?.value||currentRepo||DEFAULT_REPO).trim();
+ let manifest;
+ try{manifest=jsonManifestURL(currentRepo)}
+ catch(error){status('repositoryStatus',error.message);return}
+ status('repositoryStatus','Loading extension catalogue…');
+ const candidates=[manifest];
+ try{
+  const url=new URL(manifest);
+  if(url.hostname==='raw.githubusercontent.com'){
+   const p=url.pathname.split('/').filter(Boolean);
+   const [owner,repo,branch,...file]=p;
+   candidates.push(`https://cdn.jsdelivr.net/gh/${owner}/${repo}@${branch}/${file.join('/')}`);
+  }
+ }catch{}
+ let lastError=null;
+ for(const url of candidates){
+  try{
+   const response=await fetch(url,{cache:'no-store',headers:{Accept:'application/json'}});
+   if(!response.ok)throw new Error(`HTTP ${response.status}`);
+   const data=await response.json();
+   const next=normalizeCatalogue(data);
+   if(!next.length)throw new Error('The repository returned no extensions.');
+   catalogue=next;
+   localStorage.setItem(KEYS.catalogue,JSON.stringify(catalogue));
+   persist();
+   buildExtensionIndexes();
+   renderExtensions();renderSources();updateCounts();
+   status('repositoryStatus',`${catalogue.length.toLocaleString()} extensions loaded.`);
+   status('catalogStatus',`${catalogue.length.toLocaleString()} extensions available.`);
+   toast('Extension catalogue loaded.');
+   return true;
+  }catch(error){lastError=error}
+ }
+ status('repositoryStatus',lastError?.message||'Catalogue unavailable.');
+ status('catalogStatus',lastError?.message||'Catalogue unavailable.');
+ return false;
+}
+function buildExtensionIndexes(){
+ extensionIndex=catalogue.map(item=>({
+  item,
+  text:[item.name,item.pkg,item.lang,item.version,...item.sources.map(s=>s.name)].join(' ').toLowerCase()
+ }));
+ sourceIndex=[];
+ catalogue.forEach(extension=>{
+  extension.sources.forEach(source=>{
+   sourceIndex.push({extension,source});
+  });
+ });
+ const languages=[...new Set(catalogue.map(x=>x.lang).filter(Boolean))].sort();
+ for(const id of ['languageFilter']){
+  const select=$(id),old=select.value;
+  select.innerHTML='<option value="">All languages</option>';
+  languages.forEach(language=>{
+   const option=document.createElement('option');option.value=language;option.textContent=languageName(language);select.append(option);
+  });
+  if(languages.includes(old))select.value=old;
+ }
+ const sourceLanguages=[...new Set(sourceIndex.map(x=>x.source.lang||x.extension.lang).filter(Boolean))].sort();
+ $('sourceLanguage').innerHTML='<option value="">All languages</option>';
+ sourceLanguages.forEach(language=>{
+  const option=document.createElement('option');option.value=language;option.textContent=languageName(language);$('sourceLanguage').append(option);
+ });
+}
+function updateCounts(){
+ const extensions=catalogue.length;
+ $('statExtensions').textContent=extensions?extensions.toLocaleString():'—';
+ $('navExtCount').textContent=extensions?extensions.toLocaleString():'—';
+ $('statSources').textContent=sourceIndex.length?sourceIndex.length.toLocaleString():'—';
+ $('statLibrary').textContent=library.length;
+ $('sideStatus').textContent=extensions?`${extensions.toLocaleString()} extensions`:'Ready';
+}
+function extensionCard(item){
+ const card=document.createElement('article');card.className='card';
+ const top=document.createElement('div');top.className='ext-top';
+ const icon=document.createElement('div');icon.className='ext-icon';icon.textContent=item.name.slice(0,1).toUpperCase();
+ const imageURL=iconURL(item);
+ if(imageURL){
+  const image=new Image();image.src=imageURL;image.alt='';image.loading='lazy';image.onerror=()=>image.remove();icon.replaceChildren(image);
+ }
+ const body=document.createElement('div');body.style.minWidth='0';
+ const title=document.createElement('div');title.className='ext-title';title.textContent=item.name;
+ const pkg=document.createElement('div');pkg.className='ext-pkg';pkg.textContent=item.pkg;
+ body.append(title,pkg);top.append(icon,body);card.append(top);
+ const tags=document.createElement('div');tags.className='chips';
+ [languageName(item.lang),item.version?'v'+item.version:'Version unknown',`${item.sources.length} sources`].forEach(value=>{
+  const chip=document.createElement('span');chip.className='chip blue';chip.textContent=value;tags.append(chip);
+ });
+ card.append(tags);
+ const actions=document.createElement('div');actions.className='card-actions';
+ if(item.apk){
+  const download=document.createElement('a');
+  download.className='btn primary small';download.textContent='Download APK';
+  download.href=apkURL(item);download.target='_blank';download.rel='noopener noreferrer';
+  actions.append(download);
+ }
+ const sources=document.createElement('button');
+ sources.className='btn small';sources.textContent='View sources';
+ sources.onclick=()=>{
+  navigate('sources');$('sourceSearch').value=item.name;renderSources();
+ };
+ actions.append(sources);card.append(actions);
+ return card;
+}
+function renderExtensions(){
+ const query=$('extensionSearch').value.trim().toLowerCase();
+ const language=$('languageFilter').value;
+ const sort=$('extensionSort').value;
+ let found=extensionIndex.filter(entry=>
+  (!query||entry.text.includes(query))&&
+  (!language||entry.item.lang===language)&&
+  (!settings.hideAdult||!entry.item.nsfw)
+ ).map(entry=>entry.item);
+ if(sort==='language')found.sort((a,b)=>languageName(a.lang).localeCompare(languageName(b.lang))||a.name.localeCompare(b.name));
+ else if(sort==='version')found.sort((a,b)=>b.code-a.code);
+ else found.sort((a,b)=>a.name.localeCompare(b.name));
+ const shown=found.slice(0,visibleExtensions);
+ const grid=$('extensionGrid');grid.replaceChildren();
+ if(!shown.length)grid.innerHTML='<div class="empty">No extensions found.</div>';
+ else shown.forEach(item=>grid.append(extensionCard(item)));
+ $('extensionCount').textContent=`${shown.length} of ${found.length} extensions`;
+ $('extensionPages').textContent=catalogue.length?`${catalogue.length} in catalogue`:'';
+ $('loadMoreExtensions').classList.toggle('hidden',shown.length>=found.length);
+ updateCounts();
+}
+function sourceCard(entry){
+ const card=document.createElement('article');card.className='card';
+ const title=document.createElement('div');title.className='ext-title';title.textContent=entry.source.name;
+ const meta=document.createElement('div');meta.className='source-meta';
+ meta.textContent=`${entry.extension.name} · ${languageName(entry.source.lang||entry.extension.lang)}`;
+ const key=entry.extension.pkg+'|'+entry.source.id+'|'+entry.source.name;
+ const saved=favourites.some(x=>x.key===key);
+ const button=document.createElement('button');button.className='btn small primary';
+ button.textContent=saved?'★ Saved':'☆ Favourite';
+ button.onclick=()=>{
+  if(saved)favourites=favourites.filter(x=>x.key!==key);
+  else favourites.push({key,name:entry.source.name,extension:entry.extension.name,lang:entry.source.lang||entry.extension.lang});
+  persist();renderSources();renderLibrary();
+ };
+ card.append(title,meta,button);return card;
+}
+function renderSources(){
+ const q=$('sourceSearch').value.trim().toLowerCase();
+ const lang=$('sourceLanguage').value;
+ const found=sourceIndex.filter(entry=>
+  (!q||`${entry.source.name} ${entry.extension.name}`.toLowerCase().includes(q))&&
+  (!lang||(entry.source.lang||entry.extension.lang)===lang)&&
+  (!settings.hideAdult||!entry.extension.nsfw)
+ );
+ const grid=$('sourceGrid');grid.replaceChildren();
+ if(!found.length)grid.innerHTML='<div class="empty">No sources found.</div>';
+ else found.slice(0,300).forEach(entry=>grid.append(sourceCard(entry)));
+ $('sourceCount').textContent=`${found.length} sources`;
+}
+$('refreshCatalog').onclick=loadCatalogue;
+$('refreshTop').onclick=loadCatalogue;
+$('saveRepository').onclick=loadCatalogue;
+$('extensionSearch').addEventListener('input',()=>{visibleExtensions=60;renderExtensions()});
+$('languageFilter').onchange=renderExtensions;
+$('extensionSort').onchange=renderExtensions;
+$('loadMoreExtensions').onclick=()=>{visibleExtensions+=60;renderExtensions()};
+$('sourceSearch').addEventListener('input',renderSources);
+$('sourceLanguage').onchange=renderSources;
+
+/* ==================== FULL BACKUP EXPORT / IMPORT ==================== */
+async function exportBackup(){
+ const button=$('exportBackupButton');
+ if(button){button.disabled=true;button.textContent='Preparing…'}
+ try{
+  const allMedia=await getAllMedia();
+  const entries=[];
+  const backupLibrary=JSON.parse(JSON.stringify(library));
+  const mediaKeys=new Set(allMedia.map(item=>item.key));
+  for(const manga of backupLibrary){
+   if(!Array.isArray(manga.files))continue;
+   for(const page of manga.files){
+    const key=manga.id+'::'+page.path;
+    if(!mediaKeys.has(key))continue;
+    const archivePath=`media/${encodeURIComponent(manga.id)}/${page.path}`;
+    const blob=allMedia.find(x=>x.key===key)?.blob;
+    if(blob){
+     entries.push({name:archivePath,data:blob});
+     page.backupPath=archivePath;
+    }
+   }
+  }
+  const manifest={
+   format:'koma-backup',version:1,exportedAt:new Date().toISOString(),
+   settings,library:backupLibrary,history,favourites,repository:currentRepo
+  };
+  entries.unshift({name:'koma-backup.json',data:new Blob([JSON.stringify(manifest,null,2)],{type:'application/json'})});
+  downloadBlob(await makeZip(entries),'koma-full-backup.zip');
+  toast('Full backup exported.');
+ }catch(error){toast('Export failed: '+error.message)}
+ finally{if(button){button.disabled=false;button.textContent='Export backup'}}
+}
+async function importBackup(file){
+ if(!file)return;
+ try{
+  let manifest,archiveEntries=[];
+  if(file.name.toLowerCase().endsWith('.json')){
+   manifest=JSON.parse(await file.text());
+  }else{
+   archiveEntries=await readZip(file);
+   const item=archiveEntries.find(x=>x.name==='koma-backup.json');
+   if(!item)throw new Error('This ZIP is not a Koma backup.');
+   manifest=JSON.parse(await item.blob.text());
+  }
+  if(manifest.format!=='koma-backup'||!Array.isArray(manifest.library))throw new Error('Invalid Koma backup.');
+  const mediaMap=new Map(archiveEntries.map(x=>[x.name,x.blob]));
+  const pageRecords=[];
+  for(const manga of manifest.library){
+   if(!Array.isArray(manga.files))continue;
+   for(const page of manga.files){
+    if(!page.backupPath)continue;
+    const blob=mediaMap.get(page.backupPath);
+    if(blob)pageRecords.push({key:manga.id+'::'+page.path,blob,path:page.path});
+    delete page.backupPath;
+   }
+  }
+  if(pageRecords.length)await putMedia(pageRecords);
+  settings={...DEFAULT_SETTINGS,...(manifest.settings||{})};
+  library=manifest.library;
+  history=Array.isArray(manifest.history)?manifest.history:[];
+  favourites=Array.isArray(manifest.favourites)?manifest.favourites:[];
+  currentRepo=manifest.repository||DEFAULT_REPO;
+  $('repositoryInput').value=currentRepo;
+  persist();applySettings();renderLibrary();renderHistory();updateCounts();renderSources();
+  toast('Backup restored.');
+ }catch(error){toast('Import failed: '+error.message)}
+}
+async function chooseBackup(){
+ $('backupFile').click();
+}
+$('exportBackupButton').onclick=exportBackup;
+$('settingsExport').onclick=exportBackup;
+$('importBackupButton').onclick=chooseBackup;
+$('settingsImport').onclick=chooseBackup;
+$('backupFile').onchange=async()=>{
+ const file=$('backupFile').files[0];
+ if(file)await importBackup(file);
+ $('backupFile').value='';
+};
+
+/* ==================== SETTINGS ==================== */
+function applySettings(){
+ $('rememberSetting').checked=settings.remember;
+ $('adultSetting').checked=settings.hideAdult;
+ $('widthSetting').value=settings.width;
+ $('directionSetting').value=settings.direction;
+ $('volumeSetting').checked=settings.volume;
+ $('themeSetting').value=settings.theme;
+ document.documentElement.style.setProperty('--bg',settings.theme==='black'?'#000':'#030817');
+ applyReaderWidth();
+}
+$('rememberSetting').onchange=()=>{
+ settings.remember=$('rememberSetting').checked;
+ persist();
+};
+$('adultSetting').onchange=()=>{
+ settings.hideAdult=$('adultSetting').checked;
+ persist();
+ renderExtensions();renderSources();
+};
+$('widthSetting').onchange=()=>{
+ settings.width=$('widthSetting').value;persist();applyReaderWidth();
+};
+$('directionSetting').onchange=()=>{
+ settings.direction=$('directionSetting').value;persist();
+};
+$('volumeSetting').onchange=()=>{
+ settings.volume=$('volumeSetting').checked;persist();
+};
+$('themeSetting').onchange=()=>{
+ settings.theme=$('themeSetting').value;persist();applySettings();
+};
+$('clearData').onclick=async()=>{
+ if(!confirm('Clear all Koma data on this device?'))return;
+ Object.values(KEYS).forEach(key=>localStorage.removeItem(key));
+ try{
+  const db=await mediaDB();
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction('pages','readwrite');
+   tx.objectStore('pages').clear();
+   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+  });
+ }catch{}
+ settings={...DEFAULT_SETTINGS};library=[];history=[];favourites=[];catalogue=[];
+ currentRepo=DEFAULT_REPO;sourceIndex=[];extensionIndex=[];
+ applySettings();renderLibrary();renderHistory();renderExtensions();renderSources();updateCounts();
+ $('repositoryInput').value=currentRepo;
+ toast('Koma data cleared.');
+};
+
+/* ==================== INITIALISATION ==================== */
+async function init(){
+ $('repositoryInput').value=currentRepo||DEFAULT_REPO;
+ applySettings();
+ renderLibrary();renderHistory();updateCounts();
+ if(Array.isArray(catalogue)&&catalogue.length){
+  buildExtensionIndexes();renderExtensions();renderSources();updateCounts();
+ }
+ loadCatalogue();
 }
 init();
-})();
 </script>
 </body>
 </html>
