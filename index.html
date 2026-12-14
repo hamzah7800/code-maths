@@ -1227,21 +1227,6 @@
   </footer>
 </main>
 
-<div id="playerModal" class="player-backdrop" role="dialog" aria-modal="true" aria-labelledby="playerTitle" hidden>
-  <div class="player-shell liquid-glass">
-    <div class="player-bar">
-      <h2 id="playerTitle" class="player-title">Game</h2>
-      <div class="player-controls">
-        <a id="playerNewTab" class="player-btn ios-glow" href="#" target="_blank" rel="noopener noreferrer">New Tab ↗</a>
-        <button id="playerClose" class="player-btn ios-glow" type="button">Close</button>
-      </div>
-    </div>
-    <div class="player-frame-wrap">
-      <iframe id="playerFrame" class="player-frame" title="Game player" allow="autoplay; fullscreen; gamepad"></iframe>
-    </div>
-  </div>
-</div>
-
 <script type="module">
 import {
   initAuth,
@@ -1370,43 +1355,14 @@ function bindIosGlowInteractions() {
   });
 }
 
-function openGamePlayer(game, triggerEl) {
+function openGamePlayer(game) {
   if (!isSafeDestinationUrl(game.url)) return;
-  if (isExternalUrl(game.url)) {
-    window.open(game.url, '_blank', 'noopener,noreferrer');
-    return;
+
+  // Open the game in a new browser tab directly from the user's click.
+  const openedTab = window.open(game.url, '_blank', 'noopener,noreferrer');
+  if (!openedTab) {
+    console.warn('The browser blocked the game tab. Allow pop-ups for this site and try again.');
   }
-
-  const modal = document.getElementById('playerModal');
-  const titleEl = document.getElementById('playerTitle');
-  const frameEl = document.getElementById('playerFrame');
-  const newTabEl = document.getElementById('playerNewTab');
-
-  lastTriggerEl = triggerEl || null;
-  titleEl.textContent = game.name;
-  newTabEl.href = game.url;
-  frameEl.src = game.url;
-  modal.hidden = false;
-  requestAnimationFrame(() => {
-    modal.classList.add('open');
-  });
-  document.getElementById('playerClose').focus();
-}
-
-function closeGamePlayer() {
-  const modal = document.getElementById('playerModal');
-  const frameEl = document.getElementById('playerFrame');
-  modal.classList.remove('open');
-  window.setTimeout(() => {
-    if (!modal.classList.contains('open')) {
-      modal.hidden = true;
-      frameEl.src = 'about:blank';
-      if (lastTriggerEl && document.contains(lastTriggerEl)) {
-        lastTriggerEl.focus();
-      }
-      lastTriggerEl = null;
-    }
-  }, 180);
 }
 
 const cardObserver = 'IntersectionObserver' in window
@@ -1471,7 +1427,6 @@ function setHubUnlocked(unlocked, animate = true, user = null) {
     }
     renderGames();
   } else {
-    closeGamePlayer();
     gameSection.classList.remove('visible');
     gameSection.style.display = 'none';
     lockBtn.style.display = 'none';
@@ -1614,17 +1569,6 @@ function buildGameCard(game, index) {
 
   actions.appendChild(primaryAction);
 
-  if (isSafeDestinationUrl(game.url) && !isExternalUrl(game.url)) {
-    const tabLink = document.createElement('a');
-    tabLink.className = 'popout-link ios-glow';
-    tabLink.href = game.url;
-    tabLink.target = '_blank';
-    tabLink.rel = 'noopener noreferrer';
-    tabLink.textContent = 'Tab';
-    tabLink.setAttribute('aria-label', `Open ${game.name} in a new tab`);
-    tabLink.addEventListener('click', (e) => e.stopPropagation());
-    actions.appendChild(tabLink);
-  }
 
   card.addEventListener('click', (e) => {
     if (e.target.closest('a, button')) return;
@@ -1766,16 +1710,7 @@ async function initHub() {
   document.getElementById('lockBtn').addEventListener('click', lockHub);
   document.getElementById('loginForm').addEventListener('submit', handleLoginSubmit);
 
-  const playerModal = document.getElementById('playerModal');
-  document.getElementById('playerClose').addEventListener('click', closeGamePlayer);
-  playerModal.addEventListener('click', (e) => {
-    if (e.target === playerModal) closeGamePlayer();
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !playerModal.hidden) {
-      closeGamePlayer();
-    }
-  });
+
 
   onAuthStateChange((user) => {
     setHubUnlocked(Boolean(user), true, user);
