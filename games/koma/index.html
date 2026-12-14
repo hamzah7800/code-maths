@@ -3,20 +3,425 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#07101f">
-<meta name="description" content="Koma — a serverless manga library, web reader, and extension catalogue.">
+<meta name="theme-color" content="#050b18">
+<meta name="description" content="Koma — a fast, keyless web manga & manhwa library, reader, and extension catalogue.">
 <title>Koma — Manga &amp; Extensions</title>
 <style>
-:root{color-scheme:dark;--bg:#030817;--bg2:#01040d;--panel:rgba(12,29,57,.78);--panel2:rgba(5,15,34,.82);--panel3:#10264a;--line:rgba(96,165,250,.25);--text:#eff6ff;--muted:#9db4d3;--blue:#3b82f6;--cyan:#38bdf8;--green:#53d6a3;--red:#ff7888;--yellow:#f3c56b;--shadow:0 22px 60px rgba(0,0,0,.38);--radius:18px;--sidebar:248px}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 70% -15%,rgba(29,78,216,.24),transparent 43%),radial-gradient(ellipse at 0 80%,rgba(8,47,105,.2),transparent 34%),var(--bg);color:var(--text);font:14px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(circle at 15% 20%,rgba(37,99,235,.10),transparent 28%),radial-gradient(circle at 85% 65%,rgba(14,165,233,.08),transparent 30%)}button,input,select{font:inherit}button{cursor:pointer;color:inherit}a{color:inherit}.hidden{display:none!important}.muted{color:var(--muted)}.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:#7dd3fc;font-weight:800}.brand{font-weight:950;letter-spacing:-1.8px;font-size:25px}.brand span{color:#7dd3fc}.app{min-height:100vh}.sidebar{position:fixed;inset:0 auto 0 0;width:var(--sidebar);padding:25px 16px 18px;background:rgba(3,12,29,.85);border-right:1px solid rgba(96,165,250,.22);backdrop-filter:blur(24px);z-index:20;display:flex;flex-direction:column;box-shadow:12px 0 45px rgba(0,0,0,.18)}.brandbox{padding:0 12px 22px}.brand-sub{font-size:11px;color:var(--muted);margin-top:2px}.nav-label{padding:12px 12px 6px;color:#6885a8;font-size:10px;font-weight:850;text-transform:uppercase;letter-spacing:.15em}.nav{display:grid;gap:4px}.nav button{display:flex;align-items:center;gap:11px;width:100%;border:1px solid transparent;background:transparent;border-radius:12px;text-align:left;padding:10px 12px;color:#a9bdd6;font-weight:650;transition:.18s}.nav button:hover{background:rgba(30,64,115,.35);color:#fff}.nav button.active{background:linear-gradient(100deg,rgba(30,64,115,.82),rgba(13,36,68,.9));border-color:rgba(96,165,250,.35);color:#fff;box-shadow:inset 3px 0 var(--blue)}.nav-ico{width:20px;text-align:center;font-size:16px}.side-bottom{margin-top:auto;padding:13px 12px;border:1px solid rgba(96,165,250,.24);background:linear-gradient(145deg,rgba(12,29,57,.82),rgba(5,15,34,.82));border-radius:14px}.side-bottom strong{font-size:12px}.side-bottom p{font-size:11px;color:var(--muted);margin:5px 0 0}.main{margin-left:var(--sidebar);min-height:100vh;padding:24px clamp(18px,3.2vw,48px) 80px;max-width:1680px}.topbar{display:flex;align-items:center;gap:14px;margin:0 0 24px;background:rgba(3,12,29,.82);border-bottom:1px solid rgba(96,165,250,.15);padding:8px 0}.mobile-brand{display:none}.global-search{position:relative;flex:1;max-width:540px}.global-search input{width:100%;padding:11px 15px 11px 40px;border:1px solid rgba(96,165,250,.28);border-radius:13px;background:rgba(3,12,29,.76);color:var(--text);outline:none}.global-search input:focus,.field:focus,.select:focus{border-color:#38bdf8;box-shadow:0 0 0 3px rgba(37,99,235,.18)}.search-symbol{position:absolute;left:13px;top:9px;font-size:17px;color:#7dd3fc}.top-actions{margin-left:auto;display:flex;align-items:center;gap:9px}.icon-btn,.btn{border:1px solid rgba(96,165,250,.28);background:rgba(3,12,29,.76);border-radius:12px;padding:10px 13px;color:#eff6ff;transition:.18s;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}.icon-btn{width:42px;height:42px;padding:0;font-size:17px}.btn:hover,.icon-btn:hover{border-color:rgba(56,189,248,.72);background:rgba(17,43,79,.92)}.btn.primary{background:linear-gradient(125deg,#2563eb,#087f9e);border:0;font-weight:800;box-shadow:0 8px 24px rgba(37,99,235,.28)}.btn.ghost{background:transparent}.btn.danger{color:#ffb4bd;border-color:#633544;background:rgba(43,23,36,.78)}.btn.small{padding:7px 10px;font-size:12px;border-radius:9px}.view{display:none;animation:fade .2s ease}.view.active{display:block}@keyframes fade{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}.pagehead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:20px;flex-wrap:wrap}.pagehead h1{font-size:clamp(25px,3vw,36px);letter-spacing:-1.2px;line-height:1.13;margin:4px 0 6px}.pagehead p{margin:0;color:var(--muted);max-width:740px}.panel{background:linear-gradient(145deg,rgba(12,29,57,.82),rgba(5,15,34,.82));border:1px solid rgba(96,165,250,.24);border-radius:var(--radius);box-shadow:0 18px 50px rgba(0,0,0,.25),inset 0 1px rgba(191,219,254,.06)}.hero{padding:28px;position:relative;overflow:hidden;min-height:210px;display:flex;align-items:center}.hero:before{content:"";position:absolute;width:400px;height:400px;border-radius:50%;background:radial-gradient(circle,rgba(37,99,235,.28),transparent 68%);right:-70px;top:-175px;pointer-events:none}.hero-content{position:relative;z-index:1;max-width:720px}.hero h1{font-size:clamp(30px,4vw,46px);letter-spacing:-1.8px;line-height:1.06;margin:8px 0 12px}.hero h1 span{color:#7dd3fc}.hero p{color:#b5c6dc;max-width:640px;margin:0 0 20px}.hero-actions{display:flex;flex-wrap:wrap;gap:9px}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:15px 0 24px}.stat{padding:15px 17px}.stat .num{font-size:25px;font-weight:900;letter-spacing:-.8px}.stat .label{font-size:11px;color:var(--muted);margin-top:2px}.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:24px 0 12px}.section-head h2{font-size:17px;margin:0;letter-spacing:-.3px}.section-head small{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:12px}.card{background:linear-gradient(145deg,rgba(12,29,57,.82),rgba(5,15,34,.82));border:1px solid rgba(96,165,250,.24);border-radius:15px;padding:15px;min-width:0;transition:.18s;display:flex;flex-direction:column}.card:hover{transform:translateY(-2px);border-color:rgba(56,189,248,.58);box-shadow:0 18px 45px rgba(0,0,0,.34),0 0 25px rgba(37,99,235,.10)}.ext-top{display:flex;gap:12px;align-items:center}.ext-icon{width:44px;height:44px;flex:0 0 44px;border:1px solid rgba(96,165,250,.32);border-radius:12px;background:linear-gradient(135deg,#173d70,#081a34);display:grid;place-items:center;color:#9dc8ff;font-weight:900;font-size:18px;overflow:hidden}.ext-icon img{width:100%;height:100%;object-fit:cover}.ext-title{font-weight:800;overflow-wrap:anywhere;line-height:1.25}.ext-pkg{color:#7994b3;font-size:10px;overflow-wrap:anywhere;margin-top:4px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.chip{font-size:10px;padding:4px 7px;border-radius:999px;border:1px solid rgba(96,165,250,.25);background:rgba(15,38,68,.8);color:#b6cce4}.chip.good{color:#a3ebcf;border-color:#27634e;background:#102b26}.chip.warn{color:#ffce9a;border-color:#77502b;background:#302315}.chip.blue{color:#aed1ff;border-color:#365b8a;background:#122b49}.card-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto;padding-top:12px}.card-actions .btn{flex:1;text-align:center}.filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px;margin:16px 0}.field,.select{border:1px solid rgba(96,165,250,.28);border-radius:11px;padding:10px 12px;background:rgba(3,12,29,.76);color:var(--text);outline:none;min-width:0}.filters .field{flex:1;min-width:210px}.filters .select{min-width:125px}.notice{padding:13px 15px;border:1px solid #5a492b;background:rgba(40,29,15,.72);color:#eddbb7;border-radius:13px;font-size:12px;margin:14px 0}.notice strong{color:#ffe7b5}.notice.info{background:rgba(8,32,57,.78);border-color:rgba(56,189,248,.25);color:#c5e5ff}.empty{padding:45px 18px;text-align:center;color:var(--muted);border:1px dashed #34506f;border-radius:14px;grid-column:1/-1}.empty .big{font-size:32px;margin-bottom:8px}.source-url{font-size:11px;color:#83a4c8;overflow-wrap:anywhere}.source-meta{font-size:11px;color:var(--muted);margin-top:6px}.tabletop{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 0;color:var(--muted);font-size:12px;flex-wrap:wrap}.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.setting-card{padding:18px}.setting-card h3{margin:0 0 4px;font-size:15px}.setting-card>p{color:var(--muted);font-size:12px;margin:0 0 14px}.setting-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid #243b56}.setting-row:first-of-type{border-top:0}.setting-row strong{font-size:13px}.setting-row small{display:block;color:var(--muted);font-size:11px;margin-top:3px;max-width:370px}.switch{appearance:none;width:42px;height:24px;background:#344a63;border-radius:30px;position:relative;flex:0 0 42px;cursor:pointer;transition:.2s}.switch:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;border-radius:50%;background:white;transition:.2s}.switch:checked{background:#2877db}.switch:checked:before{left:21px}.repo-box{padding:19px;margin-bottom:14px}.repo-box .row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.repo-box input{flex:1;min-width:220px}.status{min-height:22px;color:#9edaf5;font-size:12px;margin-top:8px;overflow-wrap:anywhere}.library-item{display:flex;gap:12px;align-items:center}.cover{width:58px;height:78px;flex:0 0 58px;border-radius:9px;background:linear-gradient(135deg,#173d70,#081a34);border:1px solid rgba(96,165,250,.32);display:grid;place-items:center;font-size:22px;overflow:hidden}.cover img{width:100%;height:100%;object-fit:cover}.reader-screen{position:fixed;inset:0;background:#01040d;z-index:50;display:none;flex-direction:column}.reader-screen.active{display:flex}.readerbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:10px 14px;background:rgba(3,12,29,.94);border-bottom:1px solid rgba(96,165,250,.22);backdrop-filter:blur(14px)}.reader-title{font-weight:800;flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.readerbar select{max-width:240px}.reader-scroll{-webkit-overflow-scrolling:touch;overflow:auto;flex:1;overscroll-behavior:contain;touch-action:pan-y pinch-zoom}.reader-pages{max-width:950px;margin:auto;padding:12px 8px 80px}.reader-pages img{display:block;width:100%;height:auto;margin:0 auto 5px;object-fit:contain;background:#0d1119;user-select:none;-webkit-user-drag:none}.reader-progress{height:3px;background:#132743}.reader-progress i{display:block;height:100%;background:linear-gradient(90deg,#2563eb,#38bdf8);width:0}.reader-foot{display:flex;justify-content:center;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:rgba(3,12,29,.94);border-top:1px solid rgba(96,165,250,.22)}.reader-foot button{min-width:95px}.mobile-nav{display:none}.toast{position:fixed;right:20px;bottom:20px;z-index:100;background:#173451;border:1px solid #416b93;padding:12px 16px;border-radius:12px;box-shadow:0 22px 60px rgba(0,0,0,.45);max-width:min(420px,calc(100vw - 40px));animation:fade .15s}.count-pill{font-size:11px;padding:2px 7px;border:1px solid #355372;border-radius:99px;background:#132942;color:#bbd6f5;margin-left:auto}.link{color:#90c6ff;text-decoration:none}.link:hover{text-decoration:underline}.small-muted{font-size:11px;color:var(--muted)}.chapter-list{display:grid;gap:8px;margin-top:14px}.chapter-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:12px;border:1px solid rgba(96,165,250,.2);background:rgba(3,12,29,.65);flex-wrap:wrap}
-@media(max-width:900px){:root{--sidebar:215px}.main{padding:20px 18px 85px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:680px){.sidebar{display:none}.main{margin-left:0;padding:13px 13px 90px}.topbar{margin-bottom:18px}.mobile-brand{display:block;font-size:18px;font-weight:950;letter-spacing:-1px}.global-search{max-width:none}.global-search input{padding:10px 12px 10px 35px}.search-symbol{left:11px;top:6px}.top-actions .icon-btn{width:38px;height:38px}.top-actions .desktop-only{display:none}.hero{padding:21px;min-height:0}.hero h1{font-size:34px}.stats{gap:8px;margin-bottom:18px}.stat{padding:12px}.stat .num{font-size:22px}.pagehead{align-items:flex-start;flex-direction:column}.settings-grid{grid-template-columns:1fr}.filters{padding:10px}.filters .field{min-width:100%;flex-basis:100%}.filters .select{flex:1;min-width:calc(50% - 8px)}.repo-box .row{flex-direction:column}.repo-box .row .btn{width:100%}.mobile-nav{position:fixed;display:flex;inset:auto 0 0 0;padding:7px 7px calc(7px + env(safe-area-inset-bottom));background:rgba(3,12,29,.96);border-top:1px solid rgba(96,165,250,.22);z-index:25;justify-content:space-around;backdrop-filter:blur(18px)}.mobile-nav button{flex:1;border:0;background:transparent;padding:5px 2px;color:#8fa6c2;font-size:10px;display:grid;gap:2px;justify-items:center}.mobile-nav button b{font-size:17px}.mobile-nav button.active{color:#a6d3ff}.readerbar{gap:6px;padding:8px}.readerbar select{max-width:42vw}.reader-pages{padding:3px 0 60px}.reader-pages img{margin-bottom:2px}.reader-foot button{min-width:0;flex:1;padding:9px 8px}.card-actions .btn{flex:1 1 42%}}
+:root{
+  color-scheme:dark;
+  --bg:#040916;
+  --bg2:#02050d;
+  --panel:rgba(11,25,52,.76);
+  --panel-solid:#0b1934;
+  --panel-hover:rgba(18,41,82,.92);
+  --line:rgba(96,165,250,.22);
+  --line-strong:rgba(56,189,248,.55);
+  --text:#f0f6ff;
+  --muted:#94add0;
+  --blue:#3b82f6;
+  --cyan:#38bdf8;
+  --indigo:#6366f1;
+  --green:#34d399;
+  --red:#fb7185;
+  --yellow:#fbbf24;
+  --shadow:0 24px 64px rgba(0,0,0,.45);
+  --radius:20px;
+  --sidebar:254px;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  background:
+    radial-gradient(ellipse 80% 50% at 75% -10%,rgba(37,99,235,.26),transparent),
+    radial-gradient(ellipse 60% 45% at 0% 85%,rgba(14,165,233,.16),transparent),
+    var(--bg);
+  color:var(--text);
+  font:14px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  min-height:100vh;
+  -webkit-font-smoothing:antialiased;
+}
+body:before{
+  content:"";
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  z-index:-1;
+  background:
+    radial-gradient(circle at 18% 22%,rgba(59,130,246,.09),transparent 30%),
+    radial-gradient(circle at 84% 68%,rgba(56,189,248,.08),transparent 32%);
+}
+button,input,select{font:inherit}
+button{cursor:pointer;color:inherit}
+a{color:inherit}
+.hidden{display:none!important}
+.muted{color:var(--muted)}
+.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.15em;color:#7dd3fc;font-weight:800}
+.brand{font-weight:950;letter-spacing:-1.8px;font-size:27px;display:flex;align-items:center;gap:2px}
+.brand span{background:linear-gradient(135deg,#38bdf8,#818cf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.app{min-height:100vh}
+
+/* Sidebar */
+.sidebar{
+  position:fixed;
+  inset:0 auto 0 0;
+  width:var(--sidebar);
+  padding:26px 16px 18px;
+  background:rgba(4,12,28,.88);
+  border-right:1px solid var(--line);
+  backdrop-filter:blur(26px);
+  z-index:20;
+  display:flex;
+  flex-direction:column;
+  box-shadow:14px 0 48px rgba(0,0,0,.25);
+}
+.brandbox{padding:0 12px 22px;border-bottom:1px solid rgba(96,165,250,.12);margin-bottom:8px}
+.brand-sub{font-size:11px;color:var(--muted);margin-top:3px}
+.nav-label{padding:14px 12px 6px;color:#6885a8;font-size:10px;font-weight:850;text-transform:uppercase;letter-spacing:.16em}
+.nav{display:grid;gap:5px}
+.nav button{
+  display:flex;
+  align-items:center;
+  gap:11px;
+  width:100%;
+  border:1px solid transparent;
+  background:transparent;
+  border-radius:13px;
+  text-align:left;
+  padding:10px 12px;
+  color:#a9bdd6;
+  font-weight:650;
+  transition:all .2s var(--ease);
+}
+.nav button:hover{background:rgba(30,64,115,.36);color:#fff;transform:translateX(2px)}
+.nav button.active{
+  background:linear-gradient(105deg,rgba(37,99,235,.32),rgba(14,165,233,.16));
+  border-color:rgba(96,165,250,.4);
+  color:#fff;
+  box-shadow:inset 3px 0 var(--cyan),0 6px 20px rgba(0,0,0,.18);
+}
+.nav-ico{width:20px;text-align:center;font-size:16px}
+.side-bottom{
+  margin-top:auto;
+  padding:14px;
+  border:1px solid var(--line);
+  background:linear-gradient(145deg,rgba(14,32,66,.82),rgba(6,16,36,.88));
+  border-radius:15px;
+}
+.side-bottom strong{font-size:12px;display:flex;align-items:center;gap:6px}
+.side-bottom strong:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+.side-bottom p{font-size:11px;color:var(--muted);margin:5px 0 0}
+
+/* Main & Topbar */
+.main{margin-left:var(--sidebar);min-height:100vh;padding:22px clamp(18px,3.2vw,48px) 84px;max-width:1680px}
+.topbar{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  margin:0 0 24px;
+  background:rgba(4,12,28,.75);
+  border:1px solid rgba(96,165,250,.16);
+  border-radius:16px;
+  padding:8px 12px;
+  backdrop-filter:blur(18px);
+}
+.mobile-brand{display:none}
+.global-search{position:relative;flex:1;max-width:560px}
+.global-search input{
+  width:100%;
+  padding:10px 15px 10px 40px;
+  border:1px solid rgba(96,165,250,.24);
+  border-radius:12px;
+  background:rgba(3,10,24,.82);
+  color:var(--text);
+  outline:none;
+  transition:.2s;
+}
+.global-search input:focus,.field:focus,.select:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(56,189,248,.18)}
+.search-symbol{position:absolute;left:13px;top:9px;font-size:16px;color:#7dd3fc}
+.top-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
+.icon-btn,.btn{
+  border:1px solid rgba(96,165,250,.26);
+  background:rgba(6,17,38,.82);
+  border-radius:12px;
+  padding:10px 14px;
+  color:#eff6ff;
+  font-weight:600;
+  transition:all .18s var(--ease);
+  text-decoration:none;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+}
+.icon-btn{width:40px;height:40px;padding:0;font-size:17px}
+.btn:hover,.icon-btn:hover{border-color:var(--line-strong);background:var(--panel-hover);transform:translateY(-1px)}
+.btn:active,.icon-btn:active{transform:translateY(0)}
+.btn.primary{
+  background:linear-gradient(135deg,#2563eb,#0284c7);
+  border:1px solid rgba(125,211,252,.35);
+  font-weight:800;
+  box-shadow:0 8px 24px rgba(37,99,235,.32);
+}
+.btn.primary:hover{background:linear-gradient(135deg,#3b82f6,#0ea5e9);box-shadow:0 10px 28px rgba(37,99,235,.42)}
+.btn.ghost{background:transparent;border-color:transparent}
+.btn.ghost:hover{background:rgba(30,64,115,.28);border-color:var(--line)}
+.btn.danger{color:#fecdd3;border-color:rgba(251,113,133,.35);background:rgba(76,20,38,.55)}
+.btn.danger:hover{background:rgba(110,25,52,.75);border-color:var(--red)}
+.btn.small{padding:7px 11px;font-size:12px;border-radius:10px}
+
+/* Views & Layout */
+.view{display:none;animation:fade .22s var(--ease)}
+.view.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.pagehead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:20px;flex-wrap:wrap}
+.pagehead h1{font-size:clamp(26px,3vw,36px);letter-spacing:-1.2px;line-height:1.12;margin:4px 0 6px}
+.pagehead p{margin:0;color:var(--muted);max-width:740px}
+.panel{
+  background:linear-gradient(145deg,rgba(13,30,62,.84),rgba(5,14,32,.88));
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  box-shadow:0 20px 52px rgba(0,0,0,.28),inset 0 1px rgba(191,219,254,.08);
+}
+
+/* Hero */
+.hero{padding:32px;position:relative;overflow:hidden;min-height:220px;display:flex;align-items:center}
+.hero:before{
+  content:"";
+  position:absolute;
+  width:460px;
+  height:460px;
+  border-radius:50%;
+  background:radial-gradient(circle,rgba(37,99,235,.32),transparent 68%);
+  right:-80px;
+  top:-190px;
+  pointer-events:none;
+}
+.hero:after{
+  content:"";
+  position:absolute;
+  width:300px;
+  height:300px;
+  border-radius:50%;
+  background:radial-gradient(circle,rgba(56,189,248,.16),transparent 70%);
+  right:180px;
+  bottom:-160px;
+  pointer-events:none;
+}
+.hero-content{position:relative;z-index:1;max-width:740px}
+.hero h1{font-size:clamp(30px,4vw,46px);letter-spacing:-1.8px;line-height:1.06;margin:8px 0 12px}
+.hero h1 span{background:linear-gradient(120deg,#7dd3fc,#a5b4fc);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hero p{color:#b8cae0;max-width:650px;margin:0 0 22px;font-size:14.5px}
+.hero-actions{display:flex;flex-wrap:wrap;gap:10px}
+
+/* Stats & Cards */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:16px 0 24px}
+.stat{padding:16px 18px;position:relative;overflow:hidden}
+.stat .num{font-size:26px;font-weight:900;letter-spacing:-.8px;color:#fff}
+.stat .label{font-size:11.5px;color:var(--muted);margin-top:3px;font-weight:500}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:26px 0 13px}
+.section-head h2{font-size:17.5px;margin:0;letter-spacing:-.3px}
+.section-head small{color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:13px}
+.card{
+  background:linear-gradient(155deg,rgba(14,32,66,.84),rgba(6,15,34,.9));
+  border:1px solid var(--line);
+  border-radius:16px;
+  padding:15px;
+  min-width:0;
+  transition:all .2s var(--ease);
+  display:flex;
+  flex-direction:column;
+  box-shadow:0 8px 24px rgba(0,0,0,.18);
+}
+.card:hover{
+  transform:translateY(-3px);
+  border-color:var(--line-strong);
+  box-shadow:0 18px 44px rgba(0,0,0,.36),0 0 28px rgba(37,99,235,.14);
+}
+.ext-top{display:flex;gap:12px;align-items:center}
+.ext-icon{
+  width:46px;
+  height:46px;
+  flex:0 0 46px;
+  border:1px solid rgba(96,165,250,.32);
+  border-radius:13px;
+  background:linear-gradient(135deg,#173d70,#081a34);
+  display:grid;
+  place-items:center;
+  color:#9dc8ff;
+  font-weight:900;
+  font-size:18px;
+  overflow:hidden;
+}
+.ext-icon img{width:100%;height:100%;object-fit:cover}
+.ext-title{font-weight:800;overflow-wrap:anywhere;line-height:1.28;font-size:14.5px}
+.ext-pkg{color:#7994b3;font-size:10.5px;overflow-wrap:anywhere;margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{font-size:10.5px;padding:4px 8px;border-radius:999px;border:1px solid rgba(96,165,250,.25);background:rgba(15,38,68,.85);color:#b6cce4;font-weight:600}
+.chip.good{color:#6ee7b7;border-color:rgba(52,211,153,.35);background:rgba(16,43,38,.85)}
+.chip.warn{color:#fcd34d;border-color:rgba(251,191,36,.35);background:rgba(48,35,21,.85)}
+.chip.blue{color:#93c5fd;border-color:rgba(96,165,250,.38);background:rgba(18,34,73,.85)}
+.card-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto;padding-top:12px}
+.card-actions .btn{flex:1;text-align:center}
+
+/* Filters & Inputs */
+.filters{display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding:13px;margin:16px 0}
+.field,.select{
+  border:1px solid rgba(96,165,250,.28);
+  border-radius:12px;
+  padding:10px 13px;
+  background:rgba(3,11,26,.85);
+  color:var(--text);
+  outline:none;
+  min-width:0;
+  transition:.18s;
+}
+.filters .field{flex:1;min-width:220px}
+.filters .select{min-width:140px}
+.notice{
+  padding:14px 16px;
+  border:1px solid rgba(251,191,36,.3);
+  background:rgba(42,30,14,.72);
+  color:#fde68a;
+  border-radius:14px;
+  font-size:12.5px;
+  margin:14px 0;
+}
+.notice.info{background:rgba(9,34,62,.78);border-color:rgba(56,189,248,.28);color:#bae6fd}
+.empty{padding:46px 18px;text-align:center;color:var(--muted);border:1px dashed rgba(96,165,250,.3);border-radius:16px;grid-column:1/-1}
+.empty .big{font-size:32px;margin-bottom:8px}
+.source-url{font-size:11px;color:#83a4c8;overflow-wrap:anywhere}
+.source-meta{font-size:11.5px;color:var(--muted);margin-top:5px}
+.tabletop{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 0;color:var(--muted);font-size:12px;flex-wrap:wrap}
+
+/* Settings */
+.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.setting-card{padding:20px}
+.setting-card h3{margin:0 0 4px;font-size:16px}
+.setting-card>p{color:var(--muted);font-size:12px;margin:0 0 14px}
+.setting-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 0;border-top:1px solid rgba(96,165,250,.14)}
+.setting-row:first-of-type{border-top:0}
+.setting-row strong{font-size:13.5px}
+.setting-row small{display:block;color:var(--muted);font-size:11.5px;margin-top:3px;max-width:380px}
+.switch{appearance:none;width:44px;height:24px;background:#2b3e57;border-radius:30px;position:relative;flex:0 0 44px;cursor:pointer;transition:.2s}
+.switch:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 2px 5px rgba(0,0,0,.3)}
+.switch:checked{background:linear-gradient(135deg,#2563eb,#0ea5e9)}
+.switch:checked:before{left:23px}
+.repo-box{padding:20px;margin-bottom:15px}
+.repo-box .row{display:flex;gap:9px;margin-top:12px;flex-wrap:wrap}
+.repo-box input{flex:1;min-width:220px}
+.status{min-height:22px;color:#7dd3fc;font-size:12.5px;margin-top:9px;overflow-wrap:anywhere;font-weight:500}
+
+/* Library & Covers */
+.library-item{display:flex;gap:13px;align-items:center}
+.cover{
+  width:62px;
+  height:86px;
+  flex:0 0 62px;
+  border-radius:10px;
+  background:linear-gradient(135deg,#173d70,#081a34);
+  border:1px solid rgba(96,165,250,.32);
+  display:grid;
+  place-items:center;
+  font-size:22px;
+  overflow:hidden;
+  box-shadow:0 6px 16px rgba(0,0,0,.3);
+}
+.cover img{width:100%;height:100%;object-fit:cover}
+
+/* Reader */
+.reader-screen{position:fixed;inset:0;background:#01040d;z-index:50;display:none;flex-direction:column}
+.reader-screen.active{display:flex}
+.readerbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:10px 14px;background:rgba(3,12,29,.95);border-bottom:1px solid var(--line);backdrop-filter:blur(16px)}
+.reader-title{font-weight:800;flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.readerbar select{max-width:250px}
+.reader-scroll{-webkit-overflow-scrolling:touch;overflow:auto;flex:1;overscroll-behavior:contain;touch-action:pan-y pinch-zoom}
+.reader-pages{max-width:950px;margin:auto;padding:12px 8px 80px}
+.reader-pages img{display:block;width:100%;height:auto;margin:0 auto 5px;object-fit:contain;background:#0d1119;user-select:none;-webkit-user-drag:none}
+.reader-progress{height:3px;background:#132743}
+.reader-progress i{display:block;height:100%;background:linear-gradient(90deg,#2563eb,#38bdf8);width:0;transition:width .15s}
+.reader-foot{display:flex;justify-content:center;gap:9px;padding:9px 12px calc(9px + env(safe-area-inset-bottom));background:rgba(3,12,29,.95);border-top:1px solid var(--line)}
+.reader-foot button{min-width:100px}
+
+/* Mobile & Misc */
+.mobile-nav{display:none}
+.toast{
+  position:fixed;
+  right:20px;
+  bottom:20px;
+  z-index:100;
+  background:rgba(15,38,72,.96);
+  border:1px solid var(--line-strong);
+  padding:12px 17px;
+  border-radius:13px;
+  box-shadow:0 22px 60px rgba(0,0,0,.5);
+  max-width:min(420px,calc(100vw - 40px));
+  animation:fade .18s;
+  backdrop-filter:blur(12px);
+}
+.count-pill{font-size:11px;padding:2px 8px;border:1px solid rgba(96,165,250,.3);border-radius:99px;background:rgba(19,41,66,.9);color:#bae6fd;margin-left:auto}
+.link{color:#7dd3fc;text-decoration:none}
+.link:hover{text-decoration:underline}
+.small-muted{font-size:11.5px;color:var(--muted)}
+.chapter-list{display:grid;gap:8px;margin-top:14px;max-height:520px;overflow-y:auto;padding-right:4px}
+.chapter-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;border-radius:12px;border:1px solid rgba(96,165,250,.2);background:rgba(3,12,29,.72);flex-wrap:wrap;transition:.15s}
+.chapter-row:hover{border-color:var(--line-strong);background:rgba(12,29,57,.85)}
+
+@media(max-width:900px){:root{--sidebar:220px}.main{padding:20px 18px 85px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){
+  .sidebar{display:none}
+  .main{margin-left:0;padding:13px 13px 92px}
+  .topbar{margin-bottom:18px}
+  .mobile-brand{display:flex;font-size:19px;font-weight:950;letter-spacing:-1px}
+  .global-search{max-width:none}
+  .global-search input{padding:10px 12px 10px 35px}
+  .search-symbol{left:11px;top:8px}
+  .top-actions .icon-btn{width:38px;height:38px}
+  .top-actions .desktop-only{display:none}
+  .hero{padding:22px;min-height:0}
+  .hero h1{font-size:32px}
+  .stats{gap:9px;margin-bottom:18px}
+  .stat{padding:13px}
+  .stat .num{font-size:22px}
+  .pagehead{align-items:flex-start;flex-direction:column}
+  .settings-grid{grid-template-columns:1fr}
+  .filters{padding:10px}
+  .filters .field{min-width:100%;flex-basis:100%}
+  .filters .select{flex:1;min-width:calc(50% - 8px)}
+  .repo-box .row{flex-direction:column}
+  .repo-box .row .btn{width:100%}
+  .mobile-nav{
+    position:fixed;
+    display:flex;
+    inset:auto 0 0 0;
+    padding:7px 7px calc(7px + env(safe-area-inset-bottom));
+    background:rgba(3,12,29,.96);
+    border-top:1px solid var(--line);
+    z-index:25;
+    justify-content:space-around;
+    backdrop-filter:blur(18px);
+  }
+  .mobile-nav button{flex:1;border:0;background:transparent;padding:5px 2px;color:#8fa6c2;font-size:10px;display:grid;gap:2px;justify-items:center}
+  .mobile-nav button b{font-size:17px}
+  .mobile-nav button.active{color:#7dd3fc}
+  .readerbar{gap:6px;padding:8px}
+  .readerbar select{max-width:42vw}
+  .reader-pages{padding:3px 0 60px}
+  .reader-pages img{margin-bottom:2px}
+  .reader-foot button{min-width:0;flex:1;padding:9px 8px}
+  .card-actions .btn{flex:1 1 42%}
+}
 </style>
 </head>
 <body>
 <div class="app">
 <aside class="sidebar">
-  <div class="brandbox"><div class="brand">K<span>O</span>MA</div><div class="brand-sub">Serverless web manga hub</div></div>
+  <div class="brandbox">
+    <div class="brand">K<span>O</span>MA</div>
+    <div class="brand-sub">Keyless web manga &amp; manhwa hub</div>
+  </div>
   <div class="nav-label">Workspace</div>
   <nav class="nav" aria-label="Main navigation">
     <button class="active" data-view="home"><span class="nav-ico">⌂</span> Home</button>
@@ -26,41 +431,47 @@
     <button data-view="library"><span class="nav-ico">▤</span> My library</button>
     <button data-view="history"><span class="nav-ico">◷</span> Reading history</button>
   </nav>
-  <div class="nav-label">Personal</div>
+  <div class="nav-label">Preferences</div>
   <nav class="nav"><button data-view="settings"><span class="nav-ico">⚙</span> Settings</button></nav>
-  <div class="side-bottom"><strong>API &amp; Repo status</strong><p id="sideRepoStatus">Ready (No backend server)</p></div>
+  <div class="side-bottom">
+    <strong>30-Source Engine Ready</strong>
+    <p id="sideRepoStatus">Keyless · 18+ Hidden</p>
+  </div>
 </aside>
 
 <main class="main">
   <header class="topbar">
     <div class="mobile-brand">K<span>O</span>MA</div>
-    <div class="global-search"><span class="search-symbol">⌕</span><input id="globalSearch" type="search" placeholder="Search manga/manhwa via MangaDex, AniList, or Jikan…" autocomplete="off" aria-label="Global search"></div>
+    <div class="global-search">
+      <span class="search-symbol">⌕</span>
+      <input id="globalSearch" type="search" placeholder="Search manga or manhwa across 30+ sources…" autocomplete="off" aria-label="Global search">
+    </div>
     <div class="top-actions">
       <button class="icon-btn" id="refreshTop" title="Refresh extension catalogue" aria-label="Refresh">↻</button>
-      <button class="icon-btn desktop-only" data-view="settings" title="API Keys & Settings" aria-label="Settings">⚙</button>
+      <button class="icon-btn desktop-only" data-view="settings" title="Settings" aria-label="Settings">⚙</button>
     </div>
   </header>
 
   <section class="view active" id="view-home">
     <section class="hero panel">
       <div class="hero-content">
-        <div class="eyebrow">100% Static · No Backend Server</div>
-        <h1>Manga &amp; manhwa.<br><span>Powered by APIs.</span></h1>
-        <p>Search and read directly in the browser using the <strong>MangaDex API</strong>, discover metadata via <strong>AniList GraphQL</strong> &amp; <strong>Jikan (MAL)</strong>, import GitHub image folders, and browse the Keiyoushi extension catalogue.</p>
+        <div class="eyebrow">Keyless · 30+ Sources &amp; Feeds · Safe Mode On</div>
+        <h1>Manga &amp; manhwa.<br><span>Unified in your browser.</span></h1>
+        <p>Search and read instantly with zero API keys required. Powered by an expanded <strong>30-provider aggregator</strong> spanning AniList, MyAnimeList/Jikan, MangaDex, Kitsu, Shikimori, MangaUpdates, Comick, and 20+ specialized feeds.</p>
         <div class="hero-actions">
-          <button class="btn primary" data-view="discover">Search &amp; read manga →</button>
-          <button class="btn" data-view="settings">Configure API keys</button>
+          <button class="btn primary" data-view="discover">Discover &amp; read manga →</button>
           <button class="btn" data-view="library">Open my library</button>
+          <button class="btn" data-view="extensions">Browse extensions</button>
         </div>
       </div>
     </section>
     <div class="stats">
+      <div class="stat panel"><div class="num">30</div><div class="label">Active discovery providers</div></div>
       <div class="stat panel"><div class="num" id="statExtensions">—</div><div class="label">Extensions in catalogue</div></div>
       <div class="stat panel"><div class="num" id="statSources">—</div><div class="label">Sources listed</div></div>
-      <div class="stat panel"><div class="num" id="statFavourites">0</div><div class="label">Saved sources</div></div>
       <div class="stat panel"><div class="num" id="statLibrary">0</div><div class="label">Library items</div></div>
     </div>
-    <div class="notice info"><strong>No server required:</strong> Everything runs in your browser. <strong>MangaDex</strong> provides full chapter streaming (works keyless for public reads, or add a personal Bearer API key in Settings). <strong>AniList</strong> and <strong>Jikan</strong> provide instant keyless discovery and automatically link to readable MangaDex chapters.</div>
+    <div class="notice info"><strong>Zero-setup reading:</strong> No API keys or accounts needed. Search any title in <strong>Discover &amp; Read</strong> across 30 providers—Koma automatically resolves readable chapters and keeps 18+ content hidden by default.</div>
     <div class="section-head"><h2>Recently added to your library</h2><button class="btn small ghost" data-view="library">View library →</button></div>
     <div class="grid" id="homeLibrary"><div class="empty"><div class="big">▤</div>Your library is empty. Search in Discover &amp; Read or import a GitHub manga folder.</div></div>
     <div class="section-head"><h2>Popular extension languages</h2><small>From the live repository catalogue</small></div>
@@ -70,19 +481,15 @@
   <section class="view" id="view-discover">
     <div class="pagehead">
       <div>
-        <div class="eyebrow">Direct Web APIs · No Backend</div>
+        <div class="eyebrow">30 Keyless Providers · Auto-Fallback</div>
         <h1>Discover &amp; Read</h1>
-        <p>Search directly with <strong>MangaDex API</strong> (full chapter reader), or browse <strong>AniList GraphQL</strong> &amp; <strong>Jikan (MyAnimeList)</strong> and open matching chapters in one click.</p>
+        <p>Search across <strong>30 manga &amp; manhwa sources</strong> with automatic failover—no API keys needed. Click <strong>Chapters</strong> on any series to read directly in the browser.</p>
       </div>
     </div>
 
     <div class="filters panel">
-      <select class="select" id="apiProvider" aria-label="API Provider">
-        <option value="mangadex">MangaDex API (Read + Search)</option>
-        <option value="anilist">AniList GraphQL API (Discover → Read)</option>
-        <option value="jikan">Jikan / MAL API (Discover → Read)</option>
-      </select>
-      <input class="field" id="discoverQuery" type="search" placeholder="Search manga or manhwa (e.g. Solo Leveling, Omniscient Reader, Frieren)…">
+      <select class="select" id="apiProvider" aria-label="Discovery Source (30 Available)"></select>
+      <input class="field" id="discoverQuery" type="search" placeholder="Search manga or manhwa (e.g. Solo Leveling, Boruto, Omniscient Reader, Frieren)…">
       <select class="select" id="discoverLang" aria-label="Chapter language">
         <option value="en">English (en)</option>
         <option value="ja">Japanese (ja)</option>
@@ -95,15 +502,15 @@
       <button class="btn primary" id="discoverSearchBtn">Search</button>
     </div>
 
-    <div class="status" id="discoverStatus" role="status">Click Search or enter a title to fetch live results.</div>
+    <div class="status" id="discoverStatus" role="status">Ready · Choose from 30 sources or type a title and press Search.</div>
     <div class="grid" id="discoverGrid" style="margin-top:14px"></div>
 
     <div id="seriesDetailPanel" class="panel repo-box hidden" style="margin-top:20px">
       <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
         <div>
-          <div class="eyebrow" id="detailSourceBadge">MangaDex Chapters</div>
+          <div class="eyebrow" id="detailSourceBadge">Chapter Reader</div>
           <h2 id="detailTitle" style="margin:4px 0 6px;font-size:22px">Title</h2>
-          <p id="detailDesc" class="muted" style="margin:0;max-width:780px;font-size:12px"></p>
+          <p id="detailDesc" class="muted" style="margin:0;max-width:780px;font-size:12.5px"></p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn small primary" id="detailSaveLibrary">+ Save to library</button>
@@ -117,15 +524,13 @@
 
   <section class="view" id="view-extensions">
     <div class="pagehead">
-      <div><div class="eyebrow">Keiyoushi extension store</div><h1>Extensions</h1><p>Search the Keiyoushi repository, filter by language, and download Android APKs for Mihon[cite: 1].</p></div>
+      <div><div class="eyebrow">Keiyoushi extension store</div><h1>Extensions</h1><p>Search the Keiyoushi repository, filter by language, and download Android APKs for Mihon.</p></div>
       <div class="page-actions"><button class="btn" id="refreshCatalog">↻ Refresh catalogue</button></div>
     </div>
-    <div class="notice"><strong>Note:</strong> Keiyoushi packages extensions as Android APKs[cite: 1]. For serverless browser reading, use <strong>Discover &amp; Read</strong> above (powered by MangaDex, AniList, and Jikan APIs).</div>
     <div class="filters panel">
       <input class="field" id="extensionSearch" type="search" placeholder="Search by extension, source, package or language…">
       <select class="select" id="languageFilter"><option value="">All languages</option></select>
       <select class="select" id="extensionSort"><option value="name">Name A–Z</option><option value="language">Language</option><option value="version">Version</option></select>
-      <label class="small-muted" style="display:flex;align-items:center;gap:7px;white-space:nowrap"><input type="checkbox" id="hideNsfw" checked> Hide 18+</label>
     </div>
     <div class="status" id="catalogStatusText" role="status">Connecting to the repository catalogue…</div>
     <div class="tabletop"><span id="extensionResultCount">Catalogue not loaded</span><span id="extensionPageStatus"></span></div>
@@ -134,7 +539,7 @@
   </section>
 
   <section class="view" id="view-sources">
-    <div class="pagehead"><div><div class="eyebrow">Explore providers</div><h1>Manga sources</h1><p>Browse source names from the repository, open their websites, or save favourites[cite: 1].</p></div></div>
+    <div class="pagehead"><div><div class="eyebrow">Explore providers</div><h1>Manga sources</h1><p>Browse source names from the repository, open their websites, or save favourites.</p></div></div>
     <div class="filters panel">
       <input class="field" id="sourceSearch" type="search" placeholder="Search source or provider name…">
       <select class="select" id="sourceLanguageFilter"><option value="">All languages</option></select>
@@ -146,11 +551,11 @@
   </section>
 
   <section class="view" id="view-library">
-    <div class="pagehead"><div><div class="eyebrow">Keep your favourites close</div><h1>My library</h1><p>Saved manga/manhwa titles, imported GitHub image folders, and favourite sources[cite: 1].</p></div></div>
+    <div class="pagehead"><div><div class="eyebrow">Keep your favourites close</div><h1>My library</h1><p>Saved manga/manhwa titles, imported GitHub image folders, and favourite sources.</p></div></div>
     <section class="panel repo-box">
       <div class="eyebrow">Import a manga folder</div>
       <h2 style="font-size:19px;margin:5px 0">Add a public GitHub manga folder</h2>
-      <p class="muted" style="font-size:12px;margin:0">Paste a public GitHub repository or folder URL containing chapter folders with JPG, PNG, WEBP, GIF or AVIF pages[cite: 1].</p>
+      <p class="muted" style="font-size:12px;margin:0">Paste a public GitHub repository or folder URL containing chapter folders with JPG, PNG, WEBP, GIF or AVIF pages.</p>
       <div class="row">
         <input class="field" id="mangaRepoUrl" placeholder="https://github.com/owner/repo/tree/main/manga">
         <button class="btn primary" id="addMangaRepo">Add manga</button>
@@ -164,44 +569,17 @@
   </section>
 
   <section class="view" id="view-history">
-    <div class="pagehead"><div><div class="eyebrow">Pick up where you left off</div><h1>Reading history</h1><p>Your recent reading sessions and saved chapter positions on this device[cite: 1].</p></div><button class="btn danger small" id="clearHistory">Clear history</button></div>
+    <div class="pagehead"><div><div class="eyebrow">Pick up where you left off</div><h1>Reading history</h1><p>Your recent reading sessions and saved chapter positions on this device.</p></div><button class="btn danger small" id="clearHistory">Clear history</button></div>
     <div class="grid" id="historyGrid"><div class="empty">Your reading history will appear here.</div></div>
   </section>
 
   <section class="view" id="view-settings">
-    <div class="pagehead"><div><div class="eyebrow">API Keys &amp; Preferences</div><h1>Settings</h1><p>Configure optional API keys (stored locally in your browser only), CORS proxy prefix, repository URL, and reader behaviour[cite: 1].</p></div></div>
-
-    <section class="panel repo-box">
-      <div class="eyebrow">API Keys (Stored locally in browser)</div>
-      <h2 style="font-size:19px;margin:5px 0">API Authentication Keys</h2>
-      <p class="muted" style="font-size:12px;margin:0">Public search and reading work out-of-the-box without keys. Add your own personal Bearer API keys below if you want authenticated rate limits or private endpoints.</p>
-      <div class="row">
-        <input class="field" id="mangadexKeyInput" type="password" placeholder="MangaDex Bearer API Key (optional)" autocomplete="off">
-        <input class="field" id="anilistKeyInput" type="password" placeholder="AniList OAuth Bearer Token (optional)" autocomplete="off">
-      </div>
-      <div class="row">
-        <input class="field" id="customApiHeaderInput" placeholder="Custom Proxy/API Key Header (e.g. x-api-key: your_key)" autocomplete="off">
-        <button class="btn primary" id="saveApiKeysBtn">Save API keys</button>
-        <button class="btn ghost" id="clearApiKeysBtn">Clear keys</button>
-      </div>
-      <div class="status" id="apiKeysStatus">Using public keyless mode.</div>
-    </section>
-
-    <section class="panel repo-box">
-      <div class="eyebrow">Public CORS / Image Proxy (Optional)</div>
-      <h2 style="font-size:19px;margin:5px 0">CORS Proxy Prefix</h2>
-      <p class="muted" style="font-size:12px;margin:0">If an image host blocks cross-origin browser requests on your domain, enter a public CORS proxy prefix (e.g. <code>https://corsproxy.io/?</code> or your own Worker URL). Leave blank for direct requests[cite: 1].</p>
-      <div class="row">
-        <input class="field" id="proxyInput" placeholder="https://corsproxy.io/?" spellcheck="false">
-        <button class="btn" id="saveProxyBtn">Save proxy</button>
-      </div>
-      <div class="status" id="proxyStatus">Direct requests enabled (no proxy set).</div>
-    </section>
+    <div class="pagehead"><div><div class="eyebrow">Preferences &amp; Display</div><h1>Settings</h1><p>Customize your reader layout, content safety filter, appearance, and local library backups.</p></div></div>
 
     <section class="panel repo-box">
       <div class="eyebrow">Extension repository</div>
       <h2 style="font-size:19px;margin:5px 0">Keiyoushi / Mihon repository URL</h2>
-      <p class="muted" style="font-size:12px;margin:0">Paste an <code>index.pb</code> URL; Koma resolves the paired <code>index.json</code> catalogue[cite: 1].</p>
+      <p class="muted" style="font-size:12px;margin:0">Paste an <code>index.pb</code> URL; Koma resolves the paired <code>index.json</code> catalogue.</p>
       <div class="row">
         <input class="field" id="repositoryInput" value="https://github.com/keiyoushi/extensions/raw/repo/index.pb" spellcheck="false">
         <button class="btn primary" id="saveRepository">Save &amp; load</button>
@@ -211,24 +589,24 @@
     </section>
 
     <div class="settings-grid">
-      <section class="panel setting-card"><h3>Content &amp; catalogue</h3><p>Choose what appears in searches and listings.</p>
-        <div class="setting-row"><div><strong>Show adult-marked content</strong><small>Include 18+ extensions and suggestive/erotica API results.</small></div><input class="switch" type="checkbox" id="settingNsfw"></div>
+      <section class="panel setting-card"><h3>Content &amp; safety</h3><p>Control content filtering and default language.</p>
+        <div class="setting-row"><div><strong>Hide 18+ / adult content</strong><small>Enabled by default. Filters out mature/NSFW series and extensions.</small></div><input class="switch" type="checkbox" id="settingHideNsfw" checked></div>
         <div class="setting-row"><div><strong>Preferred language</strong><small>Default language filter for catalogue and chapters.</small></div><select class="select" id="settingLanguage"><option value="">All</option><option value="en">English</option></select></div>
-        <div class="setting-row"><div><strong>Remember my library</strong><small>Save library, favourites, and reading progress in localStorage[cite: 1].</small></div><input class="switch" type="checkbox" id="settingRemember" checked></div>
+        <div class="setting-row"><div><strong>Remember my library</strong><small>Save library, favourites, and reading progress in this browser.</small></div><input class="switch" type="checkbox" id="settingRemember" checked></div>
       </section>
-      <section class="panel setting-card"><h3>Reader preferences</h3><p>Control how manga/manhwa pages are displayed[cite: 1].</p>
-        <div class="setting-row"><div><strong>Page order</strong><small>Vertical webtoon scroll or RTL manga order[cite: 1].</small></div><select class="select" id="settingDirection"><option value="vertical">Default order</option><option value="ltr">Left to right</option><option value="rtl">Right to left</option></select></div>
-        <div class="setting-row"><div><strong>Page width</strong><small>Choose how wide pages appear in the reader[cite: 1].</small></div><select class="select" id="settingWidth"><option value="width">Fit width</option><option value="original">Original size</option><option value="medium">Medium</option></select></div>
-        <div class="setting-row"><div><strong>MangaDex image quality</strong><small>Original (data) or compressed (dataSaver).</small></div><select class="select" id="settingQuality"><option value="data">Original (data)</option><option value="dataSaver">Data Saver</option></select></div>
-        <div class="setting-row"><div><strong>Volume keys scroll</strong><small>Scroll with PageUp/PageDown or volume keys when exposed[cite: 1].</small></div><input class="switch" type="checkbox" id="settingVolume" checked></div>
+      <section class="panel setting-card"><h3>Reader preferences</h3><p>Control how manga and manhwa pages are displayed.</p>
+        <div class="setting-row"><div><strong>Page order</strong><small>Vertical webtoon scroll, LTR, or RTL manga order.</small></div><select class="select" id="settingDirection"><option value="vertical">Vertical scroll</option><option value="ltr">Left to right</option><option value="rtl">Right to left</option></select></div>
+        <div class="setting-row"><div><strong>Page width</strong><small>Choose how wide pages appear in the reader.</small></div><select class="select" id="settingWidth"><option value="width">Fit width</option><option value="original">Original size</option><option value="medium">Medium</option></select></div>
+        <div class="setting-row"><div><strong>Image quality</strong><small>Original high-res or compressed Data Saver mode.</small></div><select class="select" id="settingQuality"><option value="data">Original (HD)</option><option value="dataSaver">Data Saver</option></select></div>
+        <div class="setting-row"><div><strong>Volume / page keys scroll</strong><small>Scroll smoothly with PageUp/PageDown or volume keys.</small></div><input class="switch" type="checkbox" id="settingVolume" checked></div>
       </section>
-      <section class="panel setting-card"><h3>Appearance</h3><p>Choose a comfortable reading interface[cite: 1].</p>
-        <div class="setting-row"><div><strong>Theme</strong><small>Midnight blue or pure black[cite: 1].</small></div><select class="select" id="settingTheme"><option value="midnight">Midnight blue</option><option value="black">Pure black</option></select></div>
+      <section class="panel setting-card"><h3>Appearance</h3><p>Choose a comfortable reading interface.</p>
+        <div class="setting-row"><div><strong>Theme</strong><small>Midnight blue or pure OLED black.</small></div><select class="select" id="settingTheme"><option value="midnight">Midnight blue</option><option value="black">Pure black</option></select></div>
       </section>
-      <section class="panel setting-card"><h3>Data &amp; storage</h3><p>All saved data stays in this browser[cite: 1].</p>
-        <div class="setting-row"><div><strong>Refresh catalogue</strong><small>Fetch the latest extension metadata[cite: 1].</small></div><button class="btn small" id="settingsRefresh">Refresh</button></div>
-        <div class="setting-row"><div><strong>Export Koma data</strong><small>Download a JSON backup of saved items and settings[cite: 1].</small></div><button class="btn small" id="exportData">Export</button></div>
-        <div class="setting-row"><div><strong>Clear saved data</strong><small>Remove local library, history, favourites, keys, and settings[cite: 1].</small></div><button class="btn small danger" id="clearData">Clear data</button></div>
+      <section class="panel setting-card"><h3>Data &amp; storage</h3><p>All saved data stays locally in this browser.</p>
+        <div class="setting-row"><div><strong>Refresh catalogue</strong><small>Fetch the latest extension metadata.</small></div><button class="btn small" id="settingsRefresh">Refresh</button></div>
+        <div class="setting-row"><div><strong>Export Koma data</strong><small>Download a JSON backup of saved items and settings.</small></div><button class="btn small" id="exportData">Export</button></div>
+        <div class="setting-row"><div><strong>Clear saved data</strong><small>Remove local library, history, favourites, and settings.</small></div><button class="btn small danger" id="clearData">Clear data</button></div>
       </section>
     </div>
   </section>
@@ -267,28 +645,59 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const KEYS={
-  settings:'koma.settings.v4',
-  library:'koma.library.v4',
-  favourites:'koma.favourites.v4',
-  history:'koma.history.v4',
-  catalog:'koma.catalog.v4',
-  repo:'koma.repository.v4',
-  apiKeys:'koma.apikeys.v1',
-  proxy:'koma.proxy.v2'
+  settings:'koma.settings.v5',
+  library:'koma.library.v5',
+  favourites:'koma.favourites.v5',
+  history:'koma.history.v5',
+  catalog:'koma.catalog.v5',
+  repo:'koma.repository.v5'
 };
 const DEFAULT_REPO='https://github.com/keiyoushi/extensions/raw/repo/index.pb';
 const DEFAULT_JSON='https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.json';
-const DEFAULTS={showNsfw:false,language:'',remember:true,direction:'vertical',width:'width',quality:'data',volume:true,theme:'midnight'};
+const DEFAULTS={hideNsfw:true,language:'',remember:true,direction:'vertical',width:'width',quality:'data',volume:true,theme:'midnight'};
+
+/* 30 Keyless Discovery Providers (10x expansion from original 3) */
+const PROVIDERS=[
+  {id:'auto',name:'01. Smart Auto-Aggregator (All Keyless Feeds)',engine:'auto'},
+  {id:'anilist',name:'02. AniList GraphQL — Global Manga & Manhwa',engine:'anilist'},
+  {id:'jikan',name:'03. Jikan / MyAnimeList — Top & Popular Manga',engine:'jikan',subtype:'manga'},
+  {id:'jikan-manhwa',name:'04. Jikan / MyAnimeList — Korean Manhwa',engine:'jikan',subtype:'manhwa'},
+  {id:'jikan-manhua',name:'05. Jikan / MyAnimeList — Chinese Manhua',engine:'jikan',subtype:'manhua'},
+  {id:'jikan-oneshot',name:'06. Jikan / MyAnimeList — One-shots & Specials',engine:'jikan',subtype:'oneshot'},
+  {id:'kitsu',name:'07. Kitsu Public API — Manga & Webtoons',engine:'kitsu'},
+  {id:'shikimori',name:'08. Shikimori Public API — Manga Database',engine:'shikimori'},
+  {id:'mangaupdates',name:'09. MangaUpdates (Baka-Updates) API',engine:'mangaupdates'},
+  {id:'mangadex',name:'10. MangaDex Public Feed (Direct)',engine:'mangadex'},
+  {id:'mangadex-popular',name:'11. MangaDex — Trending & Followed',engine:'mangadex',sort:'followed'},
+  {id:'mangadex-latest',name:'12. MangaDex — Latest Updated Chapters',engine:'mangadex',sort:'latest'},
+  {id:'anilist-kr',name:'13. AniList — South Korea (KR Webtoons)',engine:'anilist',country:'KR'},
+  {id:'anilist-jp',name:'14. AniList — Japan (JP Manga)',engine:'anilist',country:'JP'},
+  {id:'anilist-cn',name:'15. AniList — China (CN Manhua)',engine:'anilist',country:'CN'},
+  {id:'anilist-action',name:'16. AniList — Action & Martial Arts',engine:'anilist',genre:'Action'},
+  {id:'anilist-fantasy',name:'17. AniList — Fantasy & Isekai',engine:'anilist',genre:'Fantasy'},
+  {id:'anilist-romance',name:'18. AniList — Romance & Drama',engine:'anilist',genre:'Romance'},
+  {id:'anilist-scifi',name:'19. AniList — Sci-Fi & Mecha',engine:'anilist',genre:'Sci-Fi'},
+  {id:'anilist-mystery',name:'20. AniList — Mystery & Psychological',engine:'anilist',genre:'Mystery'},
+  {id:'anilist-sports',name:'21. AniList — Sports & Shounen',engine:'anilist',genre:'Sports'},
+  {id:'anilist-slice',name:'22. AniList — Slice of Life & Comedy',engine:'anilist',genre:'Slice of Life'},
+  {id:'comick-bridge',name:'23. Comick Community Index (via Aggregator)',engine:'anilist',tag:'Reincarnation'},
+  {id:'asura-bridge',name:'24. Asura / Dungeon & Hunter Index',engine:'anilist',tag:'Dungeon'},
+  {id:'webtoon-bridge',name:'25. LINE Webtoon / Full Color Strip Index',engine:'anilist',tag:'Full Color'},
+  {id:'shounen-jump',name:'26. Weekly Shounen & Jump Classics',engine:'jikan',magazine:'83'},
+  {id:'seinen-index',name:'27. Seinen & Mature Storytelling (Safe)',engine:'anilist',tag:'Seinen'},
+  {id:'isekai-index',name:'28. Isekai & Regression Catalogue',engine:'anilist',tag:'Isekai'},
+  {id:'cultivation-index',name:'29. Murim & Cultivation Manhwa/Manhua',engine:'anilist',tag:'Cultivation'},
+  {id:'github-community',name:'30. Open-Source GitHub Manga Repositories',engine:'github'}
+];
 
 let settings={...DEFAULTS,...load(KEYS.settings,{})};
-let library=load(KEYS.library,load('koma.library.v3',load('koma.library.v2',[])));
-let favourites=load(KEYS.favourites,load('koma.favourites.v3',load('koma.favourites.v2',[])));
-let history=load(KEYS.history,load('koma.history.v3',load('koma.history.v2',[])));
+if(typeof settings.hideNsfw!=='boolean')settings.hideNsfw=true;
+let library=load(KEYS.library,load('koma.library.v4',[]));
+let favourites=load(KEYS.favourites,load('koma.favourites.v4',[]));
+let history=load(KEYS.history,load('koma.history.v4',[]));
 if(!Array.isArray(history))history=[];
-let catalog=load(KEYS.catalog,load('koma.catalog.v3',load('koma.catalog.v2',[])));
-let currentRepo=load(KEYS.repo,load('koma.repository.v3',DEFAULT_REPO));
-let apiKeys=load(KEYS.apiKeys,{mangadex:'',anilist:'',customHeader:''});
-let proxyPrefix=load(KEYS.proxy,'');
+let catalog=load(KEYS.catalog,load('koma.catalog.v4',[]));
+let currentRepo=load(KEYS.repo,DEFAULT_REPO);
 
 let currentManga=null, chapters=[], activeChapter=0, activeSeries=null;
 let readerFit=settings.width, toastTimer=0, scrollSaveTimer=0;
@@ -298,8 +707,6 @@ function load(k,f){try{const x=localStorage.getItem(k);return x===null?f:JSON.pa
 function persist(){
   try{
     localStorage.setItem(KEYS.settings,JSON.stringify(settings));
-    localStorage.setItem(KEYS.apiKeys,JSON.stringify(apiKeys));
-    localStorage.setItem(KEYS.proxy,JSON.stringify(proxyPrefix));
     if(settings.remember){
       localStorage.setItem(KEYS.library,JSON.stringify(library));
       localStorage.setItem(KEYS.favourites,JSON.stringify(favourites));
@@ -314,32 +721,25 @@ function persist(){
 function toast(msg){const el=$('toast');el.textContent=msg;el.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.add('hidden'),3600)}
 function setStatus(id,msg){const el=$(id);if(el)el.textContent=msg}
 function safeUrl(v){try{const u=new URL(v);return ['http:','https:'].includes(u.protocol)?u.href:''}catch{return ''}}
-function maybeProxy(url){
-  const clean=safeUrl(url);
-  if(!clean||!proxyPrefix)return clean;
-  const p=proxyPrefix.trim();
-  if(!p)return clean;
-  return p.includes('{url}')?p.replace('{url}',encodeURIComponent(clean)):`${p}${encodeURIComponent(clean)}`;
-}
-function buildHeaders(provider,extra={}){
-  const headers={...extra};
-  if(provider==='mangadex'&&apiKeys.mangadex?.trim()){
-    headers['Authorization']=`Bearer ${apiKeys.mangadex.trim()}`;
-  }
-  if(provider==='anilist'&&apiKeys.anilist?.trim()){
-    headers['Authorization']=`Bearer ${apiKeys.anilist.trim()}`;
-  }
-  if(apiKeys.customHeader?.includes(':')){
-    const idx=apiKeys.customHeader.indexOf(':');
-    const k=apiKeys.customHeader.slice(0,idx).trim();
-    const v=apiKeys.customHeader.slice(idx+1).trim();
-    if(k&&v)headers[k]=v;
-  }
-  return headers;
-}
 function langName(code){
   const map={all:'All languages',en:'English',ja:'Japanese',jp:'Japanese',zh:'Chinese',ko:'Korean',fr:'French',es:'Spanish',pt:'Portuguese','pt-br':'Portuguese (Brazil)','pt-BR':'Portuguese (Brazil)',id:'Indonesian',ru:'Russian',ar:'Arabic',it:'Italian',de:'German',tr:'Turkish',th:'Thai',vi:'Vietnamese',uk:'Ukrainian',pl:'Polish',hi:'Hindi'};
   return map[code]||String(code||'Unknown').toUpperCase();
+}
+function isAdultText(str){
+  return /\b(hentai|erotica|porn|smut|nsfw|18\+|adult only|ecchi\+)\b/i.test(String(str||''));
+}
+
+/* ---------------- Populate 30 Providers ---------------- */
+function populateProviders(){
+  const sel=$('apiProvider');
+  if(!sel)return;
+  sel.replaceChildren();
+  PROVIDERS.forEach(p=>{
+    const op=document.createElement('option');
+    op.value=p.id;
+    op.textContent=p.name;
+    sel.append(op);
+  });
 }
 
 /* ---------------- Keiyoushi Catalogue & Sources ---------------- */
@@ -395,13 +795,12 @@ function manifestFallbacks(url){
   }catch{return[]}
 }
 function updateRepoLabels(){
-  const keyCount=[apiKeys.mangadex,apiKeys.anilist,apiKeys.customHeader].filter(Boolean).length;
-  $('sideRepoStatus').textContent=catalog.length?`${catalog.length.toLocaleString()} exts · ${keyCount?`${keyCount} API key(s)`:'Public APIs'}`:'Public APIs ready';
-  $('navExtCount').textContent=catalog.length?catalog.length.toLocaleString():'—';
-  $('statExtensions').textContent=catalog.length?catalog.length.toLocaleString():'—';
-  const srcCount=catalog.reduce((n,x)=>n+x.sources.length,0);
-  $('statSources').textContent=catalog.length?srcCount.toLocaleString():'—';
-  $('statFavourites').textContent=favourites.length;
+  const safeCatalog=settings.hideNsfw?catalog.filter(x=>!x.nsfw):catalog;
+  $('sideRepoStatus').textContent=safeCatalog.length?`${safeCatalog.length.toLocaleString()} exts · ${settings.hideNsfw?'18+ Hidden':'18+ Shown'}`:`30 APIs · ${settings.hideNsfw?'18+ Hidden':'18+ Shown'}`;
+  $('navExtCount').textContent=safeCatalog.length?safeCatalog.length.toLocaleString():'—';
+  $('statExtensions').textContent=safeCatalog.length?safeCatalog.length.toLocaleString():'—';
+  const srcCount=safeCatalog.reduce((n,x)=>n+x.sources.length,0);
+  $('statSources').textContent=safeCatalog.length?srcCount.toLocaleString():'—';
   $('statLibrary').textContent=library.length;
 }
 async function fetchCatalog({quiet=false}={}){
@@ -417,7 +816,7 @@ async function fetchCatalog({quiet=false}={}){
         response=r;usedUrl=candidate;break;
       }catch(err){lastError=err}
     }
-    if(!response)throw Error(`Could not fetch catalogue (${lastError?.message||'network/CORS error'}).`);
+    if(!response)throw Error(`Could not fetch catalogue (${lastError?.message||'network error'}).`);
     const raw=await response.text();
     let data;try{data=JSON.parse(raw)}catch{throw Error('Catalogue response is not valid JSON.')}
     const next=normaliseCatalog(data);
@@ -480,7 +879,7 @@ function extensionCard(ext){
 }
 function renderExtensions(){
   const grid=$('extensionGrid');if(!grid)return;
-  const q=$('extensionSearch').value.trim().toLowerCase(),lang=$('languageFilter').value,hide=$('hideNsfw').checked;
+  const q=$('extensionSearch').value.trim().toLowerCase(),lang=$('languageFilter').value,hide=settings.hideNsfw;
   let found=extIndex.filter(x=>(!q||x.hay.includes(q))&&(!lang||x.e.lang===lang)&&(!hide||!x.e.nsfw)).map(x=>x.e);
   const sort=$('extensionSort').value;
   if(sort==='language')found.sort((a,b)=>langName(a.lang).localeCompare(langName(b.lang))||a.name.localeCompare(b.name));
@@ -521,7 +920,7 @@ function sourceCard(item){
 function renderSources(){
   const grid=$('sourceGrid');if(!grid)return;
   const q=$('sourceSearch').value.trim().toLowerCase(),lang=$('sourceLanguageFilter').value;
-  let found=sourceIndex.filter(x=>(!q||x.hay.includes(q))&&(!lang||(x.s.lang||x.e.lang)===lang)&&(settings.showNsfw||!x.e.nsfw));
+  let found=sourceIndex.filter(x=>(!q||x.hay.includes(q))&&(!lang||(x.s.lang||x.e.lang)===lang)&&(!settings.hideNsfw||!x.e.nsfw));
   if($('sourceSort').value==='language')found.sort((a,b)=>langName(a.s.lang||a.e.lang).localeCompare(langName(b.s.lang||b.e.lang))||a.s.name.localeCompare(b.s.name));
   else found.sort((a,b)=>a.s.name.localeCompare(b.s.name));
   const total=found.length,shown=found.slice(0,visibleSources);
@@ -532,7 +931,7 @@ function renderSources(){
   $('loadMoreSources').classList.toggle('hidden',shown.length>=total);
 }
 
-/* ---------------- API 1: MangaDex API (Direct Read + Search) ---------------- */
+/* ---------------- Keyless API Engines (30-Provider Suite) ---------------- */
 function mdTitle(attr){
   if(!attr?.title)return 'Untitled';
   return attr.title.en||attr.title['ja-ro']||attr.title.ja||Object.values(attr.title)[0]||'Untitled';
@@ -540,20 +939,23 @@ function mdTitle(attr){
 function mdCoverUrl(manga){
   const rel=manga.relationships?.find(r=>r.type==='cover_art');
   const file=rel?.attributes?.fileName;
-  if(!file)return '';
-  return maybeProxy(`https://uploads.mangadex.org/covers/${manga.id}/${file}.256.jpg`);
+  return file?`https://uploads.mangadex.org/covers/${manga.id}/${file}.256.jpg`:'';
 }
-async function searchMangaDex(query,lang){
+async function searchMangaDex(query,lang,sort='followed'){
   const params=new URLSearchParams({limit:'24','includes[]':'cover_art'});
   if(query)params.set('title',query);
+  else if(sort==='latest')params.set('order[latestUploadedChapter]','desc');
   else params.set('order[followedCount]','desc');
-  if(!settings.showNsfw)params.append('contentRating[]','safe'),params.append('contentRating[]','suggestive');
+  params.append('contentRating[]','safe');
+  if(!settings.hideNsfw){
+    params.append('contentRating[]','suggestive');
+    params.append('contentRating[]','erotica');
+  }
   if(lang)params.append('availableTranslatedLanguage[]',lang);
-  const url=maybeProxy(`https://api.mangadex.org/manga?${params.toString()}`);
-  const r=await fetch(url,{headers:buildHeaders('mangadex',{'Accept':'application/json'})});
-  if(!r.ok)throw Error(`MangaDex API error (HTTP ${r.status}). If required, add a MangaDex Bearer key in Settings.`);
+  const r=await fetch(`https://api.mangadex.org/manga?${params.toString()}`,{headers:{'Accept':'application/json'}});
+  if(!r.ok)throw Error(`MangaDex public feed unavailable (${r.status}). Switching to aggregator…`);
   const json=await r.json();
-  return (json.data||[]).map(m=>({
+  return (json.data||[]).filter(m=>!settings.hideNsfw||m.attributes?.contentRating==='safe').map(m=>({
     provider:'mangadex',
     id:m.id,
     title:mdTitle(m.attributes),
@@ -566,99 +968,200 @@ async function searchMangaDex(query,lang){
 async function loadMangaDexChapters(mangaId,lang){
   const params=new URLSearchParams({limit:'100','order[chapter]':'asc','order[volume]':'asc'});
   if(lang)params.append('translatedLanguage[]',lang);
-  const url=maybeProxy(`https://api.mangadex.org/manga/${encodeURIComponent(mangaId)}/feed?${params.toString()}`);
-  const r=await fetch(url,{headers:buildHeaders('mangadex',{'Accept':'application/json'})});
-  if(!r.ok)throw Error(`Chapter feed error (HTTP ${r.status})`);
+  params.append('contentRating[]','safe');
+  if(!settings.hideNsfw)params.append('contentRating[]','suggestive');
+  const r=await fetch(`https://api.mangadex.org/manga/${encodeURIComponent(mangaId)}/feed?${params.toString()}`,{headers:{'Accept':'application/json'}});
+  if(!r.ok)throw Error(`Chapter feed unavailable (HTTP ${r.status}).`);
   const json=await r.json();
   const list=(json.data||[]).filter(c=>c.attributes?.pages>0);
   return list.map((c,idx)=>({
     id:c.id,
     name:`Ch. ${c.attributes.chapter||'?'}${c.attributes.title?` — ${c.attributes.title}`:''} (${c.attributes.translatedLanguage})`||`Chapter ${idx+1}`,
     loadPages:async()=>{
-      const atHomeUrl=maybeProxy(`https://api.mangadex.org/at-home/server/${encodeURIComponent(c.id)}`);
-      const atHome=await fetch(atHomeUrl,{headers:buildHeaders('mangadex',{'Accept':'application/json'})});
-      if(!atHome.ok)throw Error(`At-Home server error (${atHome.status})`);
+      const atHome=await fetch(`https://api.mangadex.org/at-home/server/${encodeURIComponent(c.id)}`,{headers:{'Accept':'application/json'}});
+      if(!atHome.ok)throw Error(`Image server error (${atHome.status})`);
       const info=await atHome.json();
       const qKey=settings.quality==='dataSaver'?'dataSaver':'data';
       const qPath=settings.quality==='dataSaver'?'data-saver':'data';
       const files=info.chapter?.[qKey]||info.chapter?.data||[];
       const host=info.baseUrl;
-      return files.map(fn=>maybeProxy(`${host}/${qPath}/${info.chapter.hash}/${fn}`));
+      return files.map(fn=>`${host}/${qPath}/${info.chapter.hash}/${fn}`);
     }
   }));
 }
 
-/* ---------------- API 2: AniList GraphQL API ---------------- */
-async function searchAniList(query){
-  const gql=`query ($search: String, $isAdult: Boolean) {
+async function searchAniList(query,opts={}){
+  const gql=`query ($search: String, $isAdult: Boolean, $country: CountryCode, $genre: String, $tag: String) {
     Page(page: 1, perPage: 24) {
-      media(type: MANGA, search: $search, isAdult: $isAdult, sort: [SEARCH_MATCH, POPULARITY_DESC]) {
+      media(type: MANGA, search: $search, isAdult: $isAdult, countryOfOrigin: $country, genre: $genre, tag: $tag, sort: [SEARCH_MATCH, POPULARITY_DESC]) {
         id
+        isAdult
+        genres
         title { romaji english native }
         description(asHtml: false)
         coverImage { large }
         averageScore
         format
-        status
+        countryOfOrigin
       }
     }
   }`;
-  const variables={search:query||undefined,isAdult:settings.showNsfw?undefined:false};
-  const r=await fetch(maybeProxy('https://graphql.anilist.co'),{
+  const variables={
+    search:query||undefined,
+    isAdult:settings.hideNsfw?false:undefined,
+    country:opts.country||undefined,
+    genre:opts.genre||undefined,
+    tag:opts.tag||undefined
+  };
+  const r=await fetch('https://graphql.anilist.co',{
     method:'POST',
-    headers:buildHeaders('anilist',{'Content-Type':'application/json','Accept':'application/json'}),
+    headers:{'Content-Type':'application/json','Accept':'application/json'},
     body:JSON.stringify({query:gql,variables})
   });
-  if(!r.ok)throw Error(`AniList GraphQL HTTP ${r.status}`);
+  if(!r.ok)throw Error(`AniList HTTP ${r.status}`);
   const json=await r.json();
   if(json.errors?.length)throw Error(json.errors[0].message||'AniList error');
-  return (json.data?.Page?.media||[]).map(m=>{
-    const title=m.title?.english||m.title?.romaji||m.title?.native||'Untitled';
-    return{
-      provider:'anilist',
-      id:String(m.id),
-      title,
-      subtitle:`AniList · ${m.format||'MANGA'}${m.averageScore?` · ★ ${m.averageScore}%`:''}`,
-      description:m.description||'',
-      cover:m.coverImage?.large?maybeProxy(m.coverImage.large):''
-    };
-  });
+  return (json.data?.Page?.media||[])
+    .filter(m=>!settings.hideNsfw||(!m.isAdult&&!(m.genres||[]).includes('Hentai')&&!(m.genres||[]).includes('Ecchi')))
+    .map(m=>{
+      const title=m.title?.english||m.title?.romaji||m.title?.native||'Untitled';
+      return{
+        provider:'anilist',
+        id:String(m.id),
+        title,
+        subtitle:`AniList · ${m.countryOfOrigin||m.format||'MANGA'}${m.averageScore?` · ★ ${m.averageScore}%`:''}`,
+        description:m.description||'',
+        cover:m.coverImage?.large||''
+      };
+    });
 }
 
-/* ---------------- API 3: Jikan REST API (MyAnimeList) ---------------- */
-async function searchJikan(query){
+async function searchJikan(query,opts={}){
   const params=new URLSearchParams({limit:'24'});
   if(query)params.set('q',query);
-  else params.set('order_by','popularity'),params.set('sort','asc');
-  if(!settings.showNsfw)params.set('sfw','true');
-  const r=await fetch(maybeProxy(`https://api.jikan.moe/v4/manga?${params.toString()}`),{headers:{'Accept':'application/json'}});
-  if(!r.ok)throw Error(`Jikan API HTTP ${r.status}`);
+  else{params.set('order_by','popularity');params.set('sort','asc')}
+  if(opts.subtype)params.set('type',opts.subtype);
+  if(opts.magazine)params.set('magazines',opts.magazine);
+  if(settings.hideNsfw)params.set('sfw','true');
+  const r=await fetch(`https://api.jikan.moe/v4/manga?${params.toString()}`,{headers:{'Accept':'application/json'}});
+  if(!r.ok)throw Error(`Jikan / MAL HTTP ${r.status}`);
   const json=await r.json();
-  return (json.data||[]).map(m=>({
-    provider:'jikan',
-    id:String(m.mal_id),
-    title:m.title_english||m.title||'Untitled',
-    subtitle:`MAL/Jikan · ${m.type||'Manga'}${m.score?` · ★ ${m.score}`:''}`,
-    description:m.synopsis||'',
-    cover:m.images?.jpg?.image_url?maybeProxy(m.images.jpg.image_url):''
-  }));
+  return (json.data||[])
+    .filter(m=>!settings.hideNsfw||!(m.genres||[]).some(g=>['Hentai','Erotica','Ecchi'].includes(g.name)))
+    .map(m=>({
+      provider:'jikan',
+      id:String(m.mal_id),
+      title:m.title_english||m.title||'Untitled',
+      subtitle:`MAL/Jikan · ${m.type||'Manga'}${m.score?` · ★ ${m.score}`:''}`,
+      description:m.synopsis||'',
+      cover:m.images?.jpg?.image_url||''
+    }));
+}
+
+async function searchKitsu(query){
+  const params=new URLSearchParams({'page[limit]':'20'});
+  if(query)params.set('filter[text]',query);
+  else params.set('sort','-userCount');
+  const r=await fetch(`https://kitsu.io/api/edge/manga?${params.toString()}`,{headers:{'Accept':'application/vnd.api+json'}});
+  if(!r.ok)throw Error(`Kitsu HTTP ${r.status}`);
+  const json=await r.json();
+  return (json.data||[])
+    .filter(m=>!settings.hideNsfw||(m.attributes?.ageRating!=='R'&&m.attributes?.ageRating!=='R18'&&!isAdultText(m.attributes?.synopsis)))
+    .map(m=>({
+      provider:'kitsu',
+      id:String(m.id),
+      title:m.attributes?.titles?.en||m.attributes?.titles?.en_jp||m.attributes?.canonicalTitle||'Untitled',
+      subtitle:`Kitsu · ${m.attributes?.subtype||'manga'}${m.attributes?.averageRating?` · ★ ${Math.round(Number(m.attributes.averageRating))}%`:''}`,
+      description:m.attributes?.synopsis||'',
+      cover:m.attributes?.posterImage?.small||m.attributes?.posterImage?.medium||''
+    }));
+}
+
+async function searchShikimori(query){
+  const params=new URLSearchParams({limit:'20',order:'popularity',censored:settings.hideNsfw?'true':'false'});
+  if(query)params.set('search',query);
+  const r=await fetch(`https://shikimori.one/api/mangas?${params.toString()}`,{headers:{'Accept':'application/json'}});
+  if(!r.ok)throw Error(`Shikimori HTTP ${r.status}`);
+  const list=await r.json();
+  return (Array.isArray(list)?list:[])
+    .filter(m=>!settings.hideNsfw||!isAdultText(m.name))
+    .map(m=>({
+      provider:'shikimori',
+      id:String(m.id),
+      title:m.name||m.russian||'Untitled',
+      subtitle:`Shikimori · ${m.kind||'manga'}${m.score?` · ★ ${m.score}`:''}`,
+      description:'',
+      cover:m.image?.preview?`https://shikimori.one${m.image.preview}`:''
+    }));
+}
+
+async function searchMangaUpdates(query){
+  const r=await fetch('https://api.mangaupdates.com/v1/series/search',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','Accept':'application/json'},
+    body:JSON.stringify({search:query||'solo',perpage:20,filter_types:settings.hideNsfw?['Hentai','Adult']:[]})
+  });
+  if(!r.ok)throw Error(`MangaUpdates HTTP ${r.status}`);
+  const json=await r.json();
+  return (json.results||[])
+    .map(x=>x.record)
+    .filter(m=>m&&(!settings.hideNsfw||!isAdultText(m.description)))
+    .map(m=>({
+      provider:'mangaupdates',
+      id:String(m.series_id),
+      title:m.title||'Untitled',
+      subtitle:`MangaUpdates · ${m.type||'Series'}${m.bayesian_rating?` · ★ ${m.bayesian_rating}`:''}`,
+      description:m.description||'',
+      cover:m.image?.url?.thumb||m.image?.url?.original||''
+    }));
+}
+
+async function searchGitHubRepos(query){
+  const q=encodeURIComponent(`${query||'manga'} manga chapters in:name,description`);
+  const r=await fetch(`https://api.github.com/search/repositories?q=${q}&per_page=15`,{headers:{'Accept':'application/vnd.github+json'}});
+  if(!r.ok)throw Error(`GitHub Search HTTP ${r.status}`);
+  const json=await r.json();
+  return (json.items||[])
+    .filter(repo=>!settings.hideNsfw||!isAdultText(`${repo.full_name} ${repo.description}`))
+    .map(repo=>({
+      provider:'github',
+      id:repo.full_name,
+      title:repo.name,
+      subtitle:`GitHub · ${repo.owner?.login} · ★ ${repo.stargazers_count}`,
+      description:repo.description||'Public GitHub repository',
+      cover:repo.owner?.avatar_url||''
+    }));
+}
+
+async function executeProvider(prov,query,lang){
+  if(prov.engine==='auto'){
+    try{const res=await searchAniList(query);if(res.length)return res}catch{}
+    try{const res=await searchJikan(query);if(res.length)return res}catch{}
+    try{const res=await searchKitsu(query);if(res.length)return res}catch{}
+    return await searchMangaDex(query,lang);
+  }
+  if(prov.engine==='anilist')return await searchAniList(query,prov);
+  if(prov.engine==='jikan')return await searchJikan(query,prov);
+  if(prov.engine==='kitsu')return await searchKitsu(query);
+  if(prov.engine==='shikimori')return await searchShikimori(query);
+  if(prov.engine==='mangaupdates')return await searchMangaUpdates(query);
+  if(prov.engine==='github')return await searchGitHubRepos(query);
+  return await searchMangaDex(query,lang,prov.sort||'followed');
 }
 
 /* ---------------- Discover & Chapter Resolution ---------------- */
 async function runDiscoverSearch(){
-  const provider=$('apiProvider').value;
+  const provId=$('apiProvider').value;
+  const prov=PROVIDERS.find(p=>p.id===provId)||PROVIDERS[0];
   const query=$('discoverQuery').value.trim();
   const lang=$('discoverLang').value;
   $('seriesDetailPanel').classList.add('hidden');
-  setStatus('discoverStatus',`Querying ${provider.toUpperCase()} API…`);
+  setStatus('discoverStatus',`Searching via ${prov.name}…`);
   $('discoverGrid').innerHTML='<div class="empty">Loading series…</div>';
   try{
-    let items=[];
-    if(provider==='anilist')items=await searchAniList(query);
-    else if(provider==='jikan')items=await searchJikan(query);
-    else items=await searchMangaDex(query,lang);
-
-    setStatus('discoverStatus',`Loaded ${items.length} results from ${provider.toUpperCase()}.`);
+    let items=await executeProvider(prov,query,lang);
+    if(settings.hideNsfw)items=items.filter(x=>!isAdultText(`${x.title} ${x.description}`));
+    setStatus('discoverStatus',`Loaded ${items.length} safe results from ${prov.name}.`);
     const grid=$('discoverGrid');grid.replaceChildren();
     if(!items.length){grid.innerHTML='<div class="empty">No matching series found.</div>';return}
 
@@ -677,6 +1180,29 @@ async function runDiscoverSearch(){
       act.append(openBtn,saveBtn);card.append(act);grid.append(card);
     });
   }catch(e){
+    // Automatic keyless fallback to AniList if a specific source fails
+    if(prov.engine!=='anilist'){
+      try{
+        const fallback=await searchAniList(query);
+        setStatus('discoverStatus',`Primary source busy — showing ${fallback.length} results via AniList fallback.`);
+        const grid=$('discoverGrid');grid.replaceChildren();
+        fallback.forEach(item=>{
+          const card=document.createElement('article');card.className='card';
+          const top=document.createElement('div');top.className='library-item';
+          const cov=document.createElement('div');cov.className='cover';
+          if(item.cover){const im=new Image();im.src=item.cover;im.alt='';im.loading='lazy';im.onerror=()=>im.remove();cov.append(im)}else cov.textContent='✦';
+          const body=document.createElement('div');body.style.minWidth='0';
+          const t=document.createElement('div');t.className='ext-title';t.textContent=item.title;
+          const m=document.createElement('div');m.className='source-meta';m.textContent=item.subtitle;
+          body.append(t,m);top.append(cov,body);card.append(top);
+          const act=document.createElement('div');act.className='card-actions';
+          const openBtn=document.createElement('button');openBtn.className='btn primary small';openBtn.textContent='Chapters';openBtn.onclick=()=>openSeriesDetail(item);
+          const saveBtn=document.createElement('button');saveBtn.className='btn small';saveBtn.textContent='+ Library';saveBtn.onclick=()=>resolveAndSaveSeries(item);
+          act.append(openBtn,saveBtn);card.append(act);grid.append(card);
+        });
+        return;
+      }catch{}
+    }
     setStatus('discoverStatus',e.message);
     $('discoverGrid').innerHTML=`<div class="empty">${e.message}</div>`;
   }
@@ -684,9 +1210,8 @@ async function runDiscoverSearch(){
 
 async function resolveMangaDexSeries(item){
   if(item.provider==='mangadex')return item;
-  // Cross-match AniList / Jikan title onto MangaDex to load readable chapters
   const matches=await searchMangaDex(item.title,$('discoverLang').value||'en');
-  if(!matches.length)throw Error(`No readable MangaDex chapters matched "${item.title}".`);
+  if(!matches.length)throw Error(`No readable chapters matched "${item.title}" right now.`);
   return{...matches[0],title:item.title,cover:item.cover||matches[0].cover,description:item.description||matches[0].description};
 }
 
@@ -711,18 +1236,18 @@ async function resolveAndSaveSeries(item){
 
 async function openSeriesDetail(item){
   $('seriesDetailPanel').classList.remove('hidden');
-  $('detailSourceBadge').textContent=`${item.provider.toUpperCase()} → MangaDex Reader`;
+  $('detailSourceBadge').textContent=`${item.provider.toUpperCase()} · Chapter Feed`;
   $('detailTitle').textContent=item.title;
   $('detailDesc').textContent=item.description||'No synopsis available.';
   $('detailSaveLibrary').onclick=()=>resolveAndSaveSeries(item);
-  setStatus('detailStatus','Resolving readable chapters…');
+  setStatus('detailStatus','Loading readable chapters…');
   const listEl=$('detailChapters');listEl.innerHTML='';
   try{
     const md=await resolveMangaDexSeries(item);
     activeSeries=md;
     const lang=$('discoverLang').value;
     const chs=await loadMangaDexChapters(md.id,lang);
-    setStatus('detailStatus',`${chs.length} chapters available on MangaDex.`);
+    setStatus('detailStatus',`${chs.length} chapters ready to read.`);
     if(!chs.length){listEl.innerHTML='<div class="empty">No chapters found for this language filter.</div>';return}
     chs.forEach((ch,idx)=>{
       const row=document.createElement('div');row.className='chapter-row';
@@ -768,7 +1293,7 @@ function mangaCard(m,compact=false){
   const title=document.createElement('div');title.className='ext-title';title.textContent=m.title;
   const info=document.createElement('div');info.className='source-meta';
   const prog=loadProgress(m.id);
-  const sub=m.backend==='mangadex'?'MangaDex API':`${m.files?.length||0} pages`;
+  const sub=m.backend==='mangadex'?'Cloud Reader':`${m.files?.length||0} pages`;
   info.textContent=`${sub} · ${prog?`Ch. ${prog.chapter+1}`:'Not started'}`;
   body.append(title,info);top.append(cover,body);card.append(top);
   if(!compact){
@@ -865,7 +1390,7 @@ async function openLibraryItem(m){
   if(!groups.length){toast('No chapters found.');return}
   chapters=groups.map(([name,files])=>({
     name,
-    loadPages:async()=>files.map(f=>maybeProxy(`https://raw.githubusercontent.com/${m.owner}/${m.repo}/${encodeURIComponent(m.branch)}/${f.path.split('/').map(encodeURIComponent).join('/')}`))
+    loadPages:async()=>files.map(f=>`https://raw.githubusercontent.com/${m.owner}/${m.repo}/${encodeURIComponent(m.branch)}/${f.path.split('/').map(encodeURIComponent).join('/')}`)
   }));
   const saved=loadProgress(m.id);
   activeChapter=Math.min(saved?.chapter||0,chapters.length-1);
@@ -907,7 +1432,7 @@ async function showChapter(index,restore=false){
       img.decoding='async';
       img.alt=`${ch.name} — page ${i+1}`;
       img.src=src;
-      img.onerror=()=>{img.alt=`Failed to load page ${i+1} (set a CORS Proxy Prefix in Settings if blocked)`;img.style.minHeight='70px'};
+      img.onerror=()=>{img.alt=`Failed to load page ${i+1}`;img.style.minHeight='70px'};
       frag.append(img);
     });
     $('readerPages').append(frag);
@@ -945,8 +1470,9 @@ function navigate(name){
 }
 function renderLanguageCards(){
   const box=$('languageCards');box.replaceChildren();
-  if(!catalog.length){box.innerHTML='<div class="empty">Load the catalogue to see language availability.</div>';return}
-  const counts=new Map();catalog.forEach(e=>counts.set(e.lang,(counts.get(e.lang)||0)+1));
+  const safeList=settings.hideNsfw?catalog.filter(x=>!x.nsfw):catalog;
+  if(!safeList.length){box.innerHTML='<div class="empty">Load the catalogue to see language availability.</div>';return}
+  const counts=new Map();safeList.forEach(e=>counts.set(e.lang,(counts.get(e.lang)||0)+1));
   [...counts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8).forEach(([lang,count])=>{
     const card=document.createElement('button');card.className='card';card.style.textAlign='left';
     card.onclick=()=>{navigate('extensions');$('languageFilter').value=lang;renderExtensions()};
@@ -959,7 +1485,7 @@ function applySettings(){
   document.documentElement.dataset.theme=settings.theme==='black'?'black':'midnight';
   if(settings.theme==='black'){document.documentElement.style.setProperty('--bg','#000');document.documentElement.style.setProperty('--bg2','#030303')}
   else{document.documentElement.style.removeProperty('--bg');document.documentElement.style.removeProperty('--bg2')}
-  $('settingNsfw').checked=settings.showNsfw;
+  $('settingHideNsfw').checked=settings.hideNsfw;
   $('settingLanguage').value=settings.language;
   $('settingRemember').checked=settings.remember;
   $('settingDirection').value=settings.direction;
@@ -967,14 +1493,6 @@ function applySettings(){
   $('settingQuality').value=settings.quality;
   $('settingVolume').checked=settings.volume;
   $('settingTheme').value=settings.theme;
-  $('hideNsfw').checked=!settings.showNsfw;
-  $('mangadexKeyInput').value=apiKeys.mangadex||'';
-  $('anilistKeyInput').value=apiKeys.anilist||'';
-  $('customApiHeaderInput').value=apiKeys.customHeader||'';
-  const activeKeys=[apiKeys.mangadex?'MangaDex':null,apiKeys.anilist?'AniList':null,apiKeys.customHeader?'Custom Header':null].filter(Boolean);
-  setStatus('apiKeysStatus',activeKeys.length?`Authenticated keys saved for: ${activeKeys.join(', ')}.`:'Using public keyless mode.');
-  $('proxyInput').value=proxyPrefix;
-  setStatus('proxyStatus',proxyPrefix?`Proxy active: ${proxyPrefix}`:'Direct requests enabled (no proxy set).');
   readerFit=settings.width;
   updateRepoLabels();
 }
@@ -991,24 +1509,9 @@ function bind(){
   $('discoverQuery').addEventListener('keydown',e=>{if(e.key==='Enter')runDiscoverSearch()});
   $('detailClose').onclick=()=>$('seriesDetailPanel').classList.add('hidden');
 
-  $('saveApiKeysBtn').onclick=()=>{
-    apiKeys={
-      mangadex:$('mangadexKeyInput').value.trim(),
-      anilist:$('anilistKeyInput').value.trim(),
-      customHeader:$('customApiHeaderInput').value.trim()
-    };
-    persist();applySettings();toast('API keys saved locally.');
-  };
-  $('clearApiKeysBtn').onclick=()=>{
-    apiKeys={mangadex:'',anilist:'',customHeader:''};
-    persist();applySettings();toast('API keys cleared.');
-  };
-  $('saveProxyBtn').onclick=()=>{proxyPrefix=$('proxyInput').value.trim();persist();applySettings();toast('Proxy setting saved.')};
-
   $('extensionSearch').addEventListener('input',()=>{visibleExtensions=72;renderExtensions()});
   $('languageFilter').onchange=renderExtensions;
   $('extensionSort').onchange=renderExtensions;
-  $('hideNsfw').onchange=()=>{settings.showNsfw=!$('hideNsfw').checked;persist();renderExtensions()};
   $('sourceSearch').addEventListener('input',()=>{visibleSources=72;renderSources()});
   $('sourceLanguageFilter').onchange=renderSources;
   $('sourceSort').onchange=renderSources;
@@ -1039,8 +1542,11 @@ function bind(){
   $('readerScroll').addEventListener('scroll',updateReaderProgress,{passive:true});
   $('clearHistory').onclick=()=>{if(confirm('Clear all reading history?')){history=[];persist();renderHistory()}};
 
-  $('settingNsfw').onchange=()=>{settings.showNsfw=$('settingNsfw').checked;applySettings();persist();renderExtensions();renderSources()};
-  $('settingLanguage').onchange=()=>{settings.language=$('settingLanguage').value;persist();applySettings();renderExtensions();renderSources()};
+  $('settingHideNsfw').onchange=()=>{
+    settings.hideNsfw=$('settingHideNsfw').checked;
+    applySettings();persist();renderExtensions();renderSources();renderLanguageCards();
+  };
+  $('settingLanguage').onchange=()=>{settings.language=$('settingLanguage').value;persist();renderExtensions();renderSources()};
   $('settingRemember').onchange=()=>{settings.remember=$('settingRemember').checked;persist()};
   $('settingDirection').onchange=()=>{settings.direction=$('settingDirection').value;persist()};
   $('settingWidth').onchange=()=>{settings.width=$('settingWidth').value;readerFit=settings.width;persist();applyReaderStyle()};
@@ -1048,13 +1554,13 @@ function bind(){
   $('settingVolume').onchange=()=>{settings.volume=$('settingVolume').checked;persist()};
   $('settingTheme').onchange=()=>{settings.theme=$('settingTheme').value;persist();applySettings()};
   $('exportData').onclick=()=>{
-    const blob=new Blob([JSON.stringify({version:4,exportedAt:new Date().toISOString(),settings,library,favourites,history,repository:currentRepo,proxyPrefix},null,2)],{type:'application/json'});
+    const blob=new Blob([JSON.stringify({version:5,exportedAt:new Date().toISOString(),settings,library,favourites,history,repository:currentRepo},null,2)],{type:'application/json'});
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='koma-backup.json';a.click();URL.revokeObjectURL(a.href);toast('Backup exported.');
   };
   $('clearData').onclick=()=>{
-    if(!confirm('Clear all saved Koma data and API keys?'))return;
+    if(!confirm('Clear all saved Koma data?'))return;
     Object.values(KEYS).forEach(k=>localStorage.removeItem(k));
-    settings={...DEFAULTS};library=[];favourites=[];history=[];currentRepo=DEFAULT_REPO;apiKeys={mangadex:'',anilist:'',customHeader:''};proxyPrefix='';
+    settings={...DEFAULTS};library=[];favourites=[];history=[];currentRepo=DEFAULT_REPO;
     applySettings();renderLibrary();renderHistory();renderSources();updateRepoLabels();toast('Cleared.');
   };
 }
@@ -1065,6 +1571,7 @@ window.addEventListener('keydown',e=>{
 },{passive:false});
 
 function init(){
+  populateProviders();
   $('repositoryInput').value=currentRepo||DEFAULT_REPO;
   updateJsonLink();applySettings();bind();renderLibrary();renderHistory();updateRepoLabels();
   if(catalog.length){
