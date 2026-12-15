@@ -44,14 +44,14 @@ html[data-theme="light"]{color-scheme:light;--bg:#eef4fb;--bg2:#e7eff9;--panel:#
 
   <section class="page active" id="page-discover">
     <section class="hero">
-      <div class="hero-content"><div class="eyebrow">Your next favourite starts here</div><h1>Stories worth staying up for.</h1><p>Discover manga and manhwa from multiple catalogues, save the ones you love, and pick up reading right where you left off.</p><div class="hero-actions"><button class="primary-btn" id="exploreBtn">Explore titles <span>→</span></button><button class="secondary-btn" id="heroImportBtn">Import chapters</button></div></div>
+      <div class="hero-content"><div class="eyebrow">Your next favourite starts here</div><h1>Stories worth staying up for.</h1><p>Discover manga and manhwa from multiple catalogues, save favourites, and continue reading right where you left off.</p><div class="hero-actions"><button class="primary-btn" id="exploreBtn">Explore titles <span>→</span></button><button class="secondary-btn" id="heroImportBtn">Import chapters</button></div></div>
       <div class="hero-art" aria-hidden="true"><div class="tile">漫</div><div class="tile">漫</div><div class="tile">✦</div></div>
     </section>
     <div class="tabs" id="catalogueTabs">
       <button class="tab active" data-mode="popular">Popular</button><button class="tab" data-mode="manhwa">Top Manhwa</button><button class="tab" data-mode="manga">Top Manga</button><button class="tab" data-mode="new">New releases</button>
     </div>
     <div class="section-head"><div><h2 id="catalogueTitle">Popular right now</h2><p id="catalogueSubtitle">A mix of trending and highly rated titles.</p></div><div class="section-tools"><button class="tiny-btn" id="refreshBtn">↻ Refresh</button></div></div>
-    <div class="result-line"><span id="resultCount">Loading titles…</span><div class="provider-pills"><span>AniList</span><span>Kitsu</span><span>Google Books</span></div></div>
+    <div class="result-line"><span id="resultCount">Loading titles…</span><div class="provider-pills" id="providerPills"><span>AniList</span><span>Kitsu</span></div></div>
     <div id="loadingBar" class="loader"></div>
     <div id="mangaGrid" class="grid" aria-live="polite"></div>
   </section>
@@ -74,7 +74,7 @@ html[data-theme="light"]{color-scheme:light;--bg:#eef4fb;--bg2:#e7eff9;--panel:#
       <div class="panel"><h3>Reading</h3><div class="setting-row"><div><strong>Vertical scrolling</strong><small>Show imported chapter pages in a continuous flow.</small></div><button class="switch on" id="verticalSwitch" role="switch" aria-checked="true"></button></div><div class="setting-row"><div><strong>Remember reading progress</strong><small>Keep your last page in Continue reading.</small></div><button class="switch on" id="progressSwitch" role="switch" aria-checked="true"></button></div></div>
     </div>
     <div class="panel"><h3>Storage</h3><p>Saved titles, history and imported chapter files are kept in this browser on this device.</p><div class="dialog-actions"><button class="tiny-btn" id="exportLibraryBtn">Export library backup</button><button class="tiny-btn" id="importBackupBtn">Import backup</button><button class="tiny-btn" id="clearDataBtn">Clear local data</button></div></div>
-    <div class="panel"><h3>About Koma</h3><p>A lightweight manga discovery and reading space. Catalogue search combines public manga databases and Google Books. Chapter archives can be imported directly from your device.</p></div>
+    <div class="panel"><h3>About Koma</h3><p>A lightweight manga discovery and reading space with unified catalogue search, a personal library and an integrated chapter reader.</p></div>
   </section>
 </main>
 </div>
@@ -86,14 +86,22 @@ html[data-theme="light"]{color-scheme:light;--bg:#eef4fb;--bg2:#e7eff9;--panel:#
 
 <div class="reader-overlay" id="readerOverlay" aria-label="Reader">
   <div class="reader-top"><button class="reader-control" id="readerClose">← Back</button><div class="reader-title" id="readerTitle">Reading</div><button class="reader-control" id="readerPrev">↑ Prev</button><span class="reader-count" id="readerCount">—</span><button class="reader-control" id="readerNext">Next ↓</button></div>
-  <div class="reader-body" id="readerBody"><div class="reader-pages" id="readerPages"></div><iframe class="reader-frame hidden" id="readerFrame" title="Book preview"></iframe></div>
+  <div class="reader-body" id="readerBody"><div class="reader-pages" id="readerPages"></div><iframe class="reader-frame hidden" id="readerFrame" title="Document viewer"></iframe></div>
   <div class="reader-bottom"><span id="readerProgress">Scroll to read</span><span>•</span><span>ESC to close</span></div>
 </div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
 'use strict';
-const API={anilist:'https://graphql.anilist.co',kitsu:'https://kitsu.io/api/edge',books:'https://www.googleapis.com/books/v1/volumes'};
+// Direct public catalogue APIs. Public search does not require API keys.
+const API={
+  anilist:'https://graphql.anilist.co',
+  kitsu:'https://kitsu.app/api/edge'
+};
+const REQUEST_CACHE_TTL=8*60*1000;
+const CATALOGUE_CACHE_TTL=24*60*60*1000;
+const requestCache=new Map();
+const inFlightRequests=new Map();
 const STORAGE={library:'koma.v2.library',history:'koma.v2.history',settings:'koma.v2.settings'};
 const state={mode:'popular',query:'',results:[],library:[],history:[],localFiles:[],settings:{theme:'dark',compact:false,vertical:true,remember:true},currentReader:{type:null,book:null,urls:[],page:0},toastTimer:null,searchToken:0,libraryFilter:'all'};
 const $=id=>document.getElementById(id);
@@ -101,64 +109,268 @@ const safeText=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','
 const cleanCover=url=>{if(!url)return '';try{const u=new URL(url);if(u.protocol!=='https:'&&u.protocol!=='http:')return '';return u.href.replace(/^http:/,'https:')}catch{return ''}};
 function toast(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(state.toastTimer);state.toastTimer=setTimeout(()=>el.classList.remove('show'),2400)}
 function setLoading(on){$('loadingBar').classList.toggle('hidden',!on)}
-async function getJSON(url,options={},timeout=11500){const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),timeout);try{const response=await fetch(url,{...options,signal:controller.signal,headers:{Accept:'application/json',...(options.headers||{})}});if(!response.ok)throw new Error('HTTP '+response.status);return await response.json()}finally{clearTimeout(timer)}}
+async function getJSON(url,options={},timeout=10000,provider='generic',cacheTtl=REQUEST_CACHE_TTL){
+  const method=String(options.method||'GET').toUpperCase();
+  const bodyKey=typeof options.body==='string'?options.body:'';
+  const cacheKey=provider+':'+method+':'+url+':'+bodyKey;
+  const cached=requestCache.get(cacheKey);
+  if(cached&&Date.now()-cached.time<cacheTtl)return cached.data;
+  if(inFlightRequests.has(cacheKey))return inFlightRequests.get(cacheKey);
 
-const ANILIST_QUERY=`query ($search:String,$sort:[MediaSort],$country:CountryCode,$page:Int,$perPage:Int) { Page(page:$page,perPage:$perPage) { media(type:MANGA,isAdult:false,search:$search,sort:$sort,countryOfOrigin:$country) { id title { romaji english native } description(asHtml:false) coverImage { extraLarge large medium } averageScore popularity chapters volumes status format genres siteUrl startDate { year } } } }`;
+  const cooldowns=loadJSON('koma.api.cooldowns.v1',{});
+  const cooldownUntil=Number(cooldowns[provider]||0);
+  if(cooldownUntil>Date.now())throw new Error(provider+' temporarily paused');
+
+  const request=(async()=>{
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),timeout);
+    try{
+      const headers={Accept:'application/json',...(options.headers||{})};
+      const response=await fetch(url,{...options,headers,signal:controller.signal,mode:'cors',credentials:'omit'});
+      if(!response.ok){
+        let pause=0;
+        if(response.status===429){
+          const retry=response.headers.get('Retry-After');
+          const reset=Number(response.headers.get('X-RateLimit-Reset')||0);
+          let wait=0;
+          if(retry&&/^\d+$/.test(retry))wait=Number(retry)*1000;
+          else if(retry){const parsed=Date.parse(retry);if(Number.isFinite(parsed))wait=Math.max(0,parsed-Date.now());}
+          if(!wait&&reset>0)wait=reset>1e12?reset-Date.now():reset*1000-Date.now();
+          pause=Math.min(30*60*1000,Math.max(60*1000,wait||5*60*1000));
+        }else if(response.status===406||response.status===403){pause=5*60*1000;}
+        else if(response.status>=500){pause=90*1000;}
+        if(pause){cooldowns[provider]=Date.now()+pause;saveJSON('koma.api.cooldowns.v1',cooldowns);}
+        throw new Error(provider+' HTTP '+response.status);
+      }
+      const data=await response.json();
+      requestCache.set(cacheKey,{time:Date.now(),data});
+      return data;
+    }finally{clearTimeout(timer);}
+  })();
+  inFlightRequests.set(cacheKey,request);
+  try{return await request;}finally{inFlightRequests.delete(cacheKey);}
+}
+
+const ANILIST_QUERY=`query ($search:String,$sort:[MediaSort],$country:CountryCode,$page:Int,$perPage:Int) {
+  Page(page:$page,perPage:$perPage) {
+    media(type:MANGA,isAdult:false,search:$search,sort:$sort,countryOfOrigin:$country) {
+      id title { romaji english native } description(asHtml:false)
+      coverImage { extraLarge large medium } averageScore popularity chapters volumes
+      status format genres siteUrl startDate { year }
+    }
+  }
+}`;
 async function searchAniList(query='',mode='popular'){
-  let sort=['TRENDING_DESC','POPULARITY_DESC'];let country=null;
-  if(mode==='manhwa')country='KR';if(mode==='manga')country='JP';if(mode==='new')sort=['START_DATE_DESC'];if(query)sort=['SEARCH_MATCH'];
+  let sort=['TRENDING_DESC','POPULARITY_DESC'];
+  let country=null;
+  if(mode==='manhwa')country='KR';
+  if(mode==='manga')country='JP';
+  if(mode==='new')sort=['START_DATE_DESC'];
+  if(query)sort=['SEARCH_MATCH'];
   const body={query:ANILIST_QUERY,variables:{search:query||null,sort,country,page:1,perPage:24}};
-  const json=await getJSON(API.anilist,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  return (json?.data?.Page?.media||[]).map(m=>({id:'anilist:'+m.id,provider:'AniList',providerId:String(m.id),title:m.title?.english||m.title?.romaji||m.title?.native||'Untitled',altTitle:m.title?.romaji||m.title?.native||'',description:(m.description||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim(),cover:cleanCover(m.coverImage?.extraLarge||m.coverImage?.large||m.coverImage?.medium),score:m.averageScore?m.averageScore/10:null,chapters:m.chapters||null,volumes:m.volumes||null,status:m.status||'',format:m.format||'MANGA',genres:m.genres||[],year:m.startDate?.year||null,url:m.siteUrl||'',viewable:false}));
+  const json=await getJSON(API.anilist,{
+    method:'POST',
+    headers:{'Content-Type':'application/json','Accept':'application/json'},
+    body:JSON.stringify(body)
+  },10000,'anilist');
+  return (json?.data?.Page?.media||[]).map(m=>({
+    id:'anilist:'+m.id,provider:'AniList',providerId:String(m.id),
+    title:m.title?.english||m.title?.romaji||m.title?.native||'Untitled',
+    altTitle:m.title?.romaji||m.title?.native||'',
+    description:(m.description||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim(),
+    cover:cleanCover(m.coverImage?.extraLarge||m.coverImage?.large||m.coverImage?.medium),
+    score:m.averageScore?m.averageScore/10:null,chapters:m.chapters||null,
+    volumes:m.volumes||null,status:m.status||'',format:m.format||'MANGA',
+    genres:m.genres||[],year:m.startDate?.year||null,url:m.siteUrl||'',viewable:false
+  }));
 }
+
 async function searchKitsu(query='',mode='popular'){
-  const p=new URLSearchParams();if(query)p.set('filter[text]',query);p.set('page[limit]','20');p.set('sort',mode==='new'?'-startDate':'-userCount');
-  const json=await getJSON(API.kitsu+'/manga?'+p.toString());
-  return (json?.data||[]).map(m=>{const a=m.attributes||{};const titles=a.titles||{};return{id:'kitsu:'+m.id,provider:'Kitsu',providerId:String(m.id),title:a.canonicalTitle||titles.en||titles.en_jp||titles.ja_jp||'Untitled',altTitle:titles.en_jp||titles.ja_jp||'',description:a.synopsis||'',cover:cleanCover(a.posterImage?.large||a.posterImage?.medium||a.coverImage?.large||a.posterImage?.original),score:a.averageRating?Number(a.averageRating)/10:null,chapters:a.chapterCount||null,volumes:a.volumeCount||null,status:a.status||'',format:a.subtype||'MANGA',genres:[],year:a.startDate?Number(String(a.startDate).slice(0,4)):null,url:a.slug?'https://kitsu.io/manga/'+encodeURIComponent(a.slug):'',viewable:false}});
+  const p=new URLSearchParams();
+  if(query)p.set('filter[text]',query);
+  p.set('page[limit]','20');
+  p.set('sort',mode==='new'?'-startDate':'-userCount');
+  const json=await getJSON(API.kitsu+'/manga?'+p.toString(),{
+    method:'GET',
+    headers:{'Accept':'application/vnd.api+json'}
+  },10000,'kitsu');
+  return (json?.data||[]).map(m=>{
+    const a=m.attributes||{};
+    const titles=a.titles||{};
+    return {
+      id:'kitsu:'+m.id,provider:'Kitsu',providerId:String(m.id),
+      title:a.canonicalTitle||titles.en||titles.en_jp||titles.ja_jp||'Untitled',
+      altTitle:titles.en_jp||titles.ja_jp||'',description:a.synopsis||'',
+      cover:cleanCover(a.posterImage?.large||a.posterImage?.medium||a.coverImage?.large||a.posterImage?.original),
+      score:a.averageRating?Number(a.averageRating)/10:null,
+      chapters:a.chapterCount||null,volumes:a.volumeCount||null,status:a.status||'',
+      format:a.subtype||'MANGA',genres:[],
+      year:a.startDate?Number(String(a.startDate).slice(0,4)):null,
+      url:a.slug?'https://kitsu.io/manga/'+encodeURIComponent(a.slug):'',viewable:false
+    };
+  });
 }
-async function searchGoogleBooks(query='',mode='popular'){
-  const p=new URLSearchParams();p.set('q',query?query+' manga':'subject:manga');p.set('maxResults','20');p.set('orderBy',mode==='new'?'newest':'relevance');p.set('printType','books');p.set('projection','lite');
-  const json=await getJSON(API.books+'?'+p.toString());
-  return (json?.items||[]).map(b=>{const v=b.volumeInfo||{},a=b.accessInfo||{};const view=a.viewability||'NO_PAGES';return{id:'books:'+b.id,provider:'Google Books',providerId:String(b.id),title:v.title||'Untitled',altTitle:v.subtitle||'',description:v.description||'',cover:cleanCover(v.imageLinks?.extraLarge||v.imageLinks?.large||v.imageLinks?.thumbnail),score:v.averageRating||null,chapters:null,volumes:null,status:'',format:'BOOK',genres:v.categories||[],year:v.publishedDate?Number(String(v.publishedDate).slice(0,4)):null,url:v.infoLink||'',viewable:view==='PARTIAL'||view==='ALL_PAGES',viewability:view,previewLink:a.webReaderLink||v.previewLink||'',embeddable:Boolean(a.embeddable),authors:v.authors||[],pageCount:v.pageCount||null}});
-}
+
 function normalTitle(s){return String(s||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()}
-function mergeResults(groups){const map=new Map();for(const item of groups.flat()){const key=normalTitle(item.title);if(!key)continue;if(map.has(key)){const old=map.get(key);old.sources=[...new Set([...(old.sources||[old.provider]),item.provider])];if(!old.cover&&item.cover)old.cover=item.cover;if((!old.description||old.description.length<40)&&item.description)old.description=item.description;if(!old.score&&item.score)old.score=item.score;if(item.viewable){old.viewable=true;old.previewLink=item.previewLink;old.embeddable=item.embeddable;old.googleId=item.providerId}if(!old.chapters&&item.chapters)old.chapters=item.chapters;if(!old.url&&item.url)old.url=item.url;}else{item.sources=[item.provider];if(item.provider==='Google Books')item.googleId=item.providerId;map.set(key,item)}}return [...map.values()]}
+const FEATURED_TITLES=[
+  {title:'Boruto: Naruto Next Generations',altTitle:'Boruto',aliases:['boruto','naruto next generations'],format:'MANGA',year:2016,genres:['Action','Adventure'],description:'A new generation of shinobi follows Boruto Uzumaki and his friends.',provider:'Koma picks'},
+  {title:'One Piece',altTitle:'Eiichiro Oda',aliases:['one piece'],format:'MANGA',year:1997,genres:['Action','Adventure'],description:'A pirate adventure following Monkey D. Luffy and the Straw Hat crew.',provider:'Koma picks'},
+  {title:'Jujutsu Kaisen',altTitle:'Sorcery Fight',aliases:['jujutsu kaisen','jjk'],format:'MANGA',year:2018,genres:['Action','Supernatural'],description:'Yuji Itadori enters the world of cursed energy and jujutsu sorcerers.',provider:'Koma picks'},
+  {title:'Solo Leveling',altTitle:'Only I Level Up',aliases:['solo leveling','only i level up'],format:'MANHWA',year:2018,genres:['Action','Fantasy'],description:'A hunter gains a unique ability that lets him grow stronger after every battle.',provider:'Koma picks'},
+  {title:'Demon Slayer: Kimetsu no Yaiba',altTitle:'Kimetsu no Yaiba',aliases:['demon slayer','kimetsu'],format:'MANGA',year:2016,genres:['Action','Fantasy'],description:'Tanjiro sets out to protect his sister and fight demons.',provider:'Koma picks'},
+  {title:'Chainsaw Man',altTitle:'Tatsuki Fujimoto',aliases:['chainsaw man'],format:'MANGA',year:2018,genres:['Action','Horror'],description:'Denji becomes a devil hunter after a life-changing contract.',provider:'Koma picks'},
+  {title:'Spy x Family',altTitle:'SPY×FAMILY',aliases:['spy family','spy x family'],format:'MANGA',year:2019,genres:['Comedy','Action'],description:'A spy, an assassin and a telepath form an unusual family.',provider:'Koma picks'},
+  {title:'Frieren: Beyond Journey’s End',altTitle:'Sousou no Frieren',aliases:['frieren','sousou no frieren'],format:'MANGA',year:2020,genres:['Fantasy','Drama'],description:'An elven mage reflects on friendship and time after the hero’s journey.',provider:'Koma picks'},
+  {title:'Blue Lock',altTitle:'Muneyuki Kaneshiro',aliases:['blue lock'],format:'MANGA',year:2018,genres:['Sports','Drama'],description:'Strikers compete in an intense programme to create Japan’s ultimate forward.',provider:'Koma picks'},
+  {title:'Tower of God',altTitle:'SIU',aliases:['tower of god'],format:'MANHWA',year:2010,genres:['Fantasy','Adventure'],description:'A boy enters a mysterious tower where every floor holds new trials.',provider:'Koma picks'},
+  {title:'The Beginning After the End',altTitle:'TBATE',aliases:['beginning after the end','tbate'],format:'MANHWA',year:2018,genres:['Fantasy','Adventure'],description:'A king is reborn into a world of magic and begins a new life.',provider:'Koma picks'},
+  {title:'Dandadan',altTitle:'Dan Da Dan',aliases:['dandadan','dan da dan'],format:'MANGA',year:2021,genres:['Action','Comedy'],description:'Two students investigate the supernatural, aliens and strange powers.',provider:'Koma picks'}
+].map((item,i)=>({...item,id:'featured:'+i,providerId:'featured:'+i,cover:'',score:null,chapters:null,volumes:null,status:'',url:'',viewable:false,sources:['Koma picks']}));
+function getFeatured(mode='popular',query=''){
+  const q=normalTitle(query);
+  return FEATURED_TITLES.filter(item=>{
+    if(q){const haystack=normalTitle([item.title,item.altTitle,...(item.aliases||[])].join(' '));return haystack.includes(q)||q.split(' ').every(part=>haystack.includes(part));}
+    if(mode==='manhwa')return item.format==='MANHWA';
+    if(mode==='manga')return item.format==='MANGA';
+    return true;
+  }).map(item=>({...item,genres:[...(item.genres||[])],aliases:[...(item.aliases||[])]}));
+}
+function catalogueCacheKey(mode,query){return 'koma.catalog.v4.'+encodeURIComponent(mode+':'+normalTitle(query)).slice(0,110);}
+function renderProviderPills(){
+  const box=$('providerPills');
+  if(!box)return;
+  const providers=['AniList','Kitsu'];
+  box.innerHTML=providers.map(name=>'<span>'+safeText(name)+'</span>').join('');
+}
+
+function mergeResults(groups){
+  const map=new Map();
+  for(const item of groups.flat()){
+    const key=normalTitle(item.title);
+    if(!key)continue;
+    if(map.has(key)){
+      const old=map.get(key);
+      old.sources=[...new Set([...(old.sources||[old.provider]),item.provider])];
+      if(!old.cover&&item.cover)old.cover=item.cover;
+      if((!old.description||old.description.length<40)&&item.description)old.description=item.description;
+      if(!old.score&&item.score)old.score=item.score;
+      if(!old.chapters&&item.chapters)old.chapters=item.chapters;
+      if(!old.url&&item.url)old.url=item.url;
+    }else{
+      item.sources=[item.provider];
+      map.set(key,item);
+    }
+  }
+  return [...map.values()];
+}
 function renderCards(items){const grid=$('mangaGrid');grid.innerHTML='';if(!items.length){grid.innerHTML='<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">⌕</div><h3>No titles found</h3><p>Try a different title or browse the popular collections.</p></div>';return}
   items.forEach(item=>{const card=document.createElement('article');card.className='manga-card';card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label','Open '+item.title);const saved=state.library.some(x=>x.id===item.id||normalTitle(x.title)===normalTitle(item.title));const cover=item.cover?`<img src="${safeText(item.cover)}" loading="lazy" alt="${safeText(item.title)} cover" onerror="this.remove()">`:'';card.innerHTML=`<div class="cover-wrap">${cover}<div class="cover-fallback">${safeText(item.title)}</div><span class="cover-tag">${safeText(item.provider)}</span><button class="save-mini ${saved?'saved':''}" title="${saved?'Saved':'Save to library'}" aria-label="${saved?'Remove from':'Add to'} library">${saved?'♥':'＋'}</button></div><div class="card-info"><div class="card-title" title="${safeText(item.title)}">${safeText(item.title)}</div><div class="card-meta"><span>${safeText(item.format||'MANGA')}${item.year?' · '+item.year:''}</span><span>${item.score?'★ '+Number(item.score).toFixed(1):item.viewable?'Preview':''}</span></div></div>`;card.addEventListener('click',e=>{if(e.target.closest('.save-mini')){e.stopPropagation();toggleSave(item);return}openDetails(item)});card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openDetails(item)}});grid.appendChild(card)});
 }
 function renderStatus(count,providers){$('resultCount').textContent=count?`${count} titles found`:'No matching titles';}
-async function loadDiscover(mode=state.mode,query=state.query){state.mode=mode;state.query=query;const token=++state.searchToken;setLoading(true);$('mangaGrid').innerHTML='';$('resultCount').textContent='Searching…';const labels={popular:['Popular right now','A mix of trending and highly rated titles.'],manhwa:['Top Manhwa','Korean comics and webtoons.'],manga:['Top Manga','Japanese manga favourites.'],new:['New releases','Recently published manga and graphic novels.'],search:['Search results',`Matches for “${query}”.`]};$('catalogueTitle').textContent=query?labels.search[0]:labels[mode][0];$('catalogueSubtitle').textContent=query?labels.search[1]:labels[mode][1];
-  try{const jobs=[searchAniList(query,mode)];if(query||!['manhwa','manga'].includes(mode)){jobs.push(searchKitsu(query,mode),searchGoogleBooks(query,mode))}const settled=await Promise.allSettled(jobs);if(token!==state.searchToken)return;const results=settled.map(s=>s.status==='fulfilled'?s.value:[]);const merged=mergeResults(results).sort((a,b)=>(Number(b.score)||0)-(Number(a.score)||0));state.results=merged;const working=settled.filter(s=>s.status==='fulfilled').length;if(merged.length)saveJSON('koma.v2.cache',{mode,query,results:merged});if(!merged.length&&working===0){const cached=loadJSON('koma.v2.cache',null);if(cached&&cached.mode===mode&&cached.query===query&&Array.isArray(cached.results)&&cached.results.length){state.results=cached.results;renderCards(cached.results);$('resultCount').textContent=`Showing ${cached.results.length} saved results`;setLoading(false);return}}renderCards(merged);$('resultCount').textContent=merged.length?`${merged.length} titles · ${working} catalogues responding`:'No matches found';if(!merged.length&&working===0){$('mangaGrid').innerHTML='<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">☁</div><h3>Could not load titles</h3><p>Try again in a moment or check that this browser can reach the catalogue services.</p><button class="tiny-btn" style="margin-top:13px" id="retryInline">Try again</button></div>';const retry=$('retryInline');if(retry)retry.onclick=()=>loadDiscover(mode,query)}}catch(err){if(token===state.searchToken){$('resultCount').textContent='Could not load titles';$('mangaGrid').innerHTML='<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">☁</div><h3>Something went wrong</h3><p>Please try again.</p></div>'}}finally{if(token===state.searchToken)setLoading(false)}
+async function loadDiscover(mode=state.mode,query=state.query){
+  state.mode=mode;state.query=query;
+  const token=++state.searchToken;
+  const labels={
+    popular:['Popular right now','A mix of trending and highly rated titles.'],
+    manhwa:['Top Manhwa','Korean comics and webtoons.'],
+    manga:['Top Manga','Japanese manga favourites.'],
+    new:['New releases','Recently published manga and graphic novels.'],
+    search:['Search results',`Matches for “${query}”.`]
+  };
+  $('catalogueTitle').textContent=query?labels.search[0]:labels[mode][0];
+  $('catalogueSubtitle').textContent=query?labels.search[1]:labels[mode][1];
+  setLoading(true);
+
+  const cacheKey=catalogueCacheKey(mode,query);
+  const cached=loadJSON(cacheKey,null);
+  const localPicks=getFeatured(mode,query);
+  const cachedFresh=cached&&Array.isArray(cached.results)&&cached.results.length&&Date.now()-Number(cached.savedAt||0)<CATALOGUE_CACHE_TTL;
+  const firstPaint=cachedFresh?cached.results:localPicks;
+  if(firstPaint.length){
+    state.results=firstPaint;
+    renderCards(firstPaint);
+    $('resultCount').textContent=cachedFresh?`Showing ${firstPaint.length} saved titles`:'Featured titles';
+  }else{
+    $('mangaGrid').innerHTML='';
+    $('resultCount').textContent='Searching…';
+  }
+
+  const jobs=[
+    {name:'AniList',run:()=>searchAniList(query,mode)},
+    {name:'Kitsu',run:()=>searchKitsu(query,mode)}
+  ];
+
+  try{
+    const settled=await Promise.allSettled(jobs.map(job=>job.run()));
+    if(token!==state.searchToken)return;
+    const remoteGroups=settled.map(result=>result.status==='fulfilled'&&Array.isArray(result.value)?result.value:[]);
+    const remoteCount=remoteGroups.reduce((sum,group)=>sum+group.length,0);
+    const merged=mergeResults([...remoteGroups,localPicks]);
+    state.results=merged;
+
+    if(remoteCount){
+      saveJSON(cacheKey,{savedAt:Date.now(),results:merged});
+      renderCards(merged);
+      const responsive=settled.filter(result=>result.status==='fulfilled').length;
+      $('resultCount').textContent=`${merged.length} titles · ${responsive} catalogues responded`;
+    }else if(cachedFresh){
+      renderCards(cached.results);
+      $('resultCount').textContent=`Showing ${cached.results.length} saved titles`;
+    }else if(localPicks.length){
+      renderCards(localPicks);
+      $('resultCount').textContent='Featured titles';
+    }else{
+      renderCards([]);
+      $('resultCount').textContent='No matches found';
+      $('mangaGrid').insertAdjacentHTML('beforeend','<div style="grid-column:1/-1;text-align:center;margin-top:8px"><button class="tiny-btn" id="retryInline">Try again</button></div>');
+      const retry=$('retryInline');if(retry)retry.onclick=()=>loadDiscover(mode,query);
+    }
+  }catch(err){
+    if(token===state.searchToken){
+      const fallback=cachedFresh?cached.results:localPicks;
+      state.results=fallback;
+      renderCards(fallback);
+      $('resultCount').textContent=fallback.length?'Showing saved titles':'No matches found';
+    }
+  }finally{
+    if(token===state.searchToken)setLoading(false);
+  }
 }
+
 function runSearch(){const q=$('searchInput').value.trim();if(!q){loadDiscover(state.mode,'');return}document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page==='discover'));showPage('discover');loadDiscover('search',q)}
 function showPage(page){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));if(page==='library')renderLibrary();if(page==='history')renderHistory();if(page==='settings')renderSettings();if(page==='discover'&&!state.results.length)loadDiscover('popular','')}
 function addLibraryRecord(item){const record={...item,addedAt:Date.now()};const idx=state.library.findIndex(x=>x.id===item.id||normalTitle(x.title)===normalTitle(item.title));if(idx>=0)state.library[idx]={...state.library[idx],...record};else state.library.unshift(record);saveJSON(STORAGE.library,state.library);renderCards(state.results);toast('Saved to your library')}
 function toggleSave(item){const idx=state.library.findIndex(x=>x.id===item.id||normalTitle(x.title)===normalTitle(item.title));if(idx>=0){state.library.splice(idx,1);saveJSON(STORAGE.library,state.library);toast('Removed from your library');renderCards(state.results)}else addLibraryRecord(item);}
-function openDetails(item){const d=$('detailContent');const cover=item.cover?`<img class="detail-cover" src="${safeText(item.cover)}" alt="${safeText(item.title)} cover" onerror="this.style.visibility='hidden'">`:'<div class="detail-cover" style="display:grid;place-items:center;font-size:42px">漫</div>';const already=state.library.some(x=>x.id===item.id||normalTitle(x.title)===normalTitle(item.title));const desc=item.description||'No description is available for this title.';const detailMeta=[item.provider,item.format,item.year?'Published '+item.year:'',item.score?'Rating '+Number(item.score).toFixed(1):'',item.chapters?item.chapters+' chapters':''].filter(Boolean).map(v=>`<span>${safeText(v)}</span>`).join('');const preview=item.viewable&&item.googleId&&item.embeddable?`<button class="primary-btn" id="detailPreviewBtn">Read preview →</button>`:'';d.innerHTML=`${cover}<div><div class="eyebrow">${safeText((item.sources||[item.provider]).join(' · '))}</div><h2 class="detail-title">${safeText(item.title)}</h2><div class="muted" style="font-size:11px">${safeText(item.altTitle||item.authors?.join(', ')||'')}</div><div class="detail-meta">${detailMeta}</div><div class="detail-desc">${safeText(desc)}</div><div class="dialog-actions"><button class="primary-btn" id="detailSaveBtn">${already?'♥ Saved':'＋ Add to library'}</button>${preview}<button class="secondary-btn" id="detailImportBtn">Import chapter</button></div></div>`;$('detailOverlay').classList.add('show');$('detailSaveBtn').onclick=()=>{if(already){toggleSave(item);$('detailSaveBtn').textContent='＋ Add to library'}else{addLibraryRecord(item);$('detailSaveBtn').textContent='♥ Saved'}};const pb=$('detailPreviewBtn');if(pb)pb.onclick=()=>openGooglePreview(item);$('detailImportBtn').onclick=()=>{$('detailOverlay').classList.remove('show');$('fileInput').click()};}
+function openDetails(item){const d=$('detailContent');const cover=item.cover?`<img class="detail-cover" src="${safeText(item.cover)}" alt="${safeText(item.title)} cover" onerror="this.style.visibility='hidden'">`:'<div class="detail-cover" style="display:grid;place-items:center;font-size:42px">漫</div>';const already=state.library.some(x=>x.id===item.id||normalTitle(x.title)===normalTitle(item.title));const desc=item.description||'No description is available for this title.';const detailMeta=[item.provider,item.format,item.year?'Published '+item.year:'',item.score?'Rating '+Number(item.score).toFixed(1):'',item.chapters?item.chapters+' chapters':''].filter(Boolean).map(v=>`<span>${safeText(v)}</span>`).join('');d.innerHTML=`${cover}<div><div class="eyebrow">${safeText((item.sources||[item.provider]).join(' · '))}</div><h2 class="detail-title">${safeText(item.title)}</h2><div class="muted" style="font-size:11px">${safeText(item.altTitle||'')}</div><div class="detail-meta">${detailMeta}</div><div class="detail-desc">${safeText(desc)}</div><div class="dialog-actions"><button class="primary-btn" id="detailSaveBtn">${already?'♥ Saved':'＋ Add to library'}</button><button class="secondary-btn" id="detailImportBtn">Import chapter</button></div></div>`;$('detailOverlay').classList.add('show');$('detailSaveBtn').onclick=()=>{if(already){toggleSave(item);$('detailSaveBtn').textContent='＋ Add to library'}else{addLibraryRecord(item);$('detailSaveBtn').textContent='♥ Saved'}};$('detailImportBtn').onclick=()=>{$('detailOverlay').classList.remove('show');$('fileInput').click()};}
 function closeDetails(){$('detailOverlay').classList.remove('show')}
-function addHistory(record){if(!state.settings.remember)return;state.history=state.history.filter(x=>x.key!==record.key);state.history.unshift({...record,openedAt:Date.now()});state.history=state.history.slice(0,60);saveJSON(STORAGE.history,state.history)}
-function openGooglePreview(item){const id=item.googleId||item.providerId;if(!id)return;const src='https://books.google.com/books?id='+encodeURIComponent(id)+'&printsec=frontcover&output=embed';$('detailOverlay').classList.remove('show');openReaderShell(item.title,'preview');$('readerFrame').src=src;$('readerFrame').classList.remove('hidden');$('readerPages').classList.add('hidden');$('readerCount').textContent='Preview';$('readerProgress').textContent='Google Books preview';addHistory({key:'preview:'+id,type:'preview',title:item.title,cover:item.cover,googleId:id})}
+function addHistory(record){if(!state.settings.remember)return;const previous=state.history.find(x=>x.key===record.key||(record.fileId&&x.fileId===record.fileId));state.history=state.history.filter(x=>x.key!==record.key&&!(record.fileId&&x.fileId===record.fileId));state.history.unshift({...previous,...record,page:record.page??previous?.page??0,openedAt:Date.now()});state.history=state.history.slice(0,60);saveJSON(STORAGE.history,state.history)}
+function persistReaderProgress(){if(!state.settings.remember||state.currentReader.type!=='local'||!state.currentReader.book?.id)return;const fileId=state.currentReader.book.id;const page=Math.max(0,Number(state.currentReader.page)||0);const index=state.history.findIndex(item=>item.fileId===fileId);if(index<0){addHistory({key:'file:'+fileId,type:'file',fileId,title:state.currentReader.book.name,cover:'',page});return}if(Number(state.history[index].page||0)===page)return;state.history[index]={...state.history[index],page,openedAt:Date.now()};saveJSON(STORAGE.history,state.history)}
 function loadJSON(key,fallback){try{return JSON.parse(localStorage.getItem(key)||'null')??fallback}catch{return fallback}}
 function saveJSON(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{toast('Storage is full on this device')}}
 function renderLibrary(){const box=$('libraryContent');const filter=state.libraryFilter;const saved=state.library;const files=state.localFiles;let html='';if((filter==='all'||filter==='saved')&&saved.length){html+='<div class="panel"><h3>Saved titles</h3>'+saved.map(item=>`<div class="library-row"><img class="library-thumb" src="${safeText(item.cover||'')}" onerror="this.style.visibility='hidden'" alt=""><div class="library-info"><strong>${safeText(item.title)}</strong><small>${safeText(item.provider||'Saved title')}${item.year?' · '+item.year:''}</small></div><div class="row-actions"><button class="tiny-btn" data-open-saved="${safeText(item.id)}">Details</button><button class="tiny-btn" data-remove-saved="${safeText(item.id)}">Remove</button></div></div>`).join('')+'</div>'}if((filter==='all'||filter==='files')&&files.length){html+='<div class="panel"><h3>Imported chapters</h3>'+files.map(file=>`<div class="library-row"><div class="library-thumb" style="display:grid;place-items:center;font-size:22px">${file.kind==='pdf'?'▤':'▧'}</div><div class="library-info"><strong>${safeText(file.name)}</strong><small>${file.kind.toUpperCase()} · ${new Date(file.addedAt).toLocaleDateString()}</small></div><div class="row-actions"><button class="tiny-btn" data-open-file="${safeText(file.id)}">Read</button><button class="tiny-btn" data-delete-file="${safeText(file.id)}">Delete</button></div></div>`).join('')+'</div>'}if(!html)html='<div class="empty-state"><div class="empty-icon">▣</div><h3>Your library is waiting</h3><p>Save a title from Discover or import a chapter file to get started.</p><button class="primary-btn" style="margin-top:14px" id="emptyImportBtn">Import chapter</button></div>';box.innerHTML=html;const empty=$('emptyImportBtn');if(empty)empty.onclick=()=> $('fileInput').click();box.querySelectorAll('[data-open-saved]').forEach(btn=>btn.onclick=()=>{const item=state.library.find(x=>x.id===btn.dataset.openSaved);if(item)openDetails(item)});box.querySelectorAll('[data-remove-saved]').forEach(btn=>btn.onclick=()=>{state.library=state.library.filter(x=>x.id!==btn.dataset.removeSaved);saveJSON(STORAGE.library,state.library);renderLibrary()});box.querySelectorAll('[data-open-file]').forEach(btn=>btn.onclick=()=>openLocalFile(btn.dataset.openFile));box.querySelectorAll('[data-delete-file]').forEach(btn=>btn.onclick=()=>deleteLocalFile(btn.dataset.deleteFile));}
-function renderHistory(){const box=$('historyContent');if(!state.history.length){box.innerHTML='<div class="empty-state"><div class="empty-icon">◷</div><h3>No reading history yet</h3><p>Your recent chapter files and previews will appear here.</p></div>';return}box.innerHTML='<div class="panel">'+state.history.map(item=>`<div class="library-row"><img class="library-thumb" src="${safeText(item.cover||'')}" onerror="this.style.visibility='hidden'" alt=""><div class="library-info"><strong>${safeText(item.title)}</strong><small>${item.type==='preview'?'Google Books preview':'Imported chapter'} · ${new Date(item.openedAt).toLocaleString()}</small></div><div class="row-actions">${item.type==='preview'?`<button class="tiny-btn" data-history-preview="${safeText(item.googleId)}">Open</button>`:`<button class="tiny-btn" data-history-file="${safeText(item.fileId)}">Continue</button>`}</div></div>`).join('')+'</div>';box.querySelectorAll('[data-history-preview]').forEach(btn=>btn.onclick=()=>openGooglePreview({title:state.history.find(x=>x.googleId===btn.dataset.historyPreview)?.title||'Book preview',googleId:btn.dataset.historyPreview}));box.querySelectorAll('[data-history-file]').forEach(btn=>btn.onclick=()=>openLocalFile(btn.dataset.historyFile))}
-
-let dbPromise=null;function openDB(){if(dbPromise)return dbPromise;dbPromise=new Promise((resolve,reject)=>{const req=indexedDB.open('KomaReaderDB',1);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains('chapters'))db.createObjectStore('chapters',{keyPath:'id'})};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});return dbPromise}
+function renderHistory(){
+  const box=$('historyContent');
+  const items=state.history.filter(item=>item.type==='file'||item.fileId);
+  if(!items.length){box.innerHTML='<div class="empty-state"><div class="empty-icon">◷</div><h3>No reading history yet</h3><p>Your recent imported chapters will appear here.</p></div>';return}
+  box.innerHTML='<div class="panel">'+items.map(item=>`<div class="library-row"><img class="library-thumb" src="${safeText(item.cover||'')}" onerror="this.style.visibility='hidden'" alt=""><div class="library-info"><strong>${safeText(item.title)}</strong><small>Imported chapter · ${new Date(item.openedAt).toLocaleString()}</small></div><div class="row-actions"><button class="tiny-btn" data-history-file="${safeText(item.fileId)}">Continue · page ${Number(item.page||0)+1}</button></div></div>`).join('')+'</div>';
+  box.querySelectorAll('[data-history-file]').forEach(btn=>btn.onclick=()=>openLocalFile(btn.dataset.historyFile));
+}
+function openDB(){if(dbPromise)return dbPromise;dbPromise=new Promise((resolve,reject)=>{const req=indexedDB.open('KomaReaderDB',1);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains('chapters'))db.createObjectStore('chapters',{keyPath:'id'})};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});return dbPromise}
 async function saveLocalBlob(file){const id='file:'+crypto.randomUUID();const kind=file.type==='application/pdf'||file.name.toLowerCase().endsWith('.pdf')?'pdf':'zip';const record={id,name:file.name,kind,addedAt:Date.now(),size:file.size};const db=await openDB();await new Promise((resolve,reject)=>{const tx=db.transaction('chapters','readwrite');tx.objectStore('chapters').put({...record,blob:file});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});state.localFiles.unshift(record);return record}
 async function refreshLocalFiles(){try{const db=await openDB();state.localFiles=await new Promise((resolve,reject)=>{const tx=db.transaction('chapters','readonly');const req=tx.objectStore('chapters').getAll();req.onsuccess=()=>resolve(req.result.map(({blob,...meta})=>meta).sort((a,b)=>b.addedAt-a.addedAt));req.onerror=()=>reject(req.error)})}catch{state.localFiles=[]}}
 async function fetchLocalFile(id){const db=await openDB();return await new Promise((resolve,reject)=>{const req=db.transaction('chapters','readonly').objectStore('chapters').get(id);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error)})}
 async function deleteLocalFile(id){try{const db=await openDB();await new Promise((resolve,reject)=>{const tx=db.transaction('chapters','readwrite');tx.objectStore('chapters').delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});state.localFiles=state.localFiles.filter(x=>x.id!==id);state.history=state.history.filter(x=>x.fileId!==id);saveJSON(STORAGE.history,state.history);renderLibrary();renderHistory();toast('Chapter file removed')}catch{toast('Could not remove this file')}}
 async function importFiles(files){for(const file of files){try{if(file.size>250*1024*1024){toast(file.name+' is over 250 MB');continue}await saveLocalBlob(file)}catch(e){toast('Could not import '+file.name)}}$('fileInput').value='';renderLibrary();toast('Import complete');if(files.length===1){const entry=state.localFiles[0];if(entry)openLocalFile(entry.id)}}
 async function unzipImages(blob){const bytes=new Uint8Array(await blob.arrayBuffer());const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);let eocd=-1;for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65558);i--){if(view.getUint32(i,true)===0x06054b50){eocd=i;break}}if(eocd<0)throw new Error('Invalid ZIP');const count=view.getUint16(eocd+10,true);let offset=view.getUint32(eocd+16,true);const images=[];for(let i=0;i<count;i++){if(view.getUint32(offset,true)!==0x02014b50)break;const method=view.getUint16(offset+10,true),compressedSize=view.getUint32(offset+20,true),nameLen=view.getUint16(offset+28,true),extraLen=view.getUint16(offset+30,true),commentLen=view.getUint16(offset+32,true),localOffset=view.getUint32(offset+42,true);const name=new TextDecoder().decode(bytes.slice(offset+46,offset+46+nameLen));offset+=46+nameLen+extraLen+commentLen;if(!/\.(jpe?g|png|webp|gif|avif|bmp)$/i.test(name)||name.endsWith('/'))continue;const localNameLen=view.getUint16(localOffset+26,true),localExtraLen=view.getUint16(localOffset+28,true),dataStart=localOffset+30+localNameLen+localExtraLen;const compressed=bytes.slice(dataStart,dataStart+compressedSize);let data;if(method===0)data=compressed;else if(method===8){if(typeof DecompressionStream==='undefined')throw new Error('This browser cannot decompress this archive');const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));data=new Uint8Array(await new Response(stream).arrayBuffer())}else continue;const mime=/\.png$/i.test(name)?'image/png':/\.webp$/i.test(name)?'image/webp':/\.gif$/i.test(name)?'image/gif':/\.avif$/i.test(name)?'image/avif':'image/jpeg';images.push({name,url:URL.createObjectURL(new Blob([data],{type:mime}))})}images.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'}));if(!images.length)throw new Error('No supported page images found');return images}
-let activeObjectUrls=[];async function openLocalFile(id){try{const record=await fetchLocalFile(id);if(!record)throw new Error('File not found');activeObjectUrls.forEach(URL.revokeObjectURL);activeObjectUrls=[];openReaderShell(record.name,'local');if(record.kind==='pdf'){$('readerFrame').src=URL.createObjectURL(record.blob);activeObjectUrls.push($('readerFrame').src);$('readerFrame').classList.remove('hidden');$('readerPages').classList.add('hidden');$('readerCount').textContent='PDF';$('readerProgress').textContent='PDF document'}else{$('readerFrame').classList.add('hidden');$('readerPages').classList.remove('hidden');$('readerPages').innerHTML='<div class="empty-state">Preparing pages…</div>';const pages=await unzipImages(record.blob);state.currentReader.urls=pages;activeObjectUrls=pages.map(p=>p.url);$('readerPages').innerHTML=pages.map((p,i)=>`<img class="reader-page" data-page="${i}" src="${p.url}" loading="${i<2?'eager':'lazy'}" alt="Page ${i+1}">`).join('');$('readerCount').textContent='1 / '+pages.length;$('readerProgress').textContent=pages.length+' pages';updateReaderMode()}state.currentReader.book=record;state.currentReader.type='local';state.currentReader.page=0;$('readerBody').scrollTop=0;addHistory({key:'file:'+id,type:'file',fileId:id,title:record.name,cover:''});}catch(e){toast(e.message||'Could not open chapter')}}
+let activeObjectUrls=[];async function openLocalFile(id){try{const record=await fetchLocalFile(id);if(!record)throw new Error('File not found');activeObjectUrls.forEach(URL.revokeObjectURL);activeObjectUrls=[];openReaderShell(record.name,'local');state.currentReader.book=record;state.currentReader.type='local';const previous=state.history.find(item=>item.fileId===id);if(record.kind==='pdf'){$('readerFrame').src=URL.createObjectURL(record.blob);activeObjectUrls.push($('readerFrame').src);$('readerFrame').classList.remove('hidden');$('readerPages').classList.add('hidden');$('readerCount').textContent='PDF';$('readerProgress').textContent='PDF document'}else{$('readerFrame').classList.add('hidden');$('readerPages').classList.remove('hidden');$('readerPages').innerHTML='<div class="empty-state">Preparing pages…</div>';const pages=await unzipImages(record.blob);state.currentReader.urls=pages;activeObjectUrls=pages.map(p=>p.url);const resumePage=Math.max(0,Math.min(pages.length-1,Number(previous?.page)||0));state.currentReader.page=resumePage;$('readerPages').innerHTML=pages.map((p,i)=>`<img class="reader-page" data-page="${i}" src="${p.url}" loading="${i<2?'eager':'lazy'}" alt="Page ${i+1}">`).join('');$('readerCount').textContent=(resumePage+1)+' / '+pages.length;$('readerProgress').textContent=pages.length+' pages';updateReaderMode();$('readerBody').scrollTop=0;requestAnimationFrame(()=>{const target=$('readerPages').querySelector(`[data-page="${resumePage}"]`);if(target&&state.settings.vertical){const body=$('readerBody');body.scrollTop=target.getBoundingClientRect().top-body.getBoundingClientRect().top+body.scrollTop;}else if(target&&!state.settings.vertical){target.scrollIntoView({block:'start'});}})}$('readerBody').scrollTop=0;addHistory({key:'file:'+id,type:'file',fileId:id,title:record.name,cover:'',page:state.currentReader.page});}catch(e){toast(e.message||'Could not open chapter')}}
 function openReaderShell(title,type){$('readerOverlay').classList.toggle('page-mode',!state.settings.vertical);$('readerTitle').textContent=title;$('readerOverlay').classList.add('show');$('readerBody').scrollTop=0;state.currentReader={type,book:null,urls:[],page:0};document.body.style.overflow='hidden'}
 function closeReader(){if(!$('readerOverlay').classList.contains('show'))return;$('readerOverlay').classList.remove('show','page-mode');$('readerFrame').src='about:blank';$('readerPages').innerHTML='';activeObjectUrls.forEach(URL.revokeObjectURL);activeObjectUrls=[];state.currentReader={type:null,book:null,urls:[],page:0};document.body.style.overflow=''}
-function jumpPage(direction){if(state.currentReader.type!=='local'||!state.currentReader.urls.length)return;const next=Math.max(0,Math.min(state.currentReader.urls.length-1,state.currentReader.page+direction));const el=$('readerPages').querySelector(`[data-page="${next}"]`);if(el){state.currentReader.page=next;if(!state.settings.vertical)updateReaderMode();el.scrollIntoView({behavior:'smooth',block:'start'});$('readerCount').textContent=(next+1)+' / '+state.currentReader.urls.length}}
+function jumpPage(direction){if(state.currentReader.type!=='local'||!state.currentReader.urls.length)return;const next=Math.max(0,Math.min(state.currentReader.urls.length-1,state.currentReader.page+direction));const el=$('readerPages').querySelector(`[data-page="${next}"]`);if(el){state.currentReader.page=next;if(!state.settings.vertical)updateReaderMode();el.scrollIntoView({behavior:'smooth',block:'start'});$('readerCount').textContent=(next+1)+' / '+state.currentReader.urls.length;persistReaderProgress()}}
 function updateReaderMode(){const overlay=$('readerOverlay');overlay.classList.toggle('page-mode',!state.settings.vertical);const pages=[...$('readerPages').querySelectorAll('[data-page]')];pages.forEach((img,i)=>img.classList.toggle('hidden',!state.settings.vertical&&i!==state.currentReader.page))}
 function renderSettings(){const s=state.settings;$('lightSwitch').classList.toggle('on',s.theme==='light');$('lightSwitch').setAttribute('aria-checked',String(s.theme==='light'));$('compactSwitch').classList.toggle('on',s.compact);$('compactSwitch').setAttribute('aria-checked',String(s.compact));$('verticalSwitch').classList.toggle('on',s.vertical);$('verticalSwitch').setAttribute('aria-checked',String(s.vertical));$('progressSwitch').classList.toggle('on',s.remember);$('progressSwitch').setAttribute('aria-checked',String(s.remember))}
 function applySettings(){document.documentElement.dataset.theme=state.settings.theme;document.body.classList.toggle('compact',state.settings.compact);saveJSON(STORAGE.settings,state.settings);renderSettings();$('themeQuick').textContent=state.settings.theme==='light'?'☾':'☼'}
 function toggleSetting(key){if(key==='theme')state.settings.theme=state.settings.theme==='dark'?'light':'dark';else state.settings[key]=!state.settings[key];applySettings();if(key==='compact')renderCards(state.results);if(key==='vertical')updateReaderMode()}
-function exportBackup(){const data={version:2,createdAt:new Date().toISOString(),library:state.library,history:state.history,settings:state.settings};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='koma-library-backup.json';a.click();URL.revokeObjectURL(a.href);toast('Backup exported')}
+function exportBackup(){const data={version:2,createdAt:new Date().toISOString(),library:state.library,history:state.history,settings:state.settings};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='koma-library-backup.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('Backup exported')}
 async function importBackup(file){try{const data=JSON.parse(await file.text());if(!data||!Array.isArray(data.library))throw new Error('Invalid backup');state.library=data.library;state.history=Array.isArray(data.history)?data.history:[];state.settings={...state.settings,...(data.settings||{})};saveJSON(STORAGE.library,state.library);saveJSON(STORAGE.history,state.history);applySettings();renderLibrary();toast('Backup imported')}catch{toast('That backup file is not valid')}finally{$('backupInput').value=''}}
 async function clearLocalData(){if(!confirm('Clear saved titles, reading history and imported chapters from this browser?'))return;state.library=[];state.history=[];saveJSON(STORAGE.library,[]);saveJSON(STORAGE.history,[]);try{const db=await openDB();await new Promise((resolve,reject)=>{const tx=db.transaction('chapters','readwrite');tx.objectStore('chapters').clear();tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});}catch{}state.localFiles=[];renderLibrary();renderHistory();toast('Local data cleared')}
 
@@ -167,11 +379,11 @@ document.querySelectorAll('[data-page]').forEach(btn=>btn.addEventListener('clic
 document.querySelectorAll('[data-mode]').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b===btn));$('searchInput').value='';loadDiscover(btn.dataset.mode,'')}));
 document.querySelectorAll('[data-library-filter]').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('[data-library-filter]').forEach(b=>b.classList.toggle('active',b===btn));state.libraryFilter=btn.dataset.libraryFilter;renderLibrary()}));
 $('searchInput').addEventListener('keydown',e=>{if(e.key==='Enter')runSearch()});$('searchInput').addEventListener('search',runSearch);$('searchBtn').onclick=runSearch;$('exploreBtn').onclick=()=>{$('searchInput').focus();$('searchInput').scrollIntoView({behavior:'smooth',block:'center'})};$('refreshBtn').onclick=()=>loadDiscover(state.mode,state.query);$('themeQuick').onclick=()=>toggleSetting('theme');$('lightSwitch').onclick=()=>toggleSetting('theme');$('compactSwitch').onclick=()=>toggleSetting('compact');$('verticalSwitch').onclick=()=>toggleSetting('vertical');$('progressSwitch').onclick=()=>toggleSetting('remember');$('importTopBtn').onclick=$('heroImportBtn').onclick=$('libraryImportBtn').onclick=()=>$('fileInput').click();$('fileInput').addEventListener('change',e=>{if(e.target.files?.length)importFiles([...e.target.files])});$('detailClose').onclick=closeDetails;$('detailOverlay').addEventListener('click',e=>{if(e.target===$('detailOverlay'))closeDetails()});$('readerClose').onclick=closeReader;$('readerPrev').onclick=()=>jumpPage(-1);$('readerNext').onclick=()=>jumpPage(1);$('clearHistoryBtn').onclick=()=>{state.history=[];saveJSON(STORAGE.history,[]);renderHistory()};$('exportLibraryBtn').onclick=exportBackup;$('importBackupBtn').onclick=()=>$('backupInput').click();$('backupInput').onchange=e=>{if(e.target.files?.[0])importBackup(e.target.files[0])};$('clearDataBtn').onclick=clearLocalData;
-$('readerBody').addEventListener('scroll',()=>{if(state.currentReader.type!=='local'||!state.currentReader.urls.length||!state.settings.vertical)return;const images=[...$('readerPages').querySelectorAll('[data-page]')];let best=0;const top=$('readerBody').getBoundingClientRect().top;for(const img of images){if(img.getBoundingClientRect().top-top<window.innerHeight*.45)best=Number(img.dataset.page);else break}state.currentReader.page=best;$('readerCount').textContent=(best+1)+' / '+state.currentReader.urls.length});
+$('readerBody').addEventListener('scroll',()=>{if(state.currentReader.type!=='local'||!state.currentReader.urls.length||!state.settings.vertical)return;const images=[...$('readerPages').querySelectorAll('[data-page]')];let best=0;const top=$('readerBody').getBoundingClientRect().top;for(const img of images){if(img.getBoundingClientRect().top-top<window.innerHeight*.45)best=Number(img.dataset.page);else break}if(best!==state.currentReader.page){state.currentReader.page=best;$('readerCount').textContent=(best+1)+' / '+state.currentReader.urls.length;persistReaderProgress()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeDetails();closeReader()}if($('readerOverlay').classList.contains('show')){if(e.key==='ArrowDown'||e.key==='ArrowRight')jumpPage(1);if(e.key==='ArrowUp'||e.key==='ArrowLeft')jumpPage(-1)}});
 
 // Start with cached personal data and load catalogue independently from each source.
-(async function init(){state.library=loadJSON(STORAGE.library,[]);state.history=loadJSON(STORAGE.history,[]);state.settings={...state.settings,...loadJSON(STORAGE.settings,{})};applySettings();await refreshLocalFiles();loadDiscover('popular','')})();
+(async function init(){renderProviderPills();state.library=loadJSON(STORAGE.library,[]);state.history=loadJSON(STORAGE.history,[]);state.settings={...state.settings,...loadJSON(STORAGE.settings,{})};applySettings();await refreshLocalFiles();loadDiscover('popular','')})();
 </script>
 </body>
 </html>
