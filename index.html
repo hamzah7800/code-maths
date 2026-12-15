@@ -1384,12 +1384,11 @@ function bindIosGlowInteractions() {
 }
 
 function openGamePlayer(game) {
-  if (game.id === 'koma') { openKomaLibrary(); return; }
-  if (!isSafeDestinationUrl(game.url)) return;
-  const opened = window.open(game.url, '_blank', 'noopener,noreferrer');
+  if (!game || !isSafeDestinationUrl(game.url)) return;
+  const destination = new URL(game.url, window.location.href).href;
+  const opened = window.open(destination, '_blank', 'noopener,noreferrer');
   if (!opened) {
-    // Popup blockers may block script-created tabs; direct link fallback is handled by card action.
-    console.warn('The browser blocked the new tab for:', game.url);
+    console.warn('The browser blocked the new tab for:', destination);
   }
 }
 
