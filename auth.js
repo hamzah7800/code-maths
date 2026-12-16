@@ -1,77 +1,109 @@
 
 // auth.js — Cloudflare Worker authentication client
+
 export const AUTH_WORKER_URL = 'https://oo.hzeb7800pass.workers.dev';
 
 const TOKEN_STORAGE_KEY = 'ugHub_cf_token_v1';
+
 const listeners = new Set();
 
 let currentUser = null;
 let initPromise = null;
 
 function getBaseUrl() {
-  return typeof AUTH_WORKER_URL === 'string'
-    ? AUTH_WORKER_URL.trim().replace(/\/+$/, '')
-    : '';
+  return AUTH_WORKER_URL.trim().replace(/\/+$/, '');
 }
 
-// Compatibility function for pages that call closeGamePlayer().
-// Authentication must not depend on a game-player UI function.
+// Compatibility with existing website login scripts.
+// Preserve the real game-player function if the website defines one.
 export function closeGamePlayer() {
-  try {
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('auth:close-game-player'));
+  const existing = globalThis.closeGamePlayer;
+
+  if (typeof existing === 'function' && existing !== closeGamePlayer) {
+    try {
+      return existing.call(globalThis);
+    } catch (error) {
+      console.error('Could not close game player:', error);
     }
-  } catch (err) {
-    console.warn('Could not dispatch game-player close event:', err);
   }
+
+  // No game player exists on this page. Safely do nothing.
+}
+
+// Make the function available to older scripts using:
+// closeGamePlayer() or window.closeGamePlayer()
+if (
+  typeof globalThis !== 'undefined' &&
+  typeof globalThis.closeGamePlayer !== 'function'
+) {
+  globalThis.closeGamePlayer = closeGamePlayer;
 }
 
 function notify(user) {
   currentUser = user || null;
 
-  listeners.forEach((callback) => {
+  for (const callback of listeners) {
     try {
       callback(currentUser);
-    } catch (err) {
-      console.error('Auth state callback error:', err);
+    } catch (error) {
+      console.error('Auth state callback error:', error);
     }
-  });
+  }
 }
 
 function readToken() {
   try {
-    return (
-      localStorage.getItem(TOKEN_STORAGE_KEY) ||
-      sessionStorage.getItem(TOKEN_STORAGE_KEY) ||
-      ''
-    );
+    const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+    if (token) return token;
+  } catch {
+    // Try session storage instead.
+  }
+
+  try {
+    return sessionStorage.getItem(TOKEN_STORAGE_KEY) || '';
   } catch {
     return '';
   }
 }
 
 function writeToken(token) {
-  try {
-    if (token) {
+  if (token) {
+    try {
       localStorage.setItem(TOKEN_STORAGE_KEY, token);
-    } else {
-      localStorage.removeItem(TOKEN_STORAGE_KEY);
-      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+      try {
+        sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+      } catch {}
+      return;
+    } catch {
+      // Fall back to session storage.
     }
-  } catch {
-    // Storage may be unavailable in private browsing.
+
+    try {
+      sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+    } catch {
+      console.error('Could not save authentication token.');
+    }
+
+    return;
   }
+
+  try {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {}
+
+  try {
+    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {}
 }
 
 export function isWorkerConfigured() {
   const base = getBaseUrl();
 
   if (!base.startsWith('https://')) return false;
-  if (base.includes('YOUR-WORKER-NAME')) return false;
-  if (base.includes('<your-subdomain>')) return false;
 
   try {
     const parsed = new URL(base);
+
     return (
       parsed.protocol === 'https:' &&
       parsed.hostname.endsWith('.workers.dev')
@@ -86,14 +118,16 @@ export function getCurrentUser() {
 }
 
 export function onAuthStateChange(callback) {
-  if (typeof callback !== 'function') return () => {};
+  if (typeof callback !== 'function') {
+    return () => {};
+  }
 
   listeners.add(callback);
 
   try {
     callback(currentUser);
-  } catch (err) {
-    console.error('Auth state callback error:', err);
+  } catch (error) {
+    console.error('Auth state callback error:', error);
   }
 
   return () => listeners.delete(callback);
@@ -103,57 +137,63 @@ export async function initAuth() {
   if (initPromise) return initPromise;
 
   initPromise = (async () => {
-    if (!isWorkerConfigured()) {
-      notify(null);
-      return null;
-    }
-
-    const token = readToken();
-
-    if (!token) {
-      notify(null);
-      return null;
-    }
-
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
-
     try {
-      const response = await fetch(`${getBaseUrl()}/verify`, {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${token}`
-        },
-        signal: controller.signal
-      });
-
-      if (!response.ok) {
-        writeToken('');
+      if (!isWorkerConfigured()) {
         notify(null);
         return null;
       }
 
-      const data = await response.json().catch(() => null);
+      const token = readToken();
 
-      if (
-        data?.authenticated &&
-        typeof data.user === 'string' &&
-        data.user.trim()
-      ) {
-        const user = data.user.trim();
-        notify(user);
-        return user;
+      if (!token) {
+        notify(null);
+        return null;
       }
 
-      writeToken('');
-      notify(null);
-      return null;
-    } catch (err) {
-      // Preserve the token during temporary network failures.
-      notify(null);
-      return null;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(
+        () => controller.abort(),
+        8000
+      );
+
+      try {
+        const response = await fetch(`${getBaseUrl()}/verify`, {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${token}`
+          },
+          signal: controller.signal
+        });
+
+        if (!response.ok) {
+          writeToken('');
+          notify(null);
+          return null;
+        }
+
+        const data = await response.json().catch(() => null);
+
+        if (
+          data?.authenticated === true &&
+          typeof data.user === 'string' &&
+          data.user.trim()
+        ) {
+          const user = data.user.trim();
+          notify(user);
+          return user;
+        }
+
+        writeToken('');
+        notify(null);
+        return null;
+      } catch (error) {
+        // Keep the token during temporary network failures.
+        notify(null);
+        return null;
+      } finally {
+        clearTimeout(timeoutId);
+      }
     } finally {
-      clearTimeout(timeoutId);
       initPromise = null;
     }
   })();
@@ -177,13 +217,18 @@ export async function loginWithWorker(username, password) {
   }
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+  const timeoutId = setTimeout(
+    () => controller.abort(),
+    10000
+  );
 
   try {
     const response = await fetch(`${getBaseUrl()}/login`, {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        Accept: 'application/json'
       },
       body: JSON.stringify({
         username: cleanUser,
@@ -212,12 +257,12 @@ export async function loginWithWorker(username, password) {
     notify(signedInUser);
 
     return signedInUser;
-  } catch (err) {
-    if (err?.name === 'AbortError') {
+  } catch (error) {
+    if (error?.name === 'AbortError') {
       throw new Error('Authentication request timed out. Try again.');
     }
 
-    throw err;
+    throw error;
   } finally {
     clearTimeout(timeoutId);
   }
