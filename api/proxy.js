@@ -2,13 +2,14 @@
 // Only named, read-only providers/routes are exposed; arbitrary URL proxying is blocked.
 const MANGADEX = 'https://api.mangadex.org';
 const GUTENDEX = 'https://gutendex.com';
+const COMICK = 'https://api.comick.dev';
 const atHomeCache = new Map();
 const requestLog = new Map();
 
 function sendJson(res, status, data, extra = {}) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-store');
+  if (!res.getHeader('Cache-Control')) res.setHeader('Cache-Control', 'no-store');
   for (const [key, value] of Object.entries(extra)) res.setHeader(key, value);
   res.end(JSON.stringify(data));
 }
@@ -67,13 +68,23 @@ export default async function handler(req, res) {
   const type = String(q.type || '');
   try {
     if (type === 'health') {
-      return sendJson(res, 200, { ok: true, service: 'Koma API', providers: ['MangaDex', 'Project Gutenberg'] });
+      return sendJson(res, 200, { ok: true, service: 'Koma API', providers: ['MangaDex', 'Comick catalogue', 'Project Gutenberg'] });
     }
 
     if (type === 'manga-search') {
       const title = String(q.q || '').trim().slice(0, 140);
       if (!title) return sendJson(res, 400, { error: 'Search text is required.' });
       const data = await fetchJson(mdQueryPath(type, title, q.limit));
+      res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+      return sendJson(res, 200, data);
+    }
+
+    if (type === 'comick-search') {
+      const title = String(q.q || '').trim().slice(0, 100);
+      if (title.length < 2) return sendJson(res, 400, { error: 'Enter at least two characters to search Comick.' });
+      const limit = Math.min(20, Math.max(1, Number(q.limit) || 20));
+      const params = new URLSearchParams({ q: title, limit: String(limit) });
+      const data = await fetchJson(`${COMICK}/v1.0/search/?${params}`);
       res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
       return sendJson(res, 200, data);
     }
