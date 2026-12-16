@@ -40,11 +40,11 @@ async function getAtHome(chapterId) {
   if (atHomeCache.size > 500) atHomeCache.delete(atHomeCache.keys().next().value);
   return data;
 }
-function mdQueryPath(type, q) {
+function mdQueryPath(type, q, limit = 10) {
   const p = new URLSearchParams();
   if (type === 'manga-search') {
     p.set('title', q);
-    p.set('limit', '10');
+    p.set('limit', String(Math.min(25, Math.max(1, Number(limit) || 10))));
     p.append('contentRating[]', 'safe');
     p.append('contentRating[]', 'suggestive');
     p.append('includes[]', 'cover_art');
@@ -58,6 +58,7 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Range');
+  res.setHeader('Vary', 'Origin');
   if (req.method === 'OPTIONS') { res.statusCode = 204; return res.end(); }
   if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
   if (rateLimited(req)) return sendJson(res, 429, { error: 'Please slow down and try again shortly.' });
@@ -65,10 +66,14 @@ export default async function handler(req, res) {
   const q = req.query || {};
   const type = String(q.type || '');
   try {
+    if (type === 'health') {
+      return sendJson(res, 200, { ok: true, service: 'Koma API', providers: ['MangaDex', 'Project Gutenberg'] });
+    }
+
     if (type === 'manga-search') {
       const title = String(q.q || '').trim().slice(0, 140);
       if (!title) return sendJson(res, 400, { error: 'Search text is required.' });
-      const data = await fetchJson(mdQueryPath(type, title));
+      const data = await fetchJson(mdQueryPath(type, title, q.limit));
       res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
       return sendJson(res, 200, data);
     }
