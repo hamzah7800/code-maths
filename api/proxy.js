@@ -389,7 +389,7 @@ async function handleKitsuSearch(q) {
 async function handleTenraiSearch(q) {
   const query = String(q.q || '').trim().slice(0, 140);
   const mode = String(q.mode || 'popular');
-  const params = new URLSearchParams({ limit: '30', page: '1', type: 'manga,manhwa,manhua', 'sfw-strict': 'true' });
+  const params = new URLSearchParams({ limit: '30', page: '1', 'sfw-strict': 'true' });
   if (query) params.set('q', query);
   else {
     params.set('order_by', mode === 'new' ? 'start_date' : 'popularity');
