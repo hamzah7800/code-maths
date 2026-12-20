@@ -331,12 +331,22 @@ async function searchMangaDex(query){return proxyJSON({type:'manga-search',q:que
 function mdScanlationGroup(ch){const rel=(ch.relationships||[]).find(x=>x.type==='scanlation_group');return rel?.attributes?.name||'Uncredited group'}
 async function fetchAllMangaDexChapters(mangaId,onProgress){
   const all=[];let offset=0,total=Infinity;const limit=100;let pages=0;
-  while(offset<total&&pages<100){
+  while(offset<total&&pages<100&&offset<=9900){
     const payload=await proxyJSON({type:'chapters',mangaId,limit,offset});
-    const data=Array.isArray(payload.data)?payload.data:[];total=Number(payload.total||0);all.push(...data);offset+=data.length;pages++;
-    if(onProgress)onProgress(all.length,total||all.length);
-    if(!data.length||data.length<limit)break;
-    await new Promise(r=>setTimeout(r,300));
+    const data=Array.isArray(payload.data)?payload.data:[];
+    const pageInfo=payload.komaPagination||{};
+    const scanned=Number.isFinite(Number(pageInfo.scanned))?Number(pageInfo.scanned):data.length;
+    const suggestedOffset=Number(pageInfo.nextOffset);
+    if(Number(payload.total)>0)total=Number(payload.total);
+    all.push(...data);
+    const previousOffset=offset;
+    offset=Number.isFinite(suggestedOffset)&&suggestedOffset>offset?suggestedOffset:offset+scanned;
+    pages++;
+    if(onProgress)onProgress(all.length,total===Infinity?all.length:total);
+    // Stop only when the upstream feed is exhausted, not when local filtering
+    // leaves fewer than 100 displayable chapters in one response.
+    if(!scanned||offset<=previousOffset||pageInfo.hasMore===false||offset>=total)break;
+    await new Promise(r=>setTimeout(r,180));
   }
   return all.sort((a,b)=>{
     const av=Number(a.attributes?.chapter),bv=Number(b.attributes?.chapter);
@@ -509,7 +519,17 @@ async function findAndFetchMangaDex(item){
       const chapters=await validateMangaDexChapters(raw,null,item);
       if(chapters.length){
         renderOnlineChapterList(chapters,exact,item);
-        status.textContent=`${chapters.length} MangaDex chapters listed. Page manifests load only when you open or download a chapter.`;
+        status.textContent=chapters.length+' MangaDex chapters listed. Checking other configured chapter sources…';
+        // Do not stop after the first source: merge extra chapters from any
+        // separately configured and approved provider.
+        await findApprovedFallbackSources(item,status,list,true);
+        const counts=new Map();
+        for(const ch of state.remoteChapters){
+          const source=chapterSource(ch);
+          counts.set(source,(counts.get(source)||0)+1);
+        }
+        const summary=[...counts.entries()].map(([source,count])=>count+' '+source).join(' · ');
+        status.textContent=state.remoteChapters.length+' chapters listed · '+summary+'. Page manifests load when a chapter is opened or downloaded.';
         return;
       }
       status.textContent='MangaDex has no verifiably hosted pages for this title. Checking approved fallback sources…';
@@ -540,9 +560,9 @@ async function findAndFetchMangaDex(item){
     }catch{}
   }finally{button.disabled=false;button.textContent='↻ Find / refresh chapters';}
 }
-async function findApprovedFallbackSources(item,status,list){
-  let found=await findAndFetchComick(item,status,list,false);
-  const addedConsumet=await findAndFetchConsumet(item,status,list,found||state.remoteChapters.length>0);
+async function findApprovedFallbackSources(item,status,list,append=false){
+  let found=await findAndFetchComick(item,status,list,append);
+  const addedConsumet=await findAndFetchConsumet(item,status,list,append||found||state.remoteChapters.length>0);
   found=found||addedConsumet;
   return found;
 }
