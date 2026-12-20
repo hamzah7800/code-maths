@@ -1,172 +1,819 @@
-// Vercel serverless API for Koma.
-// Only named, read-only providers/routes are exposed; arbitrary URL proxying is blocked.
-const MANGADEX = 'https://api.mangadex.org';
-const GUTENDEX = 'https://gutendex.com';
+// Koma Vercel API gateway — fixed provider routes only.
+// No arbitrary URL proxying. Set secrets in Vercel Environment Variables.
+
+const MD = 'https://api.mangadex.org';
+const ANILIST = 'https://graphql.anilist.co';
+const KITSU = 'https://kitsu.io/api/edge';
 const COMICK = 'https://api.comick.dev';
+const GUTENDEX = 'https://gutendex.com';
+const OPEN_LIBRARY = 'https://openlibrary.org';
+const GOOGLE_BOOKS = 'https://www.googleapis.com/books/v1';
+const HARDCOVER = 'https://api.hardcover.app/v1/graphql';
+
+const cache = new Map();
+const rateMap = new Map();
 const atHomeCache = new Map();
-const requestLog = new Map();
+const comickChapterCache = new Map();
+const consumetChapterCache = new Map();
+
+const DEFAULT_COMICK_IMAGE_HOSTS = [
+  'meo.comick.pictures',
+  'meo3.comick.pictures',
+  'meo4.comick.pictures',
+  'meo5.comick.pictures'
+];
+const DEFAULT_COVER_HOSTS = [
+  's4.anilist.co',
+  'media.kitsu.io',
+  'uploads.mangadex.org',
+  ...DEFAULT_COMICK_IMAGE_HOSTS,
+  'covers.openlibrary.org',
+  'books.google.com',
+  'books.googleusercontent.com',
+  'www.gutenberg.org'
+];
 
 function sendJson(res, status, data, extra = {}) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  if (!res.getHeader('Cache-Control')) res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   for (const [key, value] of Object.entries(extra)) res.setHeader(key, value);
   res.end(JSON.stringify(data));
 }
+
+function sendBytes(res, status, bytes, contentType, cacheControl = 'public, max-age=300') {
+  res.statusCode = status;
+  res.setHeader('Content-Type', contentType);
+  res.setHeader('Cache-Control', cacheControl);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Length', String(bytes.length));
+  res.end(bytes);
+}
+
 function rateLimited(req) {
-  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown')
+    .split(',')[0].trim();
   const now = Date.now();
-  const entry = requestLog.get(ip) || { start: now, count: 0 };
-  if (now - entry.start > 60_000) { entry.start = now; entry.count = 0; }
+  const entry = rateMap.get(ip) || { start: now, count: 0 };
+  if (now - entry.start >= 60_000) {
+    entry.start = now;
+    entry.count = 0;
+  }
   entry.count += 1;
-  requestLog.set(ip, entry);
-  return entry.count > 300;
+  rateMap.set(ip, entry);
+  if (rateMap.size > 5000) {
+    for (const [key, value] of rateMap) {
+      if (now - value.start > 120_000) rateMap.delete(key);
+    }
+  }
+  return entry.count > 600;
 }
-function validId(value) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(value || '')); }
-function safeFilename(value) { return /^[a-zA-Z0-9._-]{1,180}$/.test(String(value || '')) && !String(value).includes('..'); }
-async function fetchJson(url, headers = {}) {
-  const response = await fetch(url, { headers: { 'User-Agent': 'KomaReader/1.0 (personal non-commercial reader)', Accept: 'application/json', ...headers }, signal: AbortSignal.timeout(15_000) });
-  const body = await response.text();
-  if (!response.ok) throw Object.assign(new Error(`Upstream returned ${response.status}`), { status: response.status });
-  try { return JSON.parse(body); } catch { throw new Error('Upstream returned invalid JSON'); }
+
+function cacheGet(key, ttlMs) {
+  const item = cache.get(key);
+  if (!item || item.expires <= Date.now()) return null;
+  if (Date.now() - item.created > ttlMs) return null;
+  return item.value;
 }
-async function reportAtHome(url, success, bytes, duration, cached) {
-  try { await fetch('https://api.mangadex.network/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url, success, bytes, duration, cached }), signal: AbortSignal.timeout(3000) }); } catch { /* reporting must never interrupt reading */ }
+function cacheSet(key, value, ttlMs) {
+  cache.set(key, { value, created: Date.now(), expires: Date.now() + ttlMs });
+  if (cache.size > 1200) {
+    const now = Date.now();
+    for (const [key, item] of cache) if (item.expires <= now) cache.delete(key);
+    while (cache.size > 1000) cache.delete(cache.keys().next().value);
+  }
 }
+
+async function fetchResponse(url, options = {}, timeout = 15_000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeout);
+  try {
+    const response = await fetch(url, {
+      ...options,
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'KomaReader/1.1 (personal non-commercial reader)',
+        Accept: 'application/json',
+        ...(options.headers || {})
+      }
+    });
+    return response;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchJson(url, options = {}, timeout = 15_000) {
+  const response = await fetchResponse(url, options, timeout);
+  const text = await response.text();
+  if (!response.ok) {
+    let message = `Upstream returned HTTP ${response.status}`;
+    try { message = JSON.parse(text).message || JSON.parse(text).error || message; } catch {}
+    throw Object.assign(new Error(message), { status: response.status });
+  }
+  try { return JSON.parse(text); }
+  catch { throw new Error('Upstream returned invalid JSON.'); }
+}
+
+function csvSet(value, defaults = []) {
+  const source = String(value || '').trim();
+  return new Set((source ? source.split(',') : defaults).map(x => x.trim().toLowerCase()).filter(Boolean));
+}
+function approvedComickHids() { return csvSet(process.env.COMICK_APPROVED_HIDS); }
+function approvedConsumetIds() { return csvSet(process.env.CONSUMET_APPROVED_IDS); }
+function consumetImageHosts() { return csvSet(process.env.CONSUMET_IMAGE_HOSTS); }
+function comickImageHosts() { return csvSet(process.env.COMICK_IMAGE_HOSTS, DEFAULT_COMICK_IMAGE_HOSTS); }
+function isSafeUuid(value) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || ''));
+}
+function isSafeHid(value) { return /^[A-Za-z0-9_-]{1,80}$/.test(String(value || '')); }
+function safeFilename(value) {
+  const v = String(value || '');
+  return /^[a-zA-Z0-9._-]{1,180}$/.test(v) && !v.includes('..');
+}
+function normaliseCountry(value) {
+  const v = String(value || '').trim().toLowerCase();
+  if (['jp', 'ja', 'japan'].includes(v)) return 'JP';
+  if (['kr', 'ko', 'korea', 'south korea'].includes(v)) return 'KR';
+  return '';
+}
+const BLOCKED_TERMS = ['doujinshi','doujin','fan made','fan-made','fan comic','fancomic','fan fiction','fanfiction','hentai','erotica','ecchi','smut','adult','porn','pornographic','nsfw','explicit','suggestive','sexual content','nudity'];
+function containsBlockedTerms(values) {
+  const text = (Array.isArray(values) ? values : [values]).flat(Infinity).map(v => String(v || '').toLowerCase()).join(' ');
+  return BLOCKED_TERMS.some(term => text.includes(term));
+}
+function isEnglish(value) {
+  const v = String(value || '').trim().toLowerCase();
+  return v === 'en' || v === 'english';
+}
+function jsonArray(payload) {
+  if (Array.isArray(payload)) return payload;
+  for (const key of ['results', 'data', 'comics', 'chapters', 'firstChapters', 'items']) {
+    if (Array.isArray(payload?.[key])) return payload[key];
+  }
+  return [];
+}
+
+function parseAllowedHosts(value, defaults = []) {
+  return csvSet(value, defaults);
+}
+function checkedHttpsUrl(raw, hostSet) {
+  let url;
+  try { url = new URL(String(raw || '')); } catch { return null; }
+  if (url.protocol !== 'https:') return null;
+  if (!hostSet.has(url.hostname.toLowerCase())) return null;
+  if (url.username || url.password) return null;
+  return url;
+}
+
+async function fetchImageBytes(rawUrl, allowedHosts, maxBytes = 4 * 1024 * 1024) {
+  const url = checkedHttpsUrl(rawUrl, allowedHosts);
+  if (!url) throw new Error('Image host is not allowlisted.');
+  const response = await fetchResponse(url.href, {
+    headers: { Accept: 'image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8' }
+  }, 20_000);
+  if (!response.ok) throw Object.assign(new Error(`Image server returned HTTP ${response.status}.`), { status: response.status });
+  const contentType = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  if (!contentType.startsWith('image/')) throw new Error('The source did not return an image.');
+  const announcedSize = Number(response.headers.get('content-length') || 0);
+  if (announcedSize > maxBytes) throw Object.assign(new Error('Image exceeds the 4 MB proxy limit. Try data-saver quality.'), { status: 413 });
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (!bytes.length) throw new Error('The source returned an empty image.');
+  if (bytes.length > maxBytes) throw Object.assign(new Error('Image exceeds the 4 MB proxy limit. Try data-saver quality.'), { status: 413 });
+  return { bytes, contentType };
+}
+
+// -------------------- MangaDex --------------------
+const atHomeTTL = 12 * 60_000;
 async function getAtHome(chapterId) {
   const cached = atHomeCache.get(chapterId);
   if (cached && cached.expires > Date.now()) return cached.value;
-  const data = await fetchJson(`${MANGADEX}/at-home/server/${chapterId}`);
-  atHomeCache.set(chapterId, { value: data, expires: Date.now() + 12 * 60_000 });
-  if (atHomeCache.size > 500) atHomeCache.delete(atHomeCache.keys().next().value);
-  return data;
+  const value = await fetchJson(`${MD}/at-home/server/${encodeURIComponent(chapterId)}`);
+  atHomeCache.set(chapterId, { value, expires: Date.now() + atHomeTTL });
+  if (atHomeCache.size > 700) atHomeCache.delete(atHomeCache.keys().next().value);
+  return value;
 }
-function mdQueryPath(type, q, limit = 10) {
-  const p = new URLSearchParams();
-  if (type === 'manga-search') {
-    p.set('title', q);
-    p.set('limit', String(Math.min(25, Math.max(1, Number(limit) || 10))));
-    p.append('contentRating[]', 'safe');
-    p.append('contentRating[]', 'suggestive');
-    p.append('includes[]', 'cover_art');
-    p.set('order[relevance]', 'desc');
-    return `${MANGADEX}/manga?${p}`;
+function mdImageUrl(manifest, quality, filename) {
+  const base = new URL(String(manifest.baseUrl || ''));
+  if (base.protocol !== 'https:' || !(
+    base.hostname === 'uploads.mangadex.org' || base.hostname.endsWith('.mangadex.network')
+  )) throw new Error('Unexpected MangaDex image host.');
+  const hash = String(manifest.chapter?.hash || '');
+  if (!/^[a-f0-9]{16,128}$/i.test(hash)) throw new Error('Invalid MangaDex image hash.');
+  return `${String(manifest.baseUrl).replace(/\/+$/, '')}/${quality}/${hash}/${encodeURIComponent(filename)}`;
+}
+async function reportMangaDexAtHome(imageUrl, success, bytes, duration, cached = false) {
+  try {
+    await fetch('https://api.mangadex.network/report', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: imageUrl, success, bytes, duration, cached }),
+      signal: AbortSignal.timeout(3000)
+    });
+  } catch { /* reporting must not break reading */ }
+}
+async function fetchMangaDexImage(imageUrl, maxBytes = 4 * 1024 * 1024) {
+  const started = Date.now();
+  const host = new URL(imageUrl).hostname;
+  if (!(host === 'uploads.mangadex.org' || host.endsWith('.mangadex.network'))) {
+    throw new Error('Unexpected MangaDex image host.');
   }
-  return null;
+  try {
+    const image = await fetchImageBytes(imageUrl, new Set([host]), maxBytes);
+    await reportMangaDexAtHome(imageUrl, true, image.bytes.length, Date.now() - started, false);
+    return image;
+  } catch (error) {
+    await reportMangaDexAtHome(imageUrl, false, 0, Date.now() - started, false);
+    throw error;
+  }
 }
 
+async function probeMangaDexManifest(manifest) {
+  const chapter = manifest?.chapter || {};
+  const variants = [
+    { quality: 'data-saver', files: Array.isArray(chapter.dataSaver) ? chapter.dataSaver : [] },
+    { quality: 'data', files: Array.isArray(chapter.data) ? chapter.data : [] }
+  ];
+  for (const variant of variants) {
+    if (!variant.files.length) continue;
+    try {
+      const url = mdImageUrl(manifest, variant.quality, variant.files[0]);
+      const { bytes } = await fetchMangaDexImage(url, 4 * 1024 * 1024);
+      return { firstPageVerified: true, verifiedQuality: variant.quality, verifiedBytes: bytes.length };
+    } catch {}
+  }
+  return { firstPageVerified: false };
+}
+
+function buildMangaDexSearchUrl(query, limit = 10) {
+  const p = new URLSearchParams();
+  p.set('title', String(query).slice(0, 140));
+  p.set('limit', String(Math.min(25, Math.max(1, Number(limit) || 10))));
+  // Strictly safe; do not add suggestive/erotica/explicit.
+  p.append('contentRating[]', 'safe');
+  // Restrict original title language to Japanese and Korean.
+  p.append('originalLanguage[]', 'ja');
+  p.append('originalLanguage[]', 'ko');
+  p.append('includes[]', 'cover_art');
+  p.set('order[relevance]', 'desc');
+  return `${MD}/manga?${p.toString()}`;
+}
+
+async function handleMangaDexPage(q, res) {
+  const chapterId = String(q.chapterId || '');
+  const filename = String(q.filename || '');
+  const pageIndex = Number(q.page);
+  const quality = q.quality === 'data' ? 'data' : 'data-saver';
+  if (!isSafeUuid(chapterId) || !Number.isInteger(pageIndex) || pageIndex < 0 || pageIndex > 500 || !safeFilename(filename)) {
+    return sendJson(res, 400, { error: 'Invalid MangaDex page request.' });
+  }
+  const manifest = await getAtHome(chapterId);
+  const chapter = manifest.chapter || {};
+  const list = quality === 'data-saver' ? (chapter.dataSaver || []) : (chapter.data || []);
+  if (list[pageIndex] !== filename) return sendJson(res, 404, { error: 'Page is not in the MangaDex chapter manifest.' });
+  const imageUrl = mdImageUrl(manifest, quality, filename);
+  try {
+    const image = await fetchMangaDexImage(imageUrl, 4 * 1024 * 1024);
+    return sendBytes(res, 200, image.bytes, image.contentType, 'public, s-maxage=86400, stale-while-revalidate=604800');
+  } catch (error) {
+    if (quality === 'data-saver') throw error;
+    // The UI asks for data-saver first. If full quality fails here, try the data-saver
+    // rendition only when the same filename exists in the @Home dataSaver list.
+    const saver = Array.isArray(chapter.dataSaver) ? chapter.dataSaver : [];
+    const saverFilename = saver[pageIndex];
+    if (!saverFilename) throw error;
+    const saverUrl = mdImageUrl(manifest, 'data-saver', saverFilename);
+    const image = await fetchMangaDexImage(saverUrl, 4 * 1024 * 1024);
+    return sendBytes(res, 200, image.bytes, image.contentType, 'public, s-maxage=86400, stale-while-revalidate=604800');
+  }
+}
+
+// -------------------- AniList / Kitsu catalogue --------------------
+const ANILIST_QUERY = `query KomaManga($search: String, $country: CountryCode, $sort: [MediaSort], $blockedTags: [String]) {
+  Page(page: 1, perPage: 30) {
+    media(type: MANGA, isAdult: false, isLicensed: true, countryOfOrigin: $country, search: $search, sort: $sort, tag_not_in: $blockedTags) {
+      id
+      title { romaji english native }
+      description(asHtml: false)
+      coverImage { extraLarge large medium }
+      averageScore popularity chapters volumes status format genres
+      siteUrl startDate { year }
+      countryOfOrigin isAdult isLicensed
+      tags { name rank category isAdultSpoiler isGeneralSpoiler }
+    }
+  }
+}`;
+
+async function handleAniListSearch(q) {
+  const country = ['JP', 'KR'].includes(String(q.country || '').toUpperCase()) ? String(q.country).toUpperCase() : '';
+  if (!country) return sendJsonDummy();
+  const mode = String(q.mode || 'popular');
+  const sort = mode === 'new' ? ['START_DATE_DESC'] : mode === 'search' && q.q ? ['SEARCH_MATCH'] : ['TRENDING_DESC', 'POPULARITY_DESC'];
+  const body = {
+    query: ANILIST_QUERY,
+    variables: {
+      search: String(q.q || '').trim().slice(0, 100) || null,
+      country,
+      sort,
+      blockedTags: ['Doujinshi', 'Fan Made', 'Fan Fiction', 'Indie', 'Anthology']
+    }
+  };
+  const result = await fetchJson(ANILIST, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(body)
+  }, 18_000);
+  if (Array.isArray(result.errors) && result.errors.length) {
+    throw new Error(result.errors[0].message || 'AniList query failed.');
+  }
+  const media = result?.data?.Page?.media;
+  if (Array.isArray(media)) {
+    result.data.Page.media = media.filter(item => item?.isAdult === false && item?.isLicensed === true &&
+      normaliseCountry(item.countryOfOrigin) === country &&
+      !containsBlockedTerms([item.title?.english, item.title?.romaji, item.tags?.map(tag => tag.name)]));
+  }
+  return result;
+}
+function sendJsonDummy() { return { data: { Page: { media: [] } } }; }
+
+async function handleKitsuSearch(q) {
+  const query = String(q.q || '').trim().slice(0, 100);
+  const results = [];
+  for (const ageRating of ['G', 'PG']) {
+    const p = new URLSearchParams();
+    if (query) p.set('filter[text]', query);
+    p.set('filter[nsfw]', 'false');
+    p.set('filter[ageRating]', ageRating);
+    p.set('page[limit]', '20');
+    p.set('sort', String(q.mode || '') === 'new' ? '-startDate' : '-userCount');
+    const url = `${KITSU}/manga?${p.toString()}`;
+    try {
+      const data = await fetchJson(url, { headers: { Accept: 'application/vnd.api+json' } }, 15_000);
+      for (const item of Array.isArray(data.data) ? data.data : []) {
+        const a = item.attributes || {};
+        if (a.nsfw !== false || !['G', 'PG'].includes(String(a.ageRating || '').toUpperCase()) || containsBlockedTerms([a.canonicalTitle, a.synopsis])) continue;
+        const origin = normaliseCountry(a.countryOfOrigin || a.origin || a.originalLanguage);
+        if (!origin) continue;
+        results.push(item);
+      }
+    } catch {}
+  }
+  const deduped = [...new Map(results.map(item => [String(item.id), item])).values()];
+  return { data: deduped };
+}
+
+// -------------------- Comick catalogue / chapter adapter --------------------
+const COMICK_TTL = 5 * 60_000;
+function extractComickImageUrls(chapterPayload) {
+  const chapter = chapterPayload?.chapter || chapterPayload?.data?.chapter || chapterPayload?.data || chapterPayload;
+  const values = chapter?.md_images || chapter?.images || chapter?.pages || chapter?.chapter_images || [];
+  if (!Array.isArray(values)) return [];
+  return values.map((item, index) => {
+    if (typeof item === 'string') {
+      const raw = /^https:\/\//i.test(item) ? item : `https://meo.comick.pictures/${item.replace(/^\/+/, '')}`;
+      return { key: raw, url: raw, index };
+    }
+    const raw = item?.url || item?.src || item?.image || item?.b2key || item?.key || '';
+    if (!raw) return null;
+    const url = /^https:\/\//i.test(String(raw)) ? String(raw) : `https://meo.comick.pictures/${String(raw).replace(/^\/+/, '')}`;
+    return { key: url, url, index };
+  }).filter(Boolean);
+}
+
+async function fetchComickJson(path) {
+  return fetchJson(`${COMICK}${path}`, { headers: { Accept: 'application/json' } }, 18_000);
+}
+
+async function comickSearch(query) {
+  const q = String(query || '').trim().slice(0, 100);
+  if (q.length < 2) return { results: [] };
+  const key = `comick:search:${q.toLowerCase()}`;
+  const cached = cacheGet(key, COMICK_TTL);
+  if (cached) return cached;
+  let payload;
+  try {
+    payload = await fetchComickJson(`/search?q=${encodeURIComponent(q)}`);
+  } catch {
+    payload = await fetchComickJson(`/v1.0/search?q=${encodeURIComponent(q)}&limit=20`);
+  }
+  const rows = jsonArray(payload);
+  const allow = approvedComickHids();
+  const results = rows.map(row => {
+    const hid = String(row.hid || row.comic?.hid || row.id || '');
+    const country = normaliseCountry(row.country || row.country_of_origin || row.comic?.country);
+    const genres = row.genres || row.tags || row.md_comics?.genres || [];
+    const title = String(row.title || row.name || row.comic?.title || '').trim();
+    if (!isSafeHid(hid) || !title || !country || row.is_nsfw === true || row.nsfw === true || containsBlockedTerms([title, genres])) return null;
+    return {
+      hid,
+      slug: String(row.slug || row.comic?.slug || ''),
+      title,
+      desc: row.desc || row.description || '',
+      cover_url: row.cover_url || row.thumbnail || row.cover || '',
+      country,
+      genres,
+      year: Number(row.year) || null,
+      last_chapter: row.last_chapter || row.last_released_number || null,
+      approvedForChapters: allow.has(hid.toLowerCase())
+    };
+  }).filter(Boolean);
+  const result = { results };
+  cacheSet(key, result, COMICK_TTL);
+  return result;
+}
+
+async function findComickTitle(hid, slug = '') {
+  if (!isSafeHid(hid) || !approvedComickHids().has(hid.toLowerCase())) {
+    throw Object.assign(new Error('This Comick title HID is not approved for chapter access.'), { status: 403 });
+  }
+  const lookup = String(slug || hid).trim();
+  if (!isSafeHid(lookup)) throw new Error('Invalid Comick title slug.');
+  return fetchComickJson(`/comic/${encodeURIComponent(lookup)}`);
+}
+
+async function comickChapters(hid, slug = '') {
+  const details = await findComickTitle(hid, slug);
+  const titleKey = String(slug || details?.comic?.slug || details?.slug || hid);
+  const collected = [];
+  // Prefer the paginated chapter route so we do not stop at the short firstChapters list.
+  for (let page = 1; page <= 50; page++) {
+    try {
+      const path = `/comic/${encodeURIComponent(titleKey)}/chapters?lang=en&limit=100&page=${page}`;
+      const payload = await fetchComickJson(path);
+      const rows = jsonArray(payload);
+      if (!rows.length) break;
+      collected.push(...rows.filter(row => !row.lang || isEnglish(row.lang)));
+      if (rows.length < 100) break;
+    } catch {
+      break;
+    }
+  }
+  let rows = collected;
+  if (!rows.length) {
+    rows = jsonArray(details?.chapters ? { chapters: details.chapters } : details?.firstChapters ? { chapters: details.firstChapters } : details)
+      .filter(row => !row.lang || isEnglish(row.lang));
+  }
+  const seen = new Set();
+  rows = rows.filter(row => {
+    const id = String(row.hid || row.id || '');
+    if (!id || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  return { results: rows };
+}
+
+async function comickChapter(chapterHid, titleHid) {
+  if (!isSafeHid(titleHid) || !approvedComickHids().has(titleHid.toLowerCase()) || !isSafeHid(chapterHid)) {
+    throw Object.assign(new Error('Comick title or chapter is not approved.'), { status: 403 });
+  }
+  const key = `comick:chapter:${chapterHid}`;
+  const cached = cacheGet(key, COMICK_TTL);
+  if (cached) return cached;
+  const payload = await fetchComickJson(`/chapter/${encodeURIComponent(chapterHid)}`);
+  const pages = extractComickImageUrls(payload);
+  if (!pages.length) return { pages: [], firstPageVerified: false };
+  const allowed = comickImageHosts();
+  let firstPageVerified = false;
+  try {
+    await fetchImageBytes(pages[0].url, allowed, 4 * 1024 * 1024);
+    firstPageVerified = true;
+  } catch {}
+  const result = { pages, firstPageVerified };
+  comickChapterCache.set(chapterHid, { result, expires: Date.now() + COMICK_TTL });
+  cacheSet(key, result, COMICK_TTL);
+  return result;
+}
+
+async function handleComickPage(q, res) {
+  const chapterHid = String(q.hid || '');
+  const titleHid = String(q.titleHid || '');
+  const pageIndex = Number(q.page);
+  const key = String(q.key || '');
+  if (!Number.isInteger(pageIndex) || pageIndex < 0 || pageIndex > 500 || !key) {
+    return sendJson(res, 400, { error: 'Invalid Comick page request.' });
+  }
+  const manifest = await comickChapter(chapterHid, titleHid);
+  const page = manifest.pages?.[pageIndex];
+  if (!manifest.firstPageVerified || !page || page.key !== key) return sendJson(res, 404, { error: 'Page is not in the approved Comick chapter manifest.' });
+  const image = await fetchImageBytes(page.url, comickImageHosts(), 4 * 1024 * 1024);
+  return sendBytes(res, 200, image.bytes, image.contentType, 'public, s-maxage=86400, stale-while-revalidate=604800');
+}
+
+// -------------------- Optional self-hosted Consumet adapter --------------------
+function consumetBase() {
+  const raw = String(process.env.CONSUMET_BASE_URL || '').trim().replace(/\/+$/, '');
+  if (!raw) return '';
+  const url = new URL(raw);
+  if (url.protocol !== 'https:') throw new Error('CONSUMET_BASE_URL must use HTTPS.');
+  return url.href.replace(/\/+$/, '');
+}
+function consumetProvider() {
+  const provider = String(process.env.CONSUMET_PROVIDER || 'mangadex').trim().toLowerCase();
+  if (!/^[a-z0-9_-]{2,40}$/.test(provider)) throw new Error('Invalid Consumet provider name.');
+  return provider;
+}
+function consumetApproved(id) {
+  return isSafeHid(id) && approvedConsumetIds().has(String(id).toLowerCase());
+}
+async function consumetJson(path) {
+  const base = consumetBase();
+  if (!base) throw Object.assign(new Error('Consumet is disabled. Configure CONSUMET_BASE_URL.'), { status: 503 });
+  return fetchJson(`${base}${path}`, { headers: { Accept: 'application/json' } }, 20_000);
+}
+async function consumetSearch(query) {
+  const q = String(query || '').trim().slice(0, 100);
+  if (q.length < 2 || !consumetBase()) return { results: [] };
+  const provider = consumetProvider();
+  const payload = await consumetJson(`/manga/${provider}/${encodeURIComponent(q)}`);
+  const allow = approvedConsumetIds();
+  const rows = jsonArray(payload).map(row => {
+    const id = String(row.id || row.mangaId || '');
+    const country = normaliseCountry(row.countryOfOrigin || row.country || row.origin);
+    const title = String(row.title || row.name || '').trim();
+    if (!isSafeHid(id) || !title || !country || row.isAdult === true || row.nsfw === true || containsBlockedTerms([title, row.genres])) return null;
+    return {
+      id,
+      title,
+      image: row.image || row.cover || row.poster || '',
+      description: row.description || '',
+      countryOfOrigin: country,
+      genres: row.genres || [],
+      approvedForChapters: allow.has(id.toLowerCase())
+    };
+  }).filter(Boolean);
+  return { results: rows };
+}
+async function consumetInfo(id) {
+  if (!consumetApproved(id)) throw Object.assign(new Error('Consumet title is not approved for chapter access.'), { status: 403 });
+  const provider = consumetProvider();
+  return consumetJson(`/manga/${provider}/info/${encodeURIComponent(id)}`);
+}
+async function consumetChapter(chapterId, mangaId) {
+  if (!consumetApproved(mangaId) || !isSafeHid(chapterId)) {
+    throw Object.assign(new Error('Consumet title or chapter is not approved.'), { status: 403 });
+  }
+  const key = `consumet:chapter:${mangaId}:${chapterId}`;
+  const cached = cacheGet(key, 3 * 60_000);
+  if (cached) return cached;
+  const provider = consumetProvider();
+  const payload = await consumetJson(`/manga/${provider}/read/${encodeURIComponent(chapterId)}`);
+  const rows = jsonArray(payload).map((entry, index) => {
+    const url = typeof entry === 'string' ? entry : entry?.img || entry?.url || entry?.src || '';
+    return url ? { url: String(url), index } : null;
+  }).filter(Boolean);
+  const allowed = consumetImageHosts();
+  const pages = rows.filter(row => checkedHttpsUrl(row.url, allowed));
+  let firstPageVerified = false;
+  if (pages.length) {
+    try { await fetchImageBytes(pages[0].url, allowed, 4 * 1024 * 1024); firstPageVerified = true; } catch {}
+  }
+  const result = { pages, firstPageVerified };
+  cacheSet(key, result, 3 * 60_000);
+  consumetChapterCache.set(`${mangaId}:${chapterId}`, { result, expires: Date.now() + 3 * 60_000 });
+  return result;
+}
+async function handleConsumetPage(q, res) {
+  const mangaId = String(q.mangaId || '');
+  const chapterId = String(q.chapterId || '');
+  const pageIndex = Number(q.page);
+  const rawUrl = String(q.url || '');
+  if (!Number.isInteger(pageIndex) || pageIndex < 0 || pageIndex > 500) return sendJson(res, 400, { error: 'Invalid Consumet page request.' });
+  const manifest = await consumetChapter(chapterId, mangaId);
+  const page = manifest.pages?.[pageIndex];
+  if (!manifest.firstPageVerified || !page || page.url !== rawUrl) return sendJson(res, 404, { error: 'Page is not in the approved Consumet chapter manifest.' });
+  const image = await fetchImageBytes(page.url, consumetImageHosts(), 4 * 1024 * 1024);
+  return sendBytes(res, 200, image.bytes, image.contentType, 'public, s-maxage=86400, stale-while-revalidate=604800');
+}
+
+// -------------------- Books --------------------
+function bookKey(title, author) { return `${String(title || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}|${String(author || '').toLowerCase()}`; }
+function normalisedBook({ id, title, author, cover, year, provider, downloadUrl = '', externalUrl = '' }) {
+  if (!title) return null;
+  return {
+    id: String(id), title: String(title), authors: author ? [{ name: String(author) }] : [],
+    cover: cover || '', year: year || null, provider,
+    downloadUrl: downloadUrl || '', externalUrl: externalUrl || ''
+  };
+}
+async function searchGutendex(query) {
+  if (String(process.env.GUTENDEX_ENABLED || 'true').toLowerCase() === 'false') return [];
+  const p = new URLSearchParams({ search: query, copyright: 'false', mime_type: 'application/epub+zip', page: '1' });
+  const data = await fetchJson(`${GUTENDEX}/books/?${p}`);
+  return (data.results || []).map(book => normalisedBook({
+    id: `gutendex:${book.id}`, title: book.title, author: book.authors?.[0]?.name,
+    cover: book.formats?.['image/jpeg'] || '', year: book.authors?.[0]?.birth_year || null,
+    provider: 'Project Gutenberg',
+    downloadUrl: book.formats?.['application/epub+zip'] || '',
+    externalUrl: `https://www.gutenberg.org/ebooks/${book.id}`
+  })).filter(Boolean);
+}
+async function searchOpenLibrary(query) {
+  if (String(process.env.OPEN_LIBRARY_ENABLED || 'true').toLowerCase() === 'false') return [];
+  const p = new URLSearchParams({ q: query, limit: '12', fields: 'key,title,author_name,cover_i,first_publish_year' });
+  const data = await fetchJson(`${OPEN_LIBRARY}/search.json?${p}`);
+  return (data.docs || []).map(book => normalisedBook({
+    id: `openlibrary:${book.key || book.title}`, title: book.title, author: book.author_name?.[0],
+    cover: book.cover_i ? `https://covers.openlibrary.org/b/id/${book.cover_i}-L.jpg` : '',
+    year: book.first_publish_year, provider: 'Open Library',
+    externalUrl: book.key ? `https://openlibrary.org${book.key}` : ''
+  })).filter(Boolean);
+}
+async function searchGoogleBooks(query) {
+  const key = String(process.env.GOOGLE_BOOKS_API_KEY || '').trim();
+  if (!key) return [];
+  const p = new URLSearchParams({ q: query, maxResults: '12', printType: 'books', key });
+  const data = await fetchJson(`${GOOGLE_BOOKS}/volumes?${p}`);
+  return (data.items || []).map(item => {
+    const info = item.volumeInfo || {}, access = item.accessInfo || {};
+    const epub = access.epub || {};
+    return normalisedBook({
+      id: `google:${item.id}`, title: info.title, author: info.authors?.[0],
+      cover: info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || '',
+      year: Number(String(info.publishedDate || '').slice(0, 4)) || null,
+      provider: 'Google Books',
+      downloadUrl: epub.isAvailable && epub.downloadLink ? epub.downloadLink : '',
+      externalUrl: info.infoLink || ''
+    });
+  }).filter(Boolean);
+}
+async function searchHardcover(query) {
+  const key = String(process.env.HARDCOVER_API_KEY || '').trim();
+  if (!key) return [];
+  // Optional metadata-only result provider. Hardcover does not serve EPUB files.
+  const graph = `query KomaBooks($q: String!) { search(query: $q, query_type: "Book", per_page: 12) { results } }`;
+  const data = await fetchJson(HARDCOVER, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+    body: JSON.stringify({ query: graph, variables: { q: query } })
+  });
+  const rows = data?.data?.search?.results || [];
+  return rows.map((row, i) => normalisedBook({
+    id: `hardcover:${row.id || i}`, title: row.title || row.name,
+    author: row.author || row.contributions?.[0]?.author?.name,
+    cover: row.image?.url || row.cover_url || '', year: row.release_year || null,
+    provider: 'Hardcover', externalUrl: row.url || ''
+  })).filter(Boolean);
+}
+
+async function booksSearch(query) {
+  const q = String(query || '').trim().slice(0, 140);
+  if (!q) throw Object.assign(new Error('Book search text is required.'), { status: 400 });
+  const providers = [
+    ['Gutendex', () => searchGutendex(q)],
+    ['Open Library', () => searchOpenLibrary(q)],
+    ['Google Books', () => searchGoogleBooks(q)],
+    ['Hardcover', () => searchHardcover(q)]
+  ];
+  const settled = await Promise.allSettled(providers.map(([, fn]) => fn()));
+  const resultGroups = [];
+  const providerStatus = [];
+  settled.forEach((entry, i) => {
+    providerStatus.push({ name: providers[i][0], ok: entry.status === 'fulfilled', error: entry.status === 'rejected' ? String(entry.reason?.message || 'Unavailable') : '' });
+    if (entry.status === 'fulfilled') resultGroups.push(entry.value);
+  });
+  const map = new Map();
+  for (const group of resultGroups) for (const book of group) {
+    const author = book.authors?.[0]?.name || '';
+    const key = bookKey(book.title, author);
+    if (!map.has(key)) map.set(key, book);
+    else {
+      const current = map.get(key);
+      if (!current.cover && book.cover) current.cover = book.cover;
+      if (!current.downloadUrl && book.downloadUrl) current.downloadUrl = book.downloadUrl;
+      if (!current.externalUrl && book.externalUrl) current.externalUrl = book.externalUrl;
+    }
+  }
+  return { results: [...map.values()].slice(0, 40), providers: providerStatus };
+}
+
+// -------------------- Fixed-route request handler --------------------
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Range');
   res.setHeader('Vary', 'Origin');
   if (req.method === 'OPTIONS') { res.statusCode = 204; return res.end(); }
-  if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
-  if (rateLimited(req)) return sendJson(res, 429, { error: 'Please slow down and try again shortly.' });
+  if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed.' });
+  if (rateLimited(req)) return sendJson(res, 429, { error: 'Request limit reached. Try again in a minute.' });
 
   const q = req.query || {};
   const type = String(q.type || '');
   try {
     if (type === 'health') {
-      return sendJson(res, 200, { ok: true, service: 'Koma API', providers: ['MangaDex', 'Comick catalogue', 'Project Gutenberg'] });
+      return sendJson(res, 200, {
+        ok: true,
+        service: 'Koma API',
+        providers: ['AniList', 'Kitsu', 'MangaDex', 'Comick', 'Consumet (self-hosted)', 'Gutendex', 'Open Library', 'Google Books (optional)', 'Hardcover (optional)'],
+        configured: {
+          comickChapterAllowlist: approvedComickHids().size,
+          consumet: Boolean(process.env.CONSUMET_BASE_URL),
+          consumetChapterAllowlist: approvedConsumetIds().size,
+          googleBooks: Boolean(process.env.GOOGLE_BOOKS_API_KEY),
+          hardcover: Boolean(process.env.HARDCOVER_API_KEY)
+        }
+      });
+    }
+
+    if (type === 'anilist-search') {
+      const data = await handleAniListSearch(q);
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' });
+    }
+
+    if (type === 'kitsu-search') {
+      const data = await handleKitsuSearch(q);
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' });
     }
 
     if (type === 'manga-search') {
       const title = String(q.q || '').trim().slice(0, 140);
       if (!title) return sendJson(res, 400, { error: 'Search text is required.' });
-      const data = await fetchJson(mdQueryPath(type, title, q.limit));
-      res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
-      return sendJson(res, 200, data);
-    }
-
-    if (type === 'comick-search') {
-      const title = String(q.q || '').trim().slice(0, 100);
-      if (title.length < 2) return sendJson(res, 400, { error: 'Enter at least two characters to search Comick.' });
-      const limit = Math.min(20, Math.max(1, Number(q.limit) || 20));
-      const params = new URLSearchParams({ q: title, limit: String(limit) });
-      const data = await fetchJson(`${COMICK}/v1.0/search/?${params}`);
-      res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
-      return sendJson(res, 200, data);
+      const data = await fetchJson(buildMangaDexSearchUrl(title, q.limit));
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' });
     }
 
     if (type === 'chapters') {
       const mangaId = String(q.mangaId || '');
-      if (!validId(mangaId)) return sendJson(res, 400, { error: 'Invalid MangaDex manga ID.' });
+      if (!isSafeUuid(mangaId)) return sendJson(res, 400, { error: 'Invalid MangaDex manga ID.' });
       const limit = Math.min(100, Math.max(1, Number(q.limit) || 100));
-      const offset = Math.min(9_900, Math.max(0, Number(q.offset) || 0));
+      const offset = Math.min(9900, Math.max(0, Number(q.offset) || 0));
       const p = new URLSearchParams();
       p.set('limit', String(limit)); p.set('offset', String(offset));
       p.append('translatedLanguage[]', 'en');
       p.append('includes[]', 'scanlation_group');
       p.set('order[volume]', 'asc'); p.set('order[chapter]', 'asc');
-      const data = await fetchJson(`${MANGADEX}/manga/${mangaId}/feed?${p}`);
-      res.setHeader('Cache-Control', 'public, s-maxage=180, stale-while-revalidate=300');
-      return sendJson(res, 200, data);
+      const data = await fetchJson(`${MD}/manga/${mangaId}/feed?${p.toString()}`);
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=180, stale-while-revalidate=300' });
     }
 
     if (type === 'chapter') {
       const chapterId = String(q.chapterId || '');
-      if (!validId(chapterId)) return sendJson(res, 400, { error: 'Invalid MangaDex chapter ID.' });
-      const data = await getAtHome(chapterId);
-      res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=1800');
-      return sendJson(res, 200, data);
+      if (!isSafeUuid(chapterId)) return sendJson(res, 400, { error: 'Invalid MangaDex chapter ID.' });
+      const manifest = await getAtHome(chapterId);
+      const probe = await probeMangaDexManifest(manifest);
+      return sendJson(res, 200, { ...manifest, ...probe }, { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' });
     }
 
-    if (type === 'page') {
-      const chapterId = String(q.chapterId || '');
-      const filename = String(q.filename || '');
-      const pageIndex = Number(q.page);
-      const quality = q.quality === 'data-saver' ? 'data-saver' : 'data';
-      if (!validId(chapterId) || !Number.isInteger(pageIndex) || pageIndex < 0 || pageIndex > 500 || !safeFilename(filename)) {
-        return sendJson(res, 400, { error: 'Invalid chapter page request.' });
-      }
-      const data = await getAtHome(chapterId);
-      const chapter = data.chapter || {};
-      const list = quality === 'data-saver' ? (chapter.dataSaver || []) : (chapter.data || []);
-      // The filename must be one returned by MangaDex for this exact chapter.
-      if (list[pageIndex] !== filename) return sendJson(res, 404, { error: 'Page not found for this chapter.' });
-      const base = new URL(data.baseUrl);
-      if (base.protocol !== 'https:' || !(base.hostname === 'uploads.mangadex.org' || base.hostname.endsWith('.mangadex.network'))) return sendJson(res, 502, { error: 'Unexpected MangaDex image host.' });
-      const hash = String(chapter.hash || '');
-      if (!/^[a-f0-9]{16,128}$/i.test(hash)) return sendJson(res, 502, { error: 'Invalid chapter image hash.' });
-      // Keep the path prefix from the temporary @Home base URL (some hosts use a token path).
-      const imageUrl = `${String(data.baseUrl).replace(/\/+$/, '')}/${quality}/${hash}/${encodeURIComponent(filename)}`;
-      const started = Date.now();
-      try {
-        const upstream = await fetch(imageUrl, { headers: { 'User-Agent': 'KomaReader/1.0', Referer: 'https://mangadex.org/', Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8' }, signal: AbortSignal.timeout(20_000) });
-        if (!upstream.ok || !upstream.body) {
-          const failedBytes = upstream.body ? Buffer.from(await upstream.arrayBuffer()).length : 0;
-          await reportAtHome(imageUrl, false, failedBytes, Date.now() - started, false);
-          return sendJson(res, upstream.status || 502, { error: 'MangaDex image could not be fetched.' });
-        }
-        const buffer = Buffer.from(await upstream.arrayBuffer());
-        await reportAtHome(imageUrl, true, buffer.length, Date.now() - started, String(upstream.headers.get('x-cache') || '').toUpperCase().startsWith('HIT'));
-        // Vercel limits function responses to 4.5 MB; compressed pages keep each response below that ceiling.
-        if (buffer.length > 4 * 1024 * 1024) return sendJson(res, 413, { error: 'This image exceeds the Vercel function limit. Use a lower-resolution chapter or import a local CBZ.' });
-        res.statusCode = 200;
-        res.setHeader('Content-Type', upstream.headers.get('content-type') || 'application/octet-stream');
-        res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
-        res.setHeader('X-Content-Type-Options', 'nosniff');
-        return res.end(buffer);
-      } catch (imageError) {
-        await reportAtHome(imageUrl, false, 0, Date.now() - started, false);
-        throw imageError;
-      }
+    if (type === 'page') return await handleMangaDexPage(q, res);
+
+    if (type === 'comick-search') {
+      const data = await comickSearch(q.q);
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' });
+    }
+
+    if (type === 'comick-chapters') {
+      const hid = String(q.hid || ''), slug = String(q.slug || '');
+      if (!isSafeHid(hid) || !approvedComickHids().has(hid.toLowerCase())) return sendJson(res, 403, { error: 'Comick title is not approved for chapter access.' });
+      const data = await comickChapters(hid, slug);
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=180, stale-while-revalidate=300' });
+    }
+
+    if (type === 'comick-chapter') {
+      const hid = String(q.hid || ''), titleHid = String(q.titleHid || '');
+      if (!isSafeHid(hid) || !isSafeHid(titleHid)) return sendJson(res, 400, { error: 'Invalid Comick chapter request.' });
+      const data = await comickChapter(hid, titleHid);
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=180, stale-while-revalidate=300' });
+    }
+
+    if (type === 'comick-page') return await handleComickPage(q, res);
+
+    if (type === 'consumet-search') {
+      const data = await consumetSearch(q.q);
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=180, stale-while-revalidate=300' });
+    }
+
+    if (type === 'consumet-info') {
+      const id = String(q.id || '');
+      if (!consumetApproved(id)) return sendJson(res, 403, { error: 'Consumet title is not approved for chapter access.' });
+      const data = await consumetInfo(id);
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=180, stale-while-revalidate=300' });
+    }
+
+    if (type === 'consumet-chapter') {
+      const chapterId = String(q.chapterId || ''), mangaId = String(q.mangaId || '');
+      if (!isSafeHid(chapterId) || !consumetApproved(mangaId)) return sendJson(res, 403, { error: 'Consumet title or chapter is not approved.' });
+      const data = await consumetChapter(chapterId, mangaId);
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=240' });
+    }
+
+    if (type === 'consumet-page') return await handleConsumetPage(q, res);
+
+    if (type === 'image') {
+      const raw = String(q.url || '');
+      const allowed = parseAllowedHosts(process.env.COVER_IMAGE_HOSTS, DEFAULT_COVER_HOSTS);
+      const image = await fetchImageBytes(raw, allowed, 4 * 1024 * 1024);
+      return sendBytes(res, 200, image.bytes, image.contentType, 'public, s-maxage=86400, stale-while-revalidate=604800');
     }
 
     if (type === 'books') {
-      const search = String(q.q || '').trim().slice(0, 140);
-      if (!search) return sendJson(res, 400, { error: 'Book search text is required.' });
-      const p = new URLSearchParams({ search, copyright: 'false', mime_type: 'application/epub+zip', page: '1' });
-      const data = await fetchJson(`${GUTENDEX}/books/?${p}`);
-      res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=7200');
-      return sendJson(res, 200, data);
+      const data = await booksSearch(q.q);
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=1800, stale-while-revalidate=3600' });
     }
-
 
     return sendJson(res, 400, { error: 'Unknown API operation.' });
   } catch (error) {
-    const status = Number(error.status) || (error.name === 'TimeoutError' ? 504 : 502);
+    const status = Number(error.status) || (error.name === 'AbortError' || error.name === 'TimeoutError' ? 504 : 502);
     return sendJson(res, status, { error: error.message || 'Provider request failed.' });
   }
 }

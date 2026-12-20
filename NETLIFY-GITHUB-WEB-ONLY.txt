@@ -1,0 +1,52 @@
+KOMA — GITHUB WEB + NETLIFY ONLY
+
+This is an OVERLAY for the existing hamzah7800/code-maths repository.
+Do not replace the repository or delete index.html, auth.js, favicon.png, or other games.
+
+UPLOAD THESE FILES TO THE ROOT OF THE EXISTING REPOSITORY, preserving folders:
+- api/proxy.js (replace existing file)
+- games/koma/index.html (replace existing file)
+- games/koma/icon.svg
+- games/koma/manifest.webmanifest
+- games/koma/service-worker.js
+- games/koma/vendor/jszip.min.js
+- netlify/functions/proxy.mjs
+- netlify.toml
+- scripts/build-netlify.mjs
+- tests/netlify-function-smoke.mjs
+- package.json (replace the tiny existing package.json; this preserves private/type=module and adds the Netlify build script)
+
+GITHUB WEBSITE STEPS
+1. Open https://github.com/hamzah7800/code-maths
+2. Choose Add file > Upload files.
+3. Extract this ZIP on your computer using File Explorer (no terminal needed).
+4. Drag the extracted folders/files into GitHub's upload area. Keep their folder paths exactly as shown.
+5. Commit directly to main.
+
+NETLIFY SETTINGS
+- Base directory: blank
+- Build command: npm run build
+- Publish directory: dist
+- Functions directory: netlify/functions
+- Branch: main
+The root netlify.toml also contains these settings and takes precedence over matching UI fields.
+
+AFTER GITHUB COMMIT
+Netlify should automatically start a new deploy.
+When it finishes, test:
+https://koma-reader-hz.netlify.app/api/proxy?type=health
+Expected JSON includes: "ok": true and "service": "Koma API"
+
+Then open the Koma site directly:
+https://koma-reader-hz.netlify.app/
+(The root redirects to /games/koma/.)
+
+The Koma frontend automatically uses the same-origin Netlify API on *.netlify.app.
+The existing GitHub Pages copy continues to use the current Vercel API.
+
+SAFETY
+- Do not add API keys to GitHub or HTML.
+- Leave Netlify environment variables empty initially; the default catalogue routes need no private API keys.
+- Do not delete the Vercel project until Netlify health, search, chapters, page images and chapter downloads all work.
+- This deployment does not guarantee every manga/chapter exists. Availability depends on the supported providers.
+- Netlify-hosted CBR-to-CBZ conversion is not included; import CBZ/ZIP/PDF/EPUB instead. The PC-only local CBR route is not deployed.

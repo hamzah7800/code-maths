@@ -1,0 +1,16 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[functions]
+  directory = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Open the dedicated Koma app at the Netlify domain root.
+[[redirects]]
+  from = "/"
+  to = "/games/koma/"
+  status = 302
+  force = true

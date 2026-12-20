@@ -1,4 +1,11 @@
 {
   "private": true,
-  "type": "module"
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build-netlify.mjs",
+    "test:netlify": "node tests/netlify-function-smoke.mjs"
+  }
 }
