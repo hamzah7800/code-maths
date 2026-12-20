@@ -167,7 +167,11 @@ function isSafeUuid(value) {
 function isSafeHid(value) { return /^[A-Za-z0-9_-]{1,80}$/.test(String(value || '')); }
 function safeFilename(value) {
   const v = String(value || '');
-  return /^[a-zA-Z0-9._-]{1,180}$/.test(v) && !v.includes('..');
+  // Filenames are URL-encoded as one path segment. Permit normal punctuation
+  // and Unicode while rejecting traversal, path separators, and control bytes.
+  const hasControl = [...v].some(ch => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127);
+  return v.length > 0 && v.length <= 180 && !v.includes('..') &&
+    !v.includes('/') && !v.includes(String.fromCharCode(92)) && !hasControl;
 }
 function normaliseCountry(value) {
   const v = String(value || '').trim().toLowerCase();
@@ -204,7 +208,7 @@ function checkedHttpsUrl(raw, hostSet) {
   return url;
 }
 
-async function fetchImageBytes(rawUrl, allowedHosts, maxBytes = 4 * 1024 * 1024) {
+async function fetchImageBytes(rawUrl, allowedHosts, maxBytes = 12 * 1024 * 1024) {
   const url = checkedHttpsUrl(rawUrl, allowedHosts);
   if (!url) throw new Error('Image host is not allowlisted.');
   const response = await fetchResponse(url.href, {
@@ -214,10 +218,10 @@ async function fetchImageBytes(rawUrl, allowedHosts, maxBytes = 4 * 1024 * 1024)
   const contentType = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
   if (!contentType.startsWith('image/')) throw new Error('The source did not return an image.');
   const announcedSize = Number(response.headers.get('content-length') || 0);
-  if (announcedSize > maxBytes) throw Object.assign(new Error('Image exceeds the 4 MB proxy limit. Try data-saver quality.'), { status: 413 });
+  if (announcedSize > maxBytes) throw Object.assign(new Error('Image exceeds the 12 MB proxy limit.'), { status: 413 });
   const bytes = Buffer.from(await response.arrayBuffer());
   if (!bytes.length) throw new Error('The source returned an empty image.');
-  if (bytes.length > maxBytes) throw Object.assign(new Error('Image exceeds the 4 MB proxy limit. Try data-saver quality.'), { status: 413 });
+  if (bytes.length > maxBytes) throw Object.assign(new Error('Image exceeds the 12 MB proxy limit.'), { status: 413 });
   return { bytes, contentType };
 }
 
@@ -250,7 +254,7 @@ async function reportMangaDexAtHome(imageUrl, success, bytes, duration, cached =
     });
   } catch { /* reporting must not break reading */ }
 }
-async function fetchMangaDexImage(imageUrl, maxBytes = 4 * 1024 * 1024) {
+async function fetchMangaDexImage(imageUrl, maxBytes = 12 * 1024 * 1024) {
   const started = Date.now();
   const host = new URL(imageUrl).hostname;
   if (!(host === 'uploads.mangadex.org' || host.endsWith('.mangadex.network'))) {
@@ -294,7 +298,7 @@ async function handleMangaDexPage(q, res) {
   if (list[pageIndex] !== filename) return sendJson(res, 404, { error: 'Page is not in the MangaDex chapter manifest.' });
   const imageUrl = mdImageUrl(manifest, quality, filename);
   try {
-    const image = await fetchMangaDexImage(imageUrl, 4 * 1024 * 1024);
+    const image = await fetchMangaDexImage(imageUrl, 12 * 1024 * 1024);
     return sendBytes(res, 200, image.bytes, image.contentType, 'public, s-maxage=86400, stale-while-revalidate=604800');
   } catch (error) {
     if (quality === 'data-saver') throw error;
@@ -304,7 +308,7 @@ async function handleMangaDexPage(q, res) {
     const saverFilename = saver[pageIndex];
     if (!saverFilename) throw error;
     const saverUrl = mdImageUrl(manifest, 'data-saver', saverFilename);
-    const image = await fetchMangaDexImage(saverUrl, 4 * 1024 * 1024);
+    const image = await fetchMangaDexImage(saverUrl, 12 * 1024 * 1024);
     return sendBytes(res, 200, image.bytes, image.contentType, 'public, s-maxage=86400, stale-while-revalidate=604800');
   }
 }
@@ -823,8 +827,19 @@ export default async function handler(req, res) {
       p.set('includeUnavailable', '0');
       p.set('order[volume]', 'asc'); p.set('order[chapter]', 'asc');
       const data = await fetchJson(`${MD}/manga/${mangaId}/feed?${p.toString()}`);
-      // Enforce this filter locally too, even if an upstream response ignores it.
-      if (Array.isArray(data.data)) data.data = data.data.filter(ch => !ch?.attributes?.externalUrl);
+      // Keep the provider's raw scan count. Filtering external-link chapters
+      // changes data.length, but must never make the browser skip later offsets.
+      const rawRows = Array.isArray(data.data) ? data.data : [];
+      const scanned = rawRows.length;
+      data.data = rawRows.filter(ch => !ch?.attributes?.externalUrl);
+      const total = Number(data.total) || 0;
+      data.komaPagination = {
+        offset,
+        scanned,
+        nextOffset: offset + scanned,
+        total,
+        hasMore: scanned > 0 && offset + scanned < total
+      };
       return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=180, stale-while-revalidate=300' });
     }
 
