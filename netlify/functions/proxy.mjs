@@ -13,7 +13,12 @@ export default async function handler(request, context) {
   };
 
   let statusCode = 200;
-  const responseHeaders = new Headers();
+  const responseHeaders = new Headers({
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Range',
+    'Vary': 'Origin'
+  });
   let responseBody = null;
   const res = {
     setHeader(name, value) { responseHeaders.set(name, String(value)); },
@@ -39,7 +44,14 @@ export default async function handler(request, context) {
     console.error('Koma Netlify API adapter failed:', error);
     return Response.json(
       { error: 'Koma API adapter error.' },
-      { status: 500, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } }
+      { status: 500, headers: {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'GET, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type, Range',
+        'Vary': 'Origin',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff'
+      } }
     );
   }
 }
