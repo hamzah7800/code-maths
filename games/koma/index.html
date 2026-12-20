@@ -257,6 +257,32 @@ async function searchKitsu(query='',mode='popular'){
     };
   }).filter(m=>!m.isAdult&&['G','PG'].includes(String(m.ageRating).toUpperCase())&&allowedOrigin(m.country));
 }
+async function searchTenrai(query=''){
+  if(!query||query.trim().length<2)return [];
+  const payload=await proxyJSON({type:'tenrai-search',q:query.trim()});
+  const rows=Array.isArray(payload?.data)?payload.data:[];
+  return rows.map(m=>({
+    id:'tenrai:'+String(m.mal_id||m.id||m.title||''),provider:'Tenrai',providerId:String(m.mal_id||m.id||''),
+    title:String(m.title_english||m.title||m.title_japanese||'').trim(),altTitle:m.title_japanese||'',
+    description:m.synopsis||'',cover:cleanCover(m.images?.webp?.large_image_url||m.images?.jpg?.large_image_url||m.images?.webp?.image_url||''),
+    score:Number(m.score)||null,chapters:m.chapters||null,volumes:m.volumes||null,status:m.status||'',
+    format:String(m.type||'MANGA').toUpperCase(),genres:(m.genres||[]).map(g=>g.name||g),year:m.published?.from?Number(String(m.published.from).slice(0,4)):null,
+    url:m.url||'',viewable:false,licensed:false,isAdult:false
+  })).filter(m=>m.title&&!hasBlockedCatalogueText([m.title,m.description,m.genres]));
+}
+async function searchMyAnimeList(query=''){
+  if(!query||query.trim().length<2)return [];
+  const payload=await proxyJSON({type:'mal-search',q:query.trim()});
+  const rows=Array.isArray(payload?.data)?payload.data:[];
+  return rows.map(m=>({
+    id:'mal:'+String(m.id),provider:'MyAnimeList',providerId:String(m.id),
+    title:String(m.title||'').trim(),altTitle:'',description:m.synopsis||'',
+    cover:cleanCover(m.main_picture?.large||m.main_picture?.medium||''),score:Number(m.mean)||null,
+    chapters:m.num_chapters||null,volumes:m.num_volumes||null,status:m.status||'',
+    format:String(m.media_type||'MANGA').toUpperCase(),genres:(m.genres||[]).map(g=>g.name||g),
+    year:m.start_date?Number(String(m.start_date).slice(0,4)):null,url:m.url||'',viewable:false,licensed:false,isAdult:false
+  })).filter(m=>m.title&&!hasBlockedCatalogueText([m.title,m.description,m.genres]));
+}
 async function searchComick(query=''){
   if(!query||query.trim().length<2)return [];
   const payload=await proxyJSON({type:'comick-search',q:query.trim()});
@@ -747,11 +773,11 @@ function getFeatured(mode='popular',query=''){
     return true;
   }).map(item=>({...item,genres:[...(item.genres||[])],aliases:[...(item.aliases||[])]}));
 }
-function catalogueCacheKey(mode,query){return 'koma.catalog.v7.'+encodeURIComponent(mode+':'+normalTitle(query)).slice(0,110);}
+function catalogueCacheKey(mode,query){return 'koma.catalog.v8.'+encodeURIComponent(mode+':'+normalTitle(query)).slice(0,110);}
 function renderProviderPills(){
   const box=$('providerPills');
   if(!box)return;
-  const providers=['AniList · licensed JP/KR','Kitsu · age-filtered','MangaDex · safe only','Comick/Consumet · approved allowlist'];
+  const providers=['AniList · licensed JP/KR','Tenrai · metadata','MyAnimeList · optional key','Kitsu · age-filtered','MangaDex · reader','Comick/Consumet · approved allowlist'];
   box.innerHTML=providers.map(name=>'<span>'+safeText(name)+'</span>').join('');
 }
 
@@ -821,7 +847,12 @@ async function loadDiscover(mode=state.mode,query=state.query){
   const jobs=[
     ...countries.map(country=>({name:'AniList '+country,run:()=>searchAniList(query,mode,country)})),
     {name:'Kitsu',run:()=>searchKitsu(query,mode)},
-    ...(query? [{name:'Comick',run:()=>searchComick(query)},{name:'Consumet',run:()=>searchConsumet(query)}]:[])
+    ...(query? [
+      {name:'Tenrai',run:()=>searchTenrai(query)},
+      {name:'MyAnimeList',run:()=>searchMyAnimeList(query)},
+      {name:'Comick',run:()=>searchComick(query)},
+      {name:'Consumet',run:()=>searchConsumet(query)}
+    ]:[])
   ];
 
   try{
