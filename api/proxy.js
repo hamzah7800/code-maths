@@ -1,8 +1,10 @@
-// Koma Vercel API gateway — fixed provider routes only.
-// No arbitrary URL proxying. Set secrets in Vercel Environment Variables.
+// Koma Netlify API gateway — fixed provider routes only.
+// No arbitrary URL proxying. Keep provider credentials in Netlify Environment Variables.
 
 const MD = 'https://api.mangadex.org';
 const ANILIST = 'https://graphql.anilist.co';
+const TENRAI = 'https://api.tenrai.org/v1';
+const MAL_API = 'https://api.myanimelist.net/v2';
 const KITSU = 'https://kitsu.io/api/edge';
 const COMICK = 'https://api.comick.dev';
 const GUTENDEX = 'https://gutendex.com';
@@ -24,6 +26,7 @@ const DEFAULT_COMICK_IMAGE_HOSTS = [
 ];
 const DEFAULT_COVER_HOSTS = [
   's4.anilist.co',
+  'cdn.myanimelist.net',
   'media.kitsu.io',
   'uploads.mangadex.org',
   ...DEFAULT_COMICK_IMAGE_HOSTS,
@@ -263,23 +266,6 @@ async function fetchMangaDexImage(imageUrl, maxBytes = 4 * 1024 * 1024) {
   }
 }
 
-async function probeMangaDexManifest(manifest) {
-  const chapter = manifest?.chapter || {};
-  const variants = [
-    { quality: 'data-saver', files: Array.isArray(chapter.dataSaver) ? chapter.dataSaver : [] },
-    { quality: 'data', files: Array.isArray(chapter.data) ? chapter.data : [] }
-  ];
-  for (const variant of variants) {
-    if (!variant.files.length) continue;
-    try {
-      const url = mdImageUrl(manifest, variant.quality, variant.files[0]);
-      const { bytes } = await fetchMangaDexImage(url, 4 * 1024 * 1024);
-      return { firstPageVerified: true, verifiedQuality: variant.quality, verifiedBytes: bytes.length };
-    } catch {}
-  }
-  return { firstPageVerified: false };
-}
-
 function buildMangaDexSearchUrl(query, limit = 10) {
   const p = new URLSearchParams();
   p.set('title', String(query).slice(0, 140));
@@ -395,6 +381,51 @@ async function handleKitsuSearch(q) {
   }
   const deduped = [...new Map(results.map(item => [String(item.id), item])).values()];
   return { data: deduped };
+}
+
+// -------------------- Tenrai / MyAnimeList metadata --------------------
+// Tenrai is the maintained Jikan-compatible catalogue. It is metadata only;
+// it does not provide chapter pages. Its optional Server Key stays server-side.
+async function handleTenraiSearch(q) {
+  const query = String(q.q || '').trim().slice(0, 140);
+  const mode = String(q.mode || 'popular');
+  const params = new URLSearchParams({ limit: '30', page: '1', type: 'manga,manhwa,manhua', 'sfw-strict': 'true' });
+  if (query) params.set('q', query);
+  else {
+    params.set('order_by', mode === 'new' ? 'start_date' : 'popularity');
+    params.set('sort', 'desc');
+  }
+  const serverKey = String(process.env.TENRAI_SERVER_KEY || '').trim();
+  const result = await fetchJson(TENRAI + '/manga?' + params.toString(), {
+    headers: serverKey ? { 'X-Server-Key': serverKey } : {}
+  }, 15_000);
+  const rows = Array.isArray(result.data) ? result.data : [];
+  result.data = rows.filter(row => !containsBlockedTerms([
+    row.title, row.title_english, row.title_japanese, row.synopsis,
+    (row.genres || []).map(item => item.name), (row.themes || []).map(item => item.name)
+  ]));
+  return result;
+}
+
+// Official MyAnimeList API v2. A user-created Client ID is optional.
+// Without MAL_CLIENT_ID this route cleanly returns an empty result set.
+async function handleMyAnimeListSearch(q) {
+  const clientId = String(process.env.MAL_CLIENT_ID || '').trim();
+  const query = String(q.q || '').trim().slice(0, 140);
+  if (!clientId || !query) return { configured: Boolean(clientId), data: [] };
+  const params = new URLSearchParams({
+    q: query,
+    limit: '20',
+    fields: 'id,title,main_picture,synopsis,mean,num_chapters,num_volumes,status,media_type,start_date,genres'
+  });
+  const payload = await fetchJson(MAL_API + '/manga?' + params.toString(), {
+    headers: { 'X-MAL-CLIENT-ID': clientId }
+  }, 15_000);
+  const rows = Array.isArray(payload.data) ? payload.data : [];
+  return {
+    configured: true,
+    data: rows.map(entry => entry && entry.node ? entry.node : entry).filter(Boolean)
+  };
 }
 
 // -------------------- Comick catalogue / chapter adapter --------------------
@@ -739,11 +770,13 @@ export default async function handler(req, res) {
       return sendJson(res, 200, {
         ok: true,
         service: 'Koma API',
-        providers: ['AniList', 'Kitsu', 'MangaDex', 'Comick', 'Consumet (self-hosted)', 'Gutendex', 'Open Library', 'Google Books (optional)', 'Hardcover (optional)'],
+        providers: ['AniList', 'Tenrai', 'MyAnimeList (optional)', 'Kitsu', 'MangaDex', 'Comick', 'Consumet (self-hosted)', 'Gutendex', 'Open Library', 'Google Books (optional)', 'Hardcover (optional)'],
         configured: {
           comickChapterAllowlist: approvedComickHids().size,
           consumet: Boolean(process.env.CONSUMET_BASE_URL),
           consumetChapterAllowlist: approvedConsumetIds().size,
+          tenraiServerKey: Boolean(process.env.TENRAI_SERVER_KEY),
+          myAnimeList: Boolean(process.env.MAL_CLIENT_ID),
           googleBooks: Boolean(process.env.GOOGLE_BOOKS_API_KEY),
           hardcover: Boolean(process.env.HARDCOVER_API_KEY)
         }
@@ -758,6 +791,16 @@ export default async function handler(req, res) {
     if (type === 'kitsu-search') {
       const data = await handleKitsuSearch(q);
       return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' });
+    }
+
+    if (type === 'tenrai-search') {
+      const data = await handleTenraiSearch(q);
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=600, stale-while-revalidate=1200' });
+    }
+
+    if (type === 'mal-search') {
+      const data = await handleMyAnimeListSearch(q);
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=600, stale-while-revalidate=1200' });
     }
 
     if (type === 'manga-search') {
@@ -776,17 +819,27 @@ export default async function handler(req, res) {
       p.set('limit', String(limit)); p.set('offset', String(offset));
       p.append('translatedLanguage[]', 'en');
       p.append('includes[]', 'scanlation_group');
+      p.set('includeExternalUrl', '0');
+      p.set('includeUnavailable', '0');
       p.set('order[volume]', 'asc'); p.set('order[chapter]', 'asc');
       const data = await fetchJson(`${MD}/manga/${mangaId}/feed?${p.toString()}`);
+      // Enforce this filter locally too, even if an upstream response ignores it.
+      if (Array.isArray(data.data)) data.data = data.data.filter(ch => !ch?.attributes?.externalUrl);
       return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=180, stale-while-revalidate=300' });
     }
 
     if (type === 'chapter') {
       const chapterId = String(q.chapterId || '');
       if (!isSafeUuid(chapterId)) return sendJson(res, 400, { error: 'Invalid MangaDex chapter ID.' });
+      // Return the complete page manifest immediately. Do not download/test page 1
+      // for every chapter in a title; the image is fetched through /page on demand.
       const manifest = await getAtHome(chapterId);
-      const probe = await probeMangaDexManifest(manifest);
-      return sendJson(res, 200, { ...manifest, ...probe }, { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' });
+      const chapter = manifest?.chapter || {};
+      const saver = Array.isArray(chapter.dataSaver) ? chapter.dataSaver : [];
+      const full = Array.isArray(chapter.data) ? chapter.data : [];
+      const pageCount = full.length || saver.length;
+      if (!pageCount) return sendJson(res, 404, { error: 'This chapter has no hosted page images.' });
+      return sendJson(res, 200, { ...manifest, pageCount }, { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' });
     }
 
     if (type === 'page') return await handleMangaDexPage(q, res);
