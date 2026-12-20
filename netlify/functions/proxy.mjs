@@ -27,9 +27,16 @@ export default async function handler(request, context) {
 
   try {
     await apiHandler(req, res);
-    const body = statusCode === 204 || statusCode === 304 ? null : responseBody;
+    const body = statusCode === 204 || statusCode === 304 ? null
+      : ArrayBuffer.isView(responseBody)
+        ? new Uint8Array(responseBody.buffer.slice(
+            responseBody.byteOffset,
+            responseBody.byteOffset + responseBody.byteLength
+          ))
+        : responseBody;
     return new Response(body, { status: statusCode, headers: responseHeaders });
   } catch (error) {
+    console.error('Koma Netlify API adapter failed:', error);
     return Response.json(
       { error: 'Koma API adapter error.' },
       { status: 500, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } }
