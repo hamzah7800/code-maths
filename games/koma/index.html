@@ -322,12 +322,12 @@ async function fetchAllMangaDexChapters(mangaId,onProgress){
 }
 function mdChapterLabel(ch){const a=ch.attributes||{};const vol=a.volume?'Vol. '+a.volume+' · ':'';const num=a.chapter?'Ch. '+a.chapter:'Oneshot';return vol+num+(a.title?' — '+a.title:'')}
 function mdChapterAvailability(ch){
-  const manifest=ch?._komaManifest;
   if(chapterSource(ch)==='mangadex'){
-    const chapter=manifest?.chapter||{};
-    const pages=Array.isArray(chapter.dataSaver)&&chapter.dataSaver.length?chapter.dataSaver:chapter.data;
-    return manifest?.firstPageVerified===true&&Array.isArray(pages)&&pages.length>0?'hosted':'unavailable';
+    // MangaDex chapter feed already excludes external URLs. Fetch the page
+    // manifest only when the reader or downloader actually opens this chapter.
+    return ch?.id&&!ch?.attributes?.externalUrl?'hosted':'unavailable';
   }
+  const manifest=ch?._komaManifest;
   return manifest?.firstPageVerified===true&&Array.isArray(manifest.pages)&&manifest.pages.length>0?'hosted':'unavailable';
 }
 function chapterSource(ch){return ch?.source||'mangadex'}
@@ -346,7 +346,7 @@ function verifiedChapterPageCount(ch){
     const chapter=manifest.chapter||{};
     const saver=Array.isArray(chapter.dataSaver)?chapter.dataSaver:[];
     const full=Array.isArray(chapter.data)?chapter.data:[];
-    return (saver.length?saver:full).length;
+    return full.length&&saver.length===full.length?saver.length:full.length||saver.length;
   }
   return Array.isArray(manifest.pages)?manifest.pages.length:0;
 }
@@ -380,7 +380,7 @@ function renderVisibleMangaDexChapters(){
     return `<div class="chapter-entry">
       ${pick}<div aria-hidden="true" style="font-size:18px">▧</div>
       <div style="min-width:0;flex:1"><div class="chapter-name">${safeText(label)}</div>
-        <div class="chapter-meta">English · ${safeText(group)} · ${safeText(sourceLabel)} · ${count} verified pages</div></div>
+        <div class="chapter-meta">English · ${safeText(group)} · ${safeText(sourceLabel)} · ${count?count+' pages':'pages load when opened'}</div></div>
       <span class="chapter-badge">${index+1}/${filtered.length}</span>
       <div class="chapter-actions"><button class="tiny-btn" data-md-read="${safeText(chapterKey(ch))}">Read here</button><button class="tiny-btn download-btn" data-md-download="${safeText(chapterKey(ch))}">Download CBZ</button></div>
     </div>`;
@@ -411,23 +411,11 @@ function renderVisibleMangaDexChapters(){
   if(moreButton)moreButton.addEventListener('click',()=>{state.remoteChaptersShown=(state.remoteChaptersShown||160)+160;renderVisibleMangaDexChapters();});
 }
 async function validateMangaDexChapters(chapters,onProgress,item){
-  const valid=[];let cursor=0,done=0;
-  const workers=Array.from({length:4},async()=>{
-    while(cursor<chapters.length){
-      const index=cursor++,ch=chapters[index];
-      try{
-        const manifest=await proxyJSON({type:'chapter',chapterId:ch.id});
-        const chapter=manifest?.chapter||{};
-        const files=(Array.isArray(chapter.dataSaver)&&chapter.dataSaver.length?chapter.dataSaver:chapter.data)||[];
-        if(manifest?.firstPageVerified===true&&manifest?.baseUrl&&chapter.hash&&files.length){
-          ch.source='mangadex';ch._komaManifest=manifest;ch._komaQuality=manifest.verifiedQuality||(chapter.dataSaver?.length?'data-saver':'data');valid[index]=ch;await cacheRemoteChapter(ch,item);
-        }
-      }catch{}
-      done++;if(onProgress)onProgress(done,chapters.length);
-    }
-  });
-  await Promise.all(workers);
-  return valid.filter(Boolean);
+  // Do not request a chapter manifest for every row. This used to make
+  // chapter discovery painfully slow and hid chapters with transient errors.
+  const valid=(chapters||[]).filter(ch=>ch?.id&&!ch?.attributes?.externalUrl);
+  if(onProgress)onProgress(valid.length,valid.length);
+  return valid.map(ch=>({...ch,source:'mangadex'}));
 }
 async function validateComickChapters(titleHid,chapters,onProgress,item){
   const valid=[];let cursor=0,done=0;
@@ -490,16 +478,12 @@ async function findAndFetchMangaDex(item){
     const data=await searchMangaDex(item.title),candidates=(data.data||[]).slice(0,8);
     const exact=candidates.find(m=>mdTitleMatches(m,item));
     if(exact){
-      status.textContent=`Found ${mdTitle(exact)}. Checking each chapter’s page manifest…`;
+      status.textContent=`Found ${mdTitle(exact)}. Loading chapter list…`;
       const raw=await fetchAllMangaDexChapters(exact.id);
-      const chapters=await validateMangaDexChapters(raw,(n,t)=>status.textContent=`Verifying MangaDex chapters ${n}/${t}…`,item);
+      const chapters=await validateMangaDexChapters(raw,null,item);
       if(chapters.length){
         renderOnlineChapterList(chapters,exact,item);
-        status.textContent=`${chapters.length} MangaDex chapters verified. Checking approved fallback sources for additional readable chapters…`;
-        await findAndFetchComick(item,status,list,true);
-        await findAndFetchConsumet(item,status,list,true);
-        const sources=[...new Set(state.remoteChapters.map(ch=>chapterSource(ch)))];
-        status.textContent=`${state.remoteChapters.length} readable chapters verified · ${sources.join(', ')}.`;
+        status.textContent=`${chapters.length} MangaDex chapters listed. Page manifests load only when you open or download a chapter.`;
         return;
       }
       status.textContent='MangaDex has no verifiably hosted pages for this title. Checking approved fallback sources…';
@@ -577,8 +561,11 @@ async function getMangaDexPages(chapterOrId,quality='auto'){
   const chapter=result?.chapter||{};
   const saver=Array.isArray(chapter.dataSaver)?chapter.dataSaver:[];
   const full=Array.isArray(chapter.data)?chapter.data:[];
-  const preferred=result?.verifiedQuality==='data'&&full.length?'data':result?.verifiedQuality==='data-saver'&&saver.length?'data-saver':saver.length?'data-saver':'data';
-  const actualQuality=quality==='data-saver'&&saver.length?'data-saver':quality==='data'&&full.length?'data':preferred;
+  // Data Saver is used only when it contains the same complete page set.
+  // If its manifest is truncated, use the full manifest rather than showing 1 page.
+  const saverComplete=saver.length>0&&(!full.length||saver.length===full.length);
+  const preferred=saverComplete?'data-saver':'data';
+  const actualQuality=quality==='data-saver'&&saverComplete?'data-saver':quality==='data'&&full.length?'data':preferred;
   const files=actualQuality==='data-saver'?saver:full;
   if(!result?.baseUrl||!chapter.hash||!files.length)throw new Error('No verified MangaDex page images are available.');
   return files.map((filename,index)=>({filename,index,cacheKey:`mangadex:${chapterId}:${actualQuality}:${index}`,url:proxyUrl({type:'page',chapterId,page:index,filename,quality:actualQuality})}));
@@ -629,7 +616,12 @@ function mountRemotePages(pages){
   const retry=img=>{if(!img.classList.contains('page-error'))return;img.classList.remove('page-error');img.removeAttribute('title');img.dataset.loaded='0';loadRemoteImage(img)};
   imgs.forEach(img=>{img.tabIndex=0;img.addEventListener('click',()=>retry(img));img.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();retry(img)}})});
   if('IntersectionObserver' in window){
-    state.pageObserver=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){state.pageObserver.unobserve(entry.target);loadRemoteImage(entry.target)}},{root:$('readerBody'),rootMargin:'1100px 0px',threshold:0.01});
+    state.pageObserver=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){
+      const index=imgs.indexOf(entry.target);
+      state.pageObserver.unobserve(entry.target);
+      // Load the visible page plus exactly the next two pages.
+      for(let next=index;next>=0&&next<Math.min(imgs.length,index+3);next++)loadRemoteImage(imgs[next]);
+    }},{root:$('readerBody'),rootMargin:'0px',threshold:0.01});
     imgs.forEach(img=>state.pageObserver.observe(img));
   }else{
     const loadNearby=()=>{const bottom=$('readerBody').getBoundingClientRect().bottom+1100;for(const img of imgs){if(img.getBoundingClientRect().top<=bottom&&img.dataset.loaded!=='1')loadRemoteImage(img)}};
