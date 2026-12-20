@@ -334,7 +334,7 @@ const ANILIST_QUERY = `query KomaManga($search: String, $country: CountryCode, $
       averageScore popularity chapters volumes status format genres
       siteUrl startDate { year }
       countryOfOrigin isAdult isLicensed
-      tags { name rank category isAdultSpoiler isGeneralSpoiler }
+      tags { name rank category isAdultSpoiler: isAdult isGeneralSpoiler }
     }
   }
 }`;
