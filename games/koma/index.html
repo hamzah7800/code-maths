@@ -603,7 +603,10 @@ async function getMangaDexPages(chapterOrId,quality='auto'){
   const record=typeof chapterOrId==='object'?chapterOrId:null;
   const chapterId=record?.id||chapterOrId;
   if(record&&chapterSource(record)!=='mangadex')return getOtherSourcePages(record);
-  const result=record?record._komaManifest:await proxyJSON({type:'chapter',chapterId});
+  // A chapter-list row has no manifest yet. Fetch it on first open/download,
+  // then retain it on the row so reading and downloading share one request.
+  const result=record?._komaManifest||await proxyJSON({type:'chapter',chapterId});
+  if(record)record._komaManifest=result;
   const chapter=result?.chapter||{};
   const saver=Array.isArray(chapter.dataSaver)?chapter.dataSaver:[];
   const full=Array.isArray(chapter.data)?chapter.data:[];
