@@ -107,13 +107,47 @@ async function fetchResponse(url, options = {}, timeout = 15_000) {
 async function fetchJson(url, options = {}, timeout = 15_000) {
   const response = await fetchResponse(url, options, timeout);
   const text = await response.text();
-  if (!response.ok) {
-    let message = `Upstream returned HTTP ${response.status}`;
-    try { message = JSON.parse(text).message || JSON.parse(text).error || message; } catch {}
-    throw Object.assign(new Error(message), { status: response.status });
+
+  let payload;
+
+  // Parse the response before checking its HTTP status.
+  // AniList can return useful GraphQL errors with HTTP 400.
+  try {
+    payload = JSON.parse(text);
+  } catch {
+    if (!response.ok) {
+      throw Object.assign(
+        new Error(
+          `Upstream returned HTTP ${response.status}: ${text.slice(0, 500)}`
+        ),
+        { status: response.status }
+      );
+    }
+
+    throw new Error('Upstream returned invalid JSON.');
   }
-  try { return JSON.parse(text); }
-  catch { throw new Error('Upstream returned invalid JSON.'); }
+
+  // Report the actual GraphQL error instead of hiding it.
+  if (!response.ok) {
+    const graphqlErrors = Array.isArray(payload?.errors)
+      ? payload.errors
+          .map(error => error?.message)
+          .filter(Boolean)
+          .join('; ')
+      : '';
+
+    const message =
+      graphqlErrors ||
+      payload?.message ||
+      payload?.error ||
+      `Upstream returned HTTP ${response.status}`;
+
+    throw Object.assign(new Error(message), {
+      status: response.status
+    });
+  }
+
+  return payload;
 }
 
 function csvSet(value, defaults = []) {
