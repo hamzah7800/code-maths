@@ -45,27 +45,34 @@ const previousConsumetEnabled = process.env.CONSUMET_CHAPTERS_ENABLED;
 const previousConsumetAllowlist = process.env.CONSUMET_APPROVED_IDS;
 const seenMalKeys = [];
 let sawExternalFeedQuery = false;
+let sawUnavailableFeedQuery = false;
 
 globalThis.fetch = async (input, init = {}) => {
   const url = String(input);
 
   if (url.includes('/manga/11111111-1111-4111-8111-111111111111/feed?')) {
     sawExternalFeedQuery = url.includes('includeExternalUrl=1');
+    sawUnavailableFeedQuery = url.includes('includeUnavailable=1');
     return new Response(JSON.stringify({
       data: [
         {
           id: 'external-row',
           attributes: {
             chapter: '1',
-            externalUrl: 'https://mangaplus.shueisha.co.jp/viewer/123'
+            externalUrl: 'https://mangaplus.shueisha.co.jp/viewer/123',
+            isUnavailable: false
           }
         },
         {
           id: 'hosted-row',
-          attributes: { chapter: '2', externalUrl: null }
+          attributes: { chapter: '2', externalUrl: null, isUnavailable: false }
+        },
+        {
+          id: 'removed-row',
+          attributes: { chapter: '3', externalUrl: null, isUnavailable: true }
         }
       ],
-      total: 2
+      total: 3
     }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }
 
@@ -196,8 +203,11 @@ try {
   assert.equal(feed.status, 200);
   const feedData = await feed.json();
   assert.equal(sawExternalFeedQuery, true);
-  assert.equal(feedData.data.length, 2);
+  assert.equal(sawUnavailableFeedQuery, true);
+  assert.equal(feedData.data.length, 2, 'unavailable non-external chapters must be filtered');
   assert.equal(feedData.data[0].attributes.externalUrl, 'https://mangaplus.shueisha.co.jp/viewer/123');
+  assert.equal(feedData.komaPagination.scanned, 3, 'pagination must count raw upstream rows');
+  assert.equal(feedData.komaPagination.nextOffset, 3, 'pagination must advance by raw upstream rows');
 
   // A MangaDex chapter with no At-Home page manifest must return a real 404.
   const unavailable = await netlifyHandler(
