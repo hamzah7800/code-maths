@@ -38,6 +38,11 @@ const previousMalIds = process.env.MAL_CLIENT_IDS;
 const previousMalId = process.env.MAL_CLIENT_ID;
 const previousComickEnabled = process.env.COMICK_CHAPTERS_ENABLED;
 const previousComickAllowlist = process.env.COMICK_APPROVED_HIDS;
+const previousConsumetBase = process.env.CONSUMET_BASE_URL;
+const previousConsumetProvider = process.env.CONSUMET_PROVIDER;
+const previousConsumetHosts = process.env.CONSUMET_IMAGE_HOSTS;
+const previousConsumetEnabled = process.env.CONSUMET_CHAPTERS_ENABLED;
+const previousConsumetAllowlist = process.env.CONSUMET_APPROVED_IDS;
 const seenMalKeys = [];
 let sawExternalFeedQuery = false;
 
@@ -151,6 +156,33 @@ globalThis.fetch = async (input, init = {}) => {
     });
   }
 
+  if (url.includes('https://consumet.test/manga/mangadex/Boruto')) {
+    return new Response(JSON.stringify([{
+      id: 'boruto-consumet',
+      title: 'Boruto: Two Blue Vortex',
+      countryOfOrigin: 'jp',
+      isAdult: false
+    }]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+
+  if (url.includes('/manga/mangadex/info/boruto-consumet')) {
+    return new Response(JSON.stringify({
+      chapters: [{ id: 'boruto-consumet-chapter-1', chapterNumber: '1', language: 'en' }]
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+
+  if (url.includes('/manga/mangadex/read/boruto-consumet-chapter-1')) {
+    return new Response(JSON.stringify(['https://images.consumet.test/page-1.jpg']), {
+      status: 200, headers: { 'Content-Type': 'application/json' }
+    });
+  }
+
+  if (url.includes('images.consumet.test/page-1.jpg')) {
+    return new Response(new Uint8Array([255, 216, 255, 217]), {
+      status: 200, headers: { 'Content-Type': 'image/jpeg' }
+    });
+  }
+
   throw new Error('Unexpected test fetch URL: ' + url);
 };
 
@@ -212,6 +244,42 @@ try {
   assert.equal(comickManifestData.firstPageVerified, true);
   assert.equal(comickManifestData.pages.length, 1);
 
+  // Consumet must work only after an HTTPS self-host and page-image host are configured.
+  process.env.CONSUMET_BASE_URL = 'https://consumet.test';
+  process.env.CONSUMET_PROVIDER = 'mangadex';
+  process.env.CONSUMET_IMAGE_HOSTS = 'images.consumet.test';
+  process.env.CONSUMET_CHAPTERS_ENABLED = 'true';
+
+  const consumetSearch = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=consumet-search&q=Boruto'),
+    { ip: '127.0.0.90' }
+  );
+  assert.equal(consumetSearch.status, 200);
+  assert.equal((await consumetSearch.json()).results[0].approvedForChapters, true);
+
+  const consumetInfo = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=consumet-info&id=boruto-consumet'),
+    { ip: '127.0.0.89' }
+  );
+  assert.equal(consumetInfo.status, 200);
+  assert.equal((await consumetInfo.json()).chapters[0].id, 'boruto-consumet-chapter-1');
+
+  const consumetManifest = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=consumet-chapter&mangaId=boruto-consumet&chapterId=boruto-consumet-chapter-1'),
+    { ip: '127.0.0.88' }
+  );
+  assert.equal(consumetManifest.status, 200);
+  const consumetManifestData = await consumetManifest.json();
+  assert.equal(consumetManifestData.firstPageVerified, true);
+  assert.equal(consumetManifestData.pages.length, 1);
+
+  const consumetPage = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=consumet-page&mangaId=boruto-consumet&chapterId=boruto-consumet-chapter-1&page=0&url='+encodeURIComponent('https://images.consumet.test/page-1.jpg')),
+    { ip: '127.0.0.87' }
+  );
+  assert.equal(consumetPage.status, 200);
+  assert.equal(consumetPage.headers.get('content-type'), 'image/jpeg');
+
   // A rejected metadata key rotates to the next server-side key.
   process.env.MAL_CLIENT_IDS = 'invalid-key,working-key';
   delete process.env.MAL_CLIENT_ID;
@@ -232,6 +300,16 @@ try {
   else process.env.COMICK_CHAPTERS_ENABLED = previousComickEnabled;
   if (previousComickAllowlist === undefined) delete process.env.COMICK_APPROVED_HIDS;
   else process.env.COMICK_APPROVED_HIDS = previousComickAllowlist;
+  if (previousConsumetBase === undefined) delete process.env.CONSUMET_BASE_URL;
+  else process.env.CONSUMET_BASE_URL = previousConsumetBase;
+  if (previousConsumetProvider === undefined) delete process.env.CONSUMET_PROVIDER;
+  else process.env.CONSUMET_PROVIDER = previousConsumetProvider;
+  if (previousConsumetHosts === undefined) delete process.env.CONSUMET_IMAGE_HOSTS;
+  else process.env.CONSUMET_IMAGE_HOSTS = previousConsumetHosts;
+  if (previousConsumetEnabled === undefined) delete process.env.CONSUMET_CHAPTERS_ENABLED;
+  else process.env.CONSUMET_CHAPTERS_ENABLED = previousConsumetEnabled;
+  if (previousConsumetAllowlist === undefined) delete process.env.CONSUMET_APPROVED_IDS;
+  else process.env.CONSUMET_APPROVED_IDS = previousConsumetAllowlist;
 }
 
 const preflight = await netlifyHandler(
