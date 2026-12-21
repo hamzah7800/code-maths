@@ -900,11 +900,13 @@ export default async function handler(req, res) {
       // direct API test and keeps the chapter list resilient.
       if (rawRows.length === 0) {
         const fallback = new URLSearchParams();
-        fallback.set('limit', String(limit));
-        fallback.set('offset', String(offset));
+        // Match the known-good direct MangaDex test exactly: a small
+        // page, English language, and unavailable entries included. Avoid
+        // optional include/order parameters on this recovery request.
+        fallback.set('limit', String(Math.min(limit, 10)));
+        if (offset > 0) fallback.set('offset', String(offset));
         fallback.append('translatedLanguage[]', 'en');
         fallback.set('includeUnavailable', '1');
-        fallback.set('includeExternalUrl', '1');
         const fallbackData = await fetchJson(MD + '/manga/' + mangaId + '/feed?' + fallback.toString());
         const fallbackRows = Array.isArray(fallbackData.data) ? fallbackData.data : [];
         if (fallbackRows.length > 0) {
