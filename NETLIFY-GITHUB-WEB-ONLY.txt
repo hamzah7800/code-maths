@@ -50,3 +50,28 @@ SAFETY
 - Do not delete the Vercel project until Netlify health, search, chapters, page images and chapter downloads all work.
 - This deployment does not guarantee every manga/chapter exists. Availability depends on the supported providers.
 - Netlify-hosted CBR-to-CBZ conversion is not included; import CBZ/ZIP/PDF/EPUB instead. The PC-only local CBR route is not deployed.
+
+OPTIONAL PROVIDER ENVIRONMENT VARIABLES
+Add these under Netlify → Site configuration → Environment variables. Never put keys in GitHub, HTML or browser storage.
+
+Chapter fallbacks:
+- COMICK_CHAPTERS_ENABLED=true enables the configured Comick chapter adapter for titles Koma has already matched to its safe, licensed JP/KR AniList catalogue. Alternatively use COMICK_APPROVED_HIDS with a comma-separated list of individually approved Comick HIDs.
+- COMICK_IMAGE_HOSTS is optional; the built-in defaults include the Comick image hosts used by the adapter.
+- Consumet is not a public hosted API any more. You must run your own HTTPS instance before setting CONSUMET_BASE_URL. The default adapter provider is "mangadex"; set CONSUMET_PROVIDER only if your instance exposes a different provider name.
+- CONSUMET_CHAPTERS_ENABLED=true enables chapter access through that self-hosted instance for Koma catalogue matches. Alternatively use CONSUMET_APPROVED_IDS for a comma-separated list of approved manga IDs.
+- CONSUMET_IMAGE_HOSTS must contain the exact HTTPS image hostnames returned by your own instance, separated by commas. Koma intentionally blocks arbitrary image hosts.
+- Keep a source enabled only when you have confirmed that its content and use comply with that provider's terms and your permissions.
+
+Optional metadata credentials (multiple credentials can be comma- or newline-separated):
+- TENRAI_SERVER_KEYS (legacy single-key name: TENRAI_SERVER_KEY)
+- MAL_CLIENT_IDS (legacy: MAL_CLIENT_ID)
+- GOOGLE_BOOKS_API_KEYS (legacy: GOOGLE_BOOKS_API_KEY)
+- HARDCOVER_API_KEYS (legacy: HARDCOVER_API_KEY)
+
+Koma rotates through these credentials when a provider rejects a credential or returns a quota response. Credentials are used server-side only. MangaDex and AniList do not require API keys. Tenrai, MyAnimeList, Google Books and Hardcover credentials add catalogue/book metadata; they do not create chapter pages or unlock MangaDex chapters.
+
+WHAT TO EXPECT
+- MangaDex chapters are checked against their page manifest before appearing as readable chapters. External MangaDex entries get an outbound source link instead of reader/download controls.
+- Page images remain lazy-loaded near the reader viewport and are cached locally in IndexedDB. Expired MangaDex image-server manifests are refreshed when a chapter is opened or downloaded.
+- A completed single-chapter CBZ is also stored in Koma's local chapter library when browser storage allows it. Imported CBZ, ZIP, PDF and EPUB files remain available offline.
+- Fallback results depend on the provider, source permissions, and your environment variables. Koma does not guarantee that every title has a readable chapter at every provider.
