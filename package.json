@@ -5,7 +5,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "node scripts/build-netlify.mjs",
+    "build": "npm run test:netlify && node scripts/build-netlify.mjs",
     "test:netlify": "node tests/netlify-function-smoke.mjs"
   }
 }
