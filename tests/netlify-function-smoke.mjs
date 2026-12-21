@@ -15,7 +15,7 @@ assert.equal(healthData.ok, true);
 assert.equal(healthData.service, 'Koma API');
 
 const html = await readFile(new URL('../games/koma/index.html', import.meta.url), 'utf8');
-const inlineScripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)]
+const inlineScripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
   .map(match => match[1])
   .filter(source => source.trim().length > 0)
   .sort((a, b) => b.length - a.length);
