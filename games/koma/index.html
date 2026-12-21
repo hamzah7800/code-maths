@@ -486,55 +486,75 @@ function renderVisibleMangaDexChapters(){
   if(moreButton)moreButton.addEventListener('click',()=>{state.remoteChaptersShown=(state.remoteChaptersShown||160)+160;renderVisibleMangaDexChapters();});
 }
 async function validateMangaDexChapters(chapters,onProgress,item){
-  const rows=(chapters||[]).filter(ch=>ch?.id&&!ch?.attributes?.externalUrl);
+  const rows=(chapters||[]).filter(ch=>ch?.id);
   const valid=new Array(rows.length);
   let cursor=0,done=0;
-
+  const now=Date.now(),cacheTtl=7*60_000;
+  let cachedRecords=[];
+  try{cachedRecords=await idbGetAll('remoteChapters')}catch(error){console.info('Saved chapter manifest cache unavailable:',error.message)}
+  const cachedByKey=new Map(cachedRecords.filter(row=>row.mangaId===item?.id&&row.chapter).map(row=>[String(row.id),row]));
+  const hasPageManifest=manifest=>{
+    const chapter=manifest?.chapter||{};
+    const saver=Array.isArray(chapter.dataSaver)?chapter.dataSaver:[];
+    const full=Array.isArray(chapter.data)?chapter.data:[];
+    return Boolean(manifest?.baseUrl&&chapter.hash&&(full.length||saver.length));
+  };
   async function fetchManifestWithRetry(chapterId){
     let lastError;
     for(let attempt=0;attempt<3;attempt++){
-      try{
-        return await proxyJSON({type:'chapter',chapterId});
-      }catch(error){
+      try{return await proxyJSON({type:'chapter',chapterId,refresh:'1'})}
+      catch(error){
         lastError=error;
         const status=Number(error?.status)||0;
-        // A 404 is definitive: MangaDex has no hosted chapter manifest.
         if(status===404||(status&&status<500&&status!==429))break;
-        if(attempt<2)await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)));
+        if(attempt<2)await new Promise(resolve=>setTimeout(resolve,450*Math.pow(2,attempt)));
       }
     }
     throw lastError||new Error('Could not verify the chapter manifest.');
   }
-
   const workers=Array.from({length:4},async()=>{
     while(cursor<rows.length){
       const index=cursor++,row=rows[index];
+      const externalUrl=externalChapterHref(row);
+      if(externalUrl){
+        valid[index]={...row,source:'external',externalUrl};
+        done++;if(onProgress)onProgress(done,rows.length);
+        continue;
+      }
+      const cacheKey='mangadex:'+String(row.id);
+      const saved=cachedByKey.get(cacheKey);
+      const savedChapter=saved?.chapter;
+      const savedManifest=savedChapter?._komaManifest;
+      const savedAt=Number(savedChapter?._komaManifestAt||saved?.verifiedAt||saved?.savedAt||0);
+      if(savedChapter&&hasPageManifest(savedManifest)&&savedAt&&now-savedAt<cacheTtl){
+        valid[index]={...savedChapter,...row,source:'mangadex',_komaManifest:savedManifest,_komaManifestAt:savedAt};
+        done++;if(onProgress)onProgress(done,rows.length);
+        continue;
+      }
       try{
         const manifest=await fetchManifestWithRetry(row.id);
-        const chapter=manifest?.chapter||{};
-        const saver=Array.isArray(chapter.dataSaver)?chapter.dataSaver:[];
-        const full=Array.isArray(chapter.data)?chapter.data:[];
-        const files=full.length?full:saver;
-
-        if(manifest?.baseUrl&&chapter.hash&&files.length){
-          const checked={...row,source:'mangadex',_komaManifest:manifest};
+        if(hasPageManifest(manifest)){
+          const checked={...row,source:'mangadex',_komaManifest:manifest,_komaManifestAt:Date.now()};
           valid[index]=checked;
           await cacheRemoteChapter(checked,item);
         }else{
-          try{await idbDelete('remoteChapters','mangadex:'+String(row.id))}catch{}
+          try{await idbDelete('remoteChapters',cacheKey)}catch{}
         }
       }catch(error){
-        if(Number(error?.status)===404){
-          try{await idbDelete('remoteChapters','mangadex:'+String(row.id))}catch{}
+        const status=Number(error?.status)||0;
+        if(status===404){
+          try{await idbDelete('remoteChapters',cacheKey)}catch{}
+        }else if(savedChapter&&hasPageManifest(savedManifest)){
+          // During a temporary outage keep the last-good manifest. Pages still
+          // come from the local blob cache first; opening online refreshes it.
+          valid[index]={...savedChapter,...row,source:'mangadex',_komaManifest:savedManifest,_komaManifestAt:savedAt,_komaCachedFallback:true};
         }else{
           console.warn('MangaDex chapter manifest check failed:',row.id,error?.message||error);
         }
       }
-      done++;
-      if(onProgress)onProgress(done,rows.length);
+      done++;if(onProgress)onProgress(done,rows.length);
     }
   });
-
   await Promise.all(workers);
   return valid.filter(Boolean);
 }
@@ -597,8 +617,7 @@ async function findAndFetchMangaDex(item){
   button.disabled=true;button.textContent='Finding chapters…';status.textContent='Searching safe Japanese/Korean MangaDex records…';if(!state.remoteChapters.length)list.innerHTML='';else renderVisibleMangaDexChapters();
   if(state.remoteManga?.id!==item.id){state.remoteManga={id:item.id,title:item.title,item,source:'cache'};state.remoteChapters=[];}state.remoteChaptersShown=160;state.remoteChapterSearch='';state.selectedRemoteChapterIds=state.selectedRemoteChapterIds||[];
   try{
-    const data=await searchMangaDex(item.title),candidates=(data.data||[]).slice(0,8);
-    const exact=candidates.find(m=>mdTitleMatches(m,item));
+    const exact=await findMatchingMangaDexTitle(item);
     if(exact){
       status.textContent=`Found ${mdTitle(exact)}. Loading chapter list…`;
       const raw=await fetchAllMangaDexChapters(exact.id);
@@ -607,11 +626,10 @@ async function findAndFetchMangaDex(item){
         status.textContent='Checking MangaDex page manifests '+done+'/'+total+'…';
       },item);
 
-      // Drop stale cached MangaDex rows which did not survive this live manifest check.
-      const validKeys=new Set(chapters.map(ch=>chapterKey(ch)));
-      const stale=(state.remoteChapters||[]).filter(ch=>chapterSource(ch)==='mangadex'&&!validKeys.has(chapterKey(ch)));
-      for(const old of stale){try{await idbDelete('remoteChapters',chapterKey(old))}catch{}}
-      state.remoteChapters=(state.remoteChapters||[]).filter(ch=>chapterSource(ch)!=='mangadex'||validKeys.has(chapterKey(ch)));
+      // Replace the MangaDex portion with verified rows, but keep configured
+      // fallback chapters that may remain usable during a MangaDex outage.
+      state.remoteChapters=(state.remoteChapters||[]).filter(ch=>['comick','consumet'].includes(chapterSource(ch))).concat(chapters);
+      renderVisibleMangaDexChapters();
 
       if(chapters.length){
         renderOnlineChapterList(chapters,exact,item);
