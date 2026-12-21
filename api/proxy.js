@@ -17,6 +17,7 @@ const rateMap = new Map();
 const atHomeCache = new Map();
 const comickChapterCache = new Map();
 const consumetChapterCache = new Map();
+const apiKeyRotation = new Map();
 
 const DEFAULT_COMICK_IMAGE_HOSTS = [
   'meo.comick.pictures',
@@ -157,8 +158,44 @@ function csvSet(value, defaults = []) {
   const source = String(value || '').trim();
   return new Set((source ? source.split(',') : defaults).map(x => x.trim().toLowerCase()).filter(Boolean));
 }
+function envKeyList(...names) {
+  const values = names.flatMap(name => String(process.env[name] || '').split(/[\r\n,;]+/));
+  return [...new Set(values.map(value => value.trim()).filter(Boolean))];
+}
+function envKeyCount(...names) { return envKeyList(...names).length; }
+async function fetchJsonWithKeyRotation(provider, keys, makeRequest, timeout = 15_000) {
+  if (!keys.length) throw new Error(provider + ' has no API credentials configured.');
+  const start = (apiKeyRotation.get(provider) || 0) % keys.length;
+  let lastError;
+  for (let offset = 0; offset < keys.length; offset++) {
+    const index = (start + offset) % keys.length;
+    const request = makeRequest(keys[index]);
+    try {
+      const payload = await fetchJson(request.url, request.options || {}, timeout);
+      apiKeyRotation.set(provider, (index + 1) % keys.length);
+      return payload;
+    } catch (error) {
+      lastError = error;
+      const status = Number(error?.status) || 0;
+      // Rotate credentials on authentication or quota failures only. Do not
+      // hide real provider outages or malformed requests behind key retries.
+      if (![401, 403, 429].includes(status)) throw error;
+    }
+  }
+  apiKeyRotation.set(provider, (start + 1) % keys.length);
+  throw lastError || new Error(provider + ' credentials were rejected.');
+}
 function approvedComickHids() { return csvSet(process.env.COMICK_APPROVED_HIDS); }
+function comickChapterAccessEnabled() {
+  return String(process.env.COMICK_CHAPTERS_ENABLED || '').trim().toLowerCase() === 'true';
+}
+function isComickChapterApproved(hid) {
+  return comickChapterAccessEnabled() || approvedComickHids().has(String(hid || '').toLowerCase());
+}
 function approvedConsumetIds() { return csvSet(process.env.CONSUMET_APPROVED_IDS); }
+function consumetChapterAccessEnabled() {
+  return String(process.env.CONSUMET_CHAPTERS_ENABLED || '').trim().toLowerCase() === 'true';
+}
 function consumetImageHosts() { return csvSet(process.env.CONSUMET_IMAGE_HOSTS); }
 function comickImageHosts() { return csvSet(process.env.COMICK_IMAGE_HOSTS, DEFAULT_COMICK_IMAGE_HOSTS); }
 function isSafeUuid(value) {
@@ -226,10 +263,10 @@ async function fetchImageBytes(rawUrl, allowedHosts, maxBytes = 12 * 1024 * 1024
 }
 
 // -------------------- MangaDex --------------------
-const atHomeTTL = 12 * 60_000;
-async function getAtHome(chapterId) {
+const atHomeTTL = 8 * 60_000;
+async function getAtHome(chapterId, force = false) {
   const cached = atHomeCache.get(chapterId);
-  if (cached && cached.expires > Date.now()) return cached.value;
+  if (!force && cached && cached.expires > Date.now()) return cached.value;
   const value = await fetchJson(`${MD}/at-home/server/${encodeURIComponent(chapterId)}`);
   atHomeCache.set(chapterId, { value, expires: Date.now() + atHomeTTL });
   if (atHomeCache.size > 700) atHomeCache.delete(atHomeCache.keys().next().value);
@@ -399,10 +436,14 @@ async function handleTenraiSearch(q) {
     params.set('order_by', mode === 'new' ? 'start_date' : 'popularity');
     params.set('sort', 'desc');
   }
-  const serverKey = String(process.env.TENRAI_SERVER_KEY || '').trim();
-  const result = await fetchJson(TENRAI + '/manga?' + params.toString(), {
-    headers: serverKey ? { 'X-Server-Key': serverKey } : {}
-  }, 15_000);
+  const serverKeys = envKeyList('TENRAI_SERVER_KEYS', 'TENRAI_SERVER_KEY');
+  const url = TENRAI + '/manga?' + params.toString();
+  const result = serverKeys.length
+    ? await fetchJsonWithKeyRotation('Tenrai', serverKeys, key => ({
+        url,
+        options: { headers: { 'X-Server-Key': key } }
+      }), 15_000)
+    : await fetchJson(url, {}, 15_000);
   const rows = Array.isArray(result.data) ? result.data : [];
   result.data = rows.filter(row => !containsBlockedTerms([
     row.title, row.title_english, row.title_japanese, row.synopsis,
@@ -414,17 +455,19 @@ async function handleTenraiSearch(q) {
 // Official MyAnimeList API v2. A user-created Client ID is optional.
 // Without MAL_CLIENT_ID this route cleanly returns an empty result set.
 async function handleMyAnimeListSearch(q) {
-  const clientId = String(process.env.MAL_CLIENT_ID || '').trim();
+  const clientIds = envKeyList('MAL_CLIENT_IDS', 'MAL_CLIENT_ID');
   const query = String(q.q || '').trim().slice(0, 140);
-  if (!clientId || !query) return { configured: Boolean(clientId), data: [] };
+  if (!clientIds.length || !query) return { configured: Boolean(clientIds.length), data: [] };
   const params = new URLSearchParams({
     q: query,
     limit: '20',
     fields: 'id,title,main_picture,synopsis,mean,num_chapters,num_volumes,status,media_type,start_date,genres'
   });
-  const payload = await fetchJson(MAL_API + '/manga?' + params.toString(), {
-    headers: { 'X-MAL-CLIENT-ID': clientId }
-  }, 15_000);
+  const url = MAL_API + '/manga?' + params.toString();
+  const payload = await fetchJsonWithKeyRotation('MyAnimeList', clientIds, key => ({
+    url,
+    options: { headers: { 'X-MAL-CLIENT-ID': key } }
+  }), 15_000);
   const rows = Array.isArray(payload.data) ? payload.data : [];
   return {
     configured: true,
@@ -467,7 +510,6 @@ async function comickSearch(query) {
     payload = await fetchComickJson(`/v1.0/search?q=${encodeURIComponent(q)}&limit=20`);
   }
   const rows = jsonArray(payload);
-  const allow = approvedComickHids();
   const results = rows.map(row => {
     const hid = String(row.hid || row.comic?.hid || row.id || '');
     const country = normaliseCountry(row.country || row.country_of_origin || row.comic?.country);
@@ -484,7 +526,7 @@ async function comickSearch(query) {
       genres,
       year: Number(row.year) || null,
       last_chapter: row.last_chapter || row.last_released_number || null,
-      approvedForChapters: allow.has(hid.toLowerCase())
+      approvedForChapters: isComickChapterApproved(hid)
     };
   }).filter(Boolean);
   const result = { results };
@@ -493,7 +535,7 @@ async function comickSearch(query) {
 }
 
 async function findComickTitle(hid, slug = '') {
-  if (!isSafeHid(hid) || !approvedComickHids().has(hid.toLowerCase())) {
+  if (!isSafeHid(hid) || !isComickChapterApproved(hid)) {
     throw Object.assign(new Error('This Comick title HID is not approved for chapter access.'), { status: 403 });
   }
   const lookup = String(slug || hid).trim();
@@ -584,7 +626,9 @@ function consumetProvider() {
   return provider;
 }
 function consumetApproved(id) {
-  return isSafeHid(id) && approvedConsumetIds().has(String(id).toLowerCase());
+  return isSafeHid(id) && (
+    consumetChapterAccessEnabled() || approvedConsumetIds().has(String(id).toLowerCase())
+  );
 }
 async function consumetJson(path) {
   const base = consumetBase();
@@ -596,7 +640,6 @@ async function consumetSearch(query) {
   if (q.length < 2 || !consumetBase()) return { results: [] };
   const provider = consumetProvider();
   const payload = await consumetJson(`/manga/${provider}/${encodeURIComponent(q)}`);
-  const allow = approvedConsumetIds();
   const rows = jsonArray(payload).map(row => {
     const id = String(row.id || row.mangaId || '');
     const country = normaliseCountry(row.countryOfOrigin || row.country || row.origin);
@@ -609,7 +652,7 @@ async function consumetSearch(query) {
       description: row.description || '',
       countryOfOrigin: country,
       genres: row.genres || [],
-      approvedForChapters: allow.has(id.toLowerCase())
+      approvedForChapters: consumetApproved(id)
     };
   }).filter(Boolean);
   return { results: rows };
@@ -690,10 +733,13 @@ async function searchOpenLibrary(query) {
   })).filter(Boolean);
 }
 async function searchGoogleBooks(query) {
-  const key = String(process.env.GOOGLE_BOOKS_API_KEY || '').trim();
-  if (!key) return [];
-  const p = new URLSearchParams({ q: query, maxResults: '12', printType: 'books', key });
-  const data = await fetchJson(`${GOOGLE_BOOKS}/volumes?${p}`);
+  const keys = envKeyList('GOOGLE_BOOKS_API_KEYS', 'GOOGLE_BOOKS_API_KEY');
+  if (!keys.length) return [];
+  const p = new URLSearchParams({ q: query, maxResults: '12', printType: 'books' });
+  const baseUrl = `${GOOGLE_BOOKS}/volumes?${p}`;
+  const data = await fetchJsonWithKeyRotation('Google Books', keys, key => ({
+    url: baseUrl + '&key=' + encodeURIComponent(key)
+  }), 15_000);
   return (data.items || []).map(item => {
     const info = item.volumeInfo || {}, access = item.accessInfo || {};
     const epub = access.epub || {};
@@ -708,15 +754,18 @@ async function searchGoogleBooks(query) {
   }).filter(Boolean);
 }
 async function searchHardcover(query) {
-  const key = String(process.env.HARDCOVER_API_KEY || '').trim();
-  if (!key) return [];
+  const keys = envKeyList('HARDCOVER_API_KEYS', 'HARDCOVER_API_KEY');
+  if (!keys.length) return [];
   // Optional metadata-only result provider. Hardcover does not serve EPUB files.
   const graph = `query KomaBooks($q: String!) { search(query: $q, query_type: "Book", per_page: 12) { results } }`;
-  const data = await fetchJson(HARDCOVER, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-    body: JSON.stringify({ query: graph, variables: { q: query } })
-  });
+  const data = await fetchJsonWithKeyRotation('Hardcover', keys, key => ({
+    url: HARDCOVER,
+    options: {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      body: JSON.stringify({ query: graph, variables: { q: query } })
+    }
+  }), 15_000);
   const rows = data?.data?.search?.results || [];
   return rows.map((row, i) => normalisedBook({
     id: `hardcover:${row.id || i}`, title: row.title || row.name,
@@ -777,12 +826,18 @@ export default async function handler(req, res) {
         providers: ['AniList', 'Tenrai', 'MyAnimeList (optional)', 'Kitsu', 'MangaDex', 'Comick', 'Consumet (self-hosted)', 'Gutendex', 'Open Library', 'Google Books (optional)', 'Hardcover (optional)'],
         configured: {
           comickChapterAllowlist: approvedComickHids().size,
+          comickAllSafeTitles: comickChapterAccessEnabled(),
           consumet: Boolean(process.env.CONSUMET_BASE_URL),
           consumetChapterAllowlist: approvedConsumetIds().size,
-          tenraiServerKey: Boolean(process.env.TENRAI_SERVER_KEY),
-          myAnimeList: Boolean(process.env.MAL_CLIENT_ID),
-          googleBooks: Boolean(process.env.GOOGLE_BOOKS_API_KEY),
-          hardcover: Boolean(process.env.HARDCOVER_API_KEY)
+          consumetAllSafeTitles: consumetChapterAccessEnabled(),
+          tenraiServerKey: envKeyCount('TENRAI_SERVER_KEYS', 'TENRAI_SERVER_KEY') > 0,
+          tenraiServerKeys: envKeyCount('TENRAI_SERVER_KEYS', 'TENRAI_SERVER_KEY'),
+          myAnimeList: envKeyCount('MAL_CLIENT_IDS', 'MAL_CLIENT_ID') > 0,
+          myAnimeListClientIds: envKeyCount('MAL_CLIENT_IDS', 'MAL_CLIENT_ID'),
+          googleBooks: envKeyCount('GOOGLE_BOOKS_API_KEYS', 'GOOGLE_BOOKS_API_KEY') > 0,
+          googleBooksApiKeys: envKeyCount('GOOGLE_BOOKS_API_KEYS', 'GOOGLE_BOOKS_API_KEY'),
+          hardcover: envKeyCount('HARDCOVER_API_KEYS', 'HARDCOVER_API_KEY') > 0,
+          hardcoverApiKeys: envKeyCount('HARDCOVER_API_KEYS', 'HARDCOVER_API_KEY')
         }
       });
     }
@@ -823,17 +878,18 @@ export default async function handler(req, res) {
       p.set('limit', String(limit)); p.set('offset', String(offset));
       p.append('translatedLanguage[]', 'en');
       p.append('includes[]', 'scanlation_group');
-      // Exclude externally hosted chapters, unavailable chapters, and chapters with no page files.
-      p.set('includeExternalUrl', '0');
+      // Request external-link entries too. Koma displays these as source links,
+      // never as MangaDex-hosted reader/download buttons.
+      p.set('includeExternalUrl', '1');
       // Do not send includeEmptyPages: MangaDex has had feed omissions when this filter is set.
       p.set('includeUnavailable', '0');
       p.set('order[volume]', 'asc'); p.set('order[chapter]', 'asc');
       const data = await fetchJson(`${MD}/manga/${mangaId}/feed?${p.toString()}`);
-      // Keep the provider's raw scan count. Filtering external-link chapters
-      // changes data.length, but must never make the browser skip later offsets.
+      // Keep external-link rows so the frontend can render their official
+      // source links. Pagination advances by the raw upstream page size.
       const rawRows = Array.isArray(data.data) ? data.data : [];
       const scanned = rawRows.length;
-      data.data = rawRows.filter(ch => !ch?.attributes?.externalUrl);
+      data.data = rawRows;
       const total = Number(data.total) || 0;
       data.komaPagination = {
         offset,
@@ -850,7 +906,7 @@ export default async function handler(req, res) {
       if (!isSafeUuid(chapterId)) return sendJson(res, 400, { error: 'Invalid MangaDex chapter ID.' });
       // Return the complete page manifest immediately. Do not download/test page 1
       // for every chapter in a title; the image is fetched through /page on demand.
-      const manifest = await getAtHome(chapterId);
+      const manifest = await getAtHome(chapterId, String(q.refresh || '') === '1');
       const chapter = manifest?.chapter || {};
       const saver = Array.isArray(chapter.dataSaver) ? chapter.dataSaver : [];
       const full = Array.isArray(chapter.data) ? chapter.data : [];
