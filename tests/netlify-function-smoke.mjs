@@ -47,6 +47,7 @@ const seenMalKeys = [];
 let sawExternalFeedQuery = false;
 let sawUnavailableFeedQuery = false;
 let sawMinimalFeedFallback = false;
+let sawKnownGoodFeedFallback = false;
 
 globalThis.fetch = async (input, init = {}) => {
   const url = String(input);
@@ -61,6 +62,10 @@ globalThis.fetch = async (input, init = {}) => {
     }
     sawMinimalFeedFallback = url.includes('translatedLanguage%5B%5D=en')
       && !url.includes('includes%5B%5D=scanlation_group');
+    sawKnownGoodFeedFallback = url.includes('limit=10')
+      && url.includes('includeUnavailable=1')
+      && !url.includes('includeExternalUrl=1')
+      && !url.includes('order%5Bchapter%5D');
     return new Response(JSON.stringify({
       data: [
         {
@@ -213,6 +218,7 @@ try {
   assert.equal(sawExternalFeedQuery, true);
   assert.equal(sawUnavailableFeedQuery, true);
   assert.equal(sawMinimalFeedFallback, true, 'an empty primary feed should trigger the minimal MangaDex retry');
+  assert.equal(sawKnownGoodFeedFallback, true, 'the retry should match the known-good minimal MangaDex query');
   assert.equal(feedData.data.length, 2, 'unavailable non-external chapters must be filtered');
   assert.equal(feedData.data[0].attributes.externalUrl, 'https://mangaplus.shueisha.co.jp/viewer/123');
   assert.equal(feedData.komaPagination.scanned, 3, 'pagination must count raw upstream rows');
