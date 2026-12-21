@@ -26,6 +26,8 @@ new vm.Script(inlineScripts[0], { filename: 'games/koma/index.html' });
 const realFetch = globalThis.fetch;
 const previousMalIds = process.env.MAL_CLIENT_IDS;
 const previousMalId = process.env.MAL_CLIENT_ID;
+const previousComickEnabled = process.env.COMICK_CHAPTERS_ENABLED;
+const previousComickAllowlist = process.env.COMICK_APPROVED_HIDS;
 const seenMalKeys = [];
 let sawExternalFeedQuery = false;
 
@@ -100,6 +102,45 @@ globalThis.fetch = async (input, init = {}) => {
     throw new Error('Unexpected MyAnimeList key in rotation test: ' + key);
   }
 
+  if (url.includes('/v1.0/search/')) {
+    return new Response(JSON.stringify([{
+      hid: 'boruto-title',
+      slug: 'boruto-two-blue-vortex',
+      title: 'Boruto: Two Blue Vortex',
+      country: 'jp',
+      genres: [],
+      cover_url: ''
+    }]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+
+  if (url.includes('/comic/boruto-two-blue-vortex')) {
+    if (url.includes('/chapters?')) {
+      return new Response(JSON.stringify([{
+        hid: 'boruto-chapter-1',
+        chap: '1',
+        title: 'Boruto',
+        lang: 'en',
+        group_name: ['Official sample']
+      }]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return new Response(JSON.stringify({
+      comic: { slug: 'boruto-two-blue-vortex' }
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+
+  if (url.includes('/chapter/boruto-chapter-1')) {
+    return new Response(JSON.stringify({
+      md_images: ['sample-page.jpg']
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+
+  if (url.includes('meo.comick.pictures/sample-page.jpg')) {
+    return new Response(new Uint8Array([255, 216, 255, 217]), {
+      status: 200,
+      headers: { 'Content-Type': 'image/jpeg' }
+    });
+  }
+
   throw new Error('Unexpected test fetch URL: ' + url);
 };
 
@@ -134,6 +175,33 @@ try {
   assert.equal(image.headers.get('access-control-allow-origin'), '*');
   assert.deepEqual([...new Uint8Array(await image.arrayBuffer())], [255, 216, 255, 217]);
 
+  // Comick's optional chapter switch must allow the whole safe title flow:
+  // catalogue search -> chapter list -> verified first image.
+  process.env.COMICK_CHAPTERS_ENABLED = 'true';
+  const comickSearch = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=comick-search&q=Boruto'),
+    { ip: '127.0.0.93' }
+  );
+  assert.equal(comickSearch.status, 200);
+  const comickResults = await comickSearch.json();
+  assert.equal(comickResults.results[0].approvedForChapters, true);
+
+  const comickChapters = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=comick-chapters&hid=boruto-title&slug=boruto-two-blue-vortex'),
+    { ip: '127.0.0.92' }
+  );
+  assert.equal(comickChapters.status, 200);
+  assert.equal((await comickChapters.json()).results[0].hid, 'boruto-chapter-1');
+
+  const comickManifest = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=comick-chapter&hid=boruto-chapter-1&titleHid=boruto-title'),
+    { ip: '127.0.0.91' }
+  );
+  assert.equal(comickManifest.status, 200);
+  const comickManifestData = await comickManifest.json();
+  assert.equal(comickManifestData.firstPageVerified, true);
+  assert.equal(comickManifestData.pages.length, 1);
+
   // A rejected metadata key rotates to the next server-side key.
   process.env.MAL_CLIENT_IDS = 'invalid-key,working-key';
   delete process.env.MAL_CLIENT_ID;
@@ -150,6 +218,10 @@ try {
   else process.env.MAL_CLIENT_IDS = previousMalIds;
   if (previousMalId === undefined) delete process.env.MAL_CLIENT_ID;
   else process.env.MAL_CLIENT_ID = previousMalId;
+  if (previousComickEnabled === undefined) delete process.env.COMICK_CHAPTERS_ENABLED;
+  else process.env.COMICK_CHAPTERS_ENABLED = previousComickEnabled;
+  if (previousComickAllowlist === undefined) delete process.env.COMICK_APPROVED_HIDS;
+  else process.env.COMICK_APPROVED_HIDS = previousComickAllowlist;
 }
 
 const preflight = await netlifyHandler(
