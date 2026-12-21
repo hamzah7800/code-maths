@@ -100,6 +100,50 @@ body{background:var(--bg)!important;font-family:Inter,ui-sans-serif,system-ui,-a
   .chapter-tools-actions button{width:100%;padding-inline:7px}
 }
 
+
+/* Koma reader refresh: compact pages, true-black letterboxing and usable controls. */
+.reader-overlay{background:#000}
+.reader-top,.reader-bottom{background:#000;color:#c5c5c5;border-color:#242424}
+.reader-top{min-height:54px;height:auto;padding:6px 10px;gap:7px}
+.reader-title{font-size:13px}
+.reader-tools{display:flex;align-items:center;gap:5px;flex:0 0 auto}
+.reader-control{background:#111;color:#ededed;border:1px solid #343434;border-radius:7px;padding:6px 9px;font-size:11px;white-space:nowrap}
+.reader-control:hover{background:#202020;border-color:#555}
+.reader-small-control{min-width:28px;padding:6px 7px;font-size:14px}
+.reader-width-value{min-width:28px;text-align:center;color:#888;font-size:10px;font-variant-numeric:tabular-nums}
+.reader-body{background:#000;overscroll-behavior:contain}
+.reader-pages{width:min(100%,var(--reader-page-width,760px));margin:0 auto}
+.reader-page{display:block;width:100%;max-width:var(--reader-page-width,760px);height:auto;min-height:0;object-fit:contain;background:#050505;margin:0 auto 5px}
+.reader-page.remote-page-pending{min-height:260px;background:#0b0b0b}
+.reader-page.page-error{min-height:180px;cursor:pointer;background:#101010}
+.reader-overlay.page-mode .reader-pages{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+.reader-overlay.page-mode .reader-page{max-height:calc(100dvh - 126px);width:auto;max-width:min(100%,var(--reader-page-width,760px));object-fit:contain;margin:0 auto}
+.reader-overlay.fit-height.page-mode .reader-page{height:calc(100dvh - 126px);width:auto;max-width:100%;max-height:calc(100dvh - 126px);object-fit:contain}
+.reader-overlay.fit-height:not(.page-mode) .reader-page{width:auto;height:calc(100dvh - 126px);max-width:100%;object-fit:contain;margin:8px auto}
+.reader-bottom{height:44px;min-height:44px;gap:12px;padding:0 14px}
+.reader-seek{width:min(28vw,280px);accent-color:#e5e5e5;cursor:pointer}
+.reader-page-label{min-width:82px;text-align:center;color:#eee;font-variant-numeric:tabular-nums}
+.reader-shortcuts{color:#777;font-size:10px;white-space:nowrap}
+.reader-frame{background:#000}
+@media(max-width:900px){
+  .reader-top{gap:5px;padding-inline:7px}
+  .reader-control{padding:6px 7px}
+  .reader-title{max-width:24vw}
+  .reader-shortcuts{display:none}
+}
+@media(max-width:620px){
+  .reader-top{min-height:48px;overflow-x:auto;gap:4px}
+  .reader-title{max-width:22vw;font-size:11px}
+  .reader-tools{gap:3px}
+  .reader-width-value{display:none}
+  .reader-control{padding:6px;font-size:10px}
+  .reader-small-control{min-width:25px}
+  .reader-bottom{height:42px;min-height:42px;padding:0 7px;gap:7px}
+  .reader-progress{display:none}
+  .reader-seek{width:34vw}
+  .reader-page-label{font-size:10px;min-width:68px}
+}
+@media(prefers-reduced-motion:reduce){.reader-page.remote-page-pending{animation:none}}
 </style>
 <meta name="koma-api" content="https://koma-reader-hz.netlify.app/api/proxy">
 </head>
@@ -176,9 +220,29 @@ body{background:var(--bg)!important;font-family:Inter,ui-sans-serif,system-ui,-a
 <div class="overlay" id="detailOverlay" role="dialog" aria-modal="true" aria-label="Title details"><div class="dialog"><div class="dialog-head"><strong>Title details</strong><button class="close-btn" id="detailClose" aria-label="Close">✕</button></div><div class="detail-content" id="detailContent"></div></div></div>
 
 <div class="reader-overlay" id="readerOverlay" aria-label="Reader">
-  <div class="reader-top"><button class="reader-control" id="readerClose">← Back</button><div class="reader-title" id="readerTitle">Reading</div><button class="reader-control" id="readerPrev">↑ Prev</button><span class="reader-count" id="readerCount">—</span><button class="reader-control" id="readerNext">Next ↓</button><button class="reader-control" id="readerDownload">↓ Download</button></div>
+  <div class="reader-top">
+    <button class="reader-control" id="readerClose" title="Close reader">← Back</button>
+    <div class="reader-title" id="readerTitle">Reading</div>
+    <div class="reader-tools" aria-label="Reader display controls">
+      <button class="reader-control reader-small-control" id="readerWidthDown" title="Make page narrower">−</button>
+      <span class="reader-width-value" id="readerWidthValue">760</span>
+      <button class="reader-control reader-small-control" id="readerWidthUp" title="Make page wider">+</button>
+      <button class="reader-control" id="readerModeToggle" title="Switch scrolling or single-page mode">⇵ Scroll</button>
+      <button class="reader-control" id="readerFitToggle" title="Switch fit width or fit height">Fit width</button>
+      <button class="reader-control reader-fullscreen-control" id="readerFullscreen" title="Fullscreen">⛶</button>
+    </div>
+    <button class="reader-control" id="readerPrev" title="Previous page">↑ Prev</button>
+    <span class="reader-count" id="readerCount">—</span>
+    <button class="reader-control" id="readerNext" title="Next page">Next ↓</button>
+    <button class="reader-control" id="readerDownload">↓ Download</button>
+  </div>
   <div class="reader-body" id="readerBody"><div class="reader-pages" id="readerPages"></div><iframe class="reader-frame hidden" id="readerFrame" title="Document viewer"></iframe><div class="epub-view hidden" id="readerEpub"></div></div>
-  <div class="reader-bottom"><span id="readerProgress">Scroll to read</span><span>•</span><span>ESC to close</span></div>
+  <div class="reader-bottom">
+    <span id="readerProgress">Scroll to read</span>
+    <input class="reader-seek" id="readerSeek" type="range" min="1" max="1" value="1" aria-label="Jump to page">
+    <span class="reader-page-label" id="readerPageLabel">—</span>
+    <span class="reader-shortcuts">← → pages · ESC close</span>
+  </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <div class="network-status" id="networkStatus" role="status" aria-live="polite"></div>
@@ -197,7 +261,7 @@ const KOMA_API_CONFIG=Object.freeze({
 });
 const CATALOGUE_CACHE_TTL=24*60*60*1000;
 const STORAGE={library:'koma.v2.library',history:'koma.v2.history',settings:'koma.v2.settings'};
-const state={mode:'popular',query:'',results:[],library:[],history:[],localFiles:[],settings:{theme:'dark',compact:false,vertical:true,remember:true},currentReader:{type:null,book:null,urls:[],page:0},toastTimer:null,searchToken:0,libraryFilter:'all',apiFallback:false,storageWarning:false,pageObserver:null,pageScrollHandler:null,activeDetailId:null,pendingManga:null,remoteManga:null,remoteChapters:[],remoteChaptersShown:160,remoteChapterSearch:'',remoteChapterFilter:'all',selectedRemoteChapterIds:[],bookResults:[],epubRendition:null,epubBook:null};
+const state={mode:'popular',query:'',results:[],library:[],history:[],localFiles:[],settings:{theme:'dark',compact:false,vertical:true,remember:true,readerWidth:760,readerFit:'width'},currentReader:{type:null,book:null,urls:[],page:0},toastTimer:null,searchToken:0,libraryFilter:'all',apiFallback:false,storageWarning:false,pageObserver:null,pageScrollHandler:null,activeDetailId:null,pendingManga:null,remoteManga:null,remoteChapters:[],remoteChaptersShown:160,remoteChapterSearch:'',remoteChapterFilter:'all',selectedRemoteChapterIds:[],bookResults:[],epubRendition:null,epubBook:null};
 const $=id=>document.getElementById(id);
 // The frontend can be hosted on either Vercel or GitHub Pages.
 // GitHub Pages uses the Netlify API; the Netlify site uses its same-origin function.
@@ -867,37 +931,97 @@ async function fetchRemotePage(page){
   try{const fallback=await idbGet('remotePages',page.cacheKey);if(fallback?.blob)return fallback.blob}catch{}
   throw lastError||new Error(`Page ${page.index+1} could not be downloaded.`);
 }
+const READER_LOADING_IMAGE='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 280"><rect width="760" height="280" fill="#0b0b0b"/><circle cx="380" cy="112" r="17" fill="none" stroke="#555" stroke-width="4" stroke-dasharray="70 40"><animateTransform attributeName="transform" type="rotate" from="0 380 112" to="360 380 112" dur="1.1s" repeatCount="indefinite"/></circle><text x="380" y="164" text-anchor="middle" fill="#aaa" font-family="Arial,sans-serif" font-size="16">Loading page…</text><text x="380" y="190" text-anchor="middle" fill="#666" font-family="Arial,sans-serif" font-size="11">Koma · images load as you read</text></svg>');
+const READER_ERROR_IMAGE='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 220"><rect width="760" height="220" fill="#101010"/><text x="380" y="94" text-anchor="middle" fill="#eee" font-family="Arial,sans-serif" font-size="17">Page could not load</text><text x="380" y="126" text-anchor="middle" fill="#999" font-family="Arial,sans-serif" font-size="13">Tap this page to retry</text></svg>');
+const readerImageQueue=[];
+let activeReaderImageLoads=0;
+const MAX_READER_IMAGE_LOADS=3;
 function releaseImageUrl(blob){const url=URL.createObjectURL(blob);activeObjectUrls.push(url);return url}
-async function loadRemoteImage(img){
-  if(!img||img.dataset.loaded==='1'||img.dataset.loading==='1')return;
-  img.dataset.loading='1';
-  const page={index:Number(img.dataset.page)||0,cacheKey:img.dataset.cacheKey,url:img.dataset.remoteUrl};
+async function runRemoteImageLoad(img){
+  const pageIndex=Number(img.dataset.page)||0;
+  const page=state.currentReader.urls?.[pageIndex]||{};
+  page.index=pageIndex;
+  page.cacheKey=img.dataset.cacheKey||page.cacheKey;
+  page.url=img.dataset.remoteUrl||page.url;
   try{
     if(!page.cacheKey||!page.url)throw new Error('Missing page reference');
     const blob=await fetchRemotePage(page);
     if(!img.isConnected)return;
-    img.src=releaseImageUrl(blob);img.dataset.loaded='1';img.classList.remove('remote-page-pending');
+    img.src=releaseImageUrl(blob);
+    img.dataset.remoteUrl=page.url;
+    img.dataset.cacheKey=page.cacheKey;
+    img.dataset.loaded='1';
+    img.classList.remove('remote-page-pending','page-error');
+    img.removeAttribute('title');
   }catch(error){
-    if(img.isConnected){img.classList.add('page-error');img.alt=`Page ${page.index+1} unavailable. Tap to retry when online.`;img.title=(error.message||'Page unavailable')+' · tap to retry';img.setAttribute('aria-label',`Page ${page.index+1} unavailable. Tap to retry.`);}
-  }finally{img.dataset.loading='0'}
+    if(img.isConnected){
+      img.src=READER_ERROR_IMAGE;
+      img.classList.add('page-error');
+      img.alt='';
+      img.title=(error.message||'Page unavailable')+' · tap to retry';
+      img.setAttribute('aria-label',`Page ${pageIndex+1} unavailable. Tap to retry.`);
+    }
+  }
+}
+function drainReaderImageQueue(){
+  while(activeReaderImageLoads<MAX_READER_IMAGE_LOADS&&readerImageQueue.length){
+    const img=readerImageQueue.shift();
+    if(!img?.isConnected)continue;
+    img.dataset.queued='0';
+    img.dataset.loading='1';
+    activeReaderImageLoads++;
+    runRemoteImageLoad(img).finally(()=>{
+      img.dataset.loading='0';
+      activeReaderImageLoads=Math.max(0,activeReaderImageLoads-1);
+      drainReaderImageQueue();
+    });
+  }
+}
+function loadRemoteImage(img){
+  if(!img||img.dataset.loaded==='1'||img.dataset.loading==='1'||img.dataset.queued==='1')return;
+  img.dataset.queued='1';
+  img.src=READER_LOADING_IMAGE;
+  readerImageQueue.push(img);
+  drainReaderImageQueue();
 }
 function mountRemotePages(pages){
-  if(state.pageObserver){state.pageObserver.disconnect();state.pageObserver=null;}if(state.pageScrollHandler){$('readerBody').removeEventListener('scroll',state.pageScrollHandler);state.pageScrollHandler=null;}
-  $('readerPages').innerHTML=pages.map((p,i)=>`<img class="reader-page remote-page-pending" data-page="${i}" data-cache-key="${safeText(p.cacheKey)}" data-remote-url="${safeText(p.url)}" loading="lazy" alt="Page ${i+1}" referrerpolicy="no-referrer">`).join('');
+  if(state.pageObserver){state.pageObserver.disconnect();state.pageObserver=null;}
+  if(state.pageScrollHandler){$('readerBody').removeEventListener('scroll',state.pageScrollHandler);state.pageScrollHandler=null;}
+  readerImageQueue.length=0;
+  $('readerPages').innerHTML=pages.map((p,i)=>`<img class="reader-page remote-page-pending" src="${READER_LOADING_IMAGE}" data-page="${i}" data-cache-key="${safeText(p.cacheKey)}" data-remote-url="${safeText(p.url)}" data-loaded="0" data-loading="0" data-queued="0" loading="lazy" alt="" referrerpolicy="no-referrer">`).join('');
   const imgs=[...$('readerPages').querySelectorAll('[data-cache-key]')];
-  const retry=img=>{if(!img.classList.contains('page-error'))return;img.classList.remove('page-error');img.removeAttribute('title');img.dataset.loaded='0';loadRemoteImage(img)};
-  imgs.forEach(img=>{img.tabIndex=0;img.addEventListener('click',()=>retry(img));img.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();retry(img)}})});
+  const retry=img=>{
+    if(!img.classList.contains('page-error'))return;
+    img.classList.remove('page-error');
+    img.removeAttribute('title');
+    img.dataset.loaded='0';
+    img.src=READER_LOADING_IMAGE;
+    loadRemoteImage(img);
+  };
+  imgs.forEach(img=>{
+    img.tabIndex=0;
+    img.addEventListener('click',()=>retry(img));
+    img.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();retry(img)}});
+  });
   if('IntersectionObserver' in window){
-    state.pageObserver=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){
-      const index=imgs.indexOf(entry.target);
-      state.pageObserver.unobserve(entry.target);
-      // Load the visible page plus exactly the next two pages.
-      for(let next=index;next>=0&&next<Math.min(imgs.length,index+3);next++)loadRemoteImage(imgs[next]);
-    }},{root:$('readerBody'),rootMargin:'900px 0px',threshold:0.01});
+    state.pageObserver=new IntersectionObserver(entries=>{
+      for(const entry of entries)if(entry.isIntersecting){
+        const index=imgs.indexOf(entry.target);
+        state.pageObserver.unobserve(entry.target);
+        // Load the visible page and just one page ahead. A three-request queue
+        // keeps memory/network use controlled without delaying the current page.
+        for(let next=index;next>=0&&next<Math.min(imgs.length,index+2);next++)loadRemoteImage(imgs[next]);
+      }
+    },{root:$('readerBody'),rootMargin:'500px 0px',threshold:0.01});
     imgs.forEach(img=>state.pageObserver.observe(img));
   }else{
-    const loadNearby=()=>{const bottom=$('readerBody').getBoundingClientRect().bottom+1100;for(const img of imgs){if(img.getBoundingClientRect().top<=bottom&&img.dataset.loaded!=='1')loadRemoteImage(img)}};
-    state.pageScrollHandler=loadNearby;$('readerBody').addEventListener('scroll',loadNearby,{passive:true});requestAnimationFrame(loadNearby);
+    const loadNearby=()=>{
+      const bottom=$('readerBody').getBoundingClientRect().bottom+550;
+      for(const img of imgs){if(img.getBoundingClientRect().top<=bottom&&img.dataset.loaded!=='1')loadRemoteImage(img)}
+    };
+    state.pageScrollHandler=loadNearby;
+    $('readerBody').addEventListener('scroll',loadNearby,{passive:true});
+    requestAnimationFrame(loadNearby);
   }
 }
 function openRemoteChapter(ch,manga){return openAnyRemoteChapter(ch,manga)}
@@ -908,7 +1032,7 @@ async function openAnyRemoteChapter(ch,manga){
     openReaderShell(readerTitle,'remote');state.currentReader.type='remote';
     state.currentReader.urls=pages;state.currentReader.book={id:ch.id,name:label+' - '+chapterLabel,chapterId:ch.id,mangaId:manga?.id||'',mangaTitle:label,group:chapterGroupFor(ch),chapterLabel,source};
     $('readerFrame').classList.add('hidden');$('readerEpub').classList.add('hidden');$('readerPages').classList.remove('hidden');
-    mountRemotePages(pages);$('readerCount').textContent='1 / '+pages.length;$('readerProgress').textContent=`${pages.length} pages · ${source} · viewed pages are saved for offline use`;updateReaderMode();
+    mountRemotePages(pages);$('readerCount').textContent='1 / '+pages.length;$('readerProgress').textContent=`${pages.length} pages · ${source} · offline cache enabled`;syncReaderControls();updateReaderMode();
     addHistory({key:source+':'+ch.id,type:source,title:label+' - '+chapterLabel,cover:manga?.item?.cover||'',page:0,chapterId:ch.id,mangaId:manga?.id||'',mangaTitle:label,remoteChapter:ch,group:chapterGroupFor(ch),source});
   }catch(error){toast(error.message||'Could not open this chapter')}
 }
@@ -1277,12 +1401,25 @@ async function openLocalFile(id){
     addHistory({key:'file:'+id,type:'file',fileId:id,title:record.name,cover:'',page:state.currentReader.page||0});
   }catch(e){toast(e.message||'Could not open chapter')}
 }
-function openReaderShell(title,type){$('readerOverlay').classList.toggle('page-mode',!state.settings.vertical);$('readerDownload').classList.remove('hidden');$('readerTitle').textContent=title;$('readerEpub').classList.add('hidden');$('readerPages').classList.remove('hidden');$('readerOverlay').classList.add('show');$('readerBody').scrollTop=0;state.currentReader={type,book:null,urls:[],page:0};document.body.style.overflow='hidden'}
+function syncReaderControls(){
+  const total=state.currentReader.urls?.length||0;
+  const current=Math.min(total||1,Math.max(1,(state.currentReader.page||0)+1));
+  $('readerModeToggle').textContent=state.settings.vertical?'⇵ Scroll':'▣ Single';
+  $('readerFitToggle').textContent=state.settings.readerFit==='height'?'Fit height':'Fit width';
+  $('readerWidthValue').textContent=String(state.settings.readerWidth||760);
+  $('readerSeek').max=String(Math.max(1,total));
+  $('readerSeek').value=String(current);
+  $('readerSeek').disabled=total<2;
+  $('readerPageLabel').textContent=total?('Page '+current+' / '+total):'—';
+  $('readerOverlay').classList.toggle('fit-height',state.settings.readerFit==='height');
+  $('readerOverlay').classList.toggle('page-mode',!state.settings.vertical);
+}
+function openReaderShell(title,type){$('readerDownload').classList.remove('hidden');$('readerTitle').textContent=title;$('readerEpub').classList.add('hidden');$('readerPages').classList.remove('hidden');$('readerOverlay').classList.add('show');$('readerBody').scrollTop=0;state.currentReader={type,book:null,urls:[],page:0};syncReaderControls();document.body.style.overflow='hidden'}
 function closeReader(){if(!$('readerOverlay').classList.contains('show'))return;if(state.pageObserver){state.pageObserver.disconnect();state.pageObserver=null;}if(state.pageScrollHandler){$('readerBody').removeEventListener('scroll',state.pageScrollHandler);state.pageScrollHandler=null;}$('readerOverlay').classList.remove('show','page-mode');$('readerFrame').src='about:blank';$('readerPages').innerHTML='';$('readerEpub').innerHTML='';try{state.epubRendition?.destroy()}catch{}try{state.epubBook?.destroy()}catch{}state.epubRendition=null;state.epubBook=null;activeObjectUrls.forEach(URL.revokeObjectURL);activeObjectUrls=[];state.currentReader={type:null,book:null,urls:[],page:0};document.body.style.overflow=''}
-function jumpPage(direction){if(!['local','remote'].includes(state.currentReader.type)||!state.currentReader.urls.length)return;const next=Math.max(0,Math.min(state.currentReader.urls.length-1,state.currentReader.page+direction));const el=$('readerPages').querySelector(`[data-page="${next}"]`);if(el){state.currentReader.page=next;if(!state.settings.vertical)updateReaderMode();el.scrollIntoView({behavior:'smooth',block:'start'});$('readerCount').textContent=(next+1)+' / '+state.currentReader.urls.length;persistReaderProgress()}}
-function updateReaderMode(){const overlay=$('readerOverlay');overlay.classList.toggle('page-mode',!state.settings.vertical);const pages=[...$('readerPages').querySelectorAll('[data-page]')];pages.forEach((img,i)=>img.classList.toggle('hidden',!state.settings.vertical&&i!==state.currentReader.page))}
+function jumpPage(direction){if(!['local','remote'].includes(state.currentReader.type)||!state.currentReader.urls.length)return;const next=Math.max(0,Math.min(state.currentReader.urls.length-1,state.currentReader.page+direction));const el=$('readerPages').querySelector(`[data-page="${next}"]`);if(el){state.currentReader.page=next;if(!state.settings.vertical)updateReaderMode();el.scrollIntoView({behavior:'smooth',block:'start'});$('readerCount').textContent=(next+1)+' / '+state.currentReader.urls.length;syncReaderControls();persistReaderProgress()}}
+function updateReaderMode(){const overlay=$('readerOverlay');overlay.classList.toggle('page-mode',!state.settings.vertical);const pages=[...$('readerPages').querySelectorAll('[data-page]')];pages.forEach((img,i)=>img.classList.toggle('hidden',!state.settings.vertical&&i!==state.currentReader.page));syncReaderControls()}
 function renderSettings(){const s=state.settings;$('lightSwitch').classList.toggle('on',s.theme==='light');$('lightSwitch').setAttribute('aria-checked',String(s.theme==='light'));$('compactSwitch').classList.toggle('on',s.compact);$('compactSwitch').setAttribute('aria-checked',String(s.compact));$('verticalSwitch').classList.toggle('on',s.vertical);$('verticalSwitch').setAttribute('aria-checked',String(s.vertical));$('progressSwitch').classList.toggle('on',s.remember);$('progressSwitch').setAttribute('aria-checked',String(s.remember))}
-function applySettings(){document.documentElement.dataset.theme=state.settings.theme;document.body.classList.toggle('compact',state.settings.compact);saveJSON(STORAGE.settings,state.settings);renderSettings();$('themeQuick').textContent=state.settings.theme==='light'?'☾':'☼'}
+function applySettings(){document.documentElement.dataset.theme=state.settings.theme;document.body.classList.toggle('compact',state.settings.compact);const width=Math.min(1200,Math.max(480,Number(state.settings.readerWidth)||760));state.settings.readerWidth=width;document.documentElement.style.setProperty('--reader-page-width',width+'px');$('readerOverlay')?.classList.toggle('fit-height',state.settings.readerFit==='height');saveJSON(STORAGE.settings,state.settings);renderSettings();$('themeQuick').textContent=state.settings.theme==='light'?'☾':'☼';syncReaderControls()}
 function toggleSetting(key){if(key==='theme')state.settings.theme=state.settings.theme==='dark'?'light':'dark';else state.settings[key]=!state.settings[key];applySettings();if(key==='compact')renderCards(state.results);if(key==='vertical')updateReaderMode()}
 async function exportBackup(){
   if(typeof JSZip==='undefined'){toast('The bundled ZIP engine did not load.');return}
@@ -1329,8 +1466,15 @@ document.querySelectorAll('[data-page]').forEach(btn=>btn.addEventListener('clic
 $('bookSearchBtn').onclick=runBookSearch;$('bookSearchInput').addEventListener('keydown',e=>{if(e.key==='Enter')runBookSearch()});
 document.querySelectorAll('[data-mode]').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b===btn));$('searchInput').value='';loadDiscover(btn.dataset.mode,'')}));
 document.querySelectorAll('[data-library-filter]').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('[data-library-filter]').forEach(b=>b.classList.toggle('active',b===btn));state.libraryFilter=btn.dataset.libraryFilter;renderLibrary()}));
-$('searchInput').addEventListener('keydown',e=>{if(e.key==='Enter')runSearch()});$('searchInput').addEventListener('search',runSearch);$('searchBtn').onclick=runSearch;$('exploreBtn').onclick=()=>{$('searchInput').focus();$('searchInput').scrollIntoView({behavior:'smooth',block:'center'})};$('refreshBtn').onclick=()=>loadDiscover(state.mode,state.query);$('themeQuick').onclick=()=>toggleSetting('theme');$('lightSwitch').onclick=()=>toggleSetting('theme');$('compactSwitch').onclick=()=>toggleSetting('compact');$('verticalSwitch').onclick=()=>toggleSetting('vertical');$('progressSwitch').onclick=()=>toggleSetting('remember');$('importTopBtn').onclick=$('heroImportBtn').onclick=$('libraryImportBtn').onclick=()=>{state.pendingManga=null;$('fileInput').value='';$('fileInput').click()};$('fileInput').addEventListener('change',e=>{if(e.target.files?.length)importFiles([...e.target.files]);else state.pendingManga=null});$('fileInput').addEventListener('cancel',()=>{state.pendingManga=null});$('detailClose').onclick=closeDetails;$('detailOverlay').addEventListener('click',e=>{if(e.target===$('detailOverlay'))closeDetails()});$('readerClose').onclick=closeReader;$('readerDownload').onclick=()=>{if(state.currentReader.type==='remote'&&state.currentReader.book?.chapterId){const ch=state.remoteChapters.find(x=>chapterKey(x)===`${state.currentReader.book.source}:${state.currentReader.book.chapterId}`);if(ch)downloadRemoteChapter(ch,state.remoteManga);else toast('Reopen the verified chapter list to download')}else if(state.currentReader.type==='epub'&&state.currentReader.book?.id)downloadPublicEpub(state.currentReader.book.id);else if(state.currentReader.book?.id)downloadLocalFile(state.currentReader.book.id);else toast('No downloadable chapter is open')};$('readerPrev').onclick=()=>{if(state.currentReader.type==='epub'&&state.epubRendition)state.epubRendition.prev();else jumpPage(-1)};$('readerNext').onclick=()=>{if(state.currentReader.type==='epub'&&state.epubRendition)state.epubRendition.next();else jumpPage(1)};$('clearHistoryBtn').onclick=()=>{state.history=[];saveJSON(STORAGE.history,[]);renderHistory()};$('exportLibraryBtn').onclick=exportBackup;$('importBackupBtn').onclick=()=>$('backupInput').click();$('backupInput').onchange=e=>{if(e.target.files?.[0])importBackup(e.target.files[0])};$('clearDataBtn').onclick=clearLocalData;
-$('readerBody').addEventListener('scroll',()=>{if(!['local','remote'].includes(state.currentReader.type)||!state.currentReader.urls.length||!state.settings.vertical)return;const images=[...$('readerPages').querySelectorAll('[data-page]')];let best=0;const top=$('readerBody').getBoundingClientRect().top;for(const img of images){if(img.getBoundingClientRect().top-top<window.innerHeight*.45)best=Number(img.dataset.page);else break}if(best!==state.currentReader.page){state.currentReader.page=best;$('readerCount').textContent=(best+1)+' / '+state.currentReader.urls.length;persistReaderProgress()}});
+$('searchInput').addEventListener('keydown',e=>{if(e.key==='Enter')runSearch()});$('searchInput').addEventListener('search',runSearch);$('searchBtn').onclick=runSearch;$('exploreBtn').onclick=()=>{$('searchInput').focus();$('searchInput').scrollIntoView({behavior:'smooth',block:'center'})};$('refreshBtn').onclick=()=>loadDiscover(state.mode,state.query);$('themeQuick').onclick=()=>toggleSetting('theme');$('lightSwitch').onclick=()=>toggleSetting('theme');$('compactSwitch').onclick=()=>toggleSetting('compact');$('verticalSwitch').onclick=()=>toggleSetting('vertical');$('progressSwitch').onclick=()=>toggleSetting('remember');$('importTopBtn').onclick=$('heroImportBtn').onclick=$('libraryImportBtn').onclick=()=>{state.pendingManga=null;$('fileInput').value='';$('fileInput').click()};$('fileInput').addEventListener('change',e=>{if(e.target.files?.length)importFiles([...e.target.files]);else state.pendingManga=null});$('fileInput').addEventListener('cancel',()=>{state.pendingManga=null});$('detailClose').onclick=closeDetails;$('detailOverlay').addEventListener('click',e=>{if(e.target===$('detailOverlay'))closeDetails()});$('readerClose').onclick=closeReader;$('readerDownload').onclick=()=>{if(state.currentReader.type==='remote'&&state.currentReader.book?.chapterId){const ch=state.remoteChapters.find(x=>chapterKey(x)===`${state.currentReader.book.source}:${state.currentReader.book.chapterId}`);if(ch)downloadRemoteChapter(ch,state.remoteManga);else toast('Reopen the verified chapter list to download')}else if(state.currentReader.type==='epub'&&state.currentReader.book?.id)downloadPublicEpub(state.currentReader.book.id);else if(state.currentReader.book?.id)downloadLocalFile(state.currentReader.book.id);else toast('No downloadable chapter is open')};$('readerPrev').onclick=()=>{if(state.currentReader.type==='epub'&&state.epubRendition)state.epubRendition.prev();else jumpPage(-1)};$('readerNext').onclick=()=>{if(state.currentReader.type==='epub'&&state.epubRendition)state.epubRendition.next();else jumpPage(1)};
+$('readerWidthDown').onclick=()=>{state.settings.readerWidth=Math.max(480,(Number(state.settings.readerWidth)||760)-80);applySettings()};
+$('readerWidthUp').onclick=()=>{state.settings.readerWidth=Math.min(1200,(Number(state.settings.readerWidth)||760)+80);applySettings()};
+$('readerModeToggle').onclick=()=>toggleSetting('vertical');
+$('readerFitToggle').onclick=()=>{state.settings.readerFit=state.settings.readerFit==='height'?'width':'height';applySettings()};
+$('readerFullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('readerOverlay').requestFullscreen()}catch(error){toast('Fullscreen is not available in this browser')}};
+$('readerSeek').addEventListener('input',()=>{if(!state.currentReader.urls?.length)return;const page=Math.max(0,Math.min(state.currentReader.urls.length-1,Number($('readerSeek').value)-1));state.currentReader.page=page;if(!state.settings.vertical)updateReaderMode();const target=$('readerPages').querySelector(`[data-page="${page}"]`);if(target)target.scrollIntoView({behavior:'smooth',block:'start'});$('readerCount').textContent=(page+1)+' / '+state.currentReader.urls.length;syncReaderControls();persistReaderProgress()});
+document.addEventListener('fullscreenchange',()=>{$('readerFullscreen').textContent=document.fullscreenElement?'⛶ Exit':'⛶';$('readerFullscreen').title=document.fullscreenElement?'Exit fullscreen':'Fullscreen'});$('clearHistoryBtn').onclick=()=>{state.history=[];saveJSON(STORAGE.history,[]);renderHistory()};$('exportLibraryBtn').onclick=exportBackup;$('importBackupBtn').onclick=()=>$('backupInput').click();$('backupInput').onchange=e=>{if(e.target.files?.[0])importBackup(e.target.files[0])};$('clearDataBtn').onclick=clearLocalData;
+$('readerBody').addEventListener('scroll',()=>{if(!['local','remote'].includes(state.currentReader.type)||!state.currentReader.urls.length||!state.settings.vertical)return;const images=[...$('readerPages').querySelectorAll('[data-page]')];let best=0;const top=$('readerBody').getBoundingClientRect().top;for(const img of images){if(img.getBoundingClientRect().top-top<window.innerHeight*.45)best=Number(img.dataset.page);else break}if(best!==state.currentReader.page){state.currentReader.page=best;$('readerCount').textContent=(best+1)+' / '+state.currentReader.urls.length;syncReaderControls();persistReaderProgress()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeDetails();closeReader()}if($('readerOverlay').classList.contains('show')){if(e.key==='ArrowDown'||e.key==='ArrowRight')jumpPage(1);if(e.key==='ArrowUp'||e.key==='ArrowLeft')jumpPage(-1)}});
 let readerTouchStart=null;$('readerBody').addEventListener('touchstart',e=>{if(!state.settings.vertical&&e.touches.length===1)readerTouchStart={x:e.touches[0].clientX,y:e.touches[0].clientY}},{passive:true});$('readerBody').addEventListener('touchend',e=>{if(!readerTouchStart||state.settings.vertical)return;const dx=e.changedTouches[0].clientX-readerTouchStart.x,dy=e.changedTouches[0].clientY-readerTouchStart.y;readerTouchStart=null;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.25)jumpPage(dx<0?1:-1)},{passive:true});
 
