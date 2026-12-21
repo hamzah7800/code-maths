@@ -22,6 +22,15 @@ const inlineScripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)
 assert.ok(inlineScripts.length, 'Koma should contain its application script');
 new vm.Script(inlineScripts[0], { filename: 'games/koma/index.html' });
 
+// Guard the core reader behavior while its UI and provider adapters evolve.
+assert.match(html, /OFFICIAL_EXTERNAL_HOSTS/);
+assert.match(html, /Open official source/);
+assert.match(html, /async function validateMangaDexChapters/);
+assert.match(html, /rootMargin:\\s*['"]900px 0px['"]/);
+assert.match(html, /if\\(cached\\?\\.blob\\)return cached\\.blob/);
+assert.match(html, /await saveLocalBlob\\(blob/);
+assert.match(html, /koma-shell-v8/);
+
 // Use controlled upstream responses for API behavior tests.
 const realFetch = globalThis.fetch;
 const previousMalIds = process.env.MAL_CLIENT_IDS;
