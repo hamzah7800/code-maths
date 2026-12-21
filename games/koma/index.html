@@ -359,9 +359,12 @@ async function fetchAllMangaDexChapters(mangaId,onProgress){
 function mdChapterLabel(ch){const a=ch.attributes||{};const vol=a.volume?'Vol. '+a.volume+' · ':'';const num=a.chapter?'Ch. '+a.chapter:'Oneshot';return vol+num+(a.title?' — '+a.title:'')}
 function mdChapterAvailability(ch){
   if(chapterSource(ch)==='mangadex'){
-    // MangaDex chapter feed already excludes external URLs. Fetch the page
-    // manifest only when the reader or downloader actually opens this chapter.
-    return ch?.id&&!ch?.attributes?.externalUrl?'hosted':'unavailable';
+    const manifest=ch?._komaManifest;
+    const chapter=manifest?.chapter||{};
+    const saver=Array.isArray(chapter.dataSaver)?chapter.dataSaver:[];
+    const full=Array.isArray(chapter.data)?chapter.data:[];
+    const files=full.length?full:saver;
+    return ch?.id&&!ch?.attributes?.externalUrl&&manifest?.baseUrl&&chapter.hash&&files.length?'hosted':'unavailable';
   }
   const manifest=ch?._komaManifest;
   return manifest?.firstPageVerified===true&&Array.isArray(manifest.pages)&&manifest.pages.length>0?'hosted':'unavailable';
@@ -447,11 +450,57 @@ function renderVisibleMangaDexChapters(){
   if(moreButton)moreButton.addEventListener('click',()=>{state.remoteChaptersShown=(state.remoteChaptersShown||160)+160;renderVisibleMangaDexChapters();});
 }
 async function validateMangaDexChapters(chapters,onProgress,item){
-  // Do not request a chapter manifest for every row. This used to make
-  // chapter discovery painfully slow and hid chapters with transient errors.
-  const valid=(chapters||[]).filter(ch=>ch?.id&&!ch?.attributes?.externalUrl);
-  if(onProgress)onProgress(valid.length,valid.length);
-  return valid.map(ch=>({...ch,source:'mangadex'}));
+  const rows=(chapters||[]).filter(ch=>ch?.id&&!ch?.attributes?.externalUrl);
+  const valid=new Array(rows.length);
+  let cursor=0,done=0;
+
+  async function fetchManifestWithRetry(chapterId){
+    let lastError;
+    for(let attempt=0;attempt<3;attempt++){
+      try{
+        return await proxyJSON({type:'chapter',chapterId});
+      }catch(error){
+        lastError=error;
+        const status=Number(error?.status)||0;
+        // A 404 is definitive: MangaDex has no hosted chapter manifest.
+        if(status===404||(status&&status<500&&status!==429))break;
+        if(attempt<2)await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)));
+      }
+    }
+    throw lastError||new Error('Could not verify the chapter manifest.');
+  }
+
+  const workers=Array.from({length:4},async()=>{
+    while(cursor<rows.length){
+      const index=cursor++,row=rows[index];
+      try{
+        const manifest=await fetchManifestWithRetry(row.id);
+        const chapter=manifest?.chapter||{};
+        const saver=Array.isArray(chapter.dataSaver)?chapter.dataSaver:[];
+        const full=Array.isArray(chapter.data)?chapter.data:[];
+        const files=full.length?full:saver;
+
+        if(manifest?.baseUrl&&chapter.hash&&files.length){
+          const checked={...row,source:'mangadex',_komaManifest:manifest};
+          valid[index]=checked;
+          await cacheRemoteChapter(checked,item);
+        }else{
+          try{await idbDelete('remoteChapters','mangadex:'+String(row.id))}catch{}
+        }
+      }catch(error){
+        if(Number(error?.status)===404){
+          try{await idbDelete('remoteChapters','mangadex:'+String(row.id))}catch{}
+        }else{
+          console.warn('MangaDex chapter manifest check failed:',row.id,error?.message||error);
+        }
+      }
+      done++;
+      if(onProgress)onProgress(done,rows.length);
+    }
+  });
+
+  await Promise.all(workers);
+  return valid.filter(Boolean);
 }
 async function validateComickChapters(titleHid,chapters,onProgress,item){
   const valid=[];let cursor=0,done=0;
@@ -517,7 +566,17 @@ async function findAndFetchMangaDex(item){
     if(exact){
       status.textContent=`Found ${mdTitle(exact)}. Loading chapter list…`;
       const raw=await fetchAllMangaDexChapters(exact.id);
-      const chapters=await validateMangaDexChapters(raw,null,item);
+      status.textContent='Checking page manifests for '+raw.length+' English MangaDex chapters…';
+      const chapters=await validateMangaDexChapters(raw,(done,total)=>{
+        status.textContent='Checking MangaDex page manifests '+done+'/'+total+'…';
+      },item);
+
+      // Drop stale cached MangaDex rows which did not survive this live manifest check.
+      const validKeys=new Set(chapters.map(ch=>chapterKey(ch)));
+      const stale=(state.remoteChapters||[]).filter(ch=>chapterSource(ch)==='mangadex'&&!validKeys.has(chapterKey(ch)));
+      for(const old of stale){try{await idbDelete('remoteChapters',chapterKey(old))}catch{}}
+      state.remoteChapters=(state.remoteChapters||[]).filter(ch=>chapterSource(ch)!=='mangadex'||validKeys.has(chapterKey(ch)));
+
       if(chapters.length){
         renderOnlineChapterList(chapters,exact,item);
         status.textContent=chapters.length+' MangaDex chapters listed. Checking other configured chapter sources…';
@@ -530,10 +589,11 @@ async function findAndFetchMangaDex(item){
           counts.set(source,(counts.get(source)||0)+1);
         }
         const summary=[...counts.entries()].map(([source,count])=>count+' '+source).join(' · ');
-        status.textContent=state.remoteChapters.length+' chapters listed · '+summary+'. Page manifests load when a chapter is opened or downloaded.';
+        const skipped=Math.max(0,raw.length-chapters.length);
+        status.textContent=state.remoteChapters.length+' chapters listed · '+summary+'.'+(skipped?' '+skipped+' chapters without hosted page manifests skipped.':'')+' Page images load when opened or downloaded.';
         return;
       }
-      status.textContent='MangaDex has no verifiably hosted pages for this title. Checking approved fallback sources…';
+      status.textContent='No MangaDex chapter records had a usable page manifest. Checking other configured sources…';
       if(await findApprovedFallbackSources(item,status,list)){
         const sources=[...new Set(state.remoteChapters.map(ch=>chapterSource(ch)))];
         status.textContent=`${state.remoteChapters.length} readable chapters verified · ${sources.join(', ')}.`;
@@ -604,13 +664,20 @@ async function getMangaDexPages(chapterOrId,quality='auto'){
   const record=typeof chapterOrId==='object'?chapterOrId:null;
   const chapterId=record?.id||chapterOrId;
   if(record&&chapterSource(record)!=='mangadex')return getOtherSourcePages(record);
-  // A chapter-list row has no manifest yet. Fetch it on first open/download,
-  // then retain it on the row so reading and downloading share one request.
+  // Discovery stores the verified manifest on each readable row. Keep this
+  // fallback for old bookmarks or imported references created by earlier versions.
   let result=record?._komaManifest;
   if(!result){
     try{result=await proxyJSON({type:'chapter',chapterId});}
     catch(error){
-      if(Number(error.status)===404)throw new Error('This chapter has no pages hosted by MangaDex. It may be an empty, unavailable, or externally hosted chapter. Try another chapter.');
+      if(Number(error.status)===404){
+        if(record){
+          state.remoteChapters=(state.remoteChapters||[]).filter(ch=>chapterKey(ch)!==chapterKey(record));
+          try{await idbDelete('remoteChapters',chapterKey(record))}catch{}
+          renderVisibleMangaDexChapters();
+        }
+        throw new Error('MangaDex has no hosted pages for this chapter. It has been removed from the readable chapter list.');
+      }
       throw error;
     }
     if(record)record._komaManifest=result;
@@ -968,7 +1035,7 @@ function openDetails(item){
   const detailMeta=[item.provider,item.format,item.year?'Published '+item.year:'',item.score?'Rating '+Number(item.score).toFixed(1):'',item.chapters?item.chapters+' catalogue chapters':''].filter(Boolean).map(v=>`<span>${safeText(v)}</span>`).join('');
   const chapters=getTitleChapters(item);
   const chapterList=chapters.length?chapters.map(file=>`<div class="chapter-entry"><div style="font-size:20px">${file.kind==='pdf'?'▤':'▧'}</div><div style="min-width:0;flex:1"><div class="chapter-name">${safeText(file.name)}</div><div class="chapter-meta">${file.kind.toUpperCase()} · ${(file.size/1048576).toFixed(1)} MB</div></div><div class="chapter-actions"><button class="tiny-btn" data-title-read="${safeText(file.id)}">Read</button><button class="tiny-btn download-btn" data-title-download="${safeText(file.id)}">Download</button></div></div>`).join(''):'<p>No chapter files added yet. Add a CBZ, ZIP, EPUB or PDF chapter to read it here.</p>';
-  d.innerHTML=`${cover}<div><div class="eyebrow">${safeText((item.sources||[item.provider]).join(' · '))}</div><h2 class="detail-title">${safeText(item.title)}</h2><div class="muted" style="font-size:11px">${safeText(item.altTitle||'')}</div><div class="detail-meta">${detailMeta}</div><div class="detail-desc">${safeText(desc)}</div><div class="dialog-actions"><button class="primary-btn" id="detailReadBtn">${chapters.length?'▶ Read':'＋ Add chapter to read'}</button><button class="secondary-btn" id="detailImportBtn">＋ Add chapter</button><button class="secondary-btn" id="detailSaveBtn">${already?'♥ Saved':'＋ Add to library'}</button></div></div><section class="detail-chapters"><h3>Imported chapters · ${chapters.length}</h3>${chapterList}</section><section class="detail-chapters"><h3>Online chapter sources</h3><p>English MangaDex chapters without external links are listed here. Page manifests and images are checked when you open or download a chapter.</p><div class="online-controls"><button class="primary-btn" id="fetchMangaDexBtn">↻ Find English chapters</button><span class="online-status" id="mangaDexStatus">Not fetched yet.</span></div><div class="online-chapters" id="mangaDexChapterList"></div><div class="remote-credit">Source and scanlation-group attribution is retained where applicable. Respect source removal requests and the MangaDex non-commercial API terms.</div></section>`;
+  d.innerHTML=`${cover}<div><div class="eyebrow">${safeText((item.sources||[item.provider]).join(' · '))}</div><h2 class="detail-title">${safeText(item.title)}</h2><div class="muted" style="font-size:11px">${safeText(item.altTitle||'')}</div><div class="detail-meta">${detailMeta}</div><div class="detail-desc">${safeText(desc)}</div><div class="dialog-actions"><button class="primary-btn" id="detailReadBtn">${chapters.length?'▶ Read':'＋ Add chapter to read'}</button><button class="secondary-btn" id="detailImportBtn">＋ Add chapter</button><button class="secondary-btn" id="detailSaveBtn">${already?'♥ Saved':'＋ Add to library'}</button></div></div><section class="detail-chapters"><h3>Imported chapters · ${chapters.length}</h3>${chapterList}</section><section class="detail-chapters"><h3>Online chapter sources</h3><p>Only English MangaDex chapters with a page manifest are listed. Page images are loaded when you open or download a chapter.</p><div class="online-controls"><button class="primary-btn" id="fetchMangaDexBtn">↻ Find English chapters</button><span class="online-status" id="mangaDexStatus">Not fetched yet.</span></div><div class="online-chapters" id="mangaDexChapterList"></div><div class="remote-credit">Source and scanlation-group attribution is retained where applicable. Respect source removal requests and the MangaDex non-commercial API terms.</div></section>`;
   $('detailOverlay').classList.add('show');
   $('detailReadBtn').onclick=()=>openTitleForReading(item);
   $('fetchMangaDexBtn').onclick=()=>findAndFetchMangaDex(item);
