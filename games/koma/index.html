@@ -896,11 +896,34 @@ async function createRemoteChapterCbz(ch,manga,onProgress=()=>{},onPageBytes=()=
 }
 async function downloadRemoteChapter(ch,manga){
   try{
-    toast('Preparing '+chapterLabelFor(ch));
-    const blob=await createRemoteChapterCbz(ch,manga,(n,t)=>{$('readerProgress').textContent=`Saving chapter pages · ${n}/${t}`});
-    const title=(manga?.item?.title||manga?.title||'Manga')+' - '+chapterLabelFor(ch);
-    saveBlobFromBlob(blob,cleanFileName(title)+'.cbz');toast('CBZ saved. Its pages are now available offline in Koma cache.');
-  }catch(error){toast(error.message||'Could not download chapter')}
+    const label=chapterLabelFor(ch);
+    const mangaItem=manga?.item||manga||state.remoteManga?.item||{};
+    const title=(mangaItem.title||'Manga')+' - '+label;
+    const filename=cleanFileName(title)+'.cbz';
+    const status=$('mdBatchStatus');
+    toast('Preparing '+label);
+    const blob=await createRemoteChapterCbz(ch,manga,(n,t,bytes)=>{
+      const message=`Building CBZ · page ${n}/${t} · ${(bytes/1048576).toFixed(1)} MB`;
+      if(status)status.textContent=message;
+      $('readerProgress').textContent=message;
+    });
+    if(!blob?.size)throw new Error('The CBZ archive was empty. No download was saved.');
+    // Keep the finished CBZ in the local chapter store too. If browser storage
+    // is full, the download still proceeds and its page blobs remain cacheable.
+    try{
+      await saveLocalBlob(blob,{id:mangaItem.id||manga?.id||'',title:mangaItem.title||manga?.title||'Manga'},filename,'CBZ');
+      await refreshLocalFiles();
+      renderLibrary();
+    }catch(storageError){
+      console.warn('CBZ created but could not be copied into Koma offline storage:',storageError.message);
+    }
+    saveBlobFromBlob(blob,filename);
+    if(status)status.textContent='CBZ complete · saved to your device and Koma offline library when storage allowed.';
+    toast('CBZ ready · '+(blob.size/1048576).toFixed(1)+' MB');
+  }catch(error){
+    const status=$('mdBatchStatus');if(status)status.textContent=error.message||'CBZ download failed.';
+    toast(error.message||'Could not download chapter');
+  }
 }
 function downloadMangaDexChapter(ch,manga){return downloadRemoteChapter(ch,manga)}
 function downloadOtherSourceChapter(ch,manga){return downloadRemoteChapter(ch,manga)}
