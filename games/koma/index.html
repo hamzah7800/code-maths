@@ -407,7 +407,7 @@ function renderVisibleMangaDexChapters(){
       <button class="tiny-btn download-btn" id="mdDownloadSelected" ${selectionCount?'':'disabled'}>Download selected (${selectionCount})</button>
     </div>
   </div>
-  <div class="chapter-batch-status" id="mdBatchStatus">Every chapter has a validated manifest and a retrievable first page. Remaining pages are checked when opened or downloaded.</div>`;
+  <div class="chapter-batch-status" id="mdBatchStatus">Chapter page manifests are loaded on demand. A chapter is checked when you open or download it; unavailable chapters will show an error.</div>`;
   const rows=shown.map((ch,index)=>{
     const source=chapterSource(ch),label=chapterLabelFor(ch),group=chapterGroupFor(ch),isMd=source==='mangadex';
     const pick=`<input class="chapter-pick" type="checkbox" data-md-pick="${safeText(chapterKey(ch))}" ${selected.has(chapterKey(ch))?'checked':''} aria-label="Select ${safeText(label)} for download">`;
@@ -508,6 +508,7 @@ function appendVerifiedOnlineChapters(chapters){
 async function findAndFetchMangaDex(item){
   if(item?.licensed!==true||item?.isAdult!==false||!['JP','KR'].includes(item?.country)||hasBlockedCatalogueText([item?.title,item?.tags,item?.genres])){toast('This title does not have verified licensed Japanese/Korean catalogue metadata.');return;}
   const status=$('mangaDexStatus'),list=$('mangaDexChapterList'),button=$('fetchMangaDexBtn');
+  const noSourceMessage=Number(item?.year)>new Date().getFullYear()?`No chapter source is available yet. This title is listed for ${item.year}.`:noSourceMessage;
   button.disabled=true;button.textContent='Finding chapters…';status.textContent='Searching safe Japanese/Korean MangaDex records…';if(!state.remoteChapters.length)list.innerHTML='';else renderVisibleMangaDexChapters();
   if(state.remoteManga?.id!==item.id){state.remoteManga={id:item.id,title:item.title,item,source:'cache'};state.remoteChapters=[];}state.remoteChaptersShown=160;state.remoteChapterSearch='';state.selectedRemoteChapterIds=state.selectedRemoteChapterIds||[];
   try{
@@ -538,8 +539,8 @@ async function findAndFetchMangaDex(item){
         status.textContent=`${state.remoteChapters.length} readable chapters verified · ${sources.join(', ')}.`;
         return;
       }
-      status.textContent='No approved source returned readable chapter pages.';
-      list.innerHTML='<div class="empty-state">No readable chapters were found. Only chapters with confirmed page images can be listed.</div>';
+      status.textContent=noSourceMessage;
+      list.innerHTML='<div class="empty-state">'+safeText(noSourceMessage)+'</div>';
       return;
     }
     status.textContent='No safe Japanese/Korean MangaDex title matched. Checking approved fallback sources…';
@@ -967,7 +968,7 @@ function openDetails(item){
   const detailMeta=[item.provider,item.format,item.year?'Published '+item.year:'',item.score?'Rating '+Number(item.score).toFixed(1):'',item.chapters?item.chapters+' catalogue chapters':''].filter(Boolean).map(v=>`<span>${safeText(v)}</span>`).join('');
   const chapters=getTitleChapters(item);
   const chapterList=chapters.length?chapters.map(file=>`<div class="chapter-entry"><div style="font-size:20px">${file.kind==='pdf'?'▤':'▧'}</div><div style="min-width:0;flex:1"><div class="chapter-name">${safeText(file.name)}</div><div class="chapter-meta">${file.kind.toUpperCase()} · ${(file.size/1048576).toFixed(1)} MB</div></div><div class="chapter-actions"><button class="tiny-btn" data-title-read="${safeText(file.id)}">Read</button><button class="tiny-btn download-btn" data-title-download="${safeText(file.id)}">Download</button></div></div>`).join(''):'<p>No chapter files added yet. Add a CBZ, ZIP, EPUB or PDF chapter to read it here.</p>';
-  d.innerHTML=`${cover}<div><div class="eyebrow">${safeText((item.sources||[item.provider]).join(' · '))}</div><h2 class="detail-title">${safeText(item.title)}</h2><div class="muted" style="font-size:11px">${safeText(item.altTitle||'')}</div><div class="detail-meta">${detailMeta}</div><div class="detail-desc">${safeText(desc)}</div><div class="dialog-actions"><button class="primary-btn" id="detailReadBtn">${chapters.length?'▶ Read':'＋ Add chapter to read'}</button><button class="secondary-btn" id="detailImportBtn">＋ Add chapter</button><button class="secondary-btn" id="detailSaveBtn">${already?'♥ Saved':'＋ Add to library'}</button></div></div><section class="detail-chapters"><h3>Imported chapters · ${chapters.length}</h3>${chapterList}</section><section class="detail-chapters"><h3>Online chapter sources</h3><p>Only English chapters with a verified manifest and a retrievable first page are listed here. Each remaining page is checked as it loads or downloads.</p><div class="online-controls"><button class="primary-btn" id="fetchMangaDexBtn">↻ Find English chapters</button><span class="online-status" id="mangaDexStatus">Not fetched yet.</span></div><div class="online-chapters" id="mangaDexChapterList"></div><div class="remote-credit">Source and scanlation-group attribution is retained where applicable. Respect source removal requests and the MangaDex non-commercial API terms.</div></section>`;
+  d.innerHTML=`${cover}<div><div class="eyebrow">${safeText((item.sources||[item.provider]).join(' · '))}</div><h2 class="detail-title">${safeText(item.title)}</h2><div class="muted" style="font-size:11px">${safeText(item.altTitle||'')}</div><div class="detail-meta">${detailMeta}</div><div class="detail-desc">${safeText(desc)}</div><div class="dialog-actions"><button class="primary-btn" id="detailReadBtn">${chapters.length?'▶ Read':'＋ Add chapter to read'}</button><button class="secondary-btn" id="detailImportBtn">＋ Add chapter</button><button class="secondary-btn" id="detailSaveBtn">${already?'♥ Saved':'＋ Add to library'}</button></div></div><section class="detail-chapters"><h3>Imported chapters · ${chapters.length}</h3>${chapterList}</section><section class="detail-chapters"><h3>Online chapter sources</h3><p>English MangaDex chapters without external links are listed here. Page manifests and images are checked when you open or download a chapter.</p><div class="online-controls"><button class="primary-btn" id="fetchMangaDexBtn">↻ Find English chapters</button><span class="online-status" id="mangaDexStatus">Not fetched yet.</span></div><div class="online-chapters" id="mangaDexChapterList"></div><div class="remote-credit">Source and scanlation-group attribution is retained where applicable. Respect source removal requests and the MangaDex non-commercial API terms.</div></section>`;
   $('detailOverlay').classList.add('show');
   $('detailReadBtn').onclick=()=>openTitleForReading(item);
   $('fetchMangaDexBtn').onclick=()=>findAndFetchMangaDex(item);
