@@ -505,9 +505,11 @@ async function comickSearch(query) {
   if (cached) return cached;
   let payload;
   try {
-    payload = await fetchComickJson(`/search?q=${encodeURIComponent(q)}`);
+    // Current Comick Catalog API search route. Content rating is restricted to safe.
+    payload = await fetchComickJson(`/v1.0/search/?q=${encodeURIComponent(q)}&type=comic&content_rating=safe&limit=20`);
   } catch {
-    payload = await fetchComickJson(`/v1.0/search?q=${encodeURIComponent(q)}&limit=20`);
+    // Compatibility route for older Comick API deployments.
+    payload = await fetchComickJson(`/search?q=${encodeURIComponent(q)}`);
   }
   const rows = jsonArray(payload);
   const results = rows.map(row => {
@@ -576,7 +578,7 @@ async function comickChapters(hid, slug = '') {
 }
 
 async function comickChapter(chapterHid, titleHid) {
-  if (!isSafeHid(titleHid) || !approvedComickHids().has(titleHid.toLowerCase()) || !isSafeHid(chapterHid)) {
+  if (!isSafeHid(titleHid) || !isComickChapterApproved(titleHid) || !isSafeHid(chapterHid)) {
     throw Object.assign(new Error('Comick title or chapter is not approved.'), { status: 403 });
   }
   const key = `comick:chapter:${chapterHid}`;
@@ -924,7 +926,7 @@ export default async function handler(req, res) {
 
     if (type === 'comick-chapters') {
       const hid = String(q.hid || ''), slug = String(q.slug || '');
-      if (!isSafeHid(hid) || !approvedComickHids().has(hid.toLowerCase())) return sendJson(res, 403, { error: 'Comick title is not approved for chapter access.' });
+      if (!isSafeHid(hid) || !isComickChapterApproved(hid)) return sendJson(res, 403, { error: 'Comick title is not approved for chapter access.' });
       const data = await comickChapters(hid, slug);
       return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=180, stale-while-revalidate=300' });
     }
