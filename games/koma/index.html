@@ -325,13 +325,50 @@ function mdTitleVariants(m){
   const alts=(m?.attributes?.altTitles||[]).flatMap(x=>Object.values(x||{}));
   return [...Object.values(t),...alts].filter(Boolean).map(normalTitle);
 }
+function catalogueTitleVariants(item){
+  return [...new Set([item?.title,item?.altTitle,...(item?.aliases||[]),...(item?.altTitles||[])].filter(Boolean).map(normalTitle).filter(Boolean))];
+}
+function providerTitleVariants(row){
+  return [...new Set([row?.title,row?.altTitle,...(row?.altTitles||[]),...(row?.alternativeTitles||[])].filter(Boolean).map(normalTitle).filter(Boolean))];
+}
+function matchesCatalogueTitle(row,item){
+  const wanted=new Set(catalogueTitleVariants(item));
+  return providerTitleVariants(row).some(value=>wanted.has(value));
+}
 function mdTitleMatches(m,item){
-  const wanted=[item?.title,item?.altTitle,...(item?.aliases||[])].filter(Boolean).map(normalTitle);
-  const found=mdTitleVariants(m);
-  return wanted.some(value=>found.includes(value));
+  const wanted=new Set(catalogueTitleVariants(item));
+  return mdTitleVariants(m).some(value=>wanted.has(value));
+}
+const OFFICIAL_EXTERNAL_HOSTS=new Set(['mangaplus.shueisha.co.jp','viz.com','comikey.com','webtoons.com','tapas.io','kodansha.us','globalcomix.com','mangaplaza.com','inkr.com']);
+function externalChapterHref(ch){
+  const raw=ch?.attributes?.externalUrl||ch?.externalUrl||ch?._externalUrl||'';
+  try{
+    const url=new URL(String(raw));
+    if(url.protocol!=='https:'||url.username||url.password||!url.hostname)return '';
+    if(url.hostname==='localhost'||/^\d{1,3}(?:\.\d{1,3}){3}$/.test(url.hostname))return '';
+    return url.href;
+  }catch{return ''}
+}
+function externalChapterHost(ch){
+  const href=externalChapterHref(ch);
+  if(!href)return '';
+  try{return new URL(href).hostname.replace(/^www\./i,'')}catch{return ''}
+}
+function externalChapterIsOfficial(ch){
+  const host=externalChapterHost(ch);
+  return OFFICIAL_EXTERNAL_HOSTS.has(host)||[...OFFICIAL_EXTERNAL_HOSTS].some(domain=>host.endsWith('.'+domain));
 }
 function mdCover(m){const rel=(m?.relationships||[]).find(x=>x.type==='cover_art');if(!rel?.attributes?.fileName)return '';return cleanCover('https://uploads.mangadex.org/covers/'+m.id+'/'+rel.attributes.fileName+'.256.jpg')}
-async function searchMangaDex(query){return proxyJSON({type:'manga-search',q:query,limit:10})}
+async function searchMangaDex(query){return proxyJSON({type:'manga-search',q:query,limit:25})}
+async function findMatchingMangaDexTitle(item){
+  const queries=[...new Set([item?.title,item?.altTitle,...(item?.aliases||[])].filter(Boolean).map(value=>String(value).trim()).filter(value=>value.length>1))].slice(0,3);
+  for(const query of queries){
+    const data=await searchMangaDex(query);
+    const exact=(data.data||[]).find(m=>mdTitleMatches(m,item));
+    if(exact)return exact;
+  }
+  return null;
+}
 function mdScanlationGroup(ch){const rel=(ch.relationships||[]).find(x=>x.type==='scanlation_group');return rel?.attributes?.name||'Uncredited group'}
 async function fetchAllMangaDexChapters(mangaId,onProgress){
   const all=[];let offset=0,total=Infinity;const limit=100;let pages=0;
@@ -362,6 +399,7 @@ async function fetchAllMangaDexChapters(mangaId,onProgress){
 }
 function mdChapterLabel(ch){const a=ch.attributes||{};const vol=a.volume?'Vol. '+a.volume+' · ':'';const num=a.chapter?'Ch. '+a.chapter:'Oneshot';return vol+num+(a.title?' — '+a.title:'')}
 function mdChapterAvailability(ch){
+  if(chapterSource(ch)==='external')return externalChapterHref(ch)?'external':'unavailable';
   if(chapterSource(ch)==='mangadex'){
     const manifest=ch?._komaManifest;
     const chapter=manifest?.chapter||{};
