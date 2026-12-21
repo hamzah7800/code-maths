@@ -684,8 +684,13 @@ async function findApprovedFallbackSources(item,status,list,append=false){
 async function findAndFetchComick(item,status=$('mangaDexStatus'),list=$('mangaDexChapterList'),append=false){
   if(item?.licensed!==true||item?.isAdult!==false||!['JP','KR'].includes(item?.country))return false;
   try{
-    const search=await proxyJSON({type:'comick-search',q:item.title});
-    const rows=search.results||[];const exact=rows.find(m=>m.approvedForChapters===true&&normalTitle(m.title)===normalTitle(item.title)&&normalizeOrigin(m.country)===item.country);
+    const queries=[...new Set([item.title,item.altTitle,...(item.aliases||[])].filter(Boolean).map(value=>String(value).trim()).filter(value=>value.length>1))].slice(0,3);
+    let exact=null;
+    for(const query of queries){
+      const search=await proxyJSON({type:'comick-search',q:query});
+      exact=(search.results||[]).find(m=>m.approvedForChapters===true&&matchesCatalogueTitle(m,item)&&normalizeOrigin(m.country)===item.country);
+      if(exact)break;
+    }
     if(!exact?.hid)return false;
     status.textContent='Checking approved Comick chapter images…';
     const chaptersResult=await proxyJSON({type:'comick-chapters',hid:exact.hid,slug:exact.slug||''});
@@ -700,8 +705,13 @@ async function findAndFetchComick(item,status=$('mangaDexStatus'),list=$('mangaD
 async function findAndFetchConsumet(item,status=$('mangaDexStatus'),list=$('mangaDexChapterList'),append=false){
   if(item?.licensed!==true||item?.isAdult!==false||!['JP','KR'].includes(item?.country))return false;
   try{
-    const search=await proxyJSON({type:'consumet-search',q:item.title});
-    const rows=search.results||[];const exact=rows.find(m=>m.approvedForChapters===true&&normalTitle(m.title)===normalTitle(item.title)&&normalizeOrigin(m.countryOfOrigin)===item.country);
+    const queries=[...new Set([item.title,item.altTitle,...(item.aliases||[])].filter(Boolean).map(value=>String(value).trim()).filter(value=>value.length>1))].slice(0,3);
+    let exact=null;
+    for(const query of queries){
+      const search=await proxyJSON({type:'consumet-search',q:query});
+      exact=(search.results||[]).find(m=>m.approvedForChapters===true&&matchesCatalogueTitle(m,item)&&normalizeOrigin(m.countryOfOrigin)===item.country);
+      if(exact)break;
+    }
     if(!exact?.id)return false;
     status.textContent='Checking approved self-hosted Consumet chapter images…';
     const info=await proxyJSON({type:'consumet-info',id:exact.id});
