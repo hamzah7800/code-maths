@@ -1,21 +1,65 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
 import netlifyHandler from '../netlify/functions/proxy.mjs';
 
+// Health, CORS and a syntax-only parse of the actual inline Koma application.
 const health = await netlifyHandler(
   new Request('https://koma-reader-hz.netlify.app/api/proxy?type=health'),
   { ip: '127.0.0.99' }
 );
 assert.equal(health.status, 200);
 assert.equal(health.headers.get('access-control-allow-origin'), '*');
-const data = await health.json();
-assert.equal(data.ok, true);
-assert.equal(data.service, 'Koma API');
+const healthData = await health.json();
+assert.equal(healthData.ok, true);
+assert.equal(healthData.service, 'Koma API');
 
-// The Netlify adapter must preserve binary image bodies, not stringify them.
+const html = await readFile(new URL('../games/koma/index.html', import.meta.url), 'utf8');
+const inlineScripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)]
+  .map(match => match[1])
+  .filter(source => source.trim().length > 0)
+  .sort((a, b) => b.length - a.length);
+assert.ok(inlineScripts.length, 'Koma should contain its application script');
+new vm.Script(inlineScripts[0], { filename: 'games/koma/index.html' });
+
+// Use controlled upstream responses for API behavior tests.
 const realFetch = globalThis.fetch;
-globalThis.fetch = async input => {
+const previousMalIds = process.env.MAL_CLIENT_IDS;
+const previousMalId = process.env.MAL_CLIENT_ID;
+const seenMalKeys = [];
+let sawExternalFeedQuery = false;
+
+globalThis.fetch = async (input, init = {}) => {
   const url = String(input);
-  if (url.includes('/at-home/server/')) {
+
+  if (url.includes('/manga/11111111-1111-4111-8111-111111111111/feed?')) {
+    sawExternalFeedQuery = url.includes('includeExternalUrl=1');
+    return new Response(JSON.stringify({
+      data: [
+        {
+          id: 'external-row',
+          attributes: {
+            chapter: '1',
+            externalUrl: 'https://mangaplus.shueisha.co.jp/viewer/123'
+          }
+        },
+        {
+          id: 'hosted-row',
+          attributes: { chapter: '2', externalUrl: null }
+        }
+      ],
+      total: 2
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+
+  if (url.includes('/at-home/server/22222222-2222-4222-8222-222222222222')) {
+    return new Response(JSON.stringify({ message: 'Chapter pages not found.' }), {
+      status: 404,
+      headers: { 'Content-Type': 'application/json' }
+    });
+  }
+
+  if (url.includes('/at-home/server/b04a42b5-b144-4b09-b34d-ba1490fb6200')) {
     return new Response(JSON.stringify({
       baseUrl: 'https://uploads.mangadex.org',
       chapter: {
@@ -25,17 +69,62 @@ globalThis.fetch = async input => {
       }
     }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }
+
   if (url.includes('uploads.mangadex.org/')) {
     return new Response(new Uint8Array([255, 216, 255, 217]), {
       status: 200,
       headers: { 'Content-Type': 'image/jpeg' }
     });
   }
-  if (url.includes('api.mangadex.network/report')) return new Response('', { status: 200 });
+
+  if (url.includes('api.mangadex.network/report')) {
+    return new Response('', { status: 200 });
+  }
+
+  if (url.includes('api.myanimelist.net/v2/manga')) {
+    const headers = new Headers(init.headers || {});
+    const key = headers.get('X-MAL-CLIENT-ID');
+    seenMalKeys.push(key);
+    if (key === 'invalid-key') {
+      return new Response(JSON.stringify({ message: 'Invalid client ID' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+    if (key === 'working-key') {
+      return new Response(JSON.stringify({ data: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+    throw new Error('Unexpected MyAnimeList key in rotation test: ' + key);
+  }
+
   throw new Error('Unexpected test fetch URL: ' + url);
 };
 
 try {
+  // MangaDex external-link chapters must remain in the feed for the UI to
+  // render publisher links, rather than silently discarding those rows.
+  const feed = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=chapters&mangaId=11111111-1111-4111-8111-111111111111&limit=100&offset=0'),
+    { ip: '127.0.0.96' }
+  );
+  assert.equal(feed.status, 200);
+  const feedData = await feed.json();
+  assert.equal(sawExternalFeedQuery, true);
+  assert.equal(feedData.data.length, 2);
+  assert.equal(feedData.data[0].attributes.externalUrl, 'https://mangaplus.shueisha.co.jp/viewer/123');
+
+  // A MangaDex chapter with no At-Home page manifest must return a real 404.
+  const unavailable = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=chapter&chapterId=22222222-2222-4222-8222-222222222222'),
+    { ip: '127.0.0.95' }
+  );
+  assert.equal(unavailable.status, 404);
+  assert.match((await unavailable.json()).error, /no hosted page images/i);
+
+  // The Netlify adapter must preserve binary image bodies, not stringify them.
   const image = await netlifyHandler(
     new Request('https://koma-reader-hz.netlify.app/api/proxy?type=page&chapterId=b04a42b5-b144-4b09-b34d-ba1490fb6200&page=0&filename=001.jpg&quality=data-saver'),
     { ip: '127.0.0.98' }
@@ -44,8 +133,23 @@ try {
   assert.equal(image.headers.get('content-type'), 'image/jpeg');
   assert.equal(image.headers.get('access-control-allow-origin'), '*');
   assert.deepEqual([...new Uint8Array(await image.arrayBuffer())], [255, 216, 255, 217]);
+
+  // A rejected metadata key rotates to the next server-side key.
+  process.env.MAL_CLIENT_IDS = 'invalid-key,working-key';
+  delete process.env.MAL_CLIENT_ID;
+  const mal = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=mal-search&q=Koma'),
+    { ip: '127.0.0.94' }
+  );
+  assert.equal(mal.status, 200);
+  assert.deepEqual((await mal.json()).data, []);
+  assert.deepEqual(seenMalKeys, ['invalid-key', 'working-key']);
 } finally {
   globalThis.fetch = realFetch;
+  if (previousMalIds === undefined) delete process.env.MAL_CLIENT_IDS;
+  else process.env.MAL_CLIENT_IDS = previousMalIds;
+  if (previousMalId === undefined) delete process.env.MAL_CLIENT_ID;
+  else process.env.MAL_CLIENT_ID = previousMalId;
 }
 
 const preflight = await netlifyHandler(
@@ -55,4 +159,4 @@ const preflight = await netlifyHandler(
 assert.equal(preflight.status, 204);
 assert.equal(preflight.headers.get('access-control-allow-origin'), '*');
 
-console.log('Netlify function smoke test passed: health, CORS, preflight, binary page bytes.');
+console.log('Koma smoke tests passed: app syntax, health/CORS, external chapter feed, MangaDex 404, binary pages and API-key rotation.');
