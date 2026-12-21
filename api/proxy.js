@@ -891,10 +891,30 @@ export default async function handler(req, res) {
       // Filter takedown rows locally below, while retaining externally linked source rows.
       p.set('includeUnavailable', '1');
       p.set('order[volume]', 'asc'); p.set('order[chapter]', 'asc');
-      const data = await fetchJson(`${MD}/manga/${mangaId}/feed?${p.toString()}`);
+      let data = await fetchJson(MD + '/manga/' + mangaId + '/feed?' + p.toString());
+      let rawRows = Array.isArray(data.data) ? data.data : [];
+
+      // Retry an empty feed once with a minimal English query. Some combinations
+      // of optional MangaDex feed parameters have returned empty collections
+      // even though the same title has chapters. This mirrors the successful
+      // direct API test and keeps the chapter list resilient.
+      if (rawRows.length === 0) {
+        const fallback = new URLSearchParams();
+        fallback.set('limit', String(limit));
+        fallback.set('offset', String(offset));
+        fallback.append('translatedLanguage[]', 'en');
+        fallback.set('includeUnavailable', '1');
+        fallback.set('includeExternalUrl', '1');
+        const fallbackData = await fetchJson(MD + '/manga/' + mangaId + '/feed?' + fallback.toString());
+        const fallbackRows = Array.isArray(fallbackData.data) ? fallbackData.data : [];
+        if (fallbackRows.length > 0) {
+          data = fallbackData;
+          rawRows = fallbackRows;
+        }
+      }
+
       // Keep external-link rows so the frontend can render their official
       // source links. Pagination advances by the raw upstream page size.
-      const rawRows = Array.isArray(data.data) ? data.data : [];
       const scanned = rawRows.length;
       data.data = rawRows.filter(row => {
         const attributes = row?.attributes || {};
