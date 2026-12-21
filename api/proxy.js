@@ -829,9 +829,12 @@ export default async function handler(req, res) {
         configured: {
           comickChapterAllowlist: approvedComickHids().size,
           comickAllSafeTitles: comickChapterAccessEnabled(),
+          comickImageHosts: comickImageHosts().size,
           consumet: Boolean(process.env.CONSUMET_BASE_URL),
+          consumetProvider: String(process.env.CONSUMET_PROVIDER || 'mangadex'),
           consumetChapterAllowlist: approvedConsumetIds().size,
           consumetAllSafeTitles: consumetChapterAccessEnabled(),
+          consumetImageHosts: consumetImageHosts().size,
           tenraiServerKey: envKeyCount('TENRAI_SERVER_KEYS', 'TENRAI_SERVER_KEY') > 0,
           tenraiServerKeys: envKeyCount('TENRAI_SERVER_KEYS', 'TENRAI_SERVER_KEY'),
           myAnimeList: envKeyCount('MAL_CLIENT_IDS', 'MAL_CLIENT_ID') > 0,
