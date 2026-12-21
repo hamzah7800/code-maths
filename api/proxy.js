@@ -887,14 +887,20 @@ export default async function handler(req, res) {
       // never as MangaDex-hosted reader/download buttons.
       p.set('includeExternalUrl', '1');
       // Do not send includeEmptyPages: MangaDex has had feed omissions when this filter is set.
-      p.set('includeUnavailable', '0');
+      // Request the full feed; this title returned chapters with 1 but zero rows with 0.
+      // Filter takedown rows locally below, while retaining externally linked source rows.
+      p.set('includeUnavailable', '1');
       p.set('order[volume]', 'asc'); p.set('order[chapter]', 'asc');
       const data = await fetchJson(`${MD}/manga/${mangaId}/feed?${p.toString()}`);
       // Keep external-link rows so the frontend can render their official
       // source links. Pagination advances by the raw upstream page size.
       const rawRows = Array.isArray(data.data) ? data.data : [];
       const scanned = rawRows.length;
-      data.data = rawRows;
+      data.data = rawRows.filter(row => {
+        const attributes = row?.attributes || {};
+        const externalUrl = String(attributes.externalUrl || '').trim();
+        return attributes.isUnavailable !== true || Boolean(externalUrl);
+      });
       const total = Number(data.total) || 0;
       data.komaPagination = {
         offset,
