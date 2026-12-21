@@ -825,7 +825,7 @@ export default async function handler(req, res) {
       p.append('includes[]', 'scanlation_group');
       // Exclude externally hosted chapters, unavailable chapters, and chapters with no page files.
       p.set('includeExternalUrl', '0');
-      p.set('includeEmptyPages', '0');
+      // Do not send includeEmptyPages: MangaDex has had feed omissions when this filter is set.
       p.set('includeUnavailable', '0');
       p.set('order[volume]', 'asc'); p.set('order[chapter]', 'asc');
       const data = await fetchJson(`${MD}/manga/${mangaId}/feed?${p.toString()}`);
