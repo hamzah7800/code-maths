@@ -1,0 +1,42 @@
+name: Koma smoke tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "games/koma/**"
+      - "api/**"
+      - "netlify/**"
+      - "netlify.toml"
+      - "scripts/**"
+      - "tests/**"
+      - "package.json"
+      - ".github/workflows/koma-smoke.yml"
+  pull_request:
+    paths:
+      - "games/koma/**"
+      - "api/**"
+      - "netlify/**"
+      - "netlify.toml"
+      - "scripts/**"
+      - "tests/**"
+      - "package.json"
+      - ".github/workflows/koma-smoke.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run Koma API and frontend checks
+        run: npm run test:netlify
+      - name: Verify Netlify build
+        run: npm run build
