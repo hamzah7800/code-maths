@@ -605,8 +605,15 @@ async function getMangaDexPages(chapterOrId,quality='auto'){
   if(record&&chapterSource(record)!=='mangadex')return getOtherSourcePages(record);
   // A chapter-list row has no manifest yet. Fetch it on first open/download,
   // then retain it on the row so reading and downloading share one request.
-  const result=record?._komaManifest||await proxyJSON({type:'chapter',chapterId});
-  if(record)record._komaManifest=result;
+  let result=record?._komaManifest;
+  if(!result){
+    try{result=await proxyJSON({type:'chapter',chapterId});}
+    catch(error){
+      if(Number(error.status)===404)throw new Error('This chapter has no pages hosted by MangaDex. It may be an empty, unavailable, or externally hosted chapter. Try another chapter.');
+      throw error;
+    }
+    if(record)record._komaManifest=result;
+  }
   const chapter=result?.chapter||{};
   const saver=Array.isArray(chapter.dataSaver)?chapter.dataSaver:[];
   const full=Array.isArray(chapter.data)?chapter.data:[];
