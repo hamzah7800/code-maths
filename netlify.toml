@@ -5,6 +5,13 @@
 [functions]
   directory = "netlify/functions"
 
+# Use Netlify's stable default function URL behind the public API path.
+[[redirects]]
+  from = "/api/proxy"
+  to = "/.netlify/functions/proxy"
+  status = 200
+  force = true
+
 [build.environment]
   NODE_VERSION = "22"
 
