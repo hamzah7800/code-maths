@@ -508,7 +508,7 @@ function appendVerifiedOnlineChapters(chapters){
 async function findAndFetchMangaDex(item){
   if(item?.licensed!==true||item?.isAdult!==false||!['JP','KR'].includes(item?.country)||hasBlockedCatalogueText([item?.title,item?.tags,item?.genres])){toast('This title does not have verified licensed Japanese/Korean catalogue metadata.');return;}
   const status=$('mangaDexStatus'),list=$('mangaDexChapterList'),button=$('fetchMangaDexBtn');
-  const noSourceMessage=Number(item?.year)>new Date().getFullYear()?`No chapter source is available yet. This title is listed for ${item.year}.`:noSourceMessage;
+  const noSourceMessage=Number(item?.year)>new Date().getFullYear()?`No chapter source is available yet. This title is listed for ${item.year}.`:'No approved source returned readable chapter pages.';
   button.disabled=true;button.textContent='Finding chapters…';status.textContent='Searching safe Japanese/Korean MangaDex records…';if(!state.remoteChapters.length)list.innerHTML='';else renderVisibleMangaDexChapters();
   if(state.remoteManga?.id!==item.id){state.remoteManga={id:item.id,title:item.title,item,source:'cache'};state.remoteChapters=[];}state.remoteChaptersShown=160;state.remoteChapterSearch='';state.selectedRemoteChapterIds=state.selectedRemoteChapterIds||[];
   try{
@@ -549,7 +549,7 @@ async function findAndFetchMangaDex(item){
       status.textContent=`${state.remoteChapters.length} readable chapters verified · ${sources.join(', ')}.`;
       return;
     }
-    status.textContent=state.remoteChapters.length?`Online sources unavailable · ${state.remoteChapters.length} cached chapters remain readable.`:'No approved source returned readable chapter pages.';
+    status.textContent=state.remoteChapters.length?`Online sources unavailable · ${state.remoteChapters.length} cached chapters remain readable.`:noSourceMessage;
   }catch(e){
     status.textContent=state.remoteChapters.length?`Online unavailable · ${state.remoteChapters.length} cached chapters remain readable.`:(e.message||'Could not connect to catalogue providers');
     try{
