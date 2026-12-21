@@ -46,13 +46,21 @@ const previousConsumetAllowlist = process.env.CONSUMET_APPROVED_IDS;
 const seenMalKeys = [];
 let sawExternalFeedQuery = false;
 let sawUnavailableFeedQuery = false;
+let sawMinimalFeedFallback = false;
 
 globalThis.fetch = async (input, init = {}) => {
   const url = String(input);
 
   if (url.includes('/manga/11111111-1111-4111-8111-111111111111/feed?')) {
-    sawExternalFeedQuery = url.includes('includeExternalUrl=1');
-    sawUnavailableFeedQuery = url.includes('includeUnavailable=1');
+    sawExternalFeedQuery = sawExternalFeedQuery || url.includes('includeExternalUrl=1');
+    sawUnavailableFeedQuery = sawUnavailableFeedQuery || url.includes('includeUnavailable=1');
+    if (url.includes('includes%5B%5D=scanlation_group')) {
+      return new Response(JSON.stringify({ data: [], total: 0 }), {
+        status: 200, headers: { 'Content-Type': 'application/json' }
+      });
+    }
+    sawMinimalFeedFallback = url.includes('translatedLanguage%5B%5D=en')
+      && !url.includes('includes%5B%5D=scanlation_group');
     return new Response(JSON.stringify({
       data: [
         {
@@ -204,6 +212,7 @@ try {
   const feedData = await feed.json();
   assert.equal(sawExternalFeedQuery, true);
   assert.equal(sawUnavailableFeedQuery, true);
+  assert.equal(sawMinimalFeedFallback, true, 'an empty primary feed should trigger the minimal MangaDex retry');
   assert.equal(feedData.data.length, 2, 'unavailable non-external chapters must be filtered');
   assert.equal(feedData.data[0].attributes.externalUrl, 'https://mangaplus.shueisha.co.jp/viewer/123');
   assert.equal(feedData.komaPagination.scanned, 3, 'pagination must count raw upstream rows');
