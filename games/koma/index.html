@@ -1046,7 +1046,7 @@ function catalogueCacheKey(mode,query){return 'koma.catalog.v8.'+encodeURICompon
 function renderProviderPills(){
   const box=$('providerPills');
   if(!box)return;
-  const providers=['AniList · licensed JP/KR','Tenrai · metadata','MyAnimeList · optional key','Kitsu · age-filtered','MangaDex · reader','Comick/Consumet · approved allowlist'];
+  const providers=['AniList · licensed JP/KR catalogue','MangaDex · hosted chapter reader','MangaPlus / publisher links · official','Comick · optional chapter source','Consumet · self-hosted source','Offline · CBZ / ZIP / EPUB / PDF'];
   box.innerHTML=providers.map(name=>'<span>'+safeText(name)+'</span>').join('');
 }
 
