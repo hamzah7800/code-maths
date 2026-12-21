@@ -26,9 +26,9 @@ new vm.Script(inlineScripts[0], { filename: 'games/koma/index.html' });
 assert.match(html, /OFFICIAL_EXTERNAL_HOSTS/);
 assert.match(html, /Open official source/);
 assert.match(html, /async function validateMangaDexChapters/);
-assert.match(html, /rootMargin:\\s*['"]900px 0px['"]/);
-assert.match(html, /if\\(cached\\?\\.blob\\)return cached\\.blob/);
-assert.match(html, /await saveLocalBlob\\(blob/);
+assert.ok(html.includes("rootMargin:'900px 0px'"), 'reader should keep near-viewport lazy loading');
+assert.ok(html.includes('if(cached?.blob)return cached.blob;'), 'reader should load locally cached page blobs first');
+assert.ok(html.includes('await saveLocalBlob(blob,'), 'completed CBZ archives should be stored offline');
 assert.match(html, /koma-shell-v8/);
 
 // Use controlled upstream responses for API behavior tests.
