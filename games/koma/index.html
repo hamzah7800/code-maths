@@ -434,39 +434,33 @@ function verifiedChapterPageCount(ch){
 function renderVisibleMangaDexChapters(){
   const holder=$('mangaDexChapterList');
   if(!holder)return;
-  const all=(state.remoteChapters||[]).filter(ch=>mdChapterAvailability(ch)==='hosted');
+  const all=(state.remoteChapters||[]).filter(ch=>['hosted','external'].includes(mdChapterAvailability(ch)));
   const search=String(state.remoteChapterSearch||'').trim().toLowerCase();
   const selected=new Set(state.selectedRemoteChapterIds||[]);
-  const filtered=all.filter(ch=>[chapterLabelFor(ch),chapterGroupFor(ch),chapterSource(ch)].join(' ').toLowerCase().includes(search));
+  const filtered=all.filter(ch=>[chapterLabelFor(ch),chapterGroupFor(ch),chapterSource(ch),externalChapterHost(ch)].join(' ').toLowerCase().includes(search));
   const shown=filtered.slice(0,state.remoteChaptersShown||160);
-  if(!all.length){holder.innerHTML='<div class="empty-state">No verified readable chapters were found for this title.</div>';return;}
-  const selectable=shown;
-  const selectionCount=selected.size;
+  if(!all.length){holder.innerHTML='<div class="empty-state">No readable or official-source chapters were found for this title.</div>';return;}
+  const selectable=shown.filter(ch=>mdChapterAvailability(ch)==='hosted');
+  const selectionCount=[...selected].filter(key=>selectable.some(ch=>chapterKey(ch)===key)).length;
   const activeSearch=document.activeElement?.id==='mdChapterSearch';
   const searchStart=activeSearch?document.getElementById('mdChapterSearch').selectionStart:null;
   const searchEnd=activeSearch?document.getElementById('mdChapterSearch').selectionEnd:null;
-  const toolbar=`<div class="chapter-tools">
-    <input id="mdChapterSearch" type="search" placeholder="Filter readable chapters…" value="${safeText(state.remoteChapterSearch||'')}" aria-label="Filter chapters">
-    <div class="chapter-tools-actions">
-      <button class="tiny-btn" id="mdSelectVisible" ${selectable.length?'':'disabled'}>Select visible</button>
-      <button class="tiny-btn download-btn" id="mdDownloadSelected" ${selectionCount?'':'disabled'}>Download selected (${selectionCount})</button>
-    </div>
-  </div>
-  <div class="chapter-batch-status" id="mdBatchStatus">Chapter page manifests are loaded on demand. A chapter is checked when you open or download it; unavailable chapters will show an error.</div>`;
+  const toolbar='<div class="chapter-tools"><input id="mdChapterSearch" type="search" placeholder="Filter chapters and sources…" value="'+safeText(state.remoteChapterSearch||'')+'" aria-label="Filter chapters"><div class="chapter-tools-actions"><button class="tiny-btn" id="mdSelectVisible" '+(selectable.length?'':'disabled')+'>Select readable</button><button class="tiny-btn download-btn" id="mdDownloadSelected" '+(selectionCount?'':'disabled')+'>Download selected ('+selectionCount+')</button></div></div><div class="chapter-batch-status" id="mdBatchStatus">Hosted chapters are checked before they appear. External chapters open at their publisher and cannot be downloaded through Koma.</div>';
   const rows=shown.map((ch,index)=>{
-    const source=chapterSource(ch),label=chapterLabelFor(ch),group=chapterGroupFor(ch),isMd=source==='mangadex';
-    const pick=`<input class="chapter-pick" type="checkbox" data-md-pick="${safeText(chapterKey(ch))}" ${selected.has(chapterKey(ch))?'checked':''} aria-label="Select ${safeText(label)} for download">`;
-    const count=verifiedChapterPageCount(ch);
-    const sourceLabel=source==='mangadex'?'MangaDex':source==='comick'?'Comick':'Consumet';
-    return `<div class="chapter-entry">
-      ${pick}<div aria-hidden="true" style="font-size:18px">▧</div>
-      <div style="min-width:0;flex:1"><div class="chapter-name">${safeText(label)}</div>
-        <div class="chapter-meta">English · ${safeText(group)} · ${safeText(sourceLabel)} · ${count?count+' pages':'pages load when opened'}</div></div>
-      <span class="chapter-badge">${index+1}/${filtered.length}</span>
-      <div class="chapter-actions"><button class="tiny-btn" data-md-read="${safeText(chapterKey(ch))}">Read here</button><button class="tiny-btn download-btn" data-md-download="${safeText(chapterKey(ch))}">Download CBZ</button></div>
-    </div>`;
+    const source=chapterSource(ch),label=chapterLabelFor(ch),group=chapterGroupFor(ch);
+    const external=mdChapterAvailability(ch)==='external';
+    const key=chapterKey(ch),count=verifiedChapterPageCount(ch);
+    const sourceLabel=source==='mangadex'?'MangaDex':source==='comick'?'Comick':source==='consumet'?'Consumet':externalChapterHost(ch)||'External publisher';
+    const pick=external?'':'<input class="chapter-pick" type="checkbox" data-md-pick="'+safeText(key)+'" '+(selected.has(key)?'checked':'')+' aria-label="Select '+safeText(label)+' for download">';
+    const actions=external
+      ? '<a class="tiny-btn official-source-btn" href="'+safeText(externalChapterHref(ch))+'" target="_blank" rel="noopener noreferrer">'+(externalChapterIsOfficial(ch)?'Open official source':'Open external source')+' ↗</a>'
+      : '<button class="tiny-btn" data-md-read="'+safeText(key)+'">Read here</button><button class="tiny-btn download-btn" data-md-download="'+safeText(key)+'">Download CBZ</button>';
+    const meta=external
+      ? 'External chapter · '+safeText(sourceLabel)
+      : 'English · '+safeText(group)+' · '+safeText(sourceLabel)+' · '+(count?count+' pages':'verified page manifest');
+    return '<div class="chapter-entry '+(external?'external-chapter':'')+'>'+pick+'<div aria-hidden="true" style="font-size:18px">'+(external?'↗':'▧')+'</div><div style="min-width:0;flex:1"><div class="chapter-name">'+safeText(label)+'</div><div class="chapter-meta">'+meta+'</div></div><span class="chapter-badge">'+(index+1)+'/'+filtered.length+'</span><div class="chapter-actions">'+actions+'</div></div>';
   }).join('');
-  const more=shown.length<filtered.length?`<div style="text-align:center;padding:10px"><button class="tiny-btn" id="showMoreMangaDex">Show next ${Math.min(160,filtered.length-shown.length)} chapters</button></div>`:'';
+  const more=shown.length<filtered.length?'<div style="text-align:center;padding:10px"><button class="tiny-btn" id="showMoreMangaDex">Show next '+Math.min(160,filtered.length-shown.length)+' chapters</button></div>':'';
   holder.innerHTML=toolbar+(rows||'<div class="empty-state">No chapters match this filter.</div>')+more;
   const searchInput=$('mdChapterSearch');
   searchInput.addEventListener('input',()=>{state.remoteChapterSearch=searchInput.value;state.remoteChaptersShown=160;renderVisibleMangaDexChapters();});
@@ -483,10 +477,10 @@ function renderVisibleMangaDexChapters(){
   });
   $('mdDownloadSelected').addEventListener('click',downloadSelectedChapters);
   holder.querySelectorAll('[data-md-read]').forEach(btn=>btn.addEventListener('click',()=>{
-    const chapter=all.find(x=>chapterKey(x)===btn.dataset.mdRead);if(chapter)openRemoteChapter(chapter,state.remoteManga);
+    const chapter=all.find(x=>chapterKey(x)===btn.dataset.mdRead&&mdChapterAvailability(x)==='hosted');if(chapter)openRemoteChapter(chapter,state.remoteManga);
   }));
   holder.querySelectorAll('[data-md-download]').forEach(btn=>btn.addEventListener('click',()=>{
-    const chapter=all.find(x=>chapterKey(x)===btn.dataset.mdDownload);if(chapter)downloadRemoteChapter(chapter,state.remoteManga);
+    const chapter=all.find(x=>chapterKey(x)===btn.dataset.mdDownload&&mdChapterAvailability(x)==='hosted');if(chapter)downloadRemoteChapter(chapter,state.remoteManga);
   }));
   const moreButton=$('showMoreMangaDex');
   if(moreButton)moreButton.addEventListener('click',()=>{state.remoteChaptersShown=(state.remoteChaptersShown||160)+160;renderVisibleMangaDexChapters();});
