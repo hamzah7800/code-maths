@@ -718,12 +718,23 @@ async function getMangaDexPages(chapterOrId,quality='auto'){
   const record=typeof chapterOrId==='object'?chapterOrId:null;
   const chapterId=record?.id||chapterOrId;
   if(record&&chapterSource(record)!=='mangadex')return getOtherSourcePages(record);
-  // Discovery stores the verified manifest on each readable row. Keep this
-  // fallback for old bookmarks or imported references created by earlier versions.
+  // MangaDex@Home base URLs are short-lived. Reuse a recent discovery manifest,
+  // refresh it before reading/download after expiry, and retain the stale one
+  // only as a route to page blobs already saved locally when the browser is offline.
   let result=record?._komaManifest;
-  if(!result){
-    try{result=await proxyJSON({type:'chapter',chapterId});}
-    catch(error){
+  const manifestAt=Number(record?._komaManifestAt||0);
+  const mustRefresh=!result||(navigator.onLine&&(!manifestAt||Date.now()-manifestAt>7*60_000));
+  if(mustRefresh&&navigator.onLine){
+    try{
+      result=await proxyJSON({type:'chapter',chapterId,refresh:record?._komaManifest?'1':'0'});
+      if(record){
+        record._komaManifest=result;
+        record._komaManifestAt=Date.now();
+        record._komaCachedFallback=false;
+        const owner=state.remoteManga?.item||state.remoteManga;
+        if(owner?.id)await cacheRemoteChapter(record,owner);
+      }
+    }catch(error){
       if(Number(error.status)===404){
         if(record){
           state.remoteChapters=(state.remoteChapters||[]).filter(ch=>chapterKey(ch)!==chapterKey(record));
@@ -732,10 +743,11 @@ async function getMangaDexPages(chapterOrId,quality='auto'){
         }
         throw new Error('MangaDex has no hosted pages for this chapter. It has been removed from the readable chapter list.');
       }
-      throw error;
+      if(!result)throw error;
+      console.info('Using the last-good MangaDex manifest while refreshing:',error.message);
     }
-    if(record)record._komaManifest=result;
   }
+  if(!result)throw new Error('This MangaDex chapter has no saved page manifest. Refresh the chapter list while online.');
   const chapter=result?.chapter||{};
   const saver=Array.isArray(chapter.dataSaver)?chapter.dataSaver:[];
   const full=Array.isArray(chapter.data)?chapter.data:[];
@@ -746,7 +758,11 @@ async function getMangaDexPages(chapterOrId,quality='auto'){
   const actualQuality=quality==='data-saver'&&saverComplete?'data-saver':quality==='data'&&full.length?'data':preferred;
   const files=actualQuality==='data-saver'?saver:full;
   if(!result?.baseUrl||!chapter.hash||!files.length)throw new Error('No verified MangaDex page images are available.');
-  return files.map((filename,index)=>({filename,index,cacheKey:`mangadex:${chapterId}:${actualQuality}:${index}`,url:proxyUrl({type:'page',chapterId,page:index,filename,quality:actualQuality})}));
+  return files.map((filename,index)=>({
+    filename,index,source:'mangadex',chapterId,quality:actualQuality,
+    cacheKey:`mangadex:${chapterId}:${actualQuality}:${index}`,
+    url:proxyUrl({type:'page',chapterId,page:index,filename,quality:actualQuality})
+  }));
 }
 async function getOtherSourcePages(ch){
   const source=chapterSource(ch),pages=ch?._komaManifest?.pages||[];
@@ -771,6 +787,27 @@ async function fetchRemotePage(page){
         }
         const error=new Error(detail||`Page ${page.index+1} failed (${response.status}).`);
         error.status=response.status;
+        if(response.status===403&&page.source==='mangadex'&&page.chapterId&&!page.manifestRetried){
+          try{
+            const fresh=await proxyJSON({type:'chapter',chapterId:page.chapterId,refresh:'1'});
+            const chapter=fresh?.chapter||{};
+            let nextQuality=page.quality==='data'?'data':'data-saver';
+            let files=Array.isArray(chapter[nextQuality])?chapter[nextQuality]:[];
+            if(!files[page.index]&&nextQuality==='data-saver'){
+              nextQuality='data';
+              files=Array.isArray(chapter.data)?chapter.data:[];
+            }
+            if(fresh?.baseUrl&&chapter.hash&&files[page.index]){
+              page.quality=nextQuality;
+              page.filename=files[page.index];
+              page.cacheKey=`mangadex:${page.chapterId}:${nextQuality}:${page.index}`;
+              page.url=proxyUrl({type:'page',chapterId:page.chapterId,page:page.index,filename:page.filename,quality:nextQuality});
+              page.manifestRetried=true;
+              lastError=error;
+              continue;
+            }
+          }catch(refreshError){lastError=refreshError}
+        }
         if(response.status<500&&response.status!==429)throw error;
         lastError=error;
       }else{
@@ -784,7 +821,7 @@ async function fetchRemotePage(page){
       lastError=error;
       if(error.status&&error.status<500&&error.status!==429)break;
     }finally{clearTimeout(timer)}
-    if(attempt<2)await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)));
+    if(attempt<2)await new Promise(resolve=>setTimeout(resolve,450*Math.pow(2,attempt)));
   }
   try{const fallback=await idbGet('remotePages',page.cacheKey);if(fallback?.blob)return fallback.blob}catch{}
   throw lastError||new Error(`Page ${page.index+1} could not be downloaded.`);
@@ -1119,7 +1156,16 @@ function idbGet(store,id){return openDB().then(db=>new Promise((resolve,reject)=
 function idbGetAll(store){return openDB().then(db=>new Promise((resolve,reject)=>{const req=db.transaction(store,'readonly').objectStore(store).getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error)}))}
 function idbPut(store,value){return openDB().then(db=>new Promise((resolve,reject)=>{const tx=db.transaction(store,'readwrite');tx.objectStore(store).put(value);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('Storage transaction aborted'))}))}
 function idbDelete(store,id){return openDB().then(db=>new Promise((resolve,reject)=>{const tx=db.transaction(store,'readwrite');tx.objectStore(store).delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)}))}
-async function cacheRemoteChapter(ch,item){if(!item?.id||!ch?._komaManifest)return;try{await idbPut('remoteChapters',{id:chapterKey(ch),mangaId:item.id,mangaTitle:item.title,source:chapterSource(ch),chapter:ch,savedAt:Date.now()})}catch(error){console.warn('Could not save chapter manifest:',error.message)}}
+async function cacheRemoteChapter(ch,item){
+  if(!item?.id||!ch?._komaManifest)return;
+  const verifiedAt=Number(ch._komaManifestAt)||Date.now();
+  try{
+    await idbPut('remoteChapters',{
+      id:chapterKey(ch),mangaId:item.id,mangaTitle:item.title,source:chapterSource(ch),
+      chapter:ch,verifiedAt,savedAt:Date.now()
+    });
+  }catch(error){console.warn('Could not save chapter manifest:',error.message)}
+}
 async function hydrateCachedRemoteChapters(item){try{const records=(await idbGetAll('remoteChapters')).filter(row=>row.mangaId===item.id&&row.chapter?._komaManifest);if(!records.length)return;if(state.activeDetailId!==item.id)return;state.remoteManga={id:item.id,title:item.title,item,source:'cache'};state.remoteChapters=records.map(row=>row.chapter);state.remoteChaptersShown=160;renderVisibleMangaDexChapters();const status=$('mangaDexStatus');if(status)status.textContent=`${records.length} saved chapter manifests · saved pages open without internet`}catch(error){console.warn('Offline chapter restore failed:',error.message)}}
 async function saveLocalBlob(file,manga=state.pendingManga,nameOverride='',archiveFormat=''){const id='file:'+crypto.randomUUID();const name=nameOverride||file.name||'Koma import';const lower=name.toLowerCase();const kind=file.type==='application/pdf'||lower.endsWith('.pdf')?'pdf':(file.type==='application/epub+zip'||lower.endsWith('.epub')?'epub':'zip');const record={id,name,kind,archiveFormat,addedAt:Date.now(),size:file.size,mangaId:manga?.id||'',mangaTitle:manga?.title||''};const db=await openDB();await new Promise((resolve,reject)=>{const tx=db.transaction('chapters','readwrite');tx.objectStore('chapters').put({...record,blob:file});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});state.localFiles.unshift(record);return record}
 async function refreshLocalFiles(){try{const db=await openDB();state.localFiles=await new Promise((resolve,reject)=>{const tx=db.transaction('chapters','readonly');const req=tx.objectStore('chapters').getAll();req.onsuccess=()=>resolve(req.result.map(({blob,...meta})=>meta).sort((a,b)=>b.addedAt-a.addedAt));req.onerror=()=>reject(req.error)})}catch{state.localFiles=[]}}
