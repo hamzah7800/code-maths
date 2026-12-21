@@ -29,7 +29,8 @@ assert.match(html, /async function validateMangaDexChapters/);
 assert.ok(html.includes("rootMargin:'900px 0px'"), 'reader should keep near-viewport lazy loading');
 assert.ok(html.includes('if(cached?.blob)return cached.blob;'), 'reader should load locally cached page blobs first');
 assert.ok(html.includes('await saveLocalBlob(blob,'), 'completed CBZ archives should be stored offline');
-assert.match(html, /koma-shell-v8/);
+const serviceWorker = await readFile(new URL('../games/koma/service-worker.js', import.meta.url), 'utf8');
+assert.match(serviceWorker, /koma-shell-v8/);
 
 // Use controlled upstream responses for API behavior tests.
 const realFetch = globalThis.fetch;
