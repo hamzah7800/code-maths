@@ -823,7 +823,9 @@ export default async function handler(req, res) {
       p.set('limit', String(limit)); p.set('offset', String(offset));
       p.append('translatedLanguage[]', 'en');
       p.append('includes[]', 'scanlation_group');
+      // Exclude externally hosted chapters, unavailable chapters, and chapters with no page files.
       p.set('includeExternalUrl', '0');
+      p.set('includeEmptyPages', '0');
       p.set('includeUnavailable', '0');
       p.set('order[volume]', 'asc'); p.set('order[chapter]', 'asc');
       const data = await fetchJson(`${MD}/manga/${mangaId}/feed?${p.toString()}`);
@@ -915,7 +917,13 @@ export default async function handler(req, res) {
 
     return sendJson(res, 400, { error: 'Unknown API operation.' });
   } catch (error) {
-    const status = Number(error.status) || (error.name === 'AbortError' || error.name === 'TimeoutError' ? 504 : 502);
+    const upstreamStatus = Number(error.status);
+    if (type === 'chapter' && upstreamStatus === 404) {
+      return sendJson(res, 404, {
+        error: 'MangaDex has no hosted page images for this chapter. It may be empty, unavailable, or hosted on an external site. Try another chapter.'
+      });
+    }
+    const status = upstreamStatus || (error.name === 'AbortError' || error.name === 'TimeoutError' ? 504 : 502);
     return sendJson(res, status, { error: error.message || 'Provider request failed.' });
   }
 }
