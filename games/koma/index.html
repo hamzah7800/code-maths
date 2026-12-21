@@ -187,7 +187,7 @@ async function proxyJSON(params){
   const cacheId=apiCacheId(params);
   let controller,timer;
   try{
-    controller=new AbortController();timer=setTimeout(()=>controller.abort(),20000);
+    controller=new AbortController();timer=setTimeout(()=>controller.abort(),30000);
     const response=await fetch(proxyUrl(params),{method:'GET',mode:'cors',credentials:'omit',headers:{Accept:'application/json'},signal:controller.signal});
     const contentType=response.headers.get('content-type')||'';
     if(!response.ok){let message=`API request failed (${response.status})`;try{const data=await response.json();message=data.error||message}catch{};throw Object.assign(new Error(message),{status:response.status})}
@@ -630,19 +630,35 @@ async function fetchRemotePage(page){
   let cached=null;
   try{cached=await idbGet('remotePages',page.cacheKey)}catch(error){state.storageWarning=true;updateNetworkStatus();console.warn('Offline page store is unavailable:',error.message)}
   if(cached?.blob)return cached.blob;
-  try{
-    const response=await fetch(page.url,{credentials:'omit',mode:'cors'});
-    if(!response.ok)throw new Error(`Page ${page.index+1} failed (${response.status}).`);
-    const blob=await response.blob();
-    if(!blob.size||!String(blob.type||'').toLowerCase().startsWith('image/'))throw new Error(`Page ${page.index+1} is not a valid image.`);
-    // A quota error must not make a successful online page unreadable.
-    try{await idbPut('remotePages',{id:page.cacheKey,blob,size:blob.size,savedAt:Date.now(),mime:blob.type})}
-    catch(error){state.storageWarning=true;updateNetworkStatus();console.warn('Page displayed but could not be saved offline:',error.message)}
-    return blob;
-  }catch(error){
-    try{const fallback=await idbGet('remotePages',page.cacheKey);if(fallback?.blob)return fallback.blob}catch{}
-    throw error;
+  let lastError;
+  for(let attempt=0;attempt<3;attempt++){
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
+    try{
+      const response=await fetch(page.url,{credentials:'omit',mode:'cors',signal:controller.signal,cache:'force-cache'});
+      if(!response.ok){
+        let detail='';
+        if((response.headers.get('content-type')||'').includes('application/json')){
+          try{detail=(await response.clone().json()).error||''}catch{}
+        }
+        const error=new Error(detail||`Page ${page.index+1} failed (${response.status}).`);
+        error.status=response.status;
+        if(response.status<500&&response.status!==429)throw error;
+        lastError=error;
+      }else{
+        const blob=await response.blob();
+        if(!blob.size||!String(blob.type||'').toLowerCase().startsWith('image/'))throw new Error(`Page ${page.index+1} is not a valid image.`);
+        try{await idbPut('remotePages',{id:page.cacheKey,blob,size:blob.size,savedAt:Date.now(),mime:blob.type})}
+        catch(error){state.storageWarning=true;updateNetworkStatus();console.warn('Page displayed but could not be saved offline:',error.message)}
+        return blob;
+      }
+    }catch(error){
+      lastError=error;
+      if(error.status&&error.status<500&&error.status!==429)break;
+    }finally{clearTimeout(timer)}
+    if(attempt<2)await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)));
   }
+  try{const fallback=await idbGet('remotePages',page.cacheKey);if(fallback?.blob)return fallback.blob}catch{}
+  throw lastError||new Error(`Page ${page.index+1} could not be downloaded.`);
 }
 function releaseImageUrl(blob){const url=URL.createObjectURL(blob);activeObjectUrls.push(url);return url}
 async function loadRemoteImage(img){
@@ -670,7 +686,7 @@ function mountRemotePages(pages){
       state.pageObserver.unobserve(entry.target);
       // Load the visible page plus exactly the next two pages.
       for(let next=index;next>=0&&next<Math.min(imgs.length,index+3);next++)loadRemoteImage(imgs[next]);
-    }},{root:$('readerBody'),rootMargin:'0px',threshold:0.01});
+    }},{root:$('readerBody'),rootMargin:'900px 0px',threshold:0.01});
     imgs.forEach(img=>state.pageObserver.observe(img));
   }else{
     const loadNearby=()=>{const bottom=$('readerBody').getBoundingClientRect().bottom+1100;for(const img of imgs){if(img.getBoundingClientRect().top<=bottom&&img.dataset.loaded!=='1')loadRemoteImage(img)}};
