@@ -197,7 +197,11 @@ async function proxyJSON(params){
     state.apiFallback=false;updateNetworkStatus();
     return data;
   }catch(error){
-    if(cacheable){try{const cached=await idbGet('apiCache',cacheId);if(cached?.data){state.apiFallback=true;updateNetworkStatus();return cached.data}}catch{}}
+    const status=Number(error?.status)||0;
+    // Do not resurrect a removed/unavailable chapter from an old API cache.
+    // Cached responses remain a fallback for offline, rate-limit and server errors.
+    const mayUseCache=!status||status===408||status===429||status>=500;
+    if(cacheable&&mayUseCache){try{const cached=await idbGet('apiCache',cacheId);if(cached?.data){state.apiFallback=true;updateNetworkStatus();return cached.data}}catch{}}
     throw error;
   }finally{clearTimeout(timer)}
 }
