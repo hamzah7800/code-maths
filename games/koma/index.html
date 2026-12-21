@@ -72,6 +72,34 @@ body{background:var(--bg)!important;font-family:Inter,ui-sans-serif,system-ui,-a
 @media(max-width:900px){:root{--sidebar:72px}.sidebar{padding:18px 9px}.brand{justify-content:center;padding:0 0 24px}.brand>div:last-child,.nav-label,.nav button span:not(.nav-ico),.side-bottom{display:none}.nav button{justify-content:center;padding:12px 6px}.main{padding-inline:18px}}
 @media(max-width:620px){:root{--sidebar:0px}.sidebar{position:sticky;top:0;inset:auto;width:100%;height:auto;padding:8px 10px;flex-direction:row;align-items:center;border-right:0;border-bottom:1px solid var(--line)}.brand{padding:0 5px;margin-right:auto}.brand>div:last-child{display:block}.brand{font-size:18px}.brand-mark{width:29px;height:29px}.nav-label,.side-bottom{display:none}.nav{display:flex;gap:3px}.nav button{width:40px;height:40px;padding:7px}.main{margin-left:0;padding:15px 12px 68px}.topbar{margin-bottom:17px}.reader-top{gap:5px;padding:8px}.reader-title{font-size:12px}.reader-control{padding:7px 8px;font-size:11px}.network-status{bottom:10px;right:10px}}
 
+
+/* Chapter-source controls: compact on desktop, touch-friendly on tablets. */
+.chapter-tools{grid-template-columns:minmax(180px,1fr) auto}
+.chapter-tools-actions{justify-content:flex-end}
+.chapter-entry.external-chapter{border-color:#34516e;background:linear-gradient(100deg,#102139,#0b1829)}
+.external-chapter .chapter-name{color:#dceeff}
+.external-chapter .chapter-meta{color:#9db5ce}
+.official-source-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-color:#356a89;color:#bceaff;background:#102b3f;text-decoration:none;font-weight:800}
+.official-source-btn:hover{border-color:#52badb;background:#14384e;color:#fff}
+.chapter-entry .chapter-actions a{white-space:nowrap}
+@media(max-width:760px){
+  .chapter-tools{grid-template-columns:minmax(0,1fr);gap:9px}
+  .chapter-tools-actions{justify-content:flex-start}
+  .chapter-tools-actions button{min-height:38px}
+  .chapter-entry{flex-wrap:wrap;align-items:flex-start}
+  .chapter-entry>div[style*="flex:1"]{flex:1 1 calc(100% - 64px)!important}
+  .chapter-entry .chapter-badge{margin-left:auto}
+  .chapter-entry .chapter-actions{width:100%;margin-left:26px;display:flex;flex-wrap:wrap}
+  .chapter-entry .chapter-actions button,.chapter-entry .chapter-actions a{min-height:38px}
+}
+@media(max-width:420px){
+  .online-chapters{max-height:48vh}
+  .chapter-entry{padding:10px}
+  .chapter-entry .chapter-actions{margin-left:0}
+  .chapter-tools-actions{display:grid;grid-template-columns:1fr 1fr;width:100%}
+  .chapter-tools-actions button{width:100%;padding-inline:7px}
+}
+
 </style>
 <meta name="koma-api" content="https://koma-reader-hz.netlify.app/api/proxy">
 </head>
