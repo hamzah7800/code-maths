@@ -225,7 +225,9 @@ function containsBlockedTerms(values) {
 }
 function isEnglish(value) {
   const v = String(value || '').trim().toLowerCase();
-  return v === 'en' || v === 'english';
+  // Comick uses `gb` for English in its catalogue/chapter API; other providers
+  // commonly use `en` or `english`.
+  return ['en', 'gb', 'eng', 'english'].includes(v) || /^en[-_]/.test(v);
 }
 function jsonArray(payload) {
   if (Array.isArray(payload)) return payload;
@@ -550,26 +552,72 @@ async function findComickTitle(hid, slug = '') {
 
 async function comickChapters(hid, slug = '') {
   const details = await findComickTitle(hid, slug);
-  const titleKey = String(slug || details?.comic?.slug || details?.slug || hid);
-  const collected = [];
-  // Prefer the paginated chapter route so we do not stop at the short firstChapters list.
-  for (let page = 1; page <= 50; page++) {
-    try {
-      const path = `/comic/${encodeURIComponent(titleKey)}/chapters?lang=en&limit=100&page=${page}`;
-      const payload = await fetchComickJson(path);
-      const rows = jsonArray(payload);
-      if (!rows.length) break;
-      collected.push(...rows.filter(row => !row.lang || isEnglish(row.lang)));
-      if (rows.length < 100) break;
-    } catch {
+  const slugKey = String(slug || details?.comic?.slug || details?.slug || '').trim();
+  const titleHid = String(hid || '').trim();
+
+  // Comick's chapter-list route is HID-based (not the title slug), English is
+  // represented by the language code "gb", and its pagination is zero-based.
+  // Keep fallbacks for older API deployments that accepted slug/en.
+  const routeKeys = [...new Set([titleHid, slugKey].filter(Boolean))];
+  const queryVariants = [
+    { lang: 'gb', routeKeys },
+    { lang: 'en', routeKeys },
+    { lang: '', routeKeys }
+  ];
+  let collected = [];
+  let lastError = null;
+
+  for (const variant of queryVariants) {
+    const variantRows = [];
+    let routeWorked = false;
+    for (const routeKey of variant.routeKeys) {
+      const rowsForRoute = [];
+      let routeFailed = false;
+      for (let page = 0; page < 50; page++) {
+        const params = new URLSearchParams({ limit: '100', page: String(page) });
+        if (variant.lang) params.set('lang', variant.lang);
+        try {
+          const payload = await fetchComickJson(
+            `/comic/${encodeURIComponent(routeKey)}/chapters?${params.toString()}`
+          );
+          const rows = jsonArray(payload);
+          routeWorked = true;
+          if (!rows.length) break;
+          rowsForRoute.push(...rows.filter(row => !row.lang || isEnglish(row.lang)));
+          if (rows.length < 100) break;
+        } catch (error) {
+          lastError = error;
+          routeFailed = true;
+          break;
+        }
+      }
+      if (rowsForRoute.length) {
+        variantRows.push(...rowsForRoute);
+        break;
+      }
+      // If the HID route was accepted but empty, try the slug route and then
+      // the next language parameter. Do not mistake a valid empty page for a
+      // transport failure.
+      if (routeFailed) continue;
+    }
+    if (variantRows.length) {
+      collected = variantRows;
       break;
     }
+    if (routeWorked) {
+      // A valid endpoint with no matching English chapters can still have
+      // firstChapters embedded in the title details; try those below.
+      continue;
+    }
   }
+
   let rows = collected;
   if (!rows.length) {
-    rows = jsonArray(details?.chapters ? { chapters: details.chapters } : details?.firstChapters ? { chapters: details.firstChapters } : details)
-      .filter(row => !row.lang || isEnglish(row.lang));
+    const embedded = details?.chapters || details?.firstChapters ||
+      details?.comic?.chapters || details?.comic?.firstChapters || [];
+    rows = jsonArray({ chapters: embedded }).filter(row => !row.lang || isEnglish(row.lang));
   }
+
   const seen = new Set();
   rows = rows.filter(row => {
     const id = String(row.hid || row.id || '');
@@ -577,6 +625,8 @@ async function comickChapters(hid, slug = '') {
     seen.add(id);
     return true;
   });
+
+  if (!rows.length && lastError) throw lastError;
   return { results: rows };
 }
 
