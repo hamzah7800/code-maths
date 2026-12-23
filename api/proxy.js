@@ -20,6 +20,8 @@ const consumetChapterCache = new Map();
 const apiKeyRotation = new Map();
 let diagnosticsCache = null;
 let diagnosticsCacheAt = 0;
+// Back off when Comick returns a Cloudflare challenge instead of chapter data.
+let comickBlockedUntil = 0;
 
 const DEFAULT_COMICK_IMAGE_HOSTS = [
   'meo.comick.pictures',
@@ -499,7 +501,25 @@ function extractComickImageUrls(chapterPayload) {
 }
 
 async function fetchComickJson(path) {
-  return fetchJson(`${COMICK}${path}`, { headers: { Accept: 'application/json' } }, 18_000);
+  if (Date.now() < comickBlockedUntil) {
+    throw Object.assign(
+      new Error('Comick is temporarily unavailable: its API returned a Cloudflare challenge (HTTP 403). Koma has paused Comick requests; retry after the cooldown or use another authorised source.'),
+      { status: 503, providerBlocked: true, retryAfterSeconds: Math.ceil((comickBlockedUntil - Date.now()) / 1000) }
+    );
+  }
+  try {
+    return await fetchJson(`${COMICK}${path}`, { headers: { Accept: 'application/json' } }, 18_000);
+  } catch (error) {
+    const message = String(error?.message || '');
+    if (Number(error?.status) === 403 && /cloudflare|just a moment|cf-chl|challenge/i.test(message)) {
+      comickBlockedUntil = Date.now() + 10 * 60_000;
+      throw Object.assign(
+        new Error('Comick temporarily blocked Koma API requests with a Cloudflare challenge (HTTP 403). No chapter data was retrieved. Koma paused further Comick requests for 10 minutes.'),
+        { status: 503, providerBlocked: true, retryAfterSeconds: 600 }
+      );
+    }
+    throw error;
+  }
 }
 
 async function comickSearch(query) {
