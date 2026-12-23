@@ -176,6 +176,15 @@ async function fetchJson(url, options = {}, timeout = 15_000) {
   return payload;
 }
 
+async function fetchText(url, options = {}, timeout = 15_000) {
+  const response = await fetchResponse(url, options, timeout);
+  const body = await response.text();
+  if (!response.ok) {
+    throw Object.assign(new Error(`Upstream returned HTTP ${response.status}: ${body.slice(0, 300)}`), { status: response.status });
+  }
+  return body;
+}
+
 function csvSet(value, defaults = []) {
   const source = String(value || '').trim();
   return new Set((source ? source.split(',') : defaults).map(x => x.trim().toLowerCase()).filter(Boolean));
