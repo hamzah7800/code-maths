@@ -144,6 +144,45 @@ body{background:var(--bg)!important;font-family:Inter,ui-sans-serif,system-ui,-a
   .reader-page-label{font-size:10px;min-width:68px}
 }
 @media(prefers-reduced-motion:reduce){.reader-page.remote-page-pending{animation:none}}
+
+/* Koma 2026 source diagnostics, settings and motion layer */
+.page-heading,.panel,.manga-card,.book-card{animation:komaFadeIn .28s ease both}
+@keyframes komaFadeIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+.manga-card,.book-card{transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.manga-card:hover,.book-card:hover{transform:translateY(-3px)}
+.reader-page{transition:opacity .22s ease}
+.reader-page.remote-page-pending{background:#101010}
+.book-filter{display:flex;align-items:center;gap:9px;margin:12px 0 18px;color:var(--muted);font-size:12px}
+.book-filter input{accent-color:var(--cyan);width:16px;height:16px}
+.setting-field{display:grid;gap:9px;padding:13px 0;border-top:1px solid var(--line)}
+.setting-field label{display:grid;gap:3px}
+.setting-field strong{font-size:12px}
+.setting-field small{font-size:10px;color:var(--muted)}
+.setting-field select{width:100%;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--text);padding:9px 11px}
+.range-line{display:flex;align-items:center;gap:12px}
+.range-line input{flex:1;accent-color:var(--cyan)}
+.range-line output{min-width:64px;text-align:right;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.panel-heading-row{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.panel-heading-row h3{margin:0 0 5px}
+.panel-heading-row p{margin:0;color:var(--muted);font-size:11px}
+.diagnostics-status{padding:11px 0;color:var(--muted);font-size:11px}
+.diagnostics-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.diagnostic-card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.diagnostic-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.diagnostic-name{font-size:12px;font-weight:850}
+.diagnostic-status-pill{font-size:9px;text-transform:uppercase;letter-spacing:.06em;border-radius:20px;padding:4px 7px;background:#202c3b;color:#aabbd0}
+.diagnostic-status-pill.online{background:#14352c;color:#8de0bc}
+.diagnostic-status-pill.blocked,.diagnostic-status-pill.forbidden,.diagnostic-status-pill.upstream-error,.diagnostic-status-pill.error{background:#3a2025;color:#f2a5a9}
+.diagnostic-status-pill.not-configured,.diagnostic-status-pill.partial,.diagnostic-status-pill.rate-limited{background:#3b3020;color:#e7c58b}
+.diagnostic-detail{color:var(--muted);font-size:10px;line-height:1.55;overflow-wrap:anywhere}
+.diagnostic-capabilities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px;margin:8px 0;color:var(--text);font-size:10px}
+.storage-usage{color:var(--muted);font-size:11px;padding:8px 0}
+.reader-overlay.hud-hidden .reader-top{opacity:0;pointer-events:none;transform:translateY(-100%)}
+.reader-overlay.hud-hidden .reader-bottom{opacity:0;pointer-events:none;transform:translateY(100%)}
+.reader-top,.reader-bottom{transition:opacity .18s ease,transform .18s ease}
+body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+@media(max-width:700px){.diagnostics-grid{grid-template-columns:1fr}.panel-heading-row{align-items:flex-start;flex-direction:column}}
+@media(prefers-reduced-motion:reduce){.page-heading,.panel,.manga-card,.book-card{animation:none}.manga-card,.book-card{transition:none}}
 </style>
 <meta name="koma-api" content="https://koma-reader-hz.netlify.app/api/proxy">
 </head>
@@ -184,9 +223,10 @@ body{background:var(--bg)!important;font-family:Inter,ui-sans-serif,system-ui,-a
   </section>
 
   <section class="page" id="page-books">
-    <div class="page-heading"><div><h1>Books</h1><p>Search public-domain and catalogue metadata across Gutendex, Open Library, Google Books and optional Hardcover.</p></div></div>
+    <div class="page-heading"><div><h1>Books</h1><p>Read complete public-domain EPUBs inside Koma, or browse catalogue records without leaving the app.</p></div></div>
     <div class="book-search"><input id="bookSearchInput" type="search" placeholder="Search books or authors…" autocomplete="off"><button class="primary-btn" id="bookSearchBtn">Search books</button></div>
-    <div class="remote-credit">Book metadata comes from Gutendex, Open Library, Google Books and optional Hardcover. EPUB download/read actions appear only when the source supplies a direct EPUB file. Copyright status can differ by country; check local rights before downloading.</div>
+    <label class="book-filter"><input id="booksFullTextOnly" type="checkbox" checked> Show full-text EPUBs only</label>
+    <div class="remote-credit">Full-text reading is currently supported for public-domain EPUB files served through Koma from Project Gutenberg. Open Library, Google Books and Hardcover can return catalogue records without a complete downloadable book. Koma does not bypass borrowing, preview or copyright restrictions.</div>
     <div id="booksStatus" class="online-status">Search for a title or author to get started.</div>
     <div id="booksGrid" class="book-grid"></div>
   </section>
@@ -206,9 +246,16 @@ body{background:var(--bg)!important;font-family:Inter,ui-sans-serif,system-ui,-a
     <div class="page-heading"><div><h1>Settings</h1><p>Make Koma feel right for your reading style.</p></div></div>
     <div class="settings-grid">
       <div class="panel"><h3>Appearance</h3><div class="setting-row"><div><strong>Light appearance</strong><small>Switch between dark and light themes.</small></div><button class="switch" id="lightSwitch" role="switch" aria-checked="false"></button></div><div class="setting-row"><div><strong>Compact catalogue</strong><small>Fit more covers on the screen.</small></div><button class="switch" id="compactSwitch" role="switch" aria-checked="false"></button></div></div>
-      <div class="panel"><h3>Reading</h3><div class="setting-row"><div><strong>Vertical scrolling</strong><small>Show imported chapter pages in a continuous flow.</small></div><button class="switch on" id="verticalSwitch" role="switch" aria-checked="true"></button></div><div class="setting-row"><div><strong>Remember reading progress</strong><small>Keep your last page in Continue reading.</small></div><button class="switch on" id="progressSwitch" role="switch" aria-checked="true"></button></div></div>
+      <div class="panel"><h3>Reading</h3><div class="setting-row"><div><strong>Vertical scrolling</strong><small>Show pages in one continuous flow.</small></div><button class="switch on" id="verticalSwitch" role="switch" aria-checked="true"></button></div><div class="setting-row"><div><strong>Remember reading progress</strong><small>Keep your last page in Continue reading.</small></div><button class="switch on" id="progressSwitch" role="switch" aria-checked="true"></button></div>
+        <div class="setting-field"><label for="readerWidthSetting"><strong>Reader width</strong><small>Choose the maximum page width on desktop.</small></label><div class="range-line"><input id="readerWidthSetting" type="range" min="480" max="1200" step="40" value="760"><output id="readerWidthOutput">760 px</output></div></div>
+        <div class="setting-field"><label for="readerQualitySetting"><strong>Image quality</strong><small>Auto uses the smaller complete page set when available.</small></label><select id="readerQualitySetting"><option value="auto">Automatic</option><option value="data-saver">Data saver</option><option value="data">Full quality</option></select></div>
+        <div class="setting-field"><label for="readerFitSetting"><strong>Page fitting</strong><small>Choose how a page scales inside the reader.</small></label><select id="readerFitSetting"><option value="width">Fit width</option><option value="height">Fit height</option></select></div>
+        <div class="setting-row"><div><strong>Reader HUD</strong><small>Show the top and bottom reading controls.</small></div><button class="switch on" id="readerHudSwitch" role="switch" aria-checked="true"></button></div>
+      </div>
+      <div class="panel"><h3>Motion and interface</h3><div class="setting-row"><div><strong>Interface animations</strong><small>Use subtle transitions for cards, panels and reader pages.</small></div><button class="switch on" id="animationsSwitch" role="switch" aria-checked="true"></button></div><div class="setting-row"><div><strong>Reduce motion</strong><small>Disable non-essential animation and movement.</small></div><button class="switch" id="reduceMotionSwitch" role="switch" aria-checked="false"></button></div></div>
     </div>
-    <div class="panel"><h3>Storage</h3><p>Saved titles, history and imported chapter files are kept in this browser on this device.</p><div class="dialog-actions"><button class="tiny-btn" id="exportLibraryBtn">Export full offline backup</button><button class="tiny-btn" id="importBackupBtn">Import backup</button><button class="tiny-btn" id="clearDataBtn">Clear local data</button></div></div>
+    <div class="panel source-diagnostics-panel"><div class="panel-heading-row"><div><h3>Source health and diagnostics</h3><p>Test catalogue search, chapter retrieval, page delivery and full-text books separately.</p></div><button class="primary-btn" id="runDiagnosticsBtn">Run diagnostics</button></div><div class="diagnostics-status" id="sourceDiagnosticsStatus">Not tested yet. A live test checks one MangaDex page image and the configured providers.</div><div class="diagnostics-grid" id="sourceDiagnosticsGrid"></div></div>
+    <div class="panel"><h3>Storage</h3><p>Saved titles, history and imported chapter files are kept in this browser on this device.</p><div class="storage-usage" id="storageUsage">Checking browser storage…</div><div class="dialog-actions"><button class="tiny-btn" id="refreshStorageBtn">Refresh storage usage</button><button class="tiny-btn" id="exportLibraryBtn">Export full offline backup</button><button class="tiny-btn" id="importBackupBtn">Import backup</button><button class="tiny-btn" id="clearDataBtn">Clear local data</button></div></div>
     <div class="panel"><h3>About Koma</h3><p>A browser-based manga and manhwa catalogue and reader with a personal library, local CBZ/CBR/ZIP/EPUB/PDF imports, verified chapter-page checks, reading history and CBZ downloads. Catalogue metadata is a filter, not legal proof that every hosted chapter is an official publisher edition. Source credits and removal requests are respected; this project must remain non-commercial when using the MangaDex API.</p></div>
   </section>
 </main>
@@ -229,6 +276,7 @@ body{background:var(--bg)!important;font-family:Inter,ui-sans-serif,system-ui,-a
       <button class="reader-control reader-small-control" id="readerWidthUp" title="Make page wider">+</button>
       <button class="reader-control" id="readerModeToggle" title="Switch scrolling or single-page mode">⇵ Scroll</button>
       <button class="reader-control" id="readerFitToggle" title="Switch fit width or fit height">Fit width</button>
+      <button class="reader-control" id="readerHudToggle" title="Show or hide reader controls">HUD</button>
       <button class="reader-control reader-fullscreen-control" id="readerFullscreen" title="Fullscreen">⛶</button>
     </div>
     <button class="reader-control" id="readerPrev" title="Previous page">↑ Prev</button>
@@ -261,7 +309,7 @@ const KOMA_API_CONFIG=Object.freeze({
 });
 const CATALOGUE_CACHE_TTL=24*60*60*1000;
 const STORAGE={library:'koma.v2.library',history:'koma.v2.history',settings:'koma.v2.settings'};
-const state={mode:'popular',query:'',results:[],library:[],history:[],localFiles:[],settings:{theme:'dark',compact:false,vertical:true,remember:true,readerWidth:760,readerFit:'width'},currentReader:{type:null,book:null,urls:[],page:0},toastTimer:null,searchToken:0,libraryFilter:'all',apiFallback:false,storageWarning:false,pageObserver:null,pageScrollHandler:null,activeDetailId:null,pendingManga:null,remoteManga:null,remoteChapters:[],remoteChaptersShown:160,remoteChapterSearch:'',remoteChapterFilter:'all',selectedRemoteChapterIds:[],bookResults:[],epubRendition:null,epubBook:null};
+const state={mode:'popular',query:'',results:[],library:[],history:[],localFiles:[],settings:{theme:'dark',compact:false,vertical:true,remember:true,readerWidth:760,readerFit:'width',readerQuality:'auto',readerHud:true,animations:true,reduceMotion:false},currentReader:{type:null,book:null,urls:[],page:0},toastTimer:null,searchToken:0,libraryFilter:'all',apiFallback:false,storageWarning:false,pageObserver:null,pageScrollHandler:null,activeDetailId:null,pendingManga:null,remoteManga:null,remoteChapters:[],remoteChaptersShown:160,remoteChapterSearch:'',remoteChapterFilter:'all',selectedRemoteChapterIds:[],bookResults:[],epubRendition:null,epubBook:null};
 const $=id=>document.getElementById(id);
 // The frontend can be hosted on either Vercel or GitHub Pages.
 // GitHub Pages uses the Netlify API; the Netlify site uses its same-origin function.
@@ -275,7 +323,7 @@ function proxyUrl(params){
 }
 function apiCacheId(params){return 'json:'+Object.entries(params).filter(([,v])=>v!==undefined&&v!==null&&v!=='').sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(String(v))).join('&')}
 async function proxyJSON(params){
-  const cacheable=!['health','page','comick-page','consumet-page','image'].includes(String(params.type||''));
+  const cacheable=!['health','diagnostics','page','comick-page','consumet-page','book-file','image'].includes(String(params.type||''));
   const cacheId=apiCacheId(params);
   let controller,timer;
   try{
@@ -342,7 +390,7 @@ async function searchKitsu(query='',mode='popular'){
     return {
       id:'kitsu:'+m.id,provider:'Kitsu',providerId:String(m.id),country,
       title:a.canonicalTitle||titles.en||titles.en_jp||titles.ja_jp||'Untitled',
-      altTitle:titles.en_jp||titles.ja_jp||'',description:a.synopsis||'',
+      altTitle:titles.en_jp||titles.ja_jp||'',aliases:Object.values(titles||{}).filter(Boolean),description:a.synopsis||'',
       cover:cleanCover(a.posterImage?.large||a.posterImage?.medium||a.coverImage?.large||a.posterImage?.original),
       score:a.averageRating?Number(a.averageRating)/10:null,
       chapters:a.chapterCount||null,volumes:a.volumeCount||null,status:a.status||'',
@@ -360,6 +408,7 @@ async function searchTenrai(query=''){
   return rows.map(m=>({
     id:'tenrai:'+String(m.mal_id||m.id||m.title||''),provider:'Tenrai',providerId:String(m.mal_id||m.id||''),
     title:String(m.title_english||m.title||m.title_japanese||'').trim(),altTitle:m.title_japanese||'',
+    aliases:[m.title,m.title_english,m.title_japanese,...(m.title_synonyms||[])].filter(Boolean),
     description:m.synopsis||'',cover:cleanCover(m.images?.webp?.large_image_url||m.images?.jpg?.large_image_url||m.images?.webp?.image_url||''),
     score:Number(m.score)||null,chapters:m.chapters||null,volumes:m.volumes||null,status:m.status||'',
     format:String(m.type||'MANGA').toUpperCase(),genres:(m.genres||[]).map(g=>g.name||g),year:m.published?.from?Number(String(m.published.from).slice(0,4)):null,
@@ -418,7 +467,7 @@ function mdTitleVariants(m){
   return [...Object.values(t),...alts].filter(Boolean).map(normalTitle);
 }
 function catalogueTitleVariants(item){
-  return [...new Set([item?.title,item?.altTitle,...(item?.aliases||[]),...(item?.altTitles||[])].filter(Boolean).map(normalTitle).filter(Boolean))];
+  return [...new Set([item?.title,item?.altTitle,item?.nativeTitle,...(item?.aliases||[]),...(item?.altTitles||[]),...(item?.synonyms||[])].filter(Boolean).map(normalTitle).filter(Boolean))];
 }
 function providerTitleVariants(row){
   return [...new Set([row?.title,row?.altTitle,...(row?.altTitles||[]),...(row?.alternativeTitles||[])].filter(Boolean).map(normalTitle).filter(Boolean))];
@@ -453,7 +502,7 @@ function externalChapterIsOfficial(ch){
 function mdCover(m){const rel=(m?.relationships||[]).find(x=>x.type==='cover_art');if(!rel?.attributes?.fileName)return '';return cleanCover('https://uploads.mangadex.org/covers/'+m.id+'/'+rel.attributes.fileName+'.256.jpg')}
 async function searchMangaDex(query){return proxyJSON({type:'manga-search',q:query,limit:25})}
 async function findMatchingMangaDexTitle(item){
-  const queries=[...new Set([item?.title,item?.altTitle,...(item?.aliases||[])].filter(Boolean).map(value=>String(value).trim()).filter(value=>value.length>1))].slice(0,3);
+  const queries=[...new Set([item?.title,item?.altTitle,item?.nativeTitle,...(item?.aliases||[]),...(item?.altTitles||[]),...(item?.synonyms||[])].filter(Boolean).map(value=>String(value).trim()).filter(value=>value.length>1))].slice(0,6);
   for(const query of queries){
     const data=await searchMangaDex(query);
     const exact=(data.data||[]).find(m=>mdTitleMatches(m,item));
@@ -491,14 +540,16 @@ async function fetchAllMangaDexChapters(mangaId,onProgress){
 }
 function mdChapterLabel(ch){const a=ch.attributes||{};const vol=a.volume?'Vol. '+a.volume+' · ':'';const num=a.chapter?'Ch. '+a.chapter:'Oneshot';return vol+num+(a.title?' — '+a.title:'')}
 function mdChapterAvailability(ch){
-  if(chapterSource(ch)==='external')return externalChapterHref(ch)?'external':'unavailable';
+  if(chapterSource(ch)==='external'||externalChapterHref(ch))return 'unavailable';
   if(chapterSource(ch)==='mangadex'){
+    if(ch?.attributes?.isUnavailable===true)return 'unavailable';
     const manifest=ch?._komaManifest;
     const chapter=manifest?.chapter||{};
     const saver=Array.isArray(chapter.dataSaver)?chapter.dataSaver:[];
     const full=Array.isArray(chapter.data)?chapter.data:[];
     const files=full.length?full:saver;
-    return ch?.id&&!ch?.attributes?.externalUrl&&manifest?.baseUrl&&chapter.hash&&files.length?'hosted':'unavailable';
+    if(ch?.id&&manifest?.baseUrl&&chapter.hash&&files.length)return ch._komaPageProbeAt?'hosted':'needs-page-check';
+    return ch?.id&&!ch?.attributes?.externalUrl&&Number(ch?.attributes?.pages)>0?'needs-page-check':'unavailable';
   }
   const manifest=ch?._komaManifest;
   return manifest?.firstPageVerified===true&&Array.isArray(manifest.pages)&&manifest.pages.length>0?'hosted':'unavailable';
