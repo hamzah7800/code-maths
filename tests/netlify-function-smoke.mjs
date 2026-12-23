@@ -39,6 +39,13 @@ assert.match(html, /record\.kind==='text'/);
 assert.match(html, /parsed\.querySelectorAll\('script,style,noscript,iframe,object,embed,form'\)/);
 assert.match(html, /\.(cbz\|zip\|pdf\|epub\|txt\|md\|html\?\|fb2)/);
 assert.match(html, /accessKind==='public-domain-epub'/);
+assert.match(html, /record\.kind==='text'/);
+assert.match(html, /ext==='docx'/);
+assert.match(html, /getElementsByTagNameNS\('\*','p'\)/);
+assert.match(html, /accessKind==='public-domain-epub'/);
+assert.match(html, /data-book-open/);
+assert.match(html, /searchStandardEbooks/);
+assert.match(html, /searchInternetArchive/);
 assert.match(html, /async function validateMangaDexChapters/);
 assert.match(html, /async function findMatchingMangaDexTitles/);
 assert.ok(html.includes('MangaDex page failed'), 'a failed MangaDex page should trigger the approved alternate-source fallback');
@@ -58,7 +65,7 @@ assert.ok(html.includes('readerFullscreen'), 'reader should expose fullscreen co
 assert.ok(html.includes('if(cached?.blob)return cached.blob;'), 'reader should load locally cached page blobs first');
 assert.ok(html.includes('await saveLocalBlob(blob,'), 'completed CBZ archives should be stored offline');
 const serviceWorker = await readFile(new URL('../games/koma/service-worker.js', import.meta.url), 'utf8');
-assert.match(serviceWorker, /koma-shell-v12/);
+assert.match(serviceWorker, /koma-shell-v13/);
 
 // Use controlled upstream responses for API behavior tests.
 const realFetch = globalThis.fetch;
