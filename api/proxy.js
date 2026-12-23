@@ -1002,7 +1002,7 @@ async function booksSearch(query) {
 
 async function fetchGutenbergEpub(bookId) {
   const id = String(bookId || '');
-  if (!/^\\d{1,8}$/.test(id)) throw Object.assign(new Error('Invalid public-domain book ID.'), { status: 400 });
+  if (!/^\d{1,8}$/.test(id)) throw Object.assign(new Error('Invalid public-domain book ID.'), { status: 400 });
   const metadata = await fetchJson(`${GUTENDEX}/books/${id}`, {}, 15_000);
   if (metadata?.copyright !== false) {
     throw Object.assign(new Error('This book is not marked public domain by Gutendex in its catalogue.'), { status: 403 });
