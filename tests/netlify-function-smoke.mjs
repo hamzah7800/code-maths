@@ -158,6 +158,19 @@ globalThis.fetch = async (input, init = {}) => {
     });
   }
 
+  if (url.includes('gutendex.com/books/1342')) {
+    return new Response(JSON.stringify({
+      id: 1342, title: 'Pride and Prejudice', copyright: false,
+      formats: { 'application/epub+zip': 'https://www.gutenberg.org/ebooks/1342.epub3.images' }
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+
+  if (url.includes('www.gutenberg.org/ebooks/1342.epub3.images')) {
+    return new Response(new Uint8Array([80, 75, 3, 4, 20, 0, 0, 0]), {
+      status: 200, headers: { 'Content-Type': 'application/epub+zip' }
+    });
+  }
+
   if (url.includes('gutendex.com/books/')) {
     return new Response(JSON.stringify({ results: [{
       id: 1342, title: 'Pride and Prejudice', authors: [{ name: 'Jane Austen', birth_year: 1775 }],
@@ -428,6 +441,14 @@ try {
   assert.ok(booksPayload.results.some(book => book.provider === 'Internet Archive' && book.externalUrl.startsWith('https://archive.org/details/')));
   assert.ok(booksPayload.providers.some(provider => provider.name === 'Standard Ebooks' && provider.ok));
   assert.ok(booksPayload.providers.some(provider => provider.name === 'Internet Archive' && provider.ok));
+
+  const publicEpub = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=book-file&bookId=1342'),
+    { ip: '127.0.0.83' }
+  );
+  assert.equal(publicEpub.status, 200);
+  assert.equal(publicEpub.headers.get('content-type'), 'application/epub+zip');
+  assert.deepEqual([...new Uint8Array(await publicEpub.arrayBuffer())], [80, 75, 3, 4, 20, 0, 0, 0]);
 
   // A rejected metadata key rotates to the next server-side key.
   process.env.MAL_CLIENT_IDS = 'invalid-key,working-key';
