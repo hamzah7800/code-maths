@@ -80,7 +80,10 @@ try {
   const cardCount = Number(unlocked.result?.value) || 0;
   if (!cardCount) throw new Error('Hub did not unlock or no game cards rendered: ' + JSON.stringify(unlocked.result?.value));
 
+  // Count real window.open calls so a browser/platform extra tab is not mistaken for a hub bug.
+  await send('Runtime.evaluate', { expression: `(()=>{window.__cmOpenCalls=[];const orig=window.open;window.open=function(...args){window.__cmOpenCalls.push({url:String(args[0]||''),stack:String(new Error().stack||'').split('\\n').slice(1,4).join(' | ')});return orig.apply(this,args)}})()` });
   const runClick = async (search, selector) => {
+    const before = await send('Runtime.evaluate', { expression: 'window.__cmOpenCalls.length', returnByValue: true });
     const expression = `(async()=>{
       const box=document.getElementById('searchBox');
       box.value=${JSON.stringify(search)};
@@ -94,7 +97,9 @@ try {
     })()`;
     const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
     await sleep(900);
-    return result.result?.value;
+    const after = await send('Runtime.evaluate', { expression: 'window.__cmOpenCalls.length', returnByValue: true });
+    const calls = Number(after.result?.value || 0) - Number(before.result?.value || 0);
+    return { ...(result.result?.value || {}), openCalls: calls };
   };
 
   const baseline = (await listTargets()).length;
@@ -107,15 +112,21 @@ try {
   const appInfo = await runClick('Koma', `[...document.querySelectorAll('.feature-card')].find(c=>c.dataset.appId==='koma')`);
   const afterApp = await listTargets();
   const appTabs = afterApp.filter(t => /\/games\/koma\//.test(t.url));
-  const dom = await send('Runtime.evaluate', { expression: `({iframes:document.querySelectorAll('iframe').length, newTabButtons:[...document.querySelectorAll('a,button')].filter(e=>/new tab|open full page/i.test(e.textContent||'')).length})`, returnByValue: true });
+  // Netlify injects a platform "Powered by Netlify" iframe badge on its hosted pages.
+  // Exclude only that known badge; any hub or player iframe still fails the check.
+  const dom = await send('Runtime.evaluate', { expression: `(()=>{const frames=[...document.querySelectorAll('iframe')].filter(f=>f.id!=='nl-badge-frame');return {href:location.href,title:document.title,iframes:frames.length,iframeSrcs:frames.map(f=>f.src).slice(0,3),platformBadges:document.querySelectorAll('iframe#nl-badge-frame').length,newTabButtons:[...document.querySelectorAll('a,button')].filter(e=>/new tab|open full page/i.test(e.textContent||'')).length}})()`, returnByValue: true });
   const values = dom.result?.value || {};
   const report = {
     cardCount,
     baseline,
-    local: { found: localInfo?.found, name: localInfo?.name, tabsOpened: localTabs.length },
-    external: { found: externalInfo?.found, name: externalInfo?.name, tabsOpened: externalTabs.length },
-    app: { found: appInfo?.found, tabsOpened: appTabs.length, urls: appTabs.map(t => t.url) },
+    local: { found: localInfo?.found, name: localInfo?.name, tabsOpened: localTabs.length, openCalls: localInfo?.openCalls },
+    external: { found: externalInfo?.found, name: externalInfo?.name, tabsOpened: externalTabs.length, openCalls: externalInfo?.openCalls },
+    app: { found: appInfo?.found, tabsOpened: appTabs.length, openCalls: appInfo?.openCalls, urls: appTabs.map(t => t.url) },
     iframes: values.iframes,
+    iframeSrcs: values.iframeSrcs,
+    netlifyPlatformBadges: values.platformBadges,
+    pageAfterCheck: { href: values.href, title: values.title },
+    allTargetsAfterApp: afterApp.map(t => ({ url: t.url, title: t.title })),
     redundantNewTabButtons: values.newTabButtons,
     consoleErrors
   };
