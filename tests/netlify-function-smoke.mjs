@@ -24,7 +24,9 @@ new vm.Script(inlineScripts[0], { filename: 'games/koma/index.html' });
 
 // Guard the core reader behavior while its UI and provider adapters evolve.
 assert.match(html, /OFFICIAL_EXTERNAL_HOSTS/);
-assert.match(html, /Open official source/);
+assert.ok(html.includes("['hosted','needs-page-check'].includes(mdChapterAvailability(ch))"), 'external publisher-only rows must never appear in the in-app chapter list');
+assert.ok(html.includes('!externalUrl&&Number(attributes.pages)>0'), 'MangaDex chapter candidates must have hosted page metadata and no publisher URL');
+assert.ok(html.includes('publisher-only entries were excluded'), 'empty results must explain why external-only records were hidden');
 assert.match(html, /async function validateMangaDexChapters/);
 assert.ok(html.includes("rootMargin:'500px 0px'"), 'reader should keep near-viewport lazy loading without fetching too far ahead');
 assert.ok(html.includes('const MAX_READER_IMAGE_LOADS=3'), 'reader image requests should be concurrency limited');
