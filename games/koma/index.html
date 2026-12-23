@@ -528,7 +528,7 @@ async function findMatchingMangaDexTitles(item){
     if(value.length<2)continue;
     queries.push(value);
     // Search the main series name before a subtitle: e.g. "Series: subtitle".
-    const main=value.split(/\\s*[:：|–—]\\s*|\\s+\\(/,1)[0].trim();
+    const main=value.split(/\s*[:：|–—]\s*|\s+\(/,1)[0].trim();
     if(main.length>2&&main!==value)queries.push(main);
   }
   const found=new Map();
