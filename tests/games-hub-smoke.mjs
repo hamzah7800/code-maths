@@ -57,6 +57,12 @@ check('broken external entries are marked unavailable', ['void', 'crossy-road-we
 check('new external entries point to absolute https URLs', ['hole-io', 'friday-night-funkin', 'rooftop-snipers', 'penalty-shooters-2', 'tiny-fishing'].every((id) => /^https:\/\//.test(entries.find((e) => e.id === id)?.url || '')));
 check('street-fighter + tiktok marked external', ['street-fighter', 'tiktok'].every((id) => entries.find((e) => e.id === id)?.status === 'external'));
 
+/* ---------- GitHub Pages publishing ---------- */
+// GitHub Pages runs Jekyll by default, which hides every folder that starts with "_".
+// The hub CSS and shared game kit live in games/_shared, so .nojekyll is required.
+check('repository has .nojekyll so GitHub Pages publishes games/_shared', exists('.nojekyll'));
+check('hub loads its shared stylesheets', read('index.html').includes('games/_shared/theme.css') && read('index.html').includes('games/_shared/hub.css'));
+
 /* ---------- original games use the shared kit ---------- */
 check('shared game kit exists', exists('games/_shared/kit.js'));
 const kit = read('games/_shared/kit.js');
