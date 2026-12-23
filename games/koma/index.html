@@ -1556,7 +1556,6 @@ async function loadDiscover(mode=state.mode,query=state.query){
       const fallback=cachedUsable?cached.results:[];state.results=fallback;renderCards(fallback);
       $('resultCount').textContent=fallback.length?'Offline mode · showing saved licensed titles':'Catalogue unavailable or no licensed JP/KR matches';
     }
-  }
   }finally{
     if(token===state.searchToken)setLoading(false);
   }
