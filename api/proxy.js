@@ -903,7 +903,7 @@ function oneMangaCoverForSlug(slug) {
   const base = String(slug || '').replace(/(?:_\d+|--\d+)$/, '');
   return base ? 'https://thumb.mghcdn.com/mn/' + encodeURIComponent(base) + '.jpg' : '';
 }
-async function oneMangaSearch(query) {
+async function oneMangaHtmlSearch(query) {
   const q = String(query || '').trim().slice(0, 120);
   if (q.length < 2) return { results: [] };
   const html = await cacheLoad('onemanga:search:' + q.toLowerCase(), 3 * 60_000, () =>
@@ -932,7 +932,7 @@ async function oneMangaSearch(query) {
   }
   return { results: rows };
 }
-async function oneMangaChapters(slug) {
+async function oneMangaHtmlChapters(slug) {
   if (!isSafeSourceRef(slug)) throw Object.assign(new Error('Invalid 1Manga title slug.'), { status: 400 });
   return cacheLoad('onemanga:chapters:' + slug, 5 * 60_000, async () => {
     const html = await fetchText(ONE_MANGA + '/manga/' + encodeURIComponent(slug), {
@@ -977,13 +977,178 @@ async function oneMangaChapters(slug) {
     });
   });
 }
+// 1Manga's MangaHub GraphQL API returns clean chapter lists and page paths.
+// The HTML scraper above stays as a fallback for local/older responses.
+let oneMangaAccessKey = crypto.randomBytes(16).toString('hex');
+function oneMangaApiHeaders(extra = {}) {
+  return publicSourceHeaders({
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+    Origin: ONE_MANGA,
+    Referer: ONE_MANGA + '/',
+    'x-mhub-access': oneMangaAccessKey,
+    Cookie: 'mhub_access=' + oneMangaAccessKey,
+    ...extra
+  });
+}
+async function oneMangaGraphql(query) {
+  const response = await fetchResponse(ONE_MANGA + '/graphql', {
+    method: 'POST', headers: oneMangaApiHeaders(), body: JSON.stringify({ query })
+  }, 20_000);
+  const text = await response.text();
+  if (!response.ok) throw Object.assign(new Error('1Manga API returned HTTP ' + response.status), { status: response.status });
+  let payload;
+  try { payload = JSON.parse(text); } catch { throw new Error('1Manga returned an invalid API response.'); }
+  const message = Array.isArray(payload?.errors) ? String(payload.errors[0]?.message || '') : '';
+  if (message) {
+    if (/rate\s*limit|api\s*key|encryption/i.test(message)) oneMangaAccessKey = crypto.randomBytes(16).toString('hex');
+    throw Object.assign(new Error(message), { status: /rate\s*limit/i.test(message) ? 429 : 502 });
+  }
+  return payload?.data || {};
+}
+function oneMangaCoverFromImage(image, slug) {
+  const value = String(image || '').trim();
+  if (!value) return oneMangaCoverForSlug(slug);
+  if (/^https?:\/\//i.test(value)) return value;
+  return 'https://thumb.mghcdn.com/' + value.replace(/^\/+/, '');
+}
+async function oneMangaSearch(query) {
+  const q = String(query || '').trim().slice(0, 120);
+  if (q.length < 2) return { results: [] };
+  try {
+    return await cacheLoad('onemanga:gql:search:' + q.toLowerCase(), 3 * 60_000, async () => {
+      const gql = `{ search(x: mn03, q: ${JSON.stringify(q)}, genre: "all", mod: POPULAR, hideNSFW: true, hideYaoi: true, offset: 0) { rows { title slug image } } }`;
+      const data = await oneMangaGraphql(gql);
+      const rows = Array.isArray(data?.search?.rows) ? data.search.rows : [];
+      const results = [];
+      const seen = new Set();
+      for (const row of rows) {
+        const slug = String(row?.slug || '');
+        const title = decodeHtmlText(row?.title || '');
+        const key = title.toLowerCase();
+        if (!isSafeSourceRef(slug) || !title || seen.has(slug) || seen.has(key)) continue;
+        seen.add(slug); seen.add(key);
+        if (containsBlockedTerms([title])) continue;
+        const cover = oneMangaCoverFromImage(row.image, slug);
+        results.push({
+          id: slug, title, altTitle: '', aliases: [], description: '',
+          cover, coverLarge: cover, score: null, chapters: null, volumes: null,
+          status: '', format: 'MANGA', genres: [], year: null, country: 'JP', url: '',
+          viewable: true, licensed: false, isAdult: false
+        });
+        if (results.length >= 24) break;
+      }
+      if (!results.length) throw new Error('1Manga search returned no rows.');
+      return { results };
+    });
+  } catch (error) {
+    console.info('1Manga GraphQL search unavailable, using HTML:', error.message);
+    return oneMangaHtmlSearch(q);
+  }
+}
+async function oneMangaChapters(slug) {
+  if (!isSafeSourceRef(slug)) throw Object.assign(new Error('Invalid 1Manga title slug.'), { status: 400 });
+  try {
+    return await cacheLoad('onemanga:gql:chapters:' + slug, 5 * 60_000, async () => {
+      const gql = `{ manga(x: mn03, slug: ${JSON.stringify(slug)}) { chapters { number title date } } }`;
+      const data = await oneMangaGraphql(gql);
+      const rows = Array.isArray(data?.manga?.chapters) ? data.manga.chapters : [];
+      if (!rows.length) throw new Error('1Manga returned no chapters.');
+      const seen = new Set();
+      const chapters = [];
+      for (const row of rows) {
+        const number = Number(row?.number);
+        if (!Number.isFinite(number)) continue;
+        const numText = String(row.number).replace(/\.0$/, '');
+        if (seen.has(numText)) continue;
+        seen.add(numText);
+        const rawTitle = decodeHtmlText(row.title || '');
+        const cleanTitle = rawTitle.replace(/^chapter\s*[\d.]+\s*[-–—:]?\s*/i, '').trim();
+        let label = 'Ch. ' + numText;
+        if (cleanTitle && cleanTitle !== numText && cleanTitle.toLowerCase() !== ('chapter ' + numText).toLowerCase()) {
+          label += ' — ' + cleanTitle;
+        }
+        chapters.push({
+          id: numText, titleHid: slug, label,
+          group: '1Manga', number, volume: null
+        });
+      }
+      if (!chapters.length) throw new Error('1Manga returned no usable chapters.');
+      return chapters.sort((a, b) => a.number - b.number);
+    });
+  } catch (error) {
+    console.info('1Manga GraphQL chapters unavailable, using HTML:', error.message);
+    return oneMangaHtmlChapters(slug);
+  }
+}
+async function decryptOneMangaPages(pages) {
+  const parts = String(pages).split(':');
+  if (parts.length < 6) throw new Error('1Manga returned an invalid encrypted page payload.');
+  const cryptoResponse = await fetchResponse(ONE_MANGA + '/api/chapter-crypto', {
+    headers: oneMangaApiHeaders({ Accept: 'application/json' })
+  }, 15_000);
+  if (!cryptoResponse.ok) throw Object.assign(new Error('1Manga page key request failed.'), { status: cryptoResponse.status });
+  const cryptoPayload = await cryptoResponse.json();
+  const keyData = cryptoPayload?.keys?.[parts[2]] || cryptoPayload?.key;
+  if (!keyData) throw new Error('1Manga page key is missing.');
+  const key = Buffer.from(keyData, 'base64url');
+  const iv = Buffer.from(parts[3], 'base64url');
+  const tag = Buffer.from(parts[4], 'base64url');
+  const ciphertext = Buffer.from(parts[5], 'base64url');
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
+}
+function oneMangaPagesFromJson(pagesString) {
+  const raw = String(pagesString || '').trim();
+  if (!raw) return [];
+  let data;
+  try { data = JSON.parse(raw); } catch { return []; }
+  let list = [];
+  if (data && !Array.isArray(data) && Array.isArray(data.i)) {
+    const prefix = String(data.p || '');
+    list = data.i.map(item => prefix + String(item));
+  } else if (Array.isArray(data)) {
+    list = data.map(item => String(item));
+  } else if (data && typeof data === 'object') {
+    list = Object.values(data).map(item => String(item));
+  }
+  return list.map(item => /^https?:\/\//i.test(item) ? item : 'https://imgx.mghcdn.com/' + item.replace(/^\/+/, ''))
+    .filter(oneMangaImageAllowed);
+}
+async function oneMangaChapter(slug, chapterId) {
+  if (!isSafeSourceRef(slug) || !isSafeSourceRef(chapterId)) {
+    throw Object.assign(new Error('Invalid 1Manga chapter request.'), { status: 400 });
+  }
+  const numText = String(chapterId).replace(/^chapter-/i, '');
+  const number = Number(numText);
+  if (!Number.isFinite(number)) throw Object.assign(new Error('Invalid 1Manga chapter number.'), { status: 400 });
+  try {
+    return await cacheLoad('onemanga:gql:chapter:' + slug + ':' + numText, 5 * 60_000, async () => {
+      const gql = `{ chapter(x: mn03, slug: ${JSON.stringify(slug)}, number: ${number}) { pages mangaID number } }`;
+      const data = await oneMangaGraphql(gql);
+      const chapter = data?.chapter;
+      if (!chapter) throw new Error('1Manga chapter was not found.');
+      let pagesString = String(chapter.pages || '');
+      if (pagesString.startsWith('enc:v1')) pagesString = await decryptOneMangaPages(pagesString);
+      const pages = oneMangaPagesFromJson(pagesString).map((url, index) => ({ url, index }));
+      if (!pages.length) throw new Error('1Manga chapter returned no page images.');
+      return { pages, firstPageVerified: pages.length > 0, titleId: slug, chapterId: numText };
+    });
+  } catch (error) {
+    console.info('1Manga GraphQL chapter unavailable, using HTML:', error.message);
+    const htmlChapterId = /^chapter-/i.test(chapterId) ? chapterId : 'chapter-' + chapterId;
+    return oneMangaHtmlChapter(slug, htmlChapterId);
+  }
+}
+
 function oneMangaImageAllowed(raw) {
   try {
     const url = new URL(String(raw || ''));
     return url.protocol === 'https:' && ['imgx.mghcdn.com', 'img.mghcdn.com'].includes(url.hostname.toLowerCase());
   } catch { return false; }
 }
-async function oneMangaChapter(slug, chapterId) {
+async function oneMangaHtmlChapter(slug, chapterId) {
   if (!isSafeSourceRef(slug) || !isSafeSourceRef(chapterId)) {
     throw Object.assign(new Error('Invalid 1Manga chapter request.'), { status: 400 });
   }
