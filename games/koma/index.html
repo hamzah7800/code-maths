@@ -577,7 +577,9 @@ function verifiedChapterPageCount(ch){
 function renderVisibleMangaDexChapters(){
   const holder=$('mangaDexChapterList');
   if(!holder)return;
-  const all=(state.remoteChapters||[]).filter(ch=>['hosted','needs-page-check','external'].includes(mdChapterAvailability(ch)));
+  // Only chapters with Koma-readable page sources belong in the in-app list.
+  // Publisher-only/external records are intentionally suppressed.
+  const all=(state.remoteChapters||[]).filter(ch=>['hosted','needs-page-check'].includes(mdChapterAvailability(ch)));
   const search=String(state.remoteChapterSearch||'').trim().toLowerCase();
   const allReadable=(state.remoteChapters||[]).filter(ch=>mdChapterAvailability(ch)==='hosted');
   const readableKeys=new Set(allReadable.map(ch=>chapterKey(ch)));
@@ -787,14 +789,15 @@ async function findAndFetchMangaDex(item){
     }
     status.textContent='Found '+mdTitle(exact)+'. Loading English chapter records…';
     const raw=await fetchAllMangaDexChapters(exact.id);
+    const publisherOnlyCount=raw.filter(ch=>{
+      const attributes=ch?.attributes||{};
+      return Boolean(String(attributes.externalUrl||ch?.externalUrl||'').trim());
+    }).length;
     const candidates=raw.filter(ch=>{
       const attributes=ch?.attributes||{};
       const externalUrl=String(attributes.externalUrl||ch?.externalUrl||'').trim();
-      return ch?.id&&attributes.isUnavailable!==true&&(externalUrl||Number(attributes.pages)>0);
-    }).map(ch=>{
-      const externalUrl=String(ch?.attributes?.externalUrl||ch?.externalUrl||'').trim();
-      return {...ch,source:externalUrl?'external':'mangadex',externalUrl:externalUrl||undefined};
-    });
+      return Boolean(ch?.id)&&attributes.isUnavailable!==true&&!externalUrl&&Number(attributes.pages)>0;
+    }).map(ch=>({...ch,source:'mangadex'}));
     const cachedRecords=await idbGetAll('remoteChapters').catch(()=>[]);
     const cachedById=new Map(cachedRecords.filter(row=>row.mangaId===item.id&&row.chapter?._komaManifest).map(row=>[String(row.id),row.chapter]));
     const chapters=candidates.map(ch=>{
@@ -812,8 +815,10 @@ async function findAndFetchMangaDex(item){
       status.textContent='Readable chapters verified from a configured fallback source.';
       return;
     }
-    status.textContent=noSourceMessage;
-    list.innerHTML='<div class="empty-state">No hosted chapter records were found. Publisher-only links are intentionally hidden in Koma.</div>';
+    status.textContent=publisherOnlyCount
+      ? 'No in-app chapters found. '+publisherOnlyCount+' publisher-only entries were excluded because they do not provide Koma-readable page images.'
+      : noSourceMessage;
+    list.innerHTML='<div class="empty-state"><h3>No readable in-app chapters found</h3><p>External publisher links and records without hosted page data are excluded. Chapters appear here only when Koma has a real page source to verify. Import a chapter file you are authorised to use to read it inside Koma.</p></div>';
   }catch(error){
     status.textContent=state.remoteChapters.length?'Online unavailable · '+state.remoteChapters.length+' saved chapters remain available.':(error.message||'Could not connect to MangaDex');
   }finally{button.disabled=false;button.textContent='↻ Find / refresh chapters';}
