@@ -29,6 +29,8 @@ assert.ok(html.includes('!externalUrl&&Number(attributes.pages)>0'), 'MangaDex c
 assert.ok(html.includes('publisher-only entries were excluded'), 'empty results must explain why external-only records were hidden');
 assert.match(html, /async function validateMangaDexChapters/);
 assert.match(html, /async function findMatchingMangaDexTitles/);
+assert.ok(html.includes('MangaDex page failed'), 'a failed MangaDex page should trigger the approved alternate-source fallback');
+assert.ok(html.includes('Verified alternative chapters were added'), 'fallback should explain when alternate chapters are available');
 assert.match(html, /async function testComickForTitle/);
 assert.match(html, /catalogueTitleMatchScore/);
 assert.ok(html.includes('id="testComickBtn"'), 'title details should expose a live Comick diagnostic action');
@@ -44,7 +46,7 @@ assert.ok(html.includes('readerFullscreen'), 'reader should expose fullscreen co
 assert.ok(html.includes('if(cached?.blob)return cached.blob;'), 'reader should load locally cached page blobs first');
 assert.ok(html.includes('await saveLocalBlob(blob,'), 'completed CBZ archives should be stored offline');
 const serviceWorker = await readFile(new URL('../games/koma/service-worker.js', import.meta.url), 'utf8');
-assert.match(serviceWorker, /koma-shell-v8/);
+assert.match(serviceWorker, /koma-shell-v9/);
 
 // Use controlled upstream responses for API behavior tests.
 const realFetch = globalThis.fetch;
