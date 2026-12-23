@@ -1160,12 +1160,18 @@ async function downloadSelectedChapters(){
 async function searchPublicBooks(query){return proxyJSON({type:'books',q:query})}
 function renderPublicBooks(books){
   const grid=$('booksGrid');
-  if(!books.length){grid.innerHTML='<div class="empty-state">No matching books were found.</div>';return;}
-  grid.innerHTML=books.map(book=>{
+  const fullTextOnly=$('booksFullTextOnly')?.checked!==false;
+  const available=(books||[]).filter(book=>book?.downloadId&&book?.isFullText===true);
+  const visible=fullTextOnly?available:(books||[]);
+  if(!visible.length){
+    grid.innerHTML='<div class="empty-state"><h3>'+(fullTextOnly?'No complete EPUB files found':'No matching books found')+'</h3><p>'+(fullTextOnly?'Try another title, or turn off “full-text EPUBs only” to see catalogue records.':'Try another title or author.')+'</p></div>';
+    return;
+  }
+  grid.innerHTML=visible.map(book=>{
     const author=book.authors?.[0]?.name||'Unknown author';
     const cover=cleanCover(book.cover||'');
-    const hasEpub=!!book.downloadUrl;
-    return `<article class="book-card"><div class="book-cover">${cover?`<img src="${safeText(cover)}" alt="" style="width:100%;height:100%;object-fit:contain" onerror="this.remove()">`:'📖'}</div><strong>${safeText(book.title)}</strong><small>${safeText(author)} · ${safeText(book.provider||'Book catalogue')}</small><small>${book.year?safeText(String(book.year)):hasEpub?'EPUB available':'Metadata only'}</small><div class="dialog-actions"><button class="primary-btn" data-book-read="${safeText(book.id)}" ${hasEpub?'':'disabled'}>Read in Koma</button><button class="tiny-btn download-btn" data-book-download="${safeText(book.id)}" ${hasEpub?'':'disabled'}>Save EPUB</button></div></article>`;
+    const hasFullText=Boolean(book.downloadId&&book.isFullText===true);
+    return \`<article class="book-card"><div class="book-cover">\${cover?\`<img src="\${safeText(cover)}" alt="" style="width:100%;height:100%;object-fit:contain" onerror="this.remove()">\`:'📖'}</div><strong>\${safeText(book.title)}</strong><small>\${safeText(author)} · \${safeText(book.provider||'Book catalogue')}</small><small>\${book.year?safeText(String(book.year)):hasFullText?'Full-text EPUB':'Catalogue record only'}</small><div class="book-availability">\${hasFullText?'<span class="diagnostic-status-pill online">Full text available</span>':'<span class="diagnostic-status-pill partial">No in-app file</span>'}</div><div class="dialog-actions"><button class="primary-btn" data-book-read="\${safeText(book.id)}" \${hasFullText?'':'disabled'}>Read in Koma</button><button class="tiny-btn download-btn" data-book-download="\${safeText(book.id)}" \${hasFullText?'':'disabled'}>Save EPUB</button></div></article>\`;
   }).join('');
   grid.querySelectorAll('[data-book-read]').forEach(b=>b.onclick=()=>readPublicEpub(b.dataset.bookRead));
   grid.querySelectorAll('[data-book-download]').forEach(b=>b.onclick=()=>downloadPublicEpub(b.dataset.bookDownload));
@@ -1173,25 +1179,71 @@ function renderPublicBooks(books){
 async function runBookSearch(){
   const q=$('bookSearchInput').value.trim();
   if(!q){$('booksStatus').textContent='Enter a title or author.';return;}
-  $('booksStatus').textContent='Searching Gutendex, Open Library, Google Books and configured Hardcover…';
+  $('booksStatus').textContent='Searching public-domain full text and book catalogues…';
   $('booksGrid').innerHTML='<div class="loader"></div>';
   try{
-    const data=await searchPublicBooks(q);state.bookResults=data.results||[];renderPublicBooks(state.bookResults);
-    const active=(data.providers||[]).filter(p=>p.ok).map(p=>p.name);
-    $('booksStatus').textContent=`${state.bookResults.length} results${active.length?' · '+active.join(', '):''}. EPUB actions appear only when the provider supplies a direct EPUB download.`;
+    const data=await searchPublicBooks(q);
+    state.bookResults=data.results||[];
+    renderPublicBooks(state.bookResults);
+    const fullCount=state.bookResults.filter(book=>book.downloadId&&book.isFullText===true).length;
+    const providers=(data.providers||[]).map(p=>p.name+': '+(p.ok?'online':'error'));
+    $('booksStatus').textContent=fullCount+' complete EPUB file(s) · '+state.bookResults.length+' catalogue record(s) · '+providers.join(' · ');
   }catch(e){$('booksGrid').innerHTML='';$('booksStatus').textContent=e.message||'Could not search books';}
 }
-function bookFileUrl(id){return state.bookResults.find(x=>String(x.id)===String(id))?.downloadUrl||''}
+function bookFileUrl(id){
+  const book=state.bookResults.find(x=>String(x.id)===String(id));
+  if(!book||book.provider!=='Project Gutenberg'||!book.downloadId||book.isFullText!==true)return '';
+  return proxyUrl({type:'book-file',bookId:book.downloadId});
+}
+async function fetchPublicEpub(book){
+  const url=bookFileUrl(book.id);
+  if(!url)throw new Error('This title does not have a complete public-domain EPUB file available inside Koma.');
+  const response=await fetch(url,{credentials:'omit',cache:'no-store'});
+  if(!response.ok){let reason='Book file request failed ('+response.status+').';try{reason=(await response.json()).error||reason}catch{}throw new Error(reason)}
+  const blob=await response.blob();
+  if(!blob.size||(!/epub|octet-stream|zip/i.test(blob.type)))throw new Error('The book source did not return a valid EPUB file.');
+  return blob;
+}
+async function savePublicBookOffline(book,blob){
+  const filename=cleanFileName(book.title)+'.epub';
+  const existing=state.localFiles.find(row=>row.name===filename);
+  if(existing)return existing;
+  const record=await saveLocalBlob(blob,{id:'public:gutenberg:'+book.downloadId,title:book.title},filename,'EPUB');
+  await refreshLocalFiles();
+  renderLibrary();
+  return record;
+}
 async function readPublicEpub(id){
   try{
-    if(typeof ePub!=='function')throw new Error('EPUB reader library did not load; refresh the page');
-    const book=state.bookResults.find(x=>String(x.id)===String(id));if(!book||!bookFileUrl(id))throw new Error('This provider does not offer a direct EPUB file.');
-    openReaderShell(book.title,'epub');$('readerPages').classList.add('hidden');$('readerFrame').classList.add('hidden');$('readerEpub').classList.remove('hidden');$('readerDownload').classList.remove('hidden');$('readerProgress').textContent='Opening EPUB…';
+    if(typeof ePub!=='function')throw new Error('EPUB reader library did not load; refresh the page.');
+    const book=state.bookResults.find(x=>String(x.id)===String(id));
+    if(!book||!bookFileUrl(id))throw new Error('This title has no full-text file available in Koma.');
+    toast('Fetching complete public-domain EPUB through Koma…');
+    const blob=await fetchPublicEpub(book);
+    await savePublicBookOffline(book,blob).catch(error=>console.warn('Could not save EPUB offline:',error.message));
+    const url=URL.createObjectURL(blob);activeObjectUrls.push(url);
+    openReaderShell(book.title,'epub');
+    $('readerPages').classList.add('hidden');$('readerFrame').classList.add('hidden');$('readerEpub').classList.remove('hidden');
+    $('readerProgress').textContent='Opening complete public-domain EPUB…';
     state.currentReader.type='epub';state.currentReader.book={id:String(book.id),name:book.title,provider:book.provider};
-    const epub=ePub(bookFileUrl(id));state.epubBook=epub;const rendition=epub.renderTo('readerEpub',{width:'100%',height:'100%',flow:'paginated'});state.epubRendition=rendition;await rendition.display();$('readerProgress').textContent=book.provider+' · EPUB';
+    const epub=ePub(url);state.epubBook=epub;
+    const rendition=epub.renderTo('readerEpub',{width:'100%',height:'100%',flow:'paginated'});
+    state.epubRendition=rendition;await rendition.display();
+    $('readerProgress').textContent=book.provider+' · complete EPUB · saved in Koma library';
   }catch(e){toast(e.message||'Could not open EPUB');}
 }
-function downloadPublicEpub(id){const url=bookFileUrl(id);if(!url){toast('This book has no direct EPUB download.');return;}const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.download='';document.body.appendChild(a);a.click();a.remove();}
+async function downloadPublicEpub(id){
+  try{
+    const book=state.bookResults.find(x=>String(x.id)===String(id));
+    if(!book||!bookFileUrl(id))throw new Error('This title has no full-text EPUB file available in Koma.');
+    toast('Downloading complete EPUB…');
+    const blob=await fetchPublicEpub(book);
+    await savePublicBookOffline(book,blob).catch(error=>console.warn('Could not save EPUB offline:',error.message));
+    saveBlobFromBlob(blob,cleanFileName(book.title)+'.epub');
+    toast('EPUB downloaded and added to your Koma library.');
+  }catch(error){toast(error.message||'Could not download EPUB')}
+}
+
 function normalTitle(s){return String(s||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()}
 const FEATURED_TITLES=[
   {title:'Boruto: Naruto Next Generations',altTitle:'Boruto',aliases:['boruto','naruto next generations'],format:'MANGA',year:2016,genres:['Action','Adventure'],description:'A new generation of shinobi follows Boruto Uzumaki and his friends.',provider:'Koma picks'},
@@ -1220,7 +1272,7 @@ function catalogueCacheKey(mode,query){return 'koma.catalog.v8.'+encodeURICompon
 function renderProviderPills(){
   const box=$('providerPills');
   if(!box)return;
-  const providers=['AniList · licensed JP/KR catalogue','MangaDex · hosted chapter reader','MangaPlus / publisher links · official','Comick · optional chapter source','Consumet · self-hosted source','Offline · CBZ / ZIP / EPUB / PDF'];
+  const providers=['AniList · catalogue metadata','MangaDex · chapters and hosted pages','Tenrai / Kitsu / MAL · metadata only','Comick · Cloudflare access may be blocked','Consumet · requires your own HTTPS server','Books · complete public-domain EPUBs','Offline · CBZ / ZIP / EPUB / PDF'];
   box.innerHTML=providers.map(name=>'<span>'+safeText(name)+'</span>').join('');
 }
 
@@ -1335,7 +1387,7 @@ async function loadDiscover(mode=state.mode,query=state.query){
 }
 
 function runSearch(){const q=$('searchInput').value.trim();if(!q){loadDiscover(state.mode,'');return}document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page==='discover'));showPage('discover');loadDiscover('search',q)}
-function showPage(page){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));if(page==='library')renderLibrary();if(page==='history')renderHistory();if(page==='settings')renderSettings();if(page==='discover'&&!state.results.length)loadDiscover('popular','')}
+function showPage(page){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));if(page==='library')renderLibrary();if(page==='history')renderHistory();if(page==='settings'){renderSettings();refreshStorageStats()}if(page==='discover'&&!state.results.length)loadDiscover('popular','')}
 function addLibraryRecord(item){const record={...item,addedAt:Date.now()};const idx=state.library.findIndex(x=>x.id===item.id||normalTitle(x.title)===normalTitle(item.title));if(idx>=0)state.library[idx]={...state.library[idx],...record};else state.library.unshift(record);saveJSON(STORAGE.library,state.library);renderCards(state.results);toast('Saved to your library')}
 function toggleSave(item){const idx=state.library.findIndex(x=>x.id===item.id||normalTitle(x.title)===normalTitle(item.title));if(idx>=0){state.library.splice(idx,1);saveJSON(STORAGE.library,state.library);toast('Removed from your library');renderCards(state.results)}else addLibraryRecord(item);}
 function getTitleChapters(item){
@@ -1456,6 +1508,7 @@ function syncReaderControls(){
   const current=Math.min(total||1,Math.max(1,(state.currentReader.page||0)+1));
   $('readerModeToggle').textContent=state.settings.vertical?'⇵ Scroll':'▣ Single';
   $('readerFitToggle').textContent=state.settings.readerFit==='height'?'Fit height':'Fit width';
+  $('readerHudToggle').textContent=state.settings.readerHud===false?'HUD off':'HUD on';
   $('readerWidthValue').textContent=String(state.settings.readerWidth||760);
   $('readerSeek').max=String(Math.max(1,total));
   $('readerSeek').value=String(current);
@@ -1463,6 +1516,7 @@ function syncReaderControls(){
   $('readerPageLabel').textContent=total?('Page '+current+' / '+total):'—';
   $('readerOverlay').classList.toggle('fit-height',state.settings.readerFit==='height');
   $('readerOverlay').classList.toggle('page-mode',!state.settings.vertical);
+  $('readerOverlay').classList.toggle('hud-hidden',state.settings.readerHud===false);
 }
 function openReaderShell(title,type){$('readerDownload').classList.remove('hidden');$('readerTitle').textContent=title;$('readerEpub').classList.add('hidden');$('readerPages').classList.remove('hidden');$('readerOverlay').classList.add('show');$('readerBody').scrollTop=0;state.currentReader={type,book:null,urls:[],page:0};syncReaderControls();document.body.style.overflow='hidden'}
 function closeReader(){if(!$('readerOverlay').classList.contains('show'))return;if(state.pageObserver){state.pageObserver.disconnect();state.pageObserver=null;}if(state.pageScrollHandler){$('readerBody').removeEventListener('scroll',state.pageScrollHandler);state.pageScrollHandler=null;}$('readerOverlay').classList.remove('show','page-mode');$('readerFrame').src='about:blank';$('readerPages').innerHTML='';$('readerEpub').innerHTML='';try{state.epubRendition?.destroy()}catch{}try{state.epubBook?.destroy()}catch{}state.epubRendition=null;state.epubBook=null;activeObjectUrls.forEach(URL.revokeObjectURL);activeObjectUrls=[];state.currentReader={type:null,book:null,urls:[],page:0};document.body.style.overflow=''}
@@ -1471,6 +1525,108 @@ function updateReaderMode(){const overlay=$('readerOverlay');overlay.classList.t
 function renderSettings(){const s=state.settings;$('lightSwitch').classList.toggle('on',s.theme==='light');$('lightSwitch').setAttribute('aria-checked',String(s.theme==='light'));$('compactSwitch').classList.toggle('on',s.compact);$('compactSwitch').setAttribute('aria-checked',String(s.compact));$('verticalSwitch').classList.toggle('on',s.vertical);$('verticalSwitch').setAttribute('aria-checked',String(s.vertical));$('progressSwitch').classList.toggle('on',s.remember);$('progressSwitch').setAttribute('aria-checked',String(s.remember))}
 function applySettings(){document.documentElement.dataset.theme=state.settings.theme;document.body.classList.toggle('compact',state.settings.compact);const width=Math.min(1200,Math.max(480,Number(state.settings.readerWidth)||760));state.settings.readerWidth=width;document.documentElement.style.setProperty('--reader-page-width',width+'px');$('readerOverlay')?.classList.toggle('fit-height',state.settings.readerFit==='height');saveJSON(STORAGE.settings,state.settings);renderSettings();$('themeQuick').textContent=state.settings.theme==='light'?'☾':'☼';syncReaderControls()}
 function toggleSetting(key){if(key==='theme')state.settings.theme=state.settings.theme==='dark'?'light':'dark';else state.settings[key]=!state.settings[key];applySettings();if(key==='compact')renderCards(state.results);if(key==='vertical')updateReaderMode()}
+function setSwitch(id,value){
+  const el=$(id);if(!el)return;
+  el.classList.toggle('on',Boolean(value));
+  el.setAttribute('aria-checked',String(Boolean(value)));
+}
+function renderSettings(){
+  const s=state.settings;
+  setSwitch('lightSwitch',s.theme==='light');
+  setSwitch('compactSwitch',s.compact);
+  setSwitch('verticalSwitch',s.vertical);
+  setSwitch('progressSwitch',s.remember);
+  setSwitch('readerHudSwitch',s.readerHud!==false);
+  setSwitch('animationsSwitch',s.animations!==false);
+  setSwitch('reduceMotionSwitch',Boolean(s.reduceMotion));
+  if($('readerWidthSetting'))$('readerWidthSetting').value=String(s.readerWidth||760);
+  if($('readerWidthOutput'))$('readerWidthOutput').textContent=(s.readerWidth||760)+' px';
+  if($('readerQualitySetting'))$('readerQualitySetting').value=s.readerQuality||'auto';
+  if($('readerFitSetting'))$('readerFitSetting').value=s.readerFit||'width';
+}
+function applySettings(){
+  document.documentElement.dataset.theme=state.settings.theme;
+  document.body.classList.toggle('compact',state.settings.compact);
+  document.body.classList.toggle('no-animations',state.settings.animations===false);
+  document.body.classList.toggle('reduce-motion',Boolean(state.settings.reduceMotion));
+  const width=Math.min(1200,Math.max(480,Number(state.settings.readerWidth)||760));
+  state.settings.readerWidth=width;
+  document.documentElement.style.setProperty('--reader-page-width',width+'px');
+  $('readerOverlay')?.classList.toggle('fit-height',state.settings.readerFit==='height');
+  $('readerOverlay')?.classList.toggle('hud-hidden',state.settings.readerHud===false);
+  saveJSON(STORAGE.settings,state.settings);
+  renderSettings();
+  $('themeQuick').textContent=state.settings.theme==='light'?'☾':'☼';
+  syncReaderControls();
+}
+function toggleSetting(key){
+  if(key==='theme')state.settings.theme=state.settings.theme==='dark'?'light':'dark';
+  else state.settings[key]=!state.settings[key];
+  applySettings();
+  if(key==='compact')renderCards(state.results);
+  if(key==='vertical')updateReaderMode();
+}
+function renderSourceDiagnostics(data){
+  const grid=$('sourceDiagnosticsGrid');
+  const rows=Array.isArray(data?.providers)?data.providers:[];
+  if(!grid)return;
+  grid.innerHTML=rows.map(provider=>{
+    const status=String(provider.status||'error');
+    const label=({
+      online:'Online',partial:'Partial',blocked:'Blocked',forbidden:'Forbidden',
+      'not-configured':'Not configured','not-found':'Not found',
+      'rate-limited':'Rate limited','upstream-error':'Upstream error',error:'Error'
+    })[status]||status;
+    const caps=[
+      provider.catalogue?'<span>Catalogue: '+safeText(provider.catalogue)+'</span>':'',
+      provider.chapters?'<span>Chapters: '+safeText(provider.chapters)+'</span>':'',
+      provider.pages?'<span>Pages: '+safeText(provider.pages)+'</span>':'',
+      provider.fullText?'<span>Full text: '+safeText(provider.fullText)+'</span>':''
+    ].filter(Boolean).join('');
+    return '<article class="diagnostic-card"><div class="diagnostic-head"><strong class="diagnostic-name">'+safeText(provider.name||'Provider')+'</strong><span class="diagnostic-status-pill '+safeText(status)+'">'+safeText(label)+'</span></div><div class="diagnostic-capabilities">'+caps+'</div><div class="diagnostic-detail">'+safeText(provider.detail||'No additional details.')+'</div></article>';
+  }).join('');
+  const configured=data?.configured||{};
+  $('sourceDiagnosticsStatus').textContent='Tested '+new Date(data.testedAt||Date.now()).toLocaleString()+
+    ' · optional keys: Tenrai '+(configured.tenraiServerKeys||0)+
+    ', MAL '+(configured.myAnimeListClientIds||0)+
+    ', Google Books '+(configured.googleBooksApiKeys||0)+
+    ', Hardcover '+(configured.hardcoverApiKeys||0)+
+    ' · Consumet server '+(configured.consumetServer?'configured':'not configured')+
+    ' · Comick chapter switch '+(configured.comickChapterAccessEnabled?'enabled':'off');
+}
+async function runSourceDiagnostics(){
+  const button=$('runDiagnosticsBtn'),status=$('sourceDiagnosticsStatus');
+  if(button){button.disabled=true;button.textContent='Testing…'}
+  if(status)status.textContent='Testing catalogue APIs, chapter feeds, one MangaDex image, optional sources and full-text book availability…';
+  try{
+    const data=await proxyJSON({type:'diagnostics'});
+    renderSourceDiagnostics(data);
+  }catch(error){
+    if(status)status.textContent='Diagnostics failed: '+(error.message||'Could not reach the Koma API.');
+  }finally{if(button){button.disabled=false;button.textContent='Run diagnostics'}}
+}
+async function refreshStorageStats(){
+  const el=$('storageUsage');if(!el)return;
+  try{
+    const estimate=await navigator.storage?.estimate?.();
+    if(!estimate){el.textContent='Storage usage estimate is not available in this browser.';return}
+    const mb=n=>(Number(n||0)/1048576).toFixed(1)+' MB';
+    const percent=estimate.quota?Math.min(100,Math.round(estimate.usage/estimate.quota*100)):0;
+    let persisted='unknown';try{persisted=await navigator.storage.persisted?.()?'persistent':'temporary'}catch{}
+    el.textContent='Used '+mb(estimate.usage)+' of '+mb(estimate.quota)+' ('+percent+'%) · '+persisted+' browser storage.';
+  }catch(error){el.textContent='Could not read browser storage usage: '+error.message}
+}
+function toggleReaderHud(){
+  state.settings.readerHud=state.settings.readerHud===false?true:false;
+  state.settings.readerHud=!state.settings.readerHud;
+  applySettings();
+}
+function revealReaderHud(){
+  if(state.settings.readerHud===false){
+    state.settings.readerHud=true;
+    applySettings();
+  }
+}
 async function exportBackup(){
   if(typeof JSZip==='undefined'){toast('The bundled ZIP engine did not load.');return}
   try{
@@ -1514,9 +1670,21 @@ async function clearLocalData(){if(!confirm('Clear saved titles, reading history
 // Navigation and page controls
 document.querySelectorAll('[data-page]').forEach(btn=>btn.addEventListener('click',()=>showPage(btn.dataset.page)));
 $('bookSearchBtn').onclick=runBookSearch;$('bookSearchInput').addEventListener('keydown',e=>{if(e.key==='Enter')runBookSearch()});
+$('booksFullTextOnly').addEventListener('change',()=>renderPublicBooks(state.bookResults));
+$('readerWidthSetting').addEventListener('input',()=>{state.settings.readerWidth=Number($('readerWidthSetting').value);applySettings()});
+$('readerQualitySetting').addEventListener('change',()=>{state.settings.readerQuality=$('readerQualitySetting').value;applySettings()});
+$('readerFitSetting').addEventListener('change',()=>{state.settings.readerFit=$('readerFitSetting').value;applySettings()});
+$('readerHudSwitch').onclick=()=>toggleSetting('readerHud');
+$('animationsSwitch').onclick=()=>toggleSetting('animations');
+$('reduceMotionSwitch').onclick=()=>toggleSetting('reduceMotion');
+$('runDiagnosticsBtn').onclick=runSourceDiagnostics;
+$('refreshStorageBtn').onclick=refreshStorageStats;
 document.querySelectorAll('[data-mode]').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b===btn));$('searchInput').value='';loadDiscover(btn.dataset.mode,'')}));
 document.querySelectorAll('[data-library-filter]').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('[data-library-filter]').forEach(b=>b.classList.toggle('active',b===btn));state.libraryFilter=btn.dataset.libraryFilter;renderLibrary()}));
-$('searchInput').addEventListener('keydown',e=>{if(e.key==='Enter')runSearch()});$('searchInput').addEventListener('search',runSearch);$('searchBtn').onclick=runSearch;$('exploreBtn').onclick=()=>{$('searchInput').focus();$('searchInput').scrollIntoView({behavior:'smooth',block:'center'})};$('refreshBtn').onclick=()=>loadDiscover(state.mode,state.query);$('themeQuick').onclick=()=>toggleSetting('theme');$('lightSwitch').onclick=()=>toggleSetting('theme');$('compactSwitch').onclick=()=>toggleSetting('compact');$('verticalSwitch').onclick=()=>toggleSetting('vertical');$('progressSwitch').onclick=()=>toggleSetting('remember');$('importTopBtn').onclick=$('heroImportBtn').onclick=$('libraryImportBtn').onclick=()=>{state.pendingManga=null;$('fileInput').value='';$('fileInput').click()};$('fileInput').addEventListener('change',e=>{if(e.target.files?.length)importFiles([...e.target.files]);else state.pendingManga=null});$('fileInput').addEventListener('cancel',()=>{state.pendingManga=null});$('detailClose').onclick=closeDetails;$('detailOverlay').addEventListener('click',e=>{if(e.target===$('detailOverlay'))closeDetails()});$('readerClose').onclick=closeReader;$('readerDownload').onclick=()=>{if(state.currentReader.type==='remote'&&state.currentReader.book?.chapterId){const ch=state.remoteChapters.find(x=>chapterKey(x)===`${state.currentReader.book.source}:${state.currentReader.book.chapterId}`);if(ch)downloadRemoteChapter(ch,state.remoteManga);else toast('Reopen the verified chapter list to download')}else if(state.currentReader.type==='epub'&&state.currentReader.book?.id)downloadPublicEpub(state.currentReader.book.id);else if(state.currentReader.book?.id)downloadLocalFile(state.currentReader.book.id);else toast('No downloadable chapter is open')};$('readerPrev').onclick=()=>{if(state.currentReader.type==='epub'&&state.epubRendition)state.epubRendition.prev();else jumpPage(-1)};$('readerNext').onclick=()=>{if(state.currentReader.type==='epub'&&state.epubRendition)state.epubRendition.next();else jumpPage(1)};
+$('searchInput').addEventListener('keydown',e=>{if(e.key==='Enter')runSearch()});$('searchInput').addEventListener('search',runSearch);$('searchBtn').onclick=runSearch;$('exploreBtn').onclick=()=>{$('searchInput').focus();$('searchInput').scrollIntoView({behavior:'smooth',block:'center'})};$('refreshBtn').onclick=()=>loadDiscover(state.mode,state.query);$('themeQuick').onclick=()=>toggleSetting('theme');$('lightSwitch').onclick=()=>toggleSetting('theme');$('compactSwitch').onclick=()=>toggleSetting('compact');$('verticalSwitch').onclick=()=>toggleSetting('vertical');$('progressSwitch').onclick=()=>toggleSetting('remember');$('importTopBtn').onclick=$('heroImportBtn').onclick=$('libraryImportBtn').onclick=()=>{state.pendingManga=null;$('fileInput').value='';$('fileInput').click()};$('fileInput').addEventListener('change',e=>{if(e.target.files?.length)importFiles([...e.target.files]);else state.pendingManga=null});$('fileInput').addEventListener('cancel',()=>{state.pendingManga=null});$('detailClose').onclick=closeDetails;$('detailOverlay').addEventListener('click',e=>{if(e.target===$('detailOverlay'))closeDetails()});$('readerClose').onclick=closeReader;
+$('readerHudToggle').onclick=toggleReaderHud;
+$('readerBody').addEventListener('click',event=>{if(event.target===$('readerBody')||event.target===$('readerPages'))revealReaderHud()});
+$('readerDownload').onclick=()=>{if(state.currentReader.type==='remote'&&state.currentReader.book?.chapterId){const ch=state.remoteChapters.find(x=>chapterKey(x)===`${state.currentReader.book.source}:${state.currentReader.book.chapterId}`);if(ch)downloadRemoteChapter(ch,state.remoteManga);else toast('Reopen the verified chapter list to download')}else if(state.currentReader.type==='epub'&&state.currentReader.book?.id)downloadPublicEpub(state.currentReader.book.id);else if(state.currentReader.book?.id)downloadLocalFile(state.currentReader.book.id);else toast('No downloadable chapter is open')};$('readerPrev').onclick=()=>{if(state.currentReader.type==='epub'&&state.epubRendition)state.epubRendition.prev();else jumpPage(-1)};$('readerNext').onclick=()=>{if(state.currentReader.type==='epub'&&state.epubRendition)state.epubRendition.next();else jumpPage(1)};
 $('readerWidthDown').onclick=()=>{state.settings.readerWidth=Math.max(480,(Number(state.settings.readerWidth)||760)-80);applySettings()};
 $('readerWidthUp').onclick=()=>{state.settings.readerWidth=Math.min(1200,(Number(state.settings.readerWidth)||760)+80);applySettings()};
 $('readerModeToggle').onclick=()=>toggleSetting('vertical');
@@ -1525,7 +1693,7 @@ $('readerFullscreen').onclick=async()=>{try{if(document.fullscreenElement)await 
 $('readerSeek').addEventListener('input',()=>{if(!state.currentReader.urls?.length)return;const page=Math.max(0,Math.min(state.currentReader.urls.length-1,Number($('readerSeek').value)-1));state.currentReader.page=page;if(!state.settings.vertical)updateReaderMode();const target=$('readerPages').querySelector(`[data-page="${page}"]`);if(target)target.scrollIntoView({behavior:'smooth',block:'start'});$('readerCount').textContent=(page+1)+' / '+state.currentReader.urls.length;syncReaderControls();persistReaderProgress()});
 document.addEventListener('fullscreenchange',()=>{$('readerFullscreen').textContent=document.fullscreenElement?'⛶ Exit':'⛶';$('readerFullscreen').title=document.fullscreenElement?'Exit fullscreen':'Fullscreen'});$('clearHistoryBtn').onclick=()=>{state.history=[];saveJSON(STORAGE.history,[]);renderHistory()};$('exportLibraryBtn').onclick=exportBackup;$('importBackupBtn').onclick=()=>$('backupInput').click();$('backupInput').onchange=e=>{if(e.target.files?.[0])importBackup(e.target.files[0])};$('clearDataBtn').onclick=clearLocalData;
 $('readerBody').addEventListener('scroll',()=>{if(!['local','remote'].includes(state.currentReader.type)||!state.currentReader.urls.length||!state.settings.vertical)return;const images=[...$('readerPages').querySelectorAll('[data-page]')];let best=0;const top=$('readerBody').getBoundingClientRect().top;for(const img of images){if(img.getBoundingClientRect().top-top<window.innerHeight*.45)best=Number(img.dataset.page);else break}if(best!==state.currentReader.page){state.currentReader.page=best;$('readerCount').textContent=(best+1)+' / '+state.currentReader.urls.length;syncReaderControls();persistReaderProgress()}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeDetails();closeReader()}if($('readerOverlay').classList.contains('show')){if(e.key==='ArrowDown'||e.key==='ArrowRight')jumpPage(1);if(e.key==='ArrowUp'||e.key==='ArrowLeft')jumpPage(-1)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeDetails();closeReader()}if($('readerOverlay').classList.contains('show')){if(e.key==='ArrowDown'||e.key==='ArrowRight')jumpPage(1);if(e.key==='ArrowUp'||e.key==='ArrowLeft')jumpPage(-1);if(e.key.toLowerCase()==='h')toggleReaderHud();if(e.key.toLowerCase()==='f')$('readerFullscreen').click()}});
 let readerTouchStart=null;$('readerBody').addEventListener('touchstart',e=>{if(!state.settings.vertical&&e.touches.length===1)readerTouchStart={x:e.touches[0].clientX,y:e.touches[0].clientY}},{passive:true});$('readerBody').addEventListener('touchend',e=>{if(!readerTouchStart||state.settings.vertical)return;const dx=e.changedTouches[0].clientX-readerTouchStart.x,dy=e.changedTouches[0].clientY-readerTouchStart.y;readerTouchStart=null;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.25)jumpPage(dx<0?1:-1)},{passive:true});
 
 // Start with cached personal data and load catalogue independently from each source.
