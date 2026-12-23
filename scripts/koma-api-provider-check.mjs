@@ -25,7 +25,9 @@ await test('AniList search', 'anilist-search', { q: 'One Piece', mode: 'search',
 await test('MangaBaka search', 'mangabaka-search', { q: 'One Piece', mode: 'search', country: 'JP' }, d => `results=${d.results?.length ?? 'n/a'}`);
 await test('MangaUpdates search', 'mangaupdates-search', { q: 'One Piece' }, d => `results=${d.results?.length ?? 'n/a'}`);
 await test('Kitsu search', 'kitsu-search', { q: 'One Piece', mode: 'search' }, d => `data=${d.data?.length ?? 'n/a'}`);
-await test('Comic Vine search', 'comicvine-search', { q: 'Batman' }, d => `configured=${d.configured} results=${d.results?.length ?? 'n/a'}`);
+await test('MangaFire search', 'source-search', { source: 'mangafire', q: 'One Piece' }, d => `results=${d.results?.length ?? 'n/a'}`);
+await test('1Manga search', 'source-search', { source: 'onemanga', q: 'One Piece' }, d => `results=${d.results?.length ?? 'n/a'}`);
+await test('Asura Scans search', 'source-search', { source: 'asura', q: 'Solo Leveling' }, d => `results=${d.results?.length ?? 'n/a'}`);
 const md = await test('MangaDex search', 'manga-search', { q: 'One Piece' }, d => `data=${d.data?.length ?? 'n/a'}`);
 let mdChecked = false;
 for (const item of (md?.data || []).slice(0, 5)) {
@@ -40,6 +42,5 @@ for (const item of (md?.data || []).slice(0, 5)) {
 }
 if (!mdChecked) console.log('MangaDex chapters: no rows returned for first 5 search results');
 await test('Tenrai search', 'tenrai-search', { q: 'One Piece' }, d => `data=${d.data?.length ?? 'n/a'}`);
-await test('Books search', 'books', { q: 'Pride and Prejudice' }, d => `items=${d.items?.length ?? d.results?.length ?? Object.keys(d).join(',')}`);
 await test('Comick search (off by default)', 'comick-search', { q: 'One Piece' }, d => `disabled=${d.disabled === true} results=${d.results?.length ?? 0}`);
 await test('Diagnostics', 'diagnostics', {}, d => `providers=${d.providers?.length ?? 0}`);

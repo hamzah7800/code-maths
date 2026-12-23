@@ -49,7 +49,7 @@ SAFETY
 - Leave Netlify environment variables empty initially; the default catalogue routes need no private API keys.
 - Do not delete the Vercel project until Netlify health, search, chapters, page images and chapter downloads all work.
 - This deployment does not guarantee every manga/chapter exists. Availability depends on the supported providers.
-- Netlify-hosted CBR-to-CBZ conversion is not included; import CBZ/ZIP/PDF/EPUB instead. The PC-only local CBR route is not deployed.
+- Netlify-hosted CBR-to-CBZ conversion is not included; import CBZ/ZIP instead. The PC-only local CBR route is not deployed.
 
 OPTIONAL PROVIDER ENVIRONMENT VARIABLES
 Add these under Netlify → Site configuration → Environment variables. Never put keys in GitHub, HTML or browser storage.
@@ -65,14 +65,12 @@ Chapter fallbacks:
 Optional metadata credentials (multiple credentials can be comma- or newline-separated):
 - TENRAI_SERVER_KEYS (legacy single-key name: TENRAI_SERVER_KEY)
 - MAL_CLIENT_IDS (legacy: MAL_CLIENT_ID)
-- GOOGLE_BOOKS_API_KEYS (legacy: GOOGLE_BOOKS_API_KEY)
-- HARDCOVER_API_KEYS (legacy: HARDCOVER_API_KEY)
-- COMIC_VINE_API_KEYS (legacy: COMIC_VINE_API_KEY)
 
-Koma rotates through these credentials when a provider rejects a credential or returns a quota response. Credentials are used server-side only. MangaDex, AniList, Kitsu, MangaBaka and MangaUpdates do not require API keys. Tenrai, MyAnimeList, Google Books, Hardcover and Comic Vine credentials add catalogue/book/comic metadata; they do not create chapter pages or unlock MangaDex chapters. Comick is off by default because its upstream currently blocks automated requests; Koma uses challenge-free sources and automatic fallbacks instead.
+MangaFire signing keys are built in and can be overridden with MANGAFIRE_HMAC_KEY, MANGAFIRE_AES_KEY and MANGAFIRE_PREFIX if MangaFire rotates them. Koma rotates through optional credentials when a provider rejects one. Credentials are used server-side only. MangaFire, 1Manga, Asura Scans, MangaDex, AniList, Kitsu, MangaBaka and MangaUpdates do not require user API keys. Comick is off by default because its upstream currently blocks automated requests.
 
 WHAT TO EXPECT
-- MangaDex chapters are checked against their page manifest before appearing as readable chapters. External MangaDex entries get an outbound source link instead of reader/download controls.
-- Page images remain lazy-loaded near the reader viewport and are cached locally in IndexedDB. Expired MangaDex image-server manifests are refreshed when a chapter is opened or downloaded.
-- A completed single-chapter CBZ is also stored in Koma's local chapter library when browser storage allows it. Imported CBZ, ZIP, PDF and EPUB files remain available offline.
-- Fallback results depend on the provider, source permissions, and your environment variables. Koma does not guarantee that every title has a readable chapter at every provider.
+- Koma keeps only manga and manhwa. The Books & novels page, EPUB/PDF imports, book routes and Comic Vine integration have been removed.
+- Search results merge AniList with MangaFire, 1Manga and Asura Scans. Reading loads MangaFire first, then Asura Scans, 1Manga, MangaDex and optional Consumet.
+- Chapters open through Koma's fixed source routes. Page images remain lazy-loaded near the reader viewport and are cached locally in IndexedDB.
+- A completed single-chapter CBZ is also stored in Koma's local chapter library when browser storage allows it. Imported CBZ and ZIP files remain available offline.
+- Fallback results depend on the provider and your environment variables. Koma does not guarantee that every title has a readable chapter at every provider.

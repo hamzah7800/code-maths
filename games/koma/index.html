@@ -239,7 +239,6 @@ body.no-animations *,body.no-animations *::before,body.no-animations *::after{an
     <button class="active" data-page="discover"><span class="nav-ico">⌂</span><span class="nav-text">Home</span></button>
     <button data-page="library"><span class="nav-ico">▣</span><span class="nav-text">My Library</span></button>
     <button data-page="history"><span class="nav-ico">◷</span><span class="nav-text">Continue reading</span></button>
-    <button data-page="books"><span class="nav-ico">▤</span><span class="nav-text">Books & novels</span></button>
     <div class="nav-label">Personalise</div>
     <button data-page="settings"><span class="nav-ico">⚙</span><span class="nav-text">Settings</span></button>
   </nav>
@@ -254,7 +253,7 @@ body.no-animations *,body.no-animations *::before,body.no-animations *::after{an
 
   <section class="page active" id="page-discover">
     <section class="hero">
-      <div class="hero-content"><div class="eyebrow">Your next favourite starts here</div><h1>Stories worth staying up for.</h1><p>Search across challenge-free catalogues, keep a personal shelf, and return to the page where you stopped. Every chapter, book and preview opens inside Koma. No external reader links, no redirects.</p><div class="hero-actions"><button class="primary-btn" id="exploreBtn">Explore titles <span>→</span></button><button class="secondary-btn" id="heroResumeBtn" hidden>▶ Continue reading</button><button class="secondary-btn" id="heroImportBtn">Import books & chapters</button></div></div>
+      <div class="hero-content"><div class="eyebrow">Your next favourite starts here</div><h1>Stories worth staying up for.</h1><p>Search manga and manhwa across MangaDex, MangaFire, 1Manga, Asura Scans and catalogues. Keep a personal shelf and return to the page where you stopped. Every chapter opens inside Koma. No external reader links, no redirects.</p><div class="hero-actions"><button class="primary-btn" id="exploreBtn">Explore titles <span>→</span></button><button class="secondary-btn" id="heroResumeBtn" hidden>▶ Continue reading</button><button class="secondary-btn" id="heroImportBtn">Import chapters</button></div></div>
       <div class="hero-art" aria-hidden="true"><div class="tile">漫</div><div class="tile">漫</div><div class="tile">✦</div></div>
     </section>
     <div class="tabs" id="catalogueTabs">
@@ -272,17 +271,8 @@ body.no-animations *,body.no-animations *::before,body.no-animations *::after{an
     <div id="mangaGrid" class="grid" aria-live="polite"></div>
   </section>
 
-  <section class="page" id="page-books">
-    <div class="page-heading"><div><h1>Books & novels</h1><p>Discover public-domain ebooks, library records and authorised online reading options.</p></div></div>
-    <div class="book-search"><input id="bookSearchInput" type="search" placeholder="Search books or authors…" autocomplete="off"><button class="primary-btn" id="bookSearchBtn">Search books</button></div>
-    <label class="book-filter"><input id="booksFullTextOnly" type="checkbox"> Show complete downloadable EPUBs only</label>
-    <div class="remote-credit">Project Gutenberg’s official OPDS catalogue provides EPUBs inside Koma when a book record advertises one. Project Gutenberg’s public-domain status is based on U.S. law and may differ in your country. Open Library, Standard Ebooks, Internet Archive, Google Books, Hardcover and Comic Vine (when an API key is configured) are discovery sources only. Koma never opens another website: catalogue-only records stay visible in Koma as unavailable, and Koma never bypasses borrowing or copyright restrictions.</div>
-    <div id="booksStatus" class="online-status">Search for a title or author to get started.</div>
-    <div id="booksGrid" class="book-grid"></div>
-  </section>
-
   <section class="page" id="page-library">
-    <div class="page-heading"><div><h1>My Library</h1><p>Keep manga, comics and book files together, then continue reading where you stopped.</p></div><button class="primary-btn" id="libraryImportBtn">＋ Import books & chapters</button></div>
+    <div class="page-heading"><div><h1>My Library</h1><p>Keep manga and manhwa chapters together, then continue reading where you stopped.</p></div><button class="primary-btn" id="libraryImportBtn">＋ Import chapters</button></div>
     <div class="tabs"><button class="tab active" data-library-filter="all">All</button><button class="tab" data-library-filter="saved">Saved titles</button><button class="tab" data-library-filter="files">Imported files</button></div>
     <div id="libraryContent"></div>
   </section>
@@ -306,15 +296,15 @@ body.no-animations *,body.no-animations *::before,body.no-animations *::after{an
       </div>
       <div class="panel"><h3>Motion and interface</h3><div class="setting-row"><div><strong>Interface animations</strong><small>Use subtle transitions for cards, panels and reader pages.</small></div><button class="switch on" id="animationsSwitch" role="switch" aria-checked="true"></button></div><div class="setting-row"><div><strong>Reduce motion</strong><small>Disable non-essential animation and movement.</small></div><button class="switch" id="reduceMotionSwitch" role="switch" aria-checked="false"></button></div></div>
     </div>
-    <div class="panel source-diagnostics-panel"><div class="panel-heading-row"><div><h3>Source health and diagnostics</h3><p>Test catalogue search, chapter retrieval, page delivery and full-text books separately.</p></div><button class="primary-btn" id="runDiagnosticsBtn">Run diagnostics</button></div><div class="diagnostics-status" id="sourceDiagnosticsStatus">Not tested yet. A live test checks one MangaDex page image and the configured providers.</div><div class="diagnostics-grid" id="sourceDiagnosticsGrid"></div></div>
-    <div class="panel" id="apiSourcesPanel"><div class="panel-heading-row"><div><h3>Sources and optional API keys</h3><p>Koma uses keyless sources first and falls back automatically. Optional keys stay on the server only.</p></div><button class="tiny-btn" id="refreshApiSourcesBtn">Check sources</button></div><div class="api-source-list" id="apiSourcesList"><div class="api-source"><strong>Loading source status <span class="source-state">…</span></strong><small>Checking the configured Koma API.</small></div></div><div class="diagnostics-status">Set these environment variables on the server host (for example Netlify) — never in this page: <strong>TENRAI_SERVER_KEYS</strong>, <strong>MAL_CLIENT_IDS</strong>, <strong>GOOGLE_BOOKS_API_KEYS</strong>, <strong>HARDCOVER_API_KEYS</strong>, <strong>COMIC_VINE_API_KEYS</strong>. MangaDex, AniList, Kitsu, MangaBaka and MangaUpdates need no key. Comick is off by default because its upstream blocks Koma requests.</div></div>
+          <div class="panel source-diagnostics-panel"><div class="panel-heading-row"><div><h3>Source health and diagnostics</h3><p>Test catalogue search, chapter retrieval and page delivery for manga and manhwa.</p></div><button class="primary-btn" id="runDiagnosticsBtn">Run diagnostics</button></div><div class="diagnostics-status" id="sourceDiagnosticsStatus">Not tested yet. A live test checks MangaDex, MangaFire, 1Manga, Asura Scans and the catalogue providers.</div><div class="diagnostics-grid" id="sourceDiagnosticsGrid"></div></div>
+    <div class="panel" id="apiSourcesPanel"><div class="panel-heading-row"><div><h3>Manga sources</h3><p>Koma uses free manga sources first and falls back automatically. Optional keys stay on the server only.</p></div><button class="tiny-btn" id="refreshApiSourcesBtn">Check sources</button></div><div class="api-source-list" id="apiSourcesList"><div class="api-source"><strong>Loading source status <span class="source-state">…</span></strong><small>Checking the configured Koma API.</small></div></div><div class="diagnostics-status">MangaDex, MangaFire, 1Manga, Asura Scans, AniList, Kitsu, MangaBaka and MangaUpdates need no key. Optional server keys: <strong>TENRAI_SERVER_KEYS</strong>, <strong>MAL_CLIENT_IDS</strong>, <strong>CONSUMET_BASE_URL</strong>. Comick stays off because its upstream blocks Koma requests.</div></div>
     <div class="panel"><h3>Storage</h3><p>Saved titles, history and imported reading files are kept in this browser on this device.</p><div class="storage-usage" id="storageUsage">Checking browser storage…</div><div class="dialog-actions"><button class="tiny-btn" id="refreshStorageBtn">Refresh storage usage</button><button class="tiny-btn" id="exportLibraryBtn">Export full offline backup</button><button class="tiny-btn" id="importBackupBtn">Import backup</button><button class="tiny-btn" id="clearDataBtn">Clear local data</button></div></div>
-    <div class="panel"><h3>About Koma</h3><p>A browser-based manga and manhwa catalogue and reader with a personal library, local CBZ/CBR/ZIP/EPUB/PDF imports, verified chapter-page checks, reading history and CBZ downloads. Catalogue metadata is a filter, not legal proof that every hosted chapter is an official publisher edition. Source credits and removal requests are respected; this project must remain non-commercial when using the MangaDex API.</p></div>
+    <div class="panel"><h3>About Koma</h3><p>A browser-based manga and manhwa catalogue and reader with a personal library, local CBZ/CBR/ZIP chapter imports, reading history and CBZ downloads. Every chapter opens inside Koma.</p></div>
   </section>
 </main>
 </div>
 
-<input id="fileInput" type="file" accept=".cbz,.cbr,.zip,.pdf,.epub,.txt,.md,.html,.htm,.fb2,.docx,application/pdf,application/zip,application/epub+zip,text/plain,text/html,application/x-fictionbook+xml,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden>
+<input id="fileInput" type="file" accept=".cbz,.cbr,.zip,application/zip" multiple hidden>
 <input id="backupInput" type="file" accept="application/json,.json,.zip,application/zip" hidden>
 
 <div class="overlay" id="detailOverlay" role="dialog" aria-modal="true" aria-label="Title details"><div class="dialog"><div class="dialog-head"><strong>Title details</strong><button class="close-btn" id="detailClose" aria-label="Close">✕</button></div><div class="detail-content" id="detailContent"></div></div></div>
@@ -339,7 +329,7 @@ body.no-animations *,body.no-animations *::before,body.no-animations *::after{an
     <button class="reader-control" id="readerNext" title="Next page">Next ↓</button>
     <button class="reader-control" id="readerDownload">↓ Download</button>
   </div>
-  <div class="reader-body" id="readerBody"><div class="reader-pages" id="readerPages"></div><iframe class="reader-frame hidden" id="readerFrame" title="Document viewer"></iframe><div class="epub-view hidden" id="readerEpub"></div></div>
+  <div class="reader-body" id="readerBody"><div class="reader-pages" id="readerPages"></div></div>
   <div class="reader-bottom">
     <span id="readerProgress">Scroll to read</span>
     <input class="reader-seek" id="readerSeek" type="range" min="1" max="1" value="1" aria-label="Jump to page">
@@ -352,7 +342,6 @@ body.no-animations *,body.no-animations *::before,body.no-animations *::after{an
 
 <script src="./config.js"></script>
 <script src="./vendor/jszip.min.js"></script>
-<script src="./vendor/epub.min.js"></script>
 <script>
 'use strict';
 // On localhost use the same-origin Node API. Static hosting uses the configured remote gateway.
@@ -379,12 +368,11 @@ function komaRemoteApiBase(){
 }
 const KOMA_API_CONFIG=Object.freeze({
   proxy:IS_LOCAL_KOMA?komaLocalApiBase():(location.hostname.endsWith('.netlify.app')?new URL('/api/proxy',location.origin).href:komaRemoteApiBase()),
-  catalogue:{anilist:true,mangabaka:true,mangaupdates:true,comicvine:true,kitsu:true,mangadex:true,comick:false,consumet:true},
-  books:{gutendex:true,openLibrary:true,googleBooks:true,hardcover:true}
+  catalogue:{anilist:true,mangabaka:true,mangaupdates:true,kitsu:true,mangadex:true,mangafire:true,onemanga:true,asura:true,comick:false,consumet:true}
 });
 const CATALOGUE_CACHE_TTL=24*60*60*1000;
 const STORAGE={library:'koma.v2.library',history:'koma.v2.history',settings:'koma.v2.settings',bookmarks:'koma.v2.bookmarks',searches:'koma.v2.searches'};
-const state={mode:'popular',query:'',genre:'',sort:'',recentSearches:[],bookmarks:{},results:[],library:[],history:[],localFiles:[],settings:{theme:'dark',compact:false,vertical:true,remember:true,readerWidth:760,readerFit:'width',readerQuality:'auto',readerBg:'black',readerBrightness:100,readerHud:true,animations:true,reduceMotion:false},currentReader:{type:null,book:null,urls:[],page:0,key:''},toastTimer:null,searchToken:0,libraryFilter:'all',apiFallback:false,storageWarning:false,pageObserver:null,pageScrollHandler:null,activeDetailId:null,pendingManga:null,remoteManga:null,remoteChapters:[],remoteChaptersShown:160,remoteChapterSearch:'',remoteChapterFilter:'all',selectedRemoteChapterIds:[],bookResults:[],epubRendition:null,epubBook:null};
+const state={mode:'popular',query:'',genre:'',sort:'',recentSearches:[],bookmarks:{},results:[],library:[],history:[],localFiles:[],settings:{theme:'dark',compact:false,vertical:true,remember:true,readerWidth:760,readerFit:'width',readerQuality:'auto',readerBg:'black',readerBrightness:100,readerHud:true,animations:true,reduceMotion:false},currentReader:{type:null,book:null,urls:[],page:0,key:''},toastTimer:null,searchToken:0,libraryFilter:'all',apiFallback:false,storageWarning:false,pageObserver:null,pageScrollHandler:null,activeDetailId:null,pendingManga:null,remoteManga:null,remoteChapters:[],remoteChaptersShown:160,remoteChapterSearch:'',remoteChapterFilter:'all',selectedRemoteChapterIds:[]};
 const $=id=>document.getElementById(id);
 // The frontend can be hosted on either Vercel or GitHub Pages.
 // GitHub Pages uses the Netlify API; the Netlify site uses its same-origin function.
@@ -398,7 +386,7 @@ function proxyUrl(params){
 }
 function apiCacheId(params){return 'json:'+Object.entries(params).filter(([,v])=>v!==undefined&&v!==null&&v!=='').sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(String(v))).join('&')}
 async function proxyJSON(params){
-  const cacheable=!['health','diagnostics','page','comick-page','consumet-page','book-file','image'].includes(String(params.type||''));
+  const cacheable=!['health','diagnostics','page','source-page','comick-page','consumet-page','image'].includes(String(params.type||''));
   const cacheId=apiCacheId(params);
   const requestUrl=proxyUrl(params);
   let lastError;
@@ -440,7 +428,8 @@ function setLoading(on){$('loadingBar').classList.toggle('hidden',!on)}
 const BANNED_CATALOGUE_TERMS=new Set([
   'doujinshi','doujin','fan comic','fancomic','fan made','fanmade','anthology',
   'web comic','webcomic','hentai','erotica','ecchi','smut','adult','porn',
-  'pornographic','nsfw','sexual content','sexual violence','nudity','suggestive','explicit'
+  'pornographic','nsfw','sexual content','sexual violence','nudity','suggestive','explicit',
+  'fan colored','fan-colored','fan coloured'
 ]);
 function hasBlockedCatalogueText(values){
   const chunks=(Array.isArray(values)?values:[values]).flat(Infinity).map(normalTitle).filter(Boolean);
@@ -457,7 +446,7 @@ function allowedOrigin(value){return Boolean(normalizeOrigin(value));}
 async function searchAniList(query='',mode='popular',country='JP',genre='',sort=''){
   if(!['JP','KR'].includes(country))return [];
   const json=await proxyJSON({type:'anilist-search',q:query||'',mode,country,genre:genre||'',sort:sort||''});
-  return (json?.data?.Page?.media||[]).filter(m=>m.isAdult===false&&m.isLicensed===true&&m.countryOfOrigin===country&&!hasBlockedCatalogueText((m.tags||[]).map(t=>t.name?.english||t.name).filter(Boolean))).map(m=>({
+  return (json?.data?.Page?.media||[]).filter(m=>m.isAdult===false&&m.countryOfOrigin===country&&String(m.format||'').toUpperCase()!=='NOVEL'&&!hasBlockedCatalogueText([m.title?.english,m.title?.romaji,(m.tags||[]).map(t=>t.name?.english||t.name).filter(Boolean)])).map(m=>({
     id:'anilist:'+m.id,provider:'AniList',providerId:String(m.id),country:m.countryOfOrigin,
     title:m.title?.english||m.title?.romaji||m.title?.native||'Untitled',
     altTitle:m.title?.romaji||m.title?.native||'',
@@ -544,10 +533,26 @@ async function searchMangaUpdates(query=''){
   const json=await proxyJSON({type:'mangaupdates-search',q:query.trim()});
   return mapProviderCatalogue(json,'MangaUpdates','mangaupdates');
 }
-async function searchComicVine(query=''){
-  if(!query||query.trim().length<2)return [];
-  const json=await proxyJSON({type:'comicvine-search',q:query.trim()});
-  return mapProviderCatalogue(json,'Comic Vine','comicvine');
+const DIRECT_SOURCE_LABELS={mangafire:'MangaFire',onemanga:'1Manga',asura:'Asura Scans'};
+function mapDirectSourceRow(m,provider,source){
+  const sourceId=String(m.id||'');
+  return {
+    id:source+':'+sourceId,provider,providerId:sourceId,country:String(m.country||'').toUpperCase(),
+    title:String(m.title||'').trim(),altTitle:m.altTitle||'',nativeTitle:m.nativeTitle||'',
+    aliases:Array.isArray(m.aliases)?m.aliases.slice(0,24):[],altTitles:Array.isArray(m.aliases)?m.aliases.slice(0,24):[],description:m.description||'',
+    cover:cleanCover(m.cover||''),coverThumb:cleanCover(m.coverThumb||m.cover||''),coverLarge:cleanCover(m.coverLarge||m.cover||''),
+    score:Number(m.score)||null,chapters:Number(m.chapters)||null,volumes:Number(m.volumes)||null,
+    status:m.status||'',format:m.format||'MANGA',genres:Array.isArray(m.genres)?m.genres:[],
+    year:Number(m.year)||null,url:'',viewable:true,licensed:false,isAdult:false,
+    sourceIds:{[source]:sourceId},sources:[provider]
+  };
+}
+async function searchDirectSource(source,query){
+  const q=String(query||'').trim();
+  if(q.length<2)return [];
+  const payload=await proxyJSON({type:'source-search',source,q});
+  const provider=payload?.provider||DIRECT_SOURCE_LABELS[source]||source;
+  return (Array.isArray(payload?.results)?payload.results:[]).map(m=>mapDirectSourceRow(m,provider,source)).filter(m=>m.title&&m.providerId&&!hasBlockedCatalogueText([m.title,m.altTitle,m.description,m.genres]));
 }
 async function searchConsumet(query=''){
   if(!query||query.trim().length<2)return [];
@@ -705,9 +710,18 @@ function mdChapterAvailability(ch){
     return ch?.id&&!ch?.attributes?.externalUrl&&Number(ch?.attributes?.pages)>0?'needs-page-check':'unavailable';
   }
   const manifest=ch?._komaManifest;
+  if(['mangafire','onemanga','asura'].includes(chapterSource(ch))){
+    return manifest?.firstPageVerified===true&&Array.isArray(manifest.pages)&&manifest.pages.length>0?'hosted':'needs-page-check';
+  }
   return manifest?.firstPageVerified===true&&Array.isArray(manifest.pages)&&manifest.pages.length>0?'hosted':'unavailable';
 }
 function chapterSource(ch){return ch?.source||'mangadex'}
+function chapterSourceLabel(source){
+  if(source==='mangadex')return 'MangaDex';
+  if(source==='comick')return 'Comick';
+  if(source==='consumet')return 'Consumet';
+  return DIRECT_SOURCE_LABELS[source]||source||'Source';
+}
 function chapterKey(ch){return chapterSource(ch)+':'+String(ch?.id||'')}
 function chapterLabelFor(ch){
   if(ch?.label)return ch.label;
@@ -738,10 +752,10 @@ function renderVisibleMangaDexChapters(){
   const readableKeys=new Set(allReadable.map(ch=>chapterKey(ch)));
   const selected=new Set((state.selectedRemoteChapterIds||[]).filter(key=>readableKeys.has(key)));
   state.selectedRemoteChapterIds=[...selected];
-  const filtered=all.filter(ch=>[chapterLabelFor(ch),chapterGroupFor(ch),'MangaDex'].join(' ').toLowerCase().includes(search));
+  const filtered=all.filter(ch=>[chapterLabelFor(ch),chapterGroupFor(ch),chapterSourceLabel(chapterSource(ch))].join(' ').toLowerCase().includes(search));
   const shown=filtered.slice(0,state.remoteChaptersShown||160);
   if(!all.length){
-    holder.innerHTML='<div class="empty-state">No hosted English chapter records were found. Publisher-only entries are hidden because Koma does not send you out to external readers.</div>';
+    holder.innerHTML='<div class="empty-state">No readable English chapters were found. Try refresh, another title spelling, or import a chapter file.</div>';
     return;
   }
   const selectable=shown.filter(ch=>mdChapterAvailability(ch)==='hosted');
@@ -762,11 +776,12 @@ function renderVisibleMangaDexChapters(){
       : verified
         ? '<button class="tiny-btn" data-md-read="'+safeText(key)+'">Read here</button><button class="tiny-btn download-btn" data-md-download="'+safeText(key)+'">Download CBZ</button>'
         : '<button class="tiny-btn" data-md-verify-read="'+safeText(key)+'">Verify &amp; read</button><span class="chapter-pending-label">Page check required</span>';
+    const sourceName=chapterSourceLabel(chapterSource(ch));
     const meta=status==='external'
       ? 'English · '+safeText(group)+' · publisher-only record (kept inside Koma)'
       : verified
-        ? 'English · '+safeText(group)+' · MangaDex · '+(count?count+' verified pages':'page manifest verified')
-        : 'English · '+safeText(group)+' · MangaDex · page images checked when opened';
+        ? 'English · '+safeText(group)+' · '+safeText(sourceName)+' · '+(count?count+' verified pages':'page manifest verified')
+        : 'English · '+safeText(group)+' · '+safeText(sourceName)+' · page images checked when opened';
     return '<div class="chapter-entry '+(status==='external'?'external-chapter':verified?'chapter-verified':'chapter-unverified')+'">'+pick+'<div aria-hidden="true" style="font-size:18px">'+(status==='external'?'↗':verified?'▧':'◌')+'</div><div style="min-width:0;flex:1"><div class="chapter-name">'+safeText(label)+'</div><div class="chapter-meta">'+meta+'</div></div><span class="chapter-badge">'+(index+1)+'/'+filtered.length+'</span><div class="chapter-actions">'+actions+'</div></div>';
   }).join('');
   const more=shown.length<filtered.length?'<div style="text-align:center;padding:10px"><button class="tiny-btn" id="showMoreMangaDex">Show next '+Math.min(160,filtered.length-shown.length)+' chapters</button></div>':'';
@@ -888,7 +903,7 @@ async function validateConsumetChapters(titleId,chapters,onProgress,item){
   await Promise.all(workers);return valid.filter(Boolean);
 }
 function renderOnlineChapterList(chapters,mangaMeta,item){
-  const title=mangaMeta?.source==='comick'||mangaMeta?.source==='consumet'?mangaMeta.title:(mangaMeta?.attributes?mdTitle(mangaMeta):mangaMeta.title||item.title);
+  const title=mangaMeta?.attributes?mdTitle(mangaMeta):(mangaMeta?.title||item.title);
   const keep=state.remoteManga?.id===item.id?(state.remoteChapters||[]):[];
   const merged=new Map(keep.map(ch=>[chapterKey(ch),ch]));for(const ch of chapters)merged.set(chapterKey(ch),ch);
   state.remoteManga={id:item.id,title,item,source:mangaMeta?.source||'mangadex'};state.remoteChapters=[...merged.values()];state.remoteChaptersShown=Math.max(160,state.remoteChaptersShown||160);state.remoteChapterSearch=state.remoteChapterSearch||'';state.remoteChapterFilter='all';state.selectedRemoteChapterIds=state.selectedRemoteChapterIds||[];renderVisibleMangaDexChapters();
@@ -915,7 +930,7 @@ async function enrichMangaDexAliases(item,status){
   }catch(error){console.info('MangaBaka alias fallback unavailable:',error.message)}
 }
 async function findAndFetchMangaDex(item){
-  if(item?.licensed!==true||item?.isAdult!==false||!['JP','KR'].includes(item?.country)||hasBlockedCatalogueText([item?.title,item?.tags,item?.genres])){toast('This title does not have verified licensed Japanese/Korean catalogue metadata.');return;}
+  if(item?.isAdult!==false||!['JP','KR'].includes(item?.country)||hasBlockedCatalogueText([item?.title,item?.altTitle,item?.tags,item?.genres,item?.description])){toast('Koma keeps only safe Japanese manga and Korean manhwa.');return;}
   const status=$('mangaDexStatus'),list=$('mangaDexChapterList'),button=$('fetchMangaDexBtn');
   const noSourceMessage=Number(item?.year)>new Date().getFullYear()?'No chapter source is available yet. This title is listed for '+item.year+'.':'No hosted English chapters were found for this title.';
   button.disabled=true;button.textContent='Finding chapters…';status.textContent='Finding chapters across challenge-free in-app sources…';if(!state.remoteChapters.length)list.innerHTML='';else renderVisibleMangaDexChapters();
@@ -923,6 +938,11 @@ async function findAndFetchMangaDex(item){
   state.remoteChaptersShown=160;state.remoteChapterSearch='';state.selectedRemoteChapterIds=state.selectedRemoteChapterIds||[];
   try{
     await enrichMangaDexAliases(item,status);
+    // Working manga/manhwa sources load first so chapter pages open immediately.
+    if(await findApprovedFallbackSources(item,status,list,state.remoteChapters.length>0)){
+      status.textContent='Readable English chapters loaded from a manga source.';
+      return;
+    }
     const mangaMatches=await findMatchingMangaDexTitles(item);
     if(!mangaMatches.length){
       status.textContent='No confident MangaDex title match found after searching the catalogue aliases.';
@@ -990,14 +1010,58 @@ async function findAndFetchMangaDex(item){
   }finally{button.disabled=false;button.textContent='↻ Find / refresh chapters';}
 }
 
+function directSourceQueries(item){
+  const values=[item?.title,item?.altTitle,...(item?.aliases||[])].filter(Boolean).map(value=>String(value).trim()).filter(value=>value.length>1);
+  const main=values.map(value=>value.split(/\s*[:：|–—]\s*|\s+\(/,1)[0].trim()).filter(value=>value.length>2);
+  return [...new Set([...values,...main])].slice(0,5);
+}
+function bestDirectSourceMatch(rows,item){
+  const ranked=rows.map(row=>({row,score:catalogueTitleMatchScore(row,item)}))
+    .filter(entry=>entry.score>=85&&(!entry.row.country||!item.country||entry.row.country===item.country))
+    .sort((a,b)=>b.score-a.score);
+  if(!ranked.length)return null;
+  return (ranked.find(entry=>entry.score===100)||ranked[0]).row;
+}
+async function findDirectSourceTitle(item,source,status){
+  const label=DIRECT_SOURCE_LABELS[source];
+  const directId=item?.sourceIds?.[source];
+  if(directId)return {id:String(directId),title:item.title||label,country:item.country,format:item.format,aliases:[]};
+  for(const query of directSourceQueries(item)){
+    if(status)status.textContent='Checking '+label+' for “'+query+'”…';
+    const rows=await searchDirectSource(source,query);
+    const match=bestDirectSourceMatch(rows,item);
+    if(match)return match;
+  }
+  return null;
+}
+async function findAndFetchDirectSource(item,source,status,list,append){
+  const row=await findDirectSourceTitle(item,source,status);
+  if(!row?.id)return false;
+  const label=DIRECT_SOURCE_LABELS[source];
+  if(status)status.textContent='Fetching '+label+' chapters for '+row.title+'…';
+  const payload=await proxyJSON({type:'source-chapters',source,titleId:row.id});
+  const chapters=(Array.isArray(payload?.chapters)?payload.chapters:[]).map(ch=>({...ch,source,titleHid:String(row.id)}));
+  if(!chapters.length)return false;
+  const meta={id:String(row.id),title:row.title||item.title,item,source,titleId:String(row.id)};
+  if(append&&state.remoteChapters.length)appendVerifiedOnlineChapters(chapters);
+  else renderOnlineChapterList(chapters,meta,item);
+  return true;
+}
 async function findApprovedFallbackSources(item,status,list,append=false){
-  // Comick is intentionally skipped: its upstream currently returns Cloudflare
-  // challenges. Only challenge-free in-app sources are tried.
-  const addedConsumet=await findAndFetchConsumet(item,status,list,append||state.remoteChapters.length>0);
+  // Working manga/manhwa sources load first. Comick stays off because its upstream
+  // blocks Koma requests. Only challenge-free in-app sources are tried.
+  if(item?.isAdult!==false||!['JP','KR'].includes(item?.country))return false;
+  const add=append||state.remoteChapters.length>0;
+  for(const source of ['mangafire','asura','onemanga']){
+    try{
+      if(await findAndFetchDirectSource(item,source,status,list,add))return true;
+    }catch(error){console.info(DIRECT_SOURCE_LABELS[source]+' fallback unavailable:',error.message)}
+  }
+  const addedConsumet=await findAndFetchConsumet(item,status,list,add);
   return addedConsumet;
 }
 async function findAndFetchConsumet(item,status=$('mangaDexStatus'),list=$('mangaDexChapterList'),append=false){
-  if(item?.licensed!==true||item?.isAdult!==false||!['JP','KR'].includes(item?.country))return false;
+  if(item?.isAdult!==false||!['JP','KR'].includes(item?.country))return false;
   try{
     const queries=[...new Set([item.title,item.altTitle,...(item.aliases||[])].filter(Boolean).map(value=>String(value).trim()).filter(value=>value.length>1))].slice(0,3);
     let exact=null;
@@ -1069,7 +1133,26 @@ async function getMangaDexPages(chapterOrId,quality='auto'){
   }));
 }
 async function getOtherSourcePages(ch){
-  const source=chapterSource(ch),pages=ch?._komaManifest?.pages||[];
+  const source=chapterSource(ch);
+  if(['mangafire','onemanga','asura'].includes(source)){
+    let manifest=ch._komaManifest;
+    const manifestAt=Number(ch._komaManifestAt||0);
+    const fresh=manifest?.firstPageVerified===true&&Array.isArray(manifest.pages)&&manifest.pages.length&&manifestAt&&Date.now()-manifestAt<7*60_000;
+    if(!fresh&&navigator.onLine){
+      manifest=await proxyJSON({type:'source-chapter',source,titleId:ch.titleHid,chapterId:ch.id});
+      if(manifest?.firstPageVerified!==true||!Array.isArray(manifest.pages)||!manifest.pages.length)throw new Error('This chapter has no readable pages.');
+      ch._komaManifest=manifest;ch._komaManifestAt=Date.now();
+      const owner=state.remoteManga?.item||state.remoteManga;
+      if(owner?.id)await cacheRemoteChapter(ch,owner);
+    }
+    if(manifest?.firstPageVerified!==true||!Array.isArray(manifest.pages)||!manifest.pages.length)throw new Error('Connect once to load this chapter page manifest.');
+    return manifest.pages.map((page,index)=>{
+      const rawName=String(page.url||'').split('?')[0].split('/').pop()||'';
+      const ext=(rawName.match(/\.([a-z0-9]+)$/i)||[])[1]||'jpg';
+      return {filename:`page-${index+1}.${ext}`,index,source,chapterId:ch.id,cacheKey:`${source}:${ch.id}:${index}`,url:proxyUrl({type:'source-page',source,titleId:ch.titleHid,chapterId:ch.id,page:index})};
+    });
+  }
+  const pages=ch?._komaManifest?.pages||[];
   if(!pages.length)throw new Error('This chapter has no saved page manifest. Connect once and refresh the chapter list.');
   if(source==='comick')return pages.map((page,index)=>({filename:page.key.split('/').pop()||`page-${index+1}.jpg`,index,cacheKey:`comick:${ch.id}:${index}`,url:proxyUrl({type:'comick-page',hid:ch.id,titleHid:ch.titleHid,page:index,key:page.key})}));
   if(source==='consumet')return pages.map((page,index)=>({filename:`page-${index+1}.jpg`,index,cacheKey:`consumet:${ch.id}:${index}`,url:proxyUrl({type:'consumet-page',mangaId:ch.titleHid,chapterId:ch.id,page:index,url:page.url})}));
@@ -1227,7 +1310,8 @@ function openRemoteChapter(ch,manga){return openAnyRemoteChapter(ch,manga)}
 async function openAnyRemoteChapter(ch,manga){
   try{
     const pages=await getMangaDexPages(ch,state.settings.readerQuality||'auto');if(!pages.length)throw new Error('This chapter has no pages.');
-    if(chapterSource(ch)==='mangadex'){
+    const source=chapterSource(ch);
+    if(source==='mangadex'||['mangafire','onemanga','asura'].includes(source)){
       // Verify the first actual image before marking the chapter CBZ-ready.
       await fetchRemotePage(pages[0]);
       ch._komaPageProbeAt=Date.now();
@@ -1237,15 +1321,14 @@ async function openAnyRemoteChapter(ch,manga){
       const batchStatus=$('mdBatchStatus');
       if(batchStatus)batchStatus.textContent='First page verified. CBZ download will validate every remaining image before saving the archive.';
     }
-    const source=chapterSource(ch),label=manga?.item?.title||manga?.title||'Manga',chapterLabel=chapterLabelFor(ch),readerTitle=label+' · '+chapterLabel;
+    const label=manga?.item?.title||manga?.title||'Manga',chapterLabel=chapterLabelFor(ch),readerTitle=label+' · '+chapterLabel;
     openReaderShell(readerTitle,'remote');state.currentReader.type='remote';
     state.currentReader.urls=pages;state.currentReader.book={id:ch.id,name:label+' - '+chapterLabel,chapterId:ch.id,mangaId:manga?.id||'',mangaTitle:label,group:chapterGroupFor(ch),chapterLabel,source};
-    $('readerFrame').classList.add('hidden');$('readerEpub').classList.add('hidden');$('readerPages').classList.remove('hidden');
     mountRemotePages(pages);$('readerCount').textContent='1 / '+pages.length;$('readerProgress').textContent=`${pages.length} pages · ${source} · offline cache enabled`;syncReaderControls();updateReaderMode();
     addHistory({key:source+':'+ch.id,type:source,title:label+' - '+chapterLabel,cover:manga?.item?.cover||'',page:0,chapterId:ch.id,mangaId:manga?.id||'',mangaTitle:label,remoteChapter:ch,group:chapterGroupFor(ch),source});
   }catch(error){
     const owner=manga?.item||manga||state.remoteManga?.item||{};
-    if(chapterSource(ch)==='mangadex'&&owner?.licensed===true&&owner?.isAdult===false&&['JP','KR'].includes(owner?.country)){
+    if(chapterSource(ch)==='mangadex'&&owner?.isAdult===false&&['JP','KR'].includes(owner?.country)){
       const status=$('mangaDexStatus');
       if(status)status.textContent='MangaDex page failed ('+(error.message||'image error')+'). Checking approved alternative providers…';
       try{
@@ -1332,94 +1415,6 @@ async function downloadSelectedChapters(){
   finally{if(button&&document.contains(button))button.disabled=false}
 }
 
-async function searchPublicBooks(query){return proxyJSON({type:'books',q:query})}
-function renderPublicBooks(books){
-  const grid=$('booksGrid');
-  const fullTextOnly=$('booksFullTextOnly')?.checked!==false;
-  const available=(books||[]).filter(book=>book?.downloadId&&book?.isFullText===true&&book?.accessKind==='public-domain-epub');
-  const visible=fullTextOnly?available:(books||[]);
-  if(!visible.length){
-    grid.innerHTML='<div class="empty-state"><h3>'+(fullTextOnly?'No complete EPUB files found':'No matching books found')+'</h3><p>'+(fullTextOnly?'Try another title, or turn off “full-text EPUBs only” to see catalogue records.':'Try another title or author.')+'</p></div>';
-    return;
-  }
-  grid.innerHTML=visible.map(book=>{
-    const author=book.authors?.[0]?.name||'Unknown author';
-    const cover=cleanCover(book.cover||'');
-    const hasFullText=Boolean(book.downloadId&&book.isFullText===true&&book.accessKind==='public-domain-epub');
-    const sourceNames=(book.sources||[book.provider]).filter(Boolean).join(' · ');
-    return `<article class="book-card"><div class="book-cover">${cover?`<img src="${safeText(cover)}" alt="" style="width:100%;height:100%;object-fit:contain" onerror="this.remove()">`:'📖'}</div><strong>${safeText(book.title)}</strong><small>${safeText(author)} · ${safeText(book.provider||'Book catalogue')}</small><small>${book.year?safeText(String(book.year)):hasFullText?'Full-text EPUB':'Catalogue record only'}</small><div class="book-availability">${hasFullText?'<span class="diagnostic-status-pill online">Full text available</span>':'<span class="diagnostic-status-pill partial">No in-app file</span>'}</div><div class="dialog-actions"><button class="primary-btn" data-book-read="${safeText(book.id)}" ${hasFullText?'':'disabled'}>Read in Koma</button><button class="tiny-btn download-btn" data-book-download="${safeText(book.id)}" ${hasFullText?'':'disabled'}>Save EPUB</button></div>${hasFullText?'':'<div class="book-source-note">Catalogue record only. This title has no full file inside Koma yet, so Koma keeps the record here and does not open another website.</div>'}<small>${safeText(sourceNames)}</small></article>`;
-  }).join('');
-  grid.querySelectorAll('[data-book-read]').forEach(b=>b.onclick=()=>readPublicEpub(b.dataset.bookRead));
-  grid.querySelectorAll('[data-book-download]').forEach(b=>b.onclick=()=>downloadPublicEpub(b.dataset.bookDownload));
-}
-async function runBookSearch(){
-  const q=$('bookSearchInput').value.trim();
-  if(!q){$('booksStatus').textContent='Enter a title or author.';return;}
-  $('booksStatus').textContent='Searching book catalogues and public reading sources…';
-  $('booksGrid').innerHTML='<div class="loader"></div>';
-  try{
-    const data=await searchPublicBooks(q);
-    state.bookResults=data.results||[];
-    renderPublicBooks(state.bookResults);
-    const fullCount=state.bookResults.filter(book=>book.downloadId&&book.isFullText===true&&book.accessKind==='public-domain-epub').length;
-    const providers=(data.providers||[]).map(p=>p.name+': '+(p.ok?'online':'error'));
-    $('booksStatus').textContent=fullCount+' complete EPUB file(s) · '+state.bookResults.length+' catalogue record(s) · '+providers.join(' · ');
-  }catch(e){$('booksGrid').innerHTML='';$('booksStatus').textContent=e.message||'Could not search books';}
-}
-function bookFileUrl(id){
-  const book=state.bookResults.find(x=>String(x.id)===String(id));
-  if(!book||book.provider!=='Project Gutenberg'||book.accessKind!=='public-domain-epub'||!book.downloadId||book.isFullText!==true)return '';
-  return proxyUrl({type:'book-file',bookId:book.downloadId});
-}
-async function fetchPublicEpub(book){
-  const url=bookFileUrl(book.id);
-  if(!url)throw new Error('This title does not have a complete public-domain EPUB file available inside Koma.');
-  const response=await fetch(url,{credentials:'omit',cache:'no-store'});
-  if(!response.ok){let reason='Book file request failed ('+response.status+').';try{reason=(await response.json()).error||reason}catch{}throw new Error(reason)}
-  const blob=await response.blob();
-  if(!blob.size||(!/epub|octet-stream|zip/i.test(blob.type)))throw new Error('The book source did not return a valid EPUB file.');
-  return blob;
-}
-async function savePublicBookOffline(book,blob){
-  const filename=cleanFileName(book.title)+'.epub';
-  const existing=state.localFiles.find(row=>row.name===filename);
-  if(existing)return existing;
-  const record=await saveLocalBlob(blob,{id:'public:gutenberg:'+book.downloadId,title:book.title},filename,'EPUB');
-  await refreshLocalFiles();
-  renderLibrary();
-  return record;
-}
-async function readPublicEpub(id){
-  try{
-    if(typeof ePub!=='function')throw new Error('EPUB reader library did not load; refresh the page.');
-    const book=state.bookResults.find(x=>String(x.id)===String(id));
-    if(!book||!bookFileUrl(id))throw new Error('This title has no full-text file available in Koma.');
-    toast('Fetching complete public-domain EPUB through Koma…');
-    const blob=await fetchPublicEpub(book);
-    await savePublicBookOffline(book,blob).catch(error=>console.warn('Could not save EPUB offline:',error.message));
-    const url=URL.createObjectURL(blob);activeObjectUrls.push(url);
-    openReaderShell(book.title,'epub');
-    $('readerPages').classList.add('hidden');$('readerFrame').classList.add('hidden');$('readerEpub').classList.remove('hidden');
-    $('readerProgress').textContent='Opening complete public-domain EPUB…';
-    state.currentReader.type='epub';state.currentReader.book={id:String(book.id),name:book.title,provider:book.provider};
-    const epub=ePub(url,{openAs:'epub'});state.epubBook=epub;
-    const rendition=epub.renderTo('readerEpub',{width:'100%',height:'100%',flow:'paginated'});
-    state.epubRendition=rendition;await rendition.display();
-    $('readerProgress').textContent=book.provider+' · complete EPUB · saved in Koma library';
-  }catch(e){toast(e.message||'Could not open EPUB');}
-}
-async function downloadPublicEpub(id){
-  try{
-    const book=state.bookResults.find(x=>String(x.id)===String(id));
-    if(!book||!bookFileUrl(id))throw new Error('This title has no full-text EPUB file available in Koma.');
-    toast('Downloading complete EPUB…');
-    const blob=await fetchPublicEpub(book);
-    await savePublicBookOffline(book,blob).catch(error=>console.warn('Could not save EPUB offline:',error.message));
-    saveBlobFromBlob(blob,cleanFileName(book.title)+'.epub');
-    toast('EPUB downloaded and added to your Koma library.');
-  }catch(error){toast(error.message||'Could not download EPUB')}
-}
-
 function normalTitle(s){return String(s||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()}
 const FEATURED_TITLES=[
   {title:'Boruto: Naruto Next Generations',altTitle:'Boruto',aliases:['boruto','naruto next generations'],format:'MANGA',year:2016,genres:['Action','Adventure'],description:'A new generation of shinobi follows Boruto Uzumaki and his friends.',provider:'Koma picks'},
@@ -1468,9 +1463,9 @@ function renderProviderPills(){
   const box=$('providerPills');
   if(!box)return;
   const providers=[
-    ['AniList','online'],['MangaDex','online'],['MangaBaka','online'],['MangaUpdates','online'],
-    ['Kitsu · Tenrai · MAL','fallback'],['Comic Vine · optional key','fallback'],
-    ['Books · public-domain EPUBs','online'],['Offline · CBZ / EPUB / PDF','online']
+    ['AniList','online'],['MangaDex','online'],['MangaFire','online'],['1Manga','online'],['Asura Scans','online'],
+    ['MangaBaka','online'],['MangaUpdates','online'],['Kitsu · Tenrai · MAL','fallback'],
+    ['Offline · CBZ / ZIP / CBR','online']
   ];
   box.innerHTML=providers.map(([name,kind])=>'<span class="'+kind+'">'+safeText(name)+'</span>').join('');
 }
@@ -1478,41 +1473,55 @@ function renderProviderPills(){
 function mergeResults(groups){
   const all=groups.flat();
   const map=new Map();
-  const safePrimary=(item,provider)=>{
+  const safePrimary=item=>{
     if(item.isAdult!==false||!['JP','KR'].includes(item.country))return false;
+    if(/NOVEL/i.test(String(item.format||'')))return false;
     if(hasBlockedCatalogueText([item.title,item.altTitle,item.tags,item.genres,item.description]))return false;
-    if(provider==='AniList'||provider==='MangaBaka')return item.licensed===true;
     return true;
   };
-  const addPrimary=item=>{
+  const priority=['AniList','MangaFire','1Manga','Asura Scans','MangaBaka','Kitsu','Tenrai','MyAnimeList','MangaUpdates','Consumet'];
+  const rank=provider=>{const index=priority.indexOf(provider);return index<0?priority.length:index};
+  const addOrMerge=item=>{
     const key=normalTitle(item.title);
     if(!key)return;
     const old=map.get(key);
-    if(!old){item.sources=[item.provider];map.set(key,item);}
-    else if(item.score&&!old.score)old.score=item.score;
-  };
-  // AniList stays the preferred master catalogue. If it returns nothing, use the
-  // next safe provider automatically, so a single upstream outage never leaves
-  // the grid empty.
-  for(const item of all){
-    if(item.provider==='AniList'&&safePrimary(item,'AniList'))addPrimary({...item,sources:['AniList']});
-  }
-  if(!map.size){
-    for(const provider of ['MangaBaka','Kitsu','Tenrai','MyAnimeList','MangaUpdates']){
-      const rows=all.filter(item=>item.provider===provider&&safePrimary(item,provider));
-      for(const item of rows)addPrimary({...item,sources:[provider]});
-      if(map.size)break;
+    if(!old){
+      map.set(key,{...item,sources:[...(item.sources||[item.provider])],sourceIds:{...(item.sourceIds||{})}});
+      return;
     }
+    // AniList/CBMetadata stays as the preferred title record; readable sources
+    // merge into it and keep their IDs for instant chapter loading.
+    if(rank(item.provider)<rank(old.provider)){
+      const merged={...item,sources:[...new Set([...(old.sources||[old.provider]),...(item.sources||[item.provider])])],sourceIds:{...old.sourceIds,...(item.sourceIds||{})}};
+      for(const field of ['altTitle','nativeTitle','description','cover','coverThumb','coverLarge','score','chapters','volumes','url']){
+        if(!merged[field]&&old[field])merged[field]=old[field];
+      }
+      if(!merged.genres?.length&&old.genres?.length)merged.genres=old.genres;
+      if(old.aliases?.length)merged.aliases=[...new Set([...(merged.aliases||[]),...old.aliases])].slice(0,40);
+      if(merged.viewable!==true&&old.viewable===true)merged.viewable=true;
+      if(merged.licensed!==true&&old.licensed===true)merged.licensed=true;
+      map.set(key,merged);
+    }else{
+      old.sources=[...new Set([...(old.sources||[old.provider]),...(item.sources||[item.provider])])];
+      old.sourceIds={...old.sourceIds,...(item.sourceIds||{})};
+      if(item.viewable===true)old.viewable=true;
+    }
+  };
+  // Add every safe manga/manhwa result. A missing AniList entry no longer hides
+  // readable MangaFire, 1Manga or Asura Scans results.
+  for(const item of [...all].sort((a,b)=>rank(a.provider)-rank(b.provider))){
+    if(safePrimary(item))addOrMerge(item);
   }
-  // Every provider can enrich an existing match with covers, scores, aliases and
-  // metadata. Aliases improve MangaDex chapter matching without leaving Koma.
+  // Every provider enriches existing matches with covers, scores, aliases and
+  // metadata. Aliases improve matching without leaving Koma.
   for(const item of all){
-    if(item.provider==='AniList')continue;
     const key=normalTitle(item.title);
     if(!key)continue;
     const old=map.get(key);
     if(!old)continue;
-    old.sources=[...new Set([...(old.sources||[old.provider]),item.provider])];
+    old.sources=[...new Set([...(old.sources||[old.provider]),...(item.sources||[item.provider])])];
+    old.sourceIds={...old.sourceIds,...(item.sourceIds||{})};
+    if(item.viewable===true)old.viewable=true;
     if(!old.cover&&item.cover)old.cover=item.cover;
     if(!old.coverThumb&&item.coverThumb)old.coverThumb=item.coverThumb;
     if(!old.coverLarge&&item.coverLarge)old.coverLarge=item.coverLarge;
@@ -1530,7 +1539,7 @@ function mergeResults(groups){
   return [...map.values()];
 }
 function renderCards(items){const grid=$('mangaGrid');grid.innerHTML='';if(!items.length){grid.innerHTML='<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">⌕</div><h3>No titles found</h3><p>Try a different title or browse the popular collections.</p></div>';return}
-  items.forEach(item=>{const card=document.createElement('article');card.className='manga-card';card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label','Open '+item.title);const saved=state.library.some(x=>x.id===item.id||normalTitle(x.title)===normalTitle(item.title));const coverSrc=item.coverThumb||item.cover;const cover=coverSrc?`<img src="${safeText(coverSrc)}" loading="lazy" decoding="async" fetchpriority="low" width="140" height="210" alt="${safeText(item.title)} cover" onerror="this.remove()">`:'';card.innerHTML=`<div class="cover-wrap">${cover}<div class="cover-fallback">${safeText(item.title)}</div><span class="cover-tag">${safeText(item.provider)}</span><button class="save-mini ${saved?'saved':''}" title="${saved?'Saved':'Save to library'}" aria-label="${saved?'Remove from':'Add to'} library">${saved?'♥':'＋'}</button></div><div class="card-info"><div class="card-title" title="${safeText(item.title)}">${safeText(item.title)}</div><div class="card-meta"><span>${safeText(item.format||'MANGA')}${item.year?' · '+item.year:''}</span><span>${item.score?'★ '+Number(item.score).toFixed(1):item.viewable?'Preview':''}</span></div></div>`;card.addEventListener('click',e=>{if(e.target.closest('.save-mini')){e.stopPropagation();toggleSave(item);return}openDetails(item)});card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openDetails(item)}});grid.appendChild(card)});
+  items.forEach(item=>{const card=document.createElement('article');card.className='manga-card';card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label','Open '+item.title);const saved=state.library.some(x=>x.id===item.id||normalTitle(x.title)===normalTitle(item.title));const coverSrc=item.coverThumb||item.cover;const cover=coverSrc?`<img src="${safeText(coverSrc)}" loading="lazy" decoding="async" fetchpriority="low" width="140" height="210" alt="${safeText(item.title)} cover" onerror="this.remove()">`:'';card.innerHTML=`<div class="cover-wrap">${cover}<div class="cover-fallback">${safeText(item.title)}</div><span class="cover-tag">${safeText(item.provider)}</span><button class="save-mini ${saved?'saved':''}" title="${saved?'Saved':'Save to library'}" aria-label="${saved?'Remove from':'Add to'} library">${saved?'♥':'＋'}</button></div><div class="card-info"><div class="card-title" title="${safeText(item.title)}">${safeText(item.title)}</div><div class="card-meta"><span>${safeText(item.format||'MANGA')}${item.year?' · '+item.year:''}</span><span>${item.score?'★ '+Number(item.score).toFixed(1):item.viewable?'Read online':''}</span></div></div>`;card.addEventListener('click',e=>{if(e.target.closest('.save-mini')){e.stopPropagation();toggleSave(item);return}openDetails(item)});card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openDetails(item)}});grid.appendChild(card)});
 }
 function renderStatus(count,providers){$('resultCount').textContent=count?`${count} titles found`:'No matching titles';}
 async function loadDiscover(mode=state.mode,query=state.query){
@@ -1554,7 +1563,7 @@ async function loadDiscover(mode=state.mode,query=state.query){
 
   const cacheKey=catalogueCacheKey(mode,query);
   const cached=loadJSON(cacheKey,null);
-  const localPicks=[]; // Only AniList-licensed titles may enter the catalogue.
+  const localPicks=[]; // Results come from the live manga/manhwa sources.
   const cachedFresh=cached&&Array.isArray(cached.results)&&cached.results.length&&Date.now()-Number(cached.savedAt||0)<CATALOGUE_CACHE_TTL;
   const cachedUsable=cached&&Array.isArray(cached.results)&&cached.results.length&&Date.now()-Number(cached.savedAt||0)<180*24*60*60*1000;
   const firstPaint=cachedUsable?cached.results:localPicks;
@@ -1573,10 +1582,12 @@ async function loadDiscover(mode=state.mode,query=state.query){
     ...(!state.genre&&!state.sort?countries.map(country=>({name:'MangaBaka '+country,run:()=>searchMangaBaka(query,mode,country)})):[]),
     ...(!state.genre&&!state.sort?[{name:'Kitsu',run:()=>searchKitsu(query,mode)}]:[]),
     ...(query? [
+      {name:'MangaFire',run:()=>searchDirectSource('mangafire',query)},
+      {name:'1Manga',run:()=>searchDirectSource('onemanga',query)},
+      {name:'Asura Scans',run:()=>searchDirectSource('asura',query)},
       {name:'Tenrai',run:()=>searchTenrai(query)},
       {name:'MyAnimeList',run:()=>searchMyAnimeList(query)},
       {name:'MangaUpdates',run:()=>searchMangaUpdates(query)},
-      {name:'Comic Vine',run:()=>searchComicVine(query)},
       {name:'Consumet',run:()=>searchConsumet(query)}
     ]:[])
   ];
@@ -1591,7 +1602,7 @@ async function loadDiscover(mode=state.mode,query=state.query){
     state.results=merged;
     renderCards(merged);
     saveJSON(cacheKey,{savedAt:Date.now(),results:merged});
-    $('resultCount').textContent=merged.length+' licensed JP/KR titles · '+completed.size+'/'+jobs.length+' catalogues responded';
+    $('resultCount').textContent=merged.length+' manga & manhwa titles · '+completed.size+'/'+jobs.length+' sources responded';
   };
   try{
     await Promise.allSettled(jobs.map(async(job,index)=>{
@@ -1608,7 +1619,7 @@ async function loadDiscover(mode=state.mode,query=state.query){
     if(merged.length){
       saveJSON(cacheKey,{savedAt:Date.now(),results:merged});
       renderCards(merged);
-      $('resultCount').textContent=merged.length+' licensed JP/KR titles · '+completed.size+' catalogues responded';
+      $('resultCount').textContent=merged.length+' manga & manhwa titles · '+completed.size+'/'+jobs.length+' sources responded';
     }else if(cachedUsable){
       state.results=cached.results;renderCards(cached.results);
       $('resultCount').textContent='Showing '+cached.results.length+' saved titles';
@@ -1622,14 +1633,14 @@ async function loadDiscover(mode=state.mode,query=state.query){
       $('mangaGrid').innerHTML='<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">!</div><h3>Catalogue API unavailable</h3><p>'+safeText(message)+'</p><button class="tiny-btn" id="retryInline">Try again</button></div>';
       const retry=$('retryInline');if(retry)retry.onclick=()=>loadDiscover(mode,query);
     }else{
-      renderCards([]);$('resultCount').textContent='No licensed JP/KR matches found';
+      renderCards([]);      $('resultCount').textContent='No manga or manhwa matches found';
       $('mangaGrid').insertAdjacentHTML('beforeend','<div style="grid-column:1/-1;text-align:center;margin-top:8px"><button class="tiny-btn" id="retryInline">Try again</button></div>');
       const retry=$('retryInline');if(retry)retry.onclick=()=>loadDiscover(mode,query);
     }
   }catch(err){
     if(token===state.searchToken){
       const fallback=cachedUsable?cached.results:[];state.results=fallback;renderCards(fallback);
-      $('resultCount').textContent=fallback.length?'Offline mode · showing saved licensed titles':('Catalogue unavailable · '+(err?.message||'Try again.'));
+      $('resultCount').textContent=fallback.length?'Offline mode · showing saved manga titles':('Catalogue unavailable · '+(err?.message||'Try again.'));
     }
   }finally{
     if(token===state.searchToken)setLoading(false);
@@ -1666,8 +1677,8 @@ function openDetails(item){
   const desc=item.description||'No description is available for this title.';
   const detailMeta=[item.provider,item.format,item.year?'Published '+item.year:'',item.score?'Rating '+Number(item.score).toFixed(1):'',item.chapters?item.chapters+' catalogue chapters':''].filter(Boolean).map(v=>`<span>${safeText(v)}</span>`).join('');
   const chapters=getTitleChapters(item);
-  const chapterList=chapters.length?chapters.map(file=>`<div class="chapter-entry"><div style="font-size:20px">${file.kind==='pdf'?'▤':'▧'}</div><div style="min-width:0;flex:1"><div class="chapter-name">${safeText(file.name)}</div><div class="chapter-meta">${file.kind.toUpperCase()} · ${(file.size/1048576).toFixed(1)} MB</div></div><div class="chapter-actions"><button class="tiny-btn" data-title-read="${safeText(file.id)}">Read</button><button class="tiny-btn download-btn" data-title-download="${safeText(file.id)}">Download</button></div></div>`).join(''):'<p>No chapter files added yet. Add a CBZ, ZIP, EPUB or PDF chapter to read it here.</p>';
-  d.innerHTML=`${cover}<div><div class="eyebrow">${safeText((item.sources||[item.provider]).join(' · '))}</div><h2 class="detail-title">${safeText(item.title)}</h2><div class="muted" style="font-size:11px">${safeText(item.altTitle||'')}</div><div class="detail-meta">${detailMeta}</div><div class="detail-desc">${safeText(desc)}</div><div class="dialog-actions"><button class="primary-btn" id="detailReadBtn">${chapters.length?'▶ Read':'＋ Add chapter to read'}</button><button class="secondary-btn" id="detailImportBtn">＋ Add chapter</button><button class="secondary-btn" id="detailSaveBtn">${already?'♥ Saved':'＋ Add to library'}</button></div><div class="no-external-note"><b>In-app only</b><span>Every readable chapter opens inside Koma. Koma never redirects you to another website.</span></div></div><section class="detail-chapters"><h3>Imported chapters <span class="section-count">${chapters.length}</span></h3>${chapterList}</section><section class="detail-chapters"><h3>Online chapter sources</h3><p>Koma checks MangaDex first and tries other configured in-app sources automatically. Publisher-only records are hidden because they cannot open inside Koma.</p><div class="online-controls"><button class="primary-btn" id="fetchMangaDexBtn">↻ Find English chapters</button><span class="online-status" id="mangaDexStatus">Not fetched yet.</span></div><div class="online-chapters" id="mangaDexChapterList"></div><div class="remote-credit">Source and scanlation-group attribution is retained where applicable. Respect source removal requests and the MangaDex non-commercial API terms.</div></section>`;
+  const chapterList=chapters.length?chapters.map(file=>`<div class="chapter-entry"><div style="font-size:20px">${file.kind==='pdf'?'▤':'▧'}</div><div style="min-width:0;flex:1"><div class="chapter-name">${safeText(file.name)}</div><div class="chapter-meta">${file.kind.toUpperCase()} · ${(file.size/1048576).toFixed(1)} MB</div></div><div class="chapter-actions"><button class="tiny-btn" data-title-read="${safeText(file.id)}">Read</button><button class="tiny-btn download-btn" data-title-download="${safeText(file.id)}">Download</button></div></div>`).join(''):'<p>No chapter files added yet. Add a CBZ, ZIP or CBR chapter to read it here.</p>';
+  d.innerHTML=`${cover}<div><div class="eyebrow">${safeText((item.sources||[item.provider]).join(' · '))}</div><h2 class="detail-title">${safeText(item.title)}</h2><div class="muted" style="font-size:11px">${safeText(item.altTitle||'')}</div><div class="detail-meta">${detailMeta}</div><div class="detail-desc">${safeText(desc)}</div><div class="dialog-actions"><button class="primary-btn" id="detailReadBtn">${chapters.length?'▶ Read':'▶ Read online'}</button><button class="secondary-btn" id="detailImportBtn">＋ Add chapter</button><button class="secondary-btn" id="detailSaveBtn">${already?'♥ Saved':'＋ Add to library'}</button></div><div class="no-external-note"><b>In-app only</b><span>Every readable chapter opens inside Koma. Koma never redirects you to another website.</span></div></div><section class="detail-chapters"><h3>Imported chapters <span class="section-count">${chapters.length}</span></h3>${chapterList}</section><section class="detail-chapters"><h3>Online chapter sources</h3><p>Koma loads MangaFire, Asura Scans or 1Manga first, then MangaDex and other in-app sources. Every chapter opens inside Koma.</p><div class="online-controls"><button class="primary-btn" id="fetchMangaDexBtn">↻ Find English chapters</button><span class="online-status" id="mangaDexStatus">Not fetched yet.</span></div><div class="online-chapters" id="mangaDexChapterList"></div><div class="remote-credit">Source and scanlation-group attribution is retained where applicable. Respect source removal requests and the MangaDex non-commercial API terms.</div></section>`;
   $('detailOverlay').classList.add('show');
   $('detailReadBtn').onclick=()=>openTitleForReading(item);
   $('fetchMangaDexBtn').onclick=()=>findAndFetchMangaDex(item);
@@ -1682,8 +1693,8 @@ function addHistory(record){if(!state.settings.remember)return;const previous=st
 function persistReaderProgress(){if(!state.settings.remember)return;const page=Math.max(0,Number(state.currentReader.page)||0);if(state.currentReader.type==='local'&&state.currentReader.book?.id){const fileId=state.currentReader.book.id;const index=state.history.findIndex(item=>item.fileId===fileId);if(index<0){addHistory({key:'file:'+fileId,type:'file',fileId,title:state.currentReader.book.name,cover:'',page});return}if(Number(state.history[index].page||0)!==page){state.history[index]={...state.history[index],page,openedAt:Date.now()};saveJSON(STORAGE.history,state.history)}return}if(state.currentReader.type==='remote'&&state.currentReader.book?.chapterId){const source=state.currentReader.book.source||'mangadex';const key=source+':'+state.currentReader.book.chapterId;const index=state.history.findIndex(item=>item.key===key);if(index>=0&&Number(state.history[index].page||0)!==page){state.history[index]={...state.history[index],page,openedAt:Date.now()};saveJSON(STORAGE.history,state.history)}}}
 function loadJSON(key,fallback){try{return JSON.parse(localStorage.getItem(key)||'null')??fallback}catch{return fallback}}
 function saveJSON(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{toast('Storage is full on this device')}}
-function renderLibrary(){const box=$('libraryContent');const filter=state.libraryFilter;const saved=state.library;const files=state.localFiles;let html='';if((filter==='all'||filter==='saved')&&saved.length){html+='<div class="panel"><h3>Saved titles</h3>'+saved.map(item=>`<div class="library-row"><img class="library-thumb" src="${safeText(item.cover||'')}" onerror="this.style.visibility='hidden'" alt=""><div class="library-info"><strong>${safeText(item.title)}</strong><small>${safeText(item.provider||'Saved title')}${item.year?' · '+item.year:''}</small></div><div class="row-actions"><button class="tiny-btn" data-read-saved="${safeText(item.id)}">Read</button><button class="tiny-btn" data-open-saved="${safeText(item.id)}">Details</button><button class="tiny-btn" data-remove-saved="${safeText(item.id)}">Remove</button></div></div>`).join('')+'</div>'}if((filter==='all'||filter==='files')&&files.length){html+='<div class="panel"><h3>Imported chapters</h3>'+files.map(file=>`<div class="library-row"><div class="library-thumb" style="display:grid;place-items:center;font-size:22px">${file.kind==='pdf'?'▤':'▧'}</div><div class="library-info"><strong>${safeText(file.name)}</strong><small>${file.mangaTitle?safeText(file.mangaTitle)+' · ':''}${file.kind==='zip'?'CBZ / ZIP':file.kind.toUpperCase()} · ${new Date(file.addedAt).toLocaleDateString()}</small></div><div class="row-actions"><button class="tiny-btn" data-open-file="${safeText(file.id)}">Read</button><button class="tiny-btn download-btn" data-download-file="${safeText(file.id)}">Download</button><button class="tiny-btn" data-delete-file="${safeText(file.id)}">Delete</button></div></div>`).join('')+'</div>'}if(!html)html='<div class="empty-state"><div class="empty-icon">▣</div><h3>Your library is waiting</h3><p>Save a title, open it, and add a CBZ, ZIP or PDF chapter. Then use Read or Download.</p><button class="primary-btn" style="margin-top:14px" id="emptyImportBtn">Import chapter</button></div>';box.innerHTML=html;const empty=$('emptyImportBtn');if(empty)empty.onclick=()=> $('fileInput').click();box.querySelectorAll('[data-read-saved]').forEach(btn=>btn.onclick=()=>{const item=state.library.find(x=>x.id===btn.dataset.readSaved);if(item)openTitleForReading(item)});box.querySelectorAll('[data-open-saved]').forEach(btn=>btn.onclick=()=>{const item=state.library.find(x=>x.id===btn.dataset.openSaved);if(item)openDetails(item)});box.querySelectorAll('[data-remove-saved]').forEach(btn=>btn.onclick=()=>{state.library=state.library.filter(x=>x.id!==btn.dataset.removeSaved);saveJSON(STORAGE.library,state.library);renderLibrary()});box.querySelectorAll('[data-open-file]').forEach(btn=>btn.onclick=()=>openLocalFile(btn.dataset.openFile));box.querySelectorAll('[data-download-file]').forEach(btn=>btn.onclick=()=>downloadLocalFile(btn.dataset.downloadFile));box.querySelectorAll('[data-delete-file]').forEach(btn=>btn.onclick=()=>deleteLocalFile(btn.dataset.deleteFile));}
-function latestResumeItem(){return (state.history||[]).find(item=>item.type==='file'||item.fileId||(item.remoteChapter&&['mangadex','comick','consumet'].includes(item.type)))||null}
+function renderLibrary(){const box=$('libraryContent');const filter=state.libraryFilter;const saved=state.library;const files=state.localFiles;let html='';if((filter==='all'||filter==='saved')&&saved.length){html+='<div class="panel"><h3>Saved titles</h3>'+saved.map(item=>`<div class="library-row"><img class="library-thumb" src="${safeText(item.cover||'')}" onerror="this.style.visibility='hidden'" alt=""><div class="library-info"><strong>${safeText(item.title)}</strong><small>${safeText(item.provider||'Saved title')}${item.year?' · '+item.year:''}</small></div><div class="row-actions"><button class="tiny-btn" data-read-saved="${safeText(item.id)}">Read</button><button class="tiny-btn" data-open-saved="${safeText(item.id)}">Details</button><button class="tiny-btn" data-remove-saved="${safeText(item.id)}">Remove</button></div></div>`).join('')+'</div>'}if((filter==='all'||filter==='files')&&files.length){html+='<div class="panel"><h3>Imported chapters</h3>'+files.map(file=>`<div class="library-row"><div class="library-thumb" style="display:grid;place-items:center;font-size:22px">▧</div><div class="library-info"><strong>${safeText(file.name)}</strong><small>${file.mangaTitle?safeText(file.mangaTitle)+' · ':''}${file.archiveFormat==='CBR'?'CBR':file.kind==='zip'?'CBZ / ZIP':String(file.kind||'chapter').toUpperCase()} · ${new Date(file.addedAt).toLocaleDateString()}</small></div><div class="row-actions"><button class="tiny-btn" data-open-file="${safeText(file.id)}">Read</button><button class="tiny-btn download-btn" data-download-file="${safeText(file.id)}">Download</button><button class="tiny-btn" data-delete-file="${safeText(file.id)}">Delete</button></div></div>`).join('')+'</div>'}if(!html)html='<div class="empty-state"><div class="empty-icon">▣</div><h3>Your library is waiting</h3><p>Save a title, open it, and add a CBZ, ZIP or CBR chapter. Then use Read or Download.</p><button class="primary-btn" style="margin-top:14px" id="emptyImportBtn">Import chapter</button></div>';box.innerHTML=html;const empty=$('emptyImportBtn');if(empty)empty.onclick=()=> $('fileInput').click();box.querySelectorAll('[data-read-saved]').forEach(btn=>btn.onclick=()=>{const item=state.library.find(x=>x.id===btn.dataset.readSaved);if(item)openTitleForReading(item)});box.querySelectorAll('[data-open-saved]').forEach(btn=>btn.onclick=()=>{const item=state.library.find(x=>x.id===btn.dataset.openSaved);if(item)openDetails(item)});box.querySelectorAll('[data-remove-saved]').forEach(btn=>btn.onclick=()=>{state.library=state.library.filter(x=>x.id!==btn.dataset.removeSaved);saveJSON(STORAGE.library,state.library);renderLibrary()});box.querySelectorAll('[data-open-file]').forEach(btn=>btn.onclick=()=>openLocalFile(btn.dataset.openFile));box.querySelectorAll('[data-download-file]').forEach(btn=>btn.onclick=()=>downloadLocalFile(btn.dataset.downloadFile));box.querySelectorAll('[data-delete-file]').forEach(btn=>btn.onclick=()=>deleteLocalFile(btn.dataset.deleteFile));}
+function latestResumeItem(){return (state.history||[]).find(item=>(item.type==='file'||item.fileId)?(state.localFiles||[]).some(file=>file.id===item.fileId):(item.remoteChapter&&['mangadex','mangafire','onemanga','asura','comick','consumet'].includes(item.type)))||null}
 function updateHeroResume(){
   const btn=$('heroResumeBtn');if(!btn)return;
   const latest=latestResumeItem();
@@ -1705,11 +1716,11 @@ function resumeHistoryItem(item){
 function renderHistory(){
   const box=$('historyContent');
   updateHeroResume();
-  const items=state.history.filter(item=>item.type==='file'||item.fileId||['mangadex','comick','consumet'].includes(item.type));
+  const items=state.history.filter(item=>(item.type==='file'||item.fileId)?(state.localFiles||[]).some(file=>file.id===item.fileId):['mangadex','mangafire','onemanga','asura','comick','consumet'].includes(item.type));
   if(!items.length){box.innerHTML='<div class="empty-state"><div class="empty-icon">◷</div><h3>No reading history yet</h3><p>Your recent chapters will appear here.</p></div>';return}
   box.innerHTML='<div class="panel">'+items.map(item=>`<div class="library-row"><img class="library-thumb" src="${safeText(item.cover||'')}" onerror="this.style.visibility='hidden'" alt=""><div class="library-info"><strong>${safeText(item.title)}</strong><small>${item.type==='file'?'Imported chapter':safeText(item.source||item.type)+' chapter'} · page ${Number(item.page||0)+1} · ${new Date(item.openedAt).toLocaleString()}</small></div><div class="row-actions">${item.type==='file'||item.fileId?`<button class="tiny-btn" data-history-file="${safeText(item.fileId)}">Continue · page ${Number(item.page||0)+1}</button>`:`<button class="tiny-btn" data-history-md="${safeText(item.key||((item.source||item.type)+':'+item.chapterId))}">Continue</button>`}</div></div>`).join('')+'</div>';
   box.querySelectorAll('[data-history-file]').forEach(btn=>btn.onclick=()=>openLocalFile(btn.dataset.historyFile));
-  box.querySelectorAll('[data-history-md]').forEach(btn=>btn.onclick=()=>{const item=state.history.find(x=>['mangadex','comick','consumet'].includes(x.type)&&(x.key||((x.source||x.type)+':'+x.chapterId))===btn.dataset.historyMd);resumeHistoryItem(item)});
+  box.querySelectorAll('[data-history-md]').forEach(btn=>btn.onclick=()=>{const item=state.history.find(x=>['mangadex','mangafire','onemanga','asura','comick','consumet'].includes(x.type)&&(x.key||((x.source||x.type)+':'+x.chapterId))===btn.dataset.historyMd);resumeHistoryItem(item)});
 }
 let dbPromise=null;
 function openDB(){if(dbPromise)return dbPromise;dbPromise=new Promise((resolve,reject)=>{const req=indexedDB.open('KomaReaderDB',2);req.onupgradeneeded=()=>{const db=req.result;for(const name of ['chapters','apiCache','remoteChapters','remotePages'])if(!db.objectStoreNames.contains(name))db.createObjectStore(name,{keyPath:'id'})};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(new Error('Close other Koma tabs to upgrade its offline database.'))});return dbPromise}
@@ -1728,11 +1739,11 @@ async function cacheRemoteChapter(ch,item){
   }catch(error){console.warn('Could not save chapter manifest:',error.message)}
 }
 async function hydrateCachedRemoteChapters(item){try{const records=(await idbGetAll('remoteChapters')).filter(row=>row.mangaId===item.id&&row.chapter?._komaManifest);if(!records.length)return;if(state.activeDetailId!==item.id)return;state.remoteManga={id:item.id,title:item.title,item,source:'cache'};state.remoteChapters=records.map(row=>row.chapter);state.remoteChaptersShown=160;renderVisibleMangaDexChapters();const status=$('mangaDexStatus');if(status)status.textContent=`${records.length} saved chapter manifests · saved pages open without internet`}catch(error){console.warn('Offline chapter restore failed:',error.message)}}
-async function saveLocalBlob(file,manga=state.pendingManga,nameOverride='',archiveFormat=''){const id='file:'+crypto.randomUUID();const name=nameOverride||file.name||'Koma import';const lower=name.toLowerCase();const kind=file.type==='application/pdf'||lower.endsWith('.pdf')?'pdf':(file.type==='application/epub+zip'||lower.endsWith('.epub')?'epub':(/\.(txt|md|html?|fb2|docx)$/i.test(lower)?'text':'zip'));const record={id,name,kind,archiveFormat,addedAt:Date.now(),size:file.size,mangaId:manga?.id||'',mangaTitle:manga?.title||''};const db=await openDB();await new Promise((resolve,reject)=>{const tx=db.transaction('chapters','readwrite');tx.objectStore('chapters').put({...record,blob:file});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});state.localFiles.unshift(record);return record}
-async function refreshLocalFiles(){try{const db=await openDB();state.localFiles=await new Promise((resolve,reject)=>{const tx=db.transaction('chapters','readonly');const req=tx.objectStore('chapters').getAll();req.onsuccess=()=>resolve(req.result.map(({blob,...meta})=>meta).sort((a,b)=>b.addedAt-a.addedAt));req.onerror=()=>reject(req.error)})}catch{state.localFiles=[]}}
+async function saveLocalBlob(file,manga=state.pendingManga,nameOverride='',archiveFormat=''){const id='file:'+crypto.randomUUID();const name=nameOverride||file.name||'Koma chapter';const record={id,name,kind:'zip',archiveFormat,addedAt:Date.now(),size:file.size,mangaId:manga?.id||'',mangaTitle:manga?.title||''};const db=await openDB();await new Promise((resolve,reject)=>{const tx=db.transaction('chapters','readwrite');tx.objectStore('chapters').put({...record,blob:file});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});state.localFiles.unshift(record);return record}
+async function refreshLocalFiles(){try{const db=await openDB();state.localFiles=await new Promise((resolve,reject)=>{const tx=db.transaction('chapters','readonly');const req=tx.objectStore('chapters').getAll();req.onsuccess=()=>resolve(req.result.map(({blob,...meta})=>meta).filter(row=>row.kind==='zip'||row.archiveFormat==='CBR').sort((a,b)=>b.addedAt-a.addedAt));req.onerror=()=>reject(req.error)})}catch{state.localFiles=[]}}
 async function fetchLocalFile(id){const db=await openDB();return await new Promise((resolve,reject)=>{const req=db.transaction('chapters','readonly').objectStore('chapters').get(id);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error)})}
 async function deleteLocalFile(id){try{await idbDelete('chapters',id);state.localFiles=state.localFiles.filter(x=>x.id!==id);state.history=state.history.filter(x=>x.fileId!==id);saveJSON(STORAGE.history,state.history);renderLibrary();renderHistory();toast('Chapter file removed')}catch{toast('Could not remove this file')}}
-async function importFiles(files){const association=state.pendingManga?{...state.pendingManga}:null;state.pendingManga=null;let newest=null;for(const file of files){try{if(file.size>(/\.cbr$/i.test(file.name)?140:250)*1024*1024){toast(file.name+' exceeds the import size limit');continue}if(/\.cbr$/i.test(file.name)){if(!IS_LOCAL_KOMA)throw new Error('CBR extraction is available in the local PC app. Convert this archive to CBZ before importing on static hosting.');toast('Extracting CBR archive…');const response=await fetch('/api/archive/rar',{method:'POST',headers:{'Content-Type':'application/vnd.rar'},body:file});if(!response.ok)throw new Error((await response.text())||`CBR conversion failed (${response.status})`);const converted=await response.blob();const name=file.name.replace(/\.cbr$/i,'')+'.zip';newest=await saveLocalBlob(converted,association,name,'CBR')}else{const lower=file.name.toLowerCase();if(!/\.(cbz|zip|pdf|epub|txt|md|html?|fb2|docx)$/i.test(lower))throw new Error('Supported imports: CBZ, ZIP, PDF, EPUB, TXT, Markdown, HTML, FB2 and DOCX; CBR is local-PC only.');newest=await saveLocalBlob(file,association)}}catch(e){toast(file.name+': '+(e.message||'import failed'))}}$('fileInput').value='';await refreshLocalFiles();renderLibrary();if(newest){toast('File imported'+(association?' to '+association.title:''));openLocalFile(newest.id)}else toast('No chapter was imported')}
+async function importFiles(files){const association=state.pendingManga?{...state.pendingManga}:null;state.pendingManga=null;let newest=null;for(const file of files){try{if(file.size>(/\.cbr$/i.test(file.name)?140:250)*1024*1024){toast(file.name+' exceeds the import size limit');continue}if(/\.cbr$/i.test(file.name)){if(!IS_LOCAL_KOMA)throw new Error('CBR extraction is available in the local PC app. Convert this archive to CBZ before importing on static hosting.');toast('Extracting CBR archive…');const response=await fetch('/api/archive/rar',{method:'POST',headers:{'Content-Type':'application/vnd.rar'},body:file});if(!response.ok)throw new Error((await response.text())||`CBR conversion failed (${response.status})`);const converted=await response.blob();const name=file.name.replace(/\.cbr$/i,'')+'.zip';newest=await saveLocalBlob(converted,association,name,'CBR')}else{const lower=file.name.toLowerCase();if(!/\.(cbz|zip)$/i.test(lower))throw new Error('Supported imports: CBZ and ZIP; CBR is local-PC only.');newest=await saveLocalBlob(file,association)}}catch(e){toast(file.name+': '+(e.message||'import failed'))}}$('fileInput').value='';await refreshLocalFiles();renderLibrary();if(newest){toast('File imported'+(association?' to '+association.title:''));openLocalFile(newest.id)}else toast('No chapter was imported')}
 async function unzipImages(blob){
   if(typeof JSZip==='undefined')throw new Error('The bundled ZIP reader did not load.');
   let archive;try{archive=await JSZip.loadAsync(blob,{checkCRC32:false,createFolders:false})}catch(error){throw new Error('Archive is damaged or uses an unsupported ZIP method: '+error.message)}
@@ -1758,46 +1769,11 @@ async function downloadLocalFile(id){
 let activeObjectUrls=[];
 async function openLocalFile(id){
   try{
-    const record=await fetchLocalFile(id);if(!record)throw new Error('File not found');
-    activeObjectUrls.forEach(URL.revokeObjectURL);activeObjectUrls=[];$('readerBody').scrollTop=0;openReaderShell(record.name,'local');state.currentReader.book=record;state.currentReader.type=record.kind==='epub'?'epub':'local';
+    const record=await fetchLocalFile(id);if(!record)throw new Error('Chapter file not found');
+    activeObjectUrls.forEach(URL.revokeObjectURL);activeObjectUrls=[];$('readerBody').scrollTop=0;openReaderShell(record.name,'local');state.currentReader.book=record;state.currentReader.type='local';
     const previous=state.history.find(item=>item.fileId===id);
-    if(record.kind==='pdf'){
-      $('readerFrame').src=URL.createObjectURL(record.blob);activeObjectUrls.push($('readerFrame').src);$('readerFrame').classList.remove('hidden');$('readerPages').classList.add('hidden');$('readerEpub').classList.add('hidden');$('readerCount').textContent='PDF';$('readerProgress').textContent='PDF document';
-    }else if(record.kind==='text'){
-      $('readerFrame').classList.add('hidden');$('readerEpub').classList.add('hidden');$('readerPages').classList.remove('hidden');
-      let text=await record.blob.text();
-      const ext=(record.name.match(/\.([a-z0-9]+)$/i)||[])[1]?.toLowerCase()||'txt';
-      if(ext==='html'||ext==='htm'){
-        const parsed=new DOMParser().parseFromString(text,'text/html');
-        parsed.querySelectorAll('script,style,noscript,iframe,object,embed,form').forEach(node=>node.remove());
-        text=parsed.body?.innerText||parsed.body?.textContent||'';
-      }else if(ext==='fb2'){
-        const parsed=new DOMParser().parseFromString(text,'application/xml');
-        if(parsed.querySelector('parsererror'))throw new Error('This FB2 file contains invalid XML.');
-        const title=parsed.querySelector('book-title')?.textContent||'';
-        const paragraphs=[...parsed.querySelectorAll('body p, body section > title, body section > epigraph p')].map(node=>node.textContent.trim()).filter(Boolean);
-        text=[title,...paragraphs].filter(Boolean).join('\n\n');
-      }else if(ext==='docx'){
-        if(typeof JSZip==='undefined')throw new Error('DOCX extraction needs the bundled ZIP reader.');
-        const archive=await JSZip.loadAsync(record.blob);
-        const documentXml=archive.file('word/document.xml');
-        if(!documentXml)throw new Error('This DOCX file has no Word document content.');
-        const parsed=new DOMParser().parseFromString(await documentXml.async('string'),'application/xml');
-        if(parsed.querySelector('parsererror'))throw new Error('This DOCX file contains invalid document XML.');
-        text=[...parsed.getElementsByTagNameNS('*','p')].map(node=>node.textContent.trim()).filter(Boolean).join('\n\n');
-      }
-      if(!text.trim())throw new Error('This text file is empty or has no readable text.');
-      const article=document.createElement('article');article.className='text-document';
-      const pre=document.createElement('pre');pre.textContent=text;article.appendChild(pre);
-      $('readerPages').replaceChildren(article);$('readerCount').textContent='Text';$('readerProgress').textContent='Imported '+ext.toUpperCase()+' · text view';state.currentReader.type='text';
-    }else if(record.kind==='epub'){
-      if(typeof ePub!=='function')throw new Error('EPUB reader library did not load; refresh the page');
-      $('readerFrame').classList.add('hidden');$('readerPages').classList.add('hidden');$('readerEpub').classList.remove('hidden');
-      const epubUrl=URL.createObjectURL(record.blob);activeObjectUrls.push(epubUrl);state.epubBook=ePub(epubUrl,{openAs:'epub'});state.epubRendition=state.epubBook.renderTo('readerEpub',{width:'100%',height:'100%',flow:'paginated'});await state.epubRendition.display();$('readerCount').textContent='EPUB';$('readerProgress').textContent='Imported EPUB document';
-    }else{
-      $('readerFrame').classList.add('hidden');$('readerEpub').classList.add('hidden');$('readerPages').classList.remove('hidden');$('readerPages').innerHTML='<div class="empty-state">Preparing pages…</div>';
-      const pages=await unzipImages(record.blob);state.currentReader.urls=pages;activeObjectUrls=pages.map(p=>p.url);const resumePage=Math.max(0,Math.min(pages.length-1,Number(previous?.page)||0));state.currentReader.page=resumePage;$('readerPages').innerHTML=pages.map((p,i)=>`<img class="reader-page" data-page="${i}" src="${p.url}" loading="${i<2?'eager':'lazy'}" alt="Page ${i+1}">`).join('');$('readerCount').textContent=(resumePage+1)+' / '+pages.length;$('readerProgress').textContent=pages.length+' pages';updateReaderMode();$('readerBody').scrollTop=0;requestAnimationFrame(()=>{const target=$('readerPages').querySelector(`[data-page="${resumePage}"]`);if(target&&state.settings.vertical){const body=$('readerBody');body.scrollTop=target.getBoundingClientRect().top-body.getBoundingClientRect().top+body.scrollTop}else if(target&&!state.settings.vertical){target.scrollIntoView({block:'start'})}});
-    }
+    $('readerPages').classList.remove('hidden');$('readerPages').innerHTML='<div class="empty-state">Preparing pages…</div>';
+    const pages=await unzipImages(record.blob);state.currentReader.urls=pages;activeObjectUrls=pages.map(p=>p.url);const resumePage=Math.max(0,Math.min(pages.length-1,Number(previous?.page)||0));state.currentReader.page=resumePage;$('readerPages').innerHTML=pages.map((p,i)=>`<img class="reader-page" data-page="${i}" src="${p.url}" loading="${i<2?'eager':'lazy'}" alt="Page ${i+1}">`).join('');$('readerCount').textContent=(resumePage+1)+' / '+pages.length;$('readerProgress').textContent=pages.length+' pages';updateReaderMode();$('readerBody').scrollTop=0;requestAnimationFrame(()=>{const target=$('readerPages').querySelector(`[data-page="${resumePage}"]`);if(target&&state.settings.vertical){const body=$('readerBody');body.scrollTop=target.getBoundingClientRect().top-body.getBoundingClientRect().top+body.scrollTop}else if(target&&!state.settings.vertical){target.scrollIntoView({block:'start'})}});
     addHistory({key:'file:'+id,type:'file',fileId:id,title:record.name,cover:'',page:state.currentReader.page||0});
   }catch(e){toast(e.message||'Could not open chapter')}
 }
@@ -1877,8 +1853,8 @@ function goToPage(page){
   syncReaderControls();
   persistReaderProgress();
 }
-function openReaderShell(title,type){$('readerDownload').classList.remove('hidden');$('readerTitle').textContent=title;$('readerEpub').classList.add('hidden');$('readerPages').classList.remove('hidden');$('readerOverlay').classList.add('show');$('readerBody').scrollTop=0;state.currentReader={type,book:null,urls:[],page:0};syncReaderControls();document.body.style.overflow='hidden'}
-function closeReader(){if(!$('readerOverlay').classList.contains('show'))return;if(state.pageObserver){state.pageObserver.disconnect();state.pageObserver=null;}if(state.pageScrollHandler){$('readerBody').removeEventListener('scroll',state.pageScrollHandler);state.pageScrollHandler=null;}$('readerOverlay').classList.remove('show','page-mode');$('readerFrame').src='about:blank';$('readerPages').innerHTML='';$('readerEpub').innerHTML='';try{state.epubRendition?.destroy()}catch{}try{state.epubBook?.destroy()}catch{}state.epubRendition=null;state.epubBook=null;activeObjectUrls.forEach(URL.revokeObjectURL);activeObjectUrls=[];state.currentReader={type:null,book:null,urls:[],page:0};document.body.style.overflow=''}
+function openReaderShell(title,type){$('readerDownload').classList.remove('hidden');$('readerTitle').textContent=title;$('readerPages').classList.remove('hidden');$('readerOverlay').classList.add('show');$('readerBody').scrollTop=0;state.currentReader={type,book:null,urls:[],page:0};syncReaderControls();document.body.style.overflow='hidden'}
+function closeReader(){if(!$('readerOverlay').classList.contains('show'))return;if(state.pageObserver){state.pageObserver.disconnect();state.pageObserver=null;}if(state.pageScrollHandler){$('readerBody').removeEventListener('scroll',state.pageScrollHandler);state.pageScrollHandler=null;}$('readerOverlay').classList.remove('show','page-mode');$('readerPages').innerHTML='';activeObjectUrls.forEach(URL.revokeObjectURL);activeObjectUrls=[];state.currentReader={type:null,book:null,urls:[],page:0};document.body.style.overflow=''}
 function jumpPage(direction){if(!['local','remote'].includes(state.currentReader.type)||!state.currentReader.urls?.length)return;goToPage((Number(state.currentReader.page)||0)+direction)}
 function updateReaderMode(){const overlay=$('readerOverlay');overlay.classList.toggle('page-mode',!state.settings.vertical);const pages=[...$('readerPages').querySelectorAll('[data-page]')];pages.forEach((img,i)=>img.classList.toggle('hidden',!state.settings.vertical&&i!==state.currentReader.page));syncReaderControls()}
 function renderSettings(){const s=state.settings;$('lightSwitch').classList.toggle('on',s.theme==='light');$('lightSwitch').setAttribute('aria-checked',String(s.theme==='light'));$('compactSwitch').classList.toggle('on',s.compact);$('compactSwitch').setAttribute('aria-checked',String(s.compact));$('verticalSwitch').classList.toggle('on',s.vertical);$('verticalSwitch').setAttribute('aria-checked',String(s.vertical));$('progressSwitch').classList.toggle('on',s.remember);$('progressSwitch').setAttribute('aria-checked',String(s.remember))}
@@ -1940,19 +1916,18 @@ function renderApiSources(health){
   const c=health?.configured||{};
   const has=n=>Number(n||0)>0;
   const rows=[
+    ['MangaFire','Manga and manhwa catalogue, English chapters and page images. No key needed.','on','Ready'],
+    ['1Manga','Manga and manhwa catalogue, chapters and page images. No key needed.','on','Ready'],
+    ['Asura Scans','Manhwa and manga catalogue, chapters and page images. No key needed.','on','Ready'],
     ['MangaDex','Chapters and hosted page images. No key needed.','on','Ready'],
-    ['AniList','Primary licensed JP/KR catalogue. No key needed.','on','Ready'],
+    ['AniList','Primary manga/manhwa catalogue. No key needed.','on','Ready'],
     ['MangaBaka','Keyless fallback catalogue and title aliases.','on','Ready'],
     ['MangaUpdates','Keyless metadata fallback.','on','Ready'],
     ['Kitsu','Keyless metadata enrichment.','on','Ready'],
     ['Tenrai','Jikan-compatible metadata. Optional server key: TENRAI_SERVER_KEYS.',has(c.tenraiServerKeys)?'on':'optional',has(c.tenraiServerKeys)?'Key '+c.tenraiServerKeys:'Optional key'],
     ['MyAnimeList','Official metadata. Optional Client ID: MAL_CLIENT_IDS.',has(c.myAnimeListClientIds)?'on':'optional',has(c.myAnimeListClientIds)?'Key '+c.myAnimeListClientIds:'Optional key'],
-    ['Google Books','Book metadata and EPUB links. Optional key: GOOGLE_BOOKS_API_KEYS.',has(c.googleBooksApiKeys)?'on':'optional',has(c.googleBooksApiKeys)?'Key '+c.googleBooksApiKeys:'Optional key'],
-    ['Hardcover','Book metadata. Optional key: HARDCOVER_API_KEYS.',has(c.hardcoverApiKeys)?'on':'optional',has(c.hardcoverApiKeys)?'Key '+c.hardcoverApiKeys:'Optional key'],
-    ['Comic Vine','Comic metadata enrichment. Optional key: COMIC_VINE_API_KEYS.',has(c.comicVineApiKeys)?'on':'optional',has(c.comicVineApiKeys)?'Key '+c.comicVineApiKeys:'Optional key'],
     ['Consumet','Self-hosted chapter server. Optional: CONSUMET_BASE_URL.',c.consumet?'on':'optional',c.consumet?'Configured':'Optional self-host'],
-    ['Comick','Turned off by default because its upstream blocks Koma requests.','off','Off'],
-    ['Project Gutenberg · Open Library · Standard Ebooks · Internet Archive','Book discovery and public-domain EPUBs. No key needed.','on','Ready']
+    ['Comick','Turned off by default because its upstream blocks Koma requests.','off','Off']
   ];
   box.innerHTML=rows.map(([name,desc,kind,label])=>`<div class="api-source"><strong>${safeText(name)}<span class="source-state ${kind}">${safeText(label)}</span></strong><small>${safeText(desc)}</small></div>`).join('');
 }
@@ -1987,18 +1962,16 @@ function renderSourceDiagnostics(data){
   }).join('');
   const configured=data?.configured||{};
   $('sourceDiagnosticsStatus').textContent='Tested '+new Date(data.testedAt||Date.now()).toLocaleString()+
+    ' · MangaFire, 1Manga, Asura Scans ready'+
     ' · optional keys: Tenrai '+(configured.tenraiServerKeys||0)+
     ', MAL '+(configured.myAnimeListClientIds||0)+
-    ', Google Books '+(configured.googleBooksApiKeys||0)+
-    ', Hardcover '+(configured.hardcoverApiKeys||0)+
-    ', Comic Vine '+(configured.comicVineApiKeys||0)+
     ' · Consumet server '+(configured.consumetServer?'configured':'not configured')+
     ' · Comick chapter switch '+(configured.comickChapterAccessEnabled?'enabled':'off');
 }
 async function runSourceDiagnostics(){
   const button=$('runDiagnosticsBtn'),status=$('sourceDiagnosticsStatus');
   if(button){button.disabled=true;button.textContent='Testing…'}
-  if(status)status.textContent='Testing catalogue APIs, chapter feeds, one MangaDex image, optional sources and full-text book availability…';
+  if(status)status.textContent='Testing MangaFire, 1Manga, Asura Scans, MangaDex, catalogue APIs and optional sources…';
   try{
     const data=await proxyJSON({type:'diagnostics'});
     renderSourceDiagnostics(data);
@@ -2070,8 +2043,6 @@ async function clearLocalData(){if(!confirm('Clear saved titles, reading history
 
 // Navigation and page controls
 document.querySelectorAll('[data-page]').forEach(btn=>btn.addEventListener('click',()=>showPage(btn.dataset.page)));
-$('bookSearchBtn').onclick=runBookSearch;$('bookSearchInput').addEventListener('keydown',e=>{if(e.key==='Enter')runBookSearch()});
-$('booksFullTextOnly').addEventListener('change',()=>renderPublicBooks(state.bookResults));
 $('readerWidthSetting').addEventListener('input',()=>{state.settings.readerWidth=Number($('readerWidthSetting').value);applySettings()});
 $('readerQualitySetting').addEventListener('change',()=>{state.settings.readerQuality=$('readerQualitySetting').value;applySettings()});
 $('readerFitSetting').addEventListener('change',()=>{state.settings.readerFit=$('readerFitSetting').value;applySettings()});
@@ -2085,7 +2056,7 @@ document.querySelectorAll('[data-library-filter]').forEach(btn=>btn.addEventList
 $('searchInput').addEventListener('keydown',e=>{if(e.key==='Enter')runSearch()});$('searchInput').addEventListener('search',runSearch);$('searchInput').addEventListener('input',syncSearchClear);$('searchClear').onclick=()=>{$('searchInput').value='';syncSearchClear();$('searchInput').focus();loadDiscover(state.mode==='search'?'popular':state.mode,'')};$('searchBtn').onclick=runSearch;$('exploreBtn').onclick=()=>{$('searchInput').focus();$('searchInput').scrollIntoView({behavior:'smooth',block:'center'})};$('heroResumeBtn').onclick=()=>resumeHistoryItem(latestResumeItem());$('refreshBtn').onclick=()=>loadDiscover(state.mode,state.query);$('themeQuick').onclick=()=>toggleSetting('theme');$('lightSwitch').onclick=()=>toggleSetting('theme');$('compactSwitch').onclick=()=>toggleSetting('compact');$('verticalSwitch').onclick=()=>toggleSetting('vertical');$('progressSwitch').onclick=()=>toggleSetting('remember');$('importTopBtn').onclick=$('heroImportBtn').onclick=$('libraryImportBtn').onclick=()=>{state.pendingManga=null;$('fileInput').value='';$('fileInput').click()};$('fileInput').addEventListener('change',e=>{if(e.target.files?.length)importFiles([...e.target.files]);else state.pendingManga=null});$('fileInput').addEventListener('cancel',()=>{state.pendingManga=null});$('detailClose').onclick=closeDetails;$('detailOverlay').addEventListener('click',e=>{if(e.target===$('detailOverlay'))closeDetails()});$('readerClose').onclick=closeReader;
 $('readerHudToggle').onclick=toggleReaderHud;
 $('readerBody').addEventListener('click',event=>{if(event.target===$('readerBody')||event.target===$('readerPages'))revealReaderHud()});
-$('readerDownload').onclick=()=>{if(state.currentReader.type==='remote'&&state.currentReader.book?.chapterId){const ch=state.remoteChapters.find(x=>chapterKey(x)===`${state.currentReader.book.source}:${state.currentReader.book.chapterId}`);if(ch)downloadRemoteChapter(ch,state.remoteManga);else toast('Reopen the verified chapter list to download')}else if(state.currentReader.type==='epub'&&state.currentReader.book?.id)downloadPublicEpub(state.currentReader.book.id);else if(state.currentReader.book?.id)downloadLocalFile(state.currentReader.book.id);else toast('No downloadable chapter is open')};$('readerPrev').onclick=()=>{if(state.currentReader.type==='epub'&&state.epubRendition)state.epubRendition.prev();else jumpPage(-1)};$('readerNext').onclick=()=>{if(state.currentReader.type==='epub'&&state.epubRendition)state.epubRendition.next();else jumpPage(1)};
+$('readerDownload').onclick=()=>{if(state.currentReader.type==='remote'&&state.currentReader.book?.chapterId){const ch=state.remoteChapters.find(x=>chapterKey(x)===`${state.currentReader.book.source}:${state.currentReader.book.chapterId}`);if(ch)downloadRemoteChapter(ch,state.remoteManga);else toast('Reopen the verified chapter list to download')}else if(state.currentReader.book?.id)downloadLocalFile(state.currentReader.book.id);else toast('No downloadable chapter is open')};$('readerPrev').onclick=()=>jumpPage(-1);$('readerNext').onclick=()=>jumpPage(1);
 $('readerWidthDown').onclick=()=>{state.settings.readerWidth=Math.max(480,(Number(state.settings.readerWidth)||760)-80);applySettings()};
 $('readerWidthUp').onclick=()=>{state.settings.readerWidth=Math.min(1200,(Number(state.settings.readerWidth)||760)+80);applySettings()};
 $('readerModeToggle').onclick=()=>toggleSetting('vertical');
@@ -2108,7 +2079,7 @@ let readerTouchStart=null;$('readerBody').addEventListener('touchstart',e=>{if(!
 function updateNetworkStatus(){const el=$('networkStatus');if(!el)return;const offline=!navigator.onLine;el.classList.toggle('show',offline||state.apiFallback||state.storageWarning);el.classList.toggle('offline',offline||state.storageWarning);el.classList.toggle('cache',!offline&&state.apiFallback);el.textContent=offline?'Offline · saved pages and imported archives are available; uncached pages need a connection.':state.storageWarning?'Storage unavailable/full · online pages still display, but new pages may not be saved offline.':state.apiFallback?'Provider unavailable · showing saved catalogue/chapter data.':'Online · Koma cache is active.'}
 window.addEventListener('online',()=>{updateNetworkStatus();document.querySelectorAll('#readerPages img.page-error').forEach(img=>{img.classList.remove('page-error');img.removeAttribute('title');img.dataset.loaded='0';loadRemoteImage(img)})});window.addEventListener('offline',updateNetworkStatus);
 if('serviceWorker' in navigator&&location.protocol!=='file:'){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js',{scope:'./',updateViaCache:'none'}).then(registration=>registration.update().catch(()=>{})).catch(error=>console.warn('Koma offline shell could not be registered:',error.message)))}
-(async function init(){renderProviderPills();state.library=loadJSON(STORAGE.library,[]);state.history=loadJSON(STORAGE.history,[]);const savedBookmarks=loadJSON(STORAGE.bookmarks,{});state.bookmarks=savedBookmarks&&typeof savedBookmarks==='object'&&!Array.isArray(savedBookmarks)?savedBookmarks:{};const savedSearches=loadJSON(STORAGE.searches,[]);state.recentSearches=Array.isArray(savedSearches)?savedSearches.filter(q=>typeof q==='string'&&q.trim()).slice(0,8):[];state.settings={...state.settings,...loadJSON(STORAGE.settings,{})};applySettings();syncDiscoverFilters();renderRecentSearches();syncSearchClear();updateHeroResume();updateNetworkStatus();loadApiSources();try{await navigator.storage?.persist?.()}catch{}await refreshLocalFiles();loadDiscover('popular','')})();
+(async function init(){renderProviderPills();state.library=loadJSON(STORAGE.library,[]);state.history=loadJSON(STORAGE.history,[]);const savedBookmarks=loadJSON(STORAGE.bookmarks,{});state.bookmarks=savedBookmarks&&typeof savedBookmarks==='object'&&!Array.isArray(savedBookmarks)?savedBookmarks:{};const savedSearches=loadJSON(STORAGE.searches,[]);state.recentSearches=Array.isArray(savedSearches)?savedSearches.filter(q=>typeof q==='string'&&q.trim()).slice(0,8):[];state.settings={...state.settings,...loadJSON(STORAGE.settings,{})};applySettings();syncDiscoverFilters();renderRecentSearches();syncSearchClear();updateHeroResume();updateNetworkStatus();loadApiSources();try{await navigator.storage?.persist?.()}catch{}await refreshLocalFiles();updateHeroResume();loadDiscover('popular','')})();
 </script>
 </body>
 </html>

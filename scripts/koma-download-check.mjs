@@ -1,4 +1,4 @@
-// Real-browser check for Koma downloads: public-domain EPUB and a verified MangaDex chapter CBZ.
+// Real-browser check for Kaomo chapter CBZ downloads.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readdirSync, statSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -73,23 +73,7 @@ try {
   await send('Page.navigate', { url: URL_TO_TEST });
   await sleep(12000);
 
-  // --- EPUB download ---
-  await send('Runtime.evaluate', { expression: `(async()=>{
-    document.querySelector('[data-page="books"]')?.click();
-    await new Promise(r=>setTimeout(r,500));
-    const inp=document.getElementById('bookSearchInput');
-    inp.value='Pride and Prejudice';
-    (document.getElementById('bookSearchBtn')||inp.closest('form')?.querySelector('button')||inp).click();
-    await new Promise(r=>setTimeout(r,14000));
-  })()`, awaitPromise: true });
-  const epubInfo = await send('Runtime.evaluate', { expression: `({status:document.getElementById('booksStatus')?.textContent||'', btn:!!document.querySelector('[data-book-download="gutenberg:1342"]:not([disabled])')})`, returnByValue: true });
-  const btn = await send('Runtime.evaluate', { expression: `document.querySelector('[data-book-download="gutenberg:1342"]:not([disabled])')?.click(), true`, returnByValue: true });
-  if (!btn.result?.value) throw new Error('EPUB download button was not found/enabled. Status: ' + JSON.stringify(epubInfo.result?.value));
-  const epub = await waitForFile(name => /\.epub$/i.test(name), 30000);
-  const epubHead = readFileSync(epub.file).subarray(0, 2).toString('latin1');
-  console.log('EPUB_DOWNLOAD:', JSON.stringify({ name: epub.name, size: epub.size, zipMagic: epubHead === 'PK', status: epubInfo.result?.value?.status || '' }));
-
-  // --- MangaDex chapter CBZ download ---
+  // --- Chapter CBZ download ---
   await send('Runtime.evaluate', { expression: `(async()=>{
     document.querySelector('[data-page="discover"]')?.click();
     const inp=document.getElementById('searchInput');
@@ -113,7 +97,7 @@ try {
   const library = await send('Runtime.evaluate', { expression: `({readerTitle:document.getElementById('readerTitle')?.textContent||'', toast:document.getElementById('toast')?.textContent||''})`, returnByValue: true });
   console.log('KOMA_STATE:', JSON.stringify(library.result?.value));
   console.log('CONSOLE_ERRORS:', JSON.stringify(errors.slice(0, 5)));
-  if (!(epubHead === 'PK' && cbzHead === 'PK' && errors.length === 0)) { console.error('KOMA DOWNLOAD CHECK FAILED'); code = 1; }
+  if (!(cbzHead === 'PK' && errors.length === 0)) { console.error('KOMA DOWNLOAD CHECK FAILED'); code = 1; }
   else console.log('KOMA DOWNLOAD CHECK PASSED');
   ws.close();
 } catch (error) {

@@ -126,9 +126,9 @@ check('Koma loads API config with local dev base (Live Server compatible)', /src
 /* ---------- Koma ---------- */
 const koma = read('games/koma/index.html');
 const KOMA_STRINGS = [
-  'OFFICIAL_EXTERNAL_HOSTS', 'coverThumb:cleanCover', 'id="booksFullTextOnly" type="checkbox">',
+  'OFFICIAL_EXTERNAL_HOSTS', 'coverThumb:cleanCover',
   'async function validateMangaDexChapters', 'async function findMatchingMangaDexTitles', 'async function searchMangaBaka',
-  'async function searchMangaUpdates', 'async function searchComicVine', 'async function loadApiSources',
+  'async function searchMangaUpdates', 'async function searchDirectSource', 'async function findAndFetchDirectSource', 'async function loadApiSources',
   'const MAX_READER_IMAGE_LOADS=3', 'readerWidth:760', 'id="readerSeek"', 'id="readerFullscreen"',
   'koma.v2.bookmarks', 'koma.v2.searches', 'id="genreFilter"', 'id="sortFilter"', 'id="resetFiltersBtn"', 'id="recentSearches"',
   'id="readerBookmark"', 'id="readerBookmarkJump"', 'id="readerBgSetting"', 'id="readerBrightnessSetting"', 'id="readerBrightnessOutput"',
@@ -136,10 +136,13 @@ const KOMA_STRINGS = [
 ];
 for (const needle of KOMA_STRINGS) if (!koma.includes(needle)) check(`Koma keeps/contains "${needle}"`, false);
 check('Koma keeps test contract strings and new discovery/bookmark/comfort controls', KOMA_STRINGS.every((s) => koma.includes(s)));
-check('Koma service worker keeps cache version koma-shell-v21 and caches config.js plus local epub.js', /koma-shell-v21/.test(read('games/koma/service-worker.js')) && /config\.js/.test(read('games/koma/service-worker.js')) && /vendor\/epub\.min\.js/.test(read('games/koma/service-worker.js')));
-check('Koma never opens external websites from its reader or book cards', !/window\.open|target="_blank"|data-book-open/.test(koma));
+check('Koma removes the books and novels page', !koma.includes('Books & novels') && !koma.includes('id="page-books"') && !koma.includes('booksFullTextOnly'));
+check('Koma searches MangaFire, 1Manga and Asura Scans and reads their page manifests', koma.includes("searchDirectSource('mangafire'") && koma.includes("searchDirectSource('onemanga'") && koma.includes("searchDirectSource('asura'") && koma.includes("type:'source-search'") && koma.includes("type:'source-chapters'") && koma.includes("type:'source-chapter'") && koma.includes("type:'source-page'"));
+check('Koma imports only CBZ/ZIP/CBR chapters', koma.includes('.cbz,.cbr,.zip,application/zip') && !koma.includes('pdf|epub|txt') && !koma.includes('data-book-read'));
+check('Koma service worker keeps cache version koma-shell-v22 and caches config.js without EPUB assets', /koma-shell-v22/.test(read('games/koma/service-worker.js')) && /config\.js/.test(read('games/koma/service-worker.js')) && !/vendor\/epub\.min\.js/.test(read('games/koma/service-worker.js')));
+check('Koma never opens external websites from its reader or cards', !/window\.open|target="_blank"|data-book-open/.test(koma));
 check('Koma disables Comick and uses challenge-free fallbacks by default', /comick:false/.test(koma) && !/type:'comick-search'|type:'comick-chapters'|type:'comick-chapter'/.test(koma) && /mangabaka-search/.test(koma) && /mangaupdates-search/.test(koma));
-check('Koma loads local epub.js vendor file (no CDN dependency)', /src="\.\/vendor\/epub\.min\.js"/.test(koma) && exists('games/koma/vendor/epub.min.js'));
+check('Koma does not load an EPUB reader', !/epub\.min\.js/.test(koma) && !/openAs:'epub'/.test(koma));
 check('Koma keeps key-free frontend (no provider secrets)', !/(TENRAI_SERVER_KEYS|MAL_CLIENT_IDS|COMICK_COOKIE|CONSUMET_API_KEY)\s*[:=]\s*['"][^'"]+['"]/.test(koma));
 const komaInline = [...koma.matchAll(/<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).filter((s) => s.trim().length > 200);
 let komaParseOk = true, komaParseErr = '';

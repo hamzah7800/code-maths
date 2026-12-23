@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import netlifyHandler from '../netlify/functions/proxy.mjs';
@@ -15,7 +16,10 @@ assert.equal(healthData.ok, true);
 assert.equal(healthData.service, 'Koma API');
 assert.ok(healthData.providers.includes('MangaBaka'), 'health should list the MangaBaka fallback');
 assert.ok(healthData.providers.includes('MangaUpdates'), 'health should list the MangaUpdates fallback');
-assert.ok(healthData.providers.includes('Comic Vine (optional)'), 'health should list the optional Comic Vine key source');
+assert.ok(healthData.providers.includes('MangaFire'), 'health should list MangaFire');
+assert.ok(healthData.providers.includes('1Manga'), 'health should list 1Manga');
+assert.ok(healthData.providers.includes('Asura Scans'), 'health should list Asura Scans');
+assert.ok(!healthData.providers.some(name => /books|gutenberg|open library|hardcover|comic vine/i.test(name)), 'health should not list book or Comic Vine sources');
 
 const html = await readFile(new URL('../games/koma/index.html', import.meta.url), 'utf8');
 const apiSource = await readFile(new URL('../api/proxy.js', import.meta.url), 'utf8');
@@ -36,25 +40,29 @@ assert.match(html, /coverThumb:cleanCover/);
 assert.match(html, /loading="lazy" decoding="async" fetchpriority="low" width="140" height="210"/);
 assert.match(html, /Promise\.allSettled\(jobs\.map\(async\(job,index\)=>/);
 assert.match(html, /coverLarge\|\|item\.cover\|\|item\.coverThumb/);
-assert.match(apiSource, /searchStandardEbooks/);
-assert.match(apiSource, /searchInternetArchive/);
+assert.match(apiSource, /mangafireRequest/);
+assert.match(apiSource, /oneMangaSearch/);
+assert.match(apiSource, /asuraSearch/);
 assert.ok(!/data-book-open|window\.open|target="_blank"/.test(html), 'Koma must keep all reading and links inside the app');
 assert.match(html, /id="heroResumeBtn"/);
 assert.match(html, /id="searchClear"/);
 assert.match(html, /id="apiSourcesList"/);
-assert.match(html, /record\.kind==='text'/);
-assert.match(html, /ext==='docx'/);
-assert.match(html, /getElementsByTagNameNS\('\*','p'\)/);
-assert.match(html, /accessKind==='public-domain-epub'/);
-assert.ok(html.includes('cbz|zip|pdf|epub|txt|md|html?|fb2|docx'), 'local importer should advertise the supported text and archive extensions');
-assert.ok(html.includes('id="booksFullTextOnly" type="checkbox">'), 'book discovery should show catalogue records by default');
+assert.ok(!html.includes('Books & novels'), 'the Books & novels page should be removed');
+assert.ok(!html.includes('id="page-books"'), 'there must be no book page');
+assert.ok(!html.includes('booksFullTextOnly'), 'book discovery controls should be removed');
+assert.ok(!html.includes('openAs:'), 'EPUB reader wiring should be removed');
+assert.ok(!html.includes('vendor/epub.min.js'), 'the EPUB vendor script should not load');
+assert.ok(html.includes('.cbz,.cbr,.zip,application/zip'), 'the importer should only advertise manga archives');
+assert.ok(html.includes("searchDirectSource('mangafire'") && html.includes("searchDirectSource('onemanga'") && html.includes("searchDirectSource('asura'"), 'the UI should search MangaFire, 1Manga and Asura Scans');
+assert.ok(html.includes("type:'source-chapters'") && html.includes("type:'source-chapter'") && html.includes("type:'source-page'"), 'the UI should use the new source chapter and page routes');
+assert.match(html, /function findApprovedFallbackSources/);
 assert.match(html, /async function validateMangaDexChapters/);
 assert.match(html, /async function findMatchingMangaDexTitles/);
 assert.ok(html.includes('MangaDex page failed'), 'a failed MangaDex page should trigger the approved alternate-source fallback');
 assert.ok(html.includes('Verified alternative chapters were added'), 'fallback should explain when alternate chapters are available');
 assert.match(html, /async function searchMangaBaka/);
 assert.match(html, /async function searchMangaUpdates/);
-assert.match(html, /async function searchComicVine/);
+assert.ok(!html.includes('searchComicVine') && !html.includes('comicvine-search'), 'Comic Vine should be removed');
 assert.match(html, /catalogueTitleMatchScore/);
 assert.ok(html.includes("comick:false"), 'Comick must stay off in the default frontend configuration');
 assert.ok(!/id="testComickBtn"|type:'comick-search'|type:'comick-chapters'|type:'comick-chapter'/.test(html), 'the Koma UI must not call Comick');
@@ -69,9 +77,9 @@ assert.ok(html.includes('readerSeek'), 'reader should support jumping to a selec
 assert.ok(html.includes('readerFullscreen'), 'reader should expose fullscreen controls');
 assert.ok(html.includes('if(cached?.blob)return cached.blob;'), 'reader should load locally cached page blobs first');
 assert.ok(html.includes('await saveLocalBlob(blob,'), 'completed CBZ archives should be stored offline');
-assert.ok(html.includes("openAs:'epub'"), 'EPUB books opened from Blob URLs must force EPUB mode');
 const serviceWorker = await readFile(new URL('../games/koma/service-worker.js', import.meta.url), 'utf8');
-assert.match(serviceWorker, /koma-shell-v21/);
+assert.match(serviceWorker, /koma-shell-v22/);
+assert.ok(!serviceWorker.includes('epub.min.js'), 'the service worker should not cache EPUB assets');
 assert.match(serviceWorker, /config\.js/);
 
 // Use controlled upstream responses for API behavior tests.
@@ -95,6 +103,16 @@ let sawMinimalFeedFallback = false;
 let sawKnownGoodFeedFallback = false;
 let comickChallengeHits = 0;
 const seenComicVineKeys = [];
+const MANGA_FIRE_AES = Buffer.from('55b802a50ae433b8c1e5bf89f0ca78e2bae784904c0de9d239884c322bb05fc0', 'hex');
+function mangafireEncrypted(payload) {
+  const nonce = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', MANGA_FIRE_AES, nonce);
+  const ciphertext = Buffer.concat([cipher.update(JSON.stringify(payload)), cipher.final()]);
+  return new Response(Buffer.concat([nonce, ciphertext, cipher.getAuthTag()]), {
+    status: 200,
+    headers: { 'Content-Type': 'application/octet-stream', 'x-enc': '1' }
+  });
+}
 
 globalThis.fetch = async (input, init = {}) => {
   const url = String(input);
@@ -358,6 +376,80 @@ globalThis.fetch = async (input, init = {}) => {
     throw new Error('Unexpected Comic Vine key: ' + key);
   }
 
+  if (url.startsWith('https://mangafire.to/api/v2/titles?')) {
+    assert.ok(new URL(url).searchParams.get('vrf'), 'MangaFire requests must be signed');
+    return mangafireEncrypted({ data: [{
+      id: 'mf-op', title: 'One Piece', type: 'Manga', content_rating: 'safe',
+      poster: { medium: 'https://s.mfcdn.nl/cover.jpg' }, latest_chapter: 1100, year: 1997, rated_avg: 9.1, status: 'releasing'
+    }] });
+  }
+  if (url.startsWith('https://mangafire.to/api/v2/titles/mf-op/chapters')) {
+    assert.ok(url.includes('language=en'), 'MangaFire chapter requests must ask for English');
+    return mangafireEncrypted({ data: [{
+      id: 'mf-ch-1', number: '1', name: 'Romance Dawn', volume: '1', type: 'official'
+    }], meta: { has_more: false } });
+  }
+  if (url.startsWith('https://mangafire.to/api/v2/chapters/mf-ch-1')) {
+    return mangafireEncrypted({ data: {
+      id: 'mf-ch-1', number: '1', title: { id: 'mf-op' },
+      pages: { items: [{ url: 'https://k1.mfcdn1.xyz/mf/page-1.jpg' }] }
+    } });
+  }
+  if (url.startsWith('https://k1.mfcdn1.xyz/mf/page-1.jpg')) {
+    assert.ok(new Headers(init.headers || {}).get('referer')?.includes('mangafire.to'), 'MangaFire page proxy must send its referer');
+    return new Response(new Uint8Array([255, 216, 255, 217]), {
+      status: 200, headers: { 'Content-Type': 'image/jpeg' }
+    });
+  }
+  if (url.startsWith('https://1manga.co/search?q=One%20Piece')) {
+    return new Response(`<html><body>
+      <a href="https://1manga.co/manga/one-piece_121" class="title">One Piece</a>
+      <a href="https://1manga.co/manga/piece" class="title">Piece</a>
+    </body></html>`, { status: 200, headers: { 'Content-Type': 'text/html' } });
+  }
+  if (url === 'https://1manga.co/manga/one-piece_121') {
+    return new Response(`<html><body>
+      <a href="https://1manga.co/chapter/one-piece_121/chapter-1"># 1 - Romance Dawn</a>
+      <a href="https://1manga.co/chapter/other-title/chapter-1">Recommended chapter</a>
+    </body></html>`, { status: 200, headers: { 'Content-Type': 'text/html' } });
+  }
+  if (url === 'https://1manga.co/chapter/one-piece_121/chapter-1') {
+    return new Response(`<html><body>
+      <img src="https://imgx.mghcdn.com/one-piece/1/1.jpg" alt="page 1">
+    </body></html>`, { status: 200, headers: { 'Content-Type': 'text/html' } });
+  }
+  if (url.startsWith('https://imgx.mghcdn.com/one-piece/1/1.jpg')) {
+    assert.ok(new Headers(init.headers || {}).get('referer')?.includes('1manga.co'), '1Manga page proxy must send its referer');
+    return new Response(new Uint8Array([255, 216, 255, 217]), {
+      status: 200, headers: { 'Content-Type': 'image/jpeg' }
+    });
+  }
+  if (url.startsWith('https://api.asurascans.com/api/series?')) {
+    assert.equal(new URL(url).searchParams.get('search'), 'Solo Leveling');
+    return new Response(JSON.stringify({ data: [{
+      id: 9, slug: 'solo-leveling', title: 'Solo Leveling', alt_titles: ['Na Honjaman Level Up'],
+      description: 'A hunter rises.', cover: 'https://cdn.asurascans.com/cover.jpg',
+      status: 'Completed', type: 'Manhwa', genres: [{ name: 'Action' }]
+    }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+  if (url === 'https://api.asurascans.com/api/series/solo-leveling/chapters') {
+    return new Response(JSON.stringify({ data: [
+      { number: '1', title: 'Awakening', is_premium: false, early_access_until: null },
+      { number: '2', title: 'Locked preview', is_premium: true, early_access_until: null }
+    ] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+  if (url === 'https://api.asurascans.com/api/series/solo-leveling/chapters/1') {
+    return new Response(JSON.stringify({ data: { chapter: { pages: [
+      { url: 'https://cdn.asurascans.com/asura-images/chapters/solo-leveling/1/001.webp' }
+    ] } } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+  if (url.startsWith('https://cdn.asurascans.com/asura-images/chapters/solo-leveling/1/001.webp')) {
+    assert.ok(new Headers(init.headers || {}).get('referer')?.includes('asurascans.com'), 'Asura page proxy must send its referer');
+    return new Response(new Uint8Array([82, 73, 70, 70]), {
+      status: 200, headers: { 'Content-Type': 'image/webp' }
+    });
+  }
+
   throw new Error('Unexpected test fetch URL: ' + url);
 };
 
@@ -434,17 +526,119 @@ try {
   assert.equal(mangaupdatesBody.results[0].title, 'One Piece');
   assert.equal(mangaupdatesBody.results[0].country, 'JP');
 
-  delete process.env.COMIC_VINE_API_KEY;
-  process.env.COMIC_VINE_API_KEYS = 'bad-cv,good-cv';
-  const comicvine = await netlifyHandler(
-    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=comicvine-search&q=One%20Piece'),
+  // New reading sources: catalogue search, chapter list, page manifest and page image.
+  const mfSearch = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=source-search&source=mangafire&q=One%20Piece'),
+    { ip: '127.0.0.101' }
+  );
+  assert.equal(mfSearch.status, 200, 'MangaFire search should respond');
+  const mfSearchBody = await mfSearch.json();
+  assert.equal(mfSearchBody.provider, 'MangaFire');
+  assert.equal(mfSearchBody.results[0].id, 'mf-op');
+  assert.equal(mfSearchBody.results[0].title, 'One Piece');
+
+  const mfChapters = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=source-chapters&source=mangafire&titleId=mf-op'),
+    { ip: '127.0.0.101' }
+  );
+  assert.equal(mfChapters.status, 200);
+  const mfChaptersBody = await mfChapters.json();
+  assert.equal(mfChaptersBody.chapters.length, 1);
+  assert.equal(mfChaptersBody.chapters[0].id, 'mf-ch-1');
+
+  const mfManifest = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=source-chapter&source=mangafire&titleId=mf-op&chapterId=mf-ch-1'),
+    { ip: '127.0.0.101' }
+  );
+  assert.equal(mfManifest.status, 200);
+  const mfManifestBody = await mfManifest.json();
+  assert.equal(mfManifestBody.firstPageVerified, true);
+  assert.equal(mfManifestBody.pages.length, 1);
+
+  const mfPage = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=source-page&source=mangafire&titleId=mf-op&chapterId=mf-ch-1&page=0'),
+    { ip: '127.0.0.101' }
+  );
+  assert.equal(mfPage.status, 200);
+  assert.equal(mfPage.headers.get('content-type'), 'image/jpeg');
+  assert.deepEqual([...new Uint8Array(await mfPage.arrayBuffer())], [255, 216, 255, 217]);
+
+  const omSearch = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=source-search&source=onemanga&q=One%20Piece'),
+    { ip: '127.0.0.102' }
+  );
+  assert.equal(omSearch.status, 200, '1Manga search should respond');
+  const omSearchBody = await omSearch.json();
+  assert.equal(omSearchBody.provider, '1Manga');
+  assert.equal(omSearchBody.results[0].id, 'one-piece_121');
+
+  const omChapters = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=source-chapters&source=onemanga&titleId=one-piece_121'),
+    { ip: '127.0.0.102' }
+  );
+  assert.equal(omChapters.status, 200);
+  const omChaptersBody = await omChapters.json();
+  assert.equal(omChaptersBody.chapters.length, 1, 'recommendation chapter links must be ignored');
+  assert.equal(omChaptersBody.chapters[0].id, 'chapter-1');
+
+  const omManifest = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=source-chapter&source=onemanga&titleId=one-piece_121&chapterId=chapter-1'),
+    { ip: '127.0.0.102' }
+  );
+  assert.equal(omManifest.status, 200);
+  const omManifestBody = await omManifest.json();
+  assert.equal(omManifestBody.firstPageVerified, true);
+  assert.equal(omManifestBody.pages.length, 1);
+
+  const omPage = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=source-page&source=onemanga&titleId=one-piece_121&chapterId=chapter-1&page=0'),
+    { ip: '127.0.0.102' }
+  );
+  assert.equal(omPage.status, 200);
+  assert.equal(omPage.headers.get('content-type'), 'image/jpeg');
+
+  const asuraSearch = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=source-search&source=asura&q=Solo%20Leveling'),
+    { ip: '127.0.0.103' }
+  );
+  assert.equal(asuraSearch.status, 200, 'Asura Scans search should respond');
+  const asuraSearchBody = await asuraSearch.json();
+  assert.equal(asuraSearchBody.provider, 'Asura Scans');
+  assert.equal(asuraSearchBody.results[0].id, 'solo-leveling');
+  assert.equal(asuraSearchBody.results[0].format, 'MANHWA');
+
+  const asuraChapters = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=source-chapters&source=asura&titleId=solo-leveling'),
+    { ip: '127.0.0.103' }
+  );
+  assert.equal(asuraChapters.status, 200);
+  const asuraChaptersBody = await asuraChapters.json();
+  assert.equal(asuraChaptersBody.chapters.length, 1, 'premium locked chapters must be filtered out');
+  assert.equal(asuraChaptersBody.chapters[0].id, '1');
+
+  const asuraManifest = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=source-chapter&source=asura&titleId=solo-leveling&chapterId=1'),
+    { ip: '127.0.0.103' }
+  );
+  assert.equal(asuraManifest.status, 200);
+  const asuraManifestBody = await asuraManifest.json();
+  assert.equal(asuraManifestBody.firstPageVerified, true);
+  assert.equal(asuraManifestBody.pages.length, 1);
+
+  const asuraPage = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=source-page&source=asura&titleId=solo-leveling&chapterId=1&page=0'),
+    { ip: '127.0.0.103' }
+  );
+  assert.equal(asuraPage.status, 200);
+  assert.equal(asuraPage.headers.get('content-type'), 'image/webp');
+  assert.deepEqual([...new Uint8Array(await asuraPage.arrayBuffer())], [82, 73, 70, 70]);
+
+  const removedBooks = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=books&q=Pride%20and%20Prejudice'),
     { ip: '127.0.0.80' }
   );
-  assert.equal(comicvine.status, 200);
-  const comicvineBody = await comicvine.json();
-  assert.equal(comicvineBody.configured, true);
-  assert.equal(comicvineBody.results[0].title, 'One Piece');
-  assert.deepEqual(seenComicVineKeys, ['bad-cv', 'good-cv']);
+  assert.equal(removedBooks.status, 400, 'book route should be removed');
+  assert.ok(!apiSource.includes('type === \'books\'') && !apiSource.includes("type === 'comicvine-search'"), 'book and Comic Vine routes should be removed');
 
   // Comick's optional chapter switch must allow the whole safe title flow:
   // catalogue search -> chapter list -> verified first image.
@@ -540,33 +734,6 @@ try {
   assert.equal(consumetPage.status, 200);
   assert.equal(consumetPage.headers.get('content-type'), 'image/jpeg');
 
-  // Book discovery integrations: Project Gutenberg official OPDS, Open Library metadata,
-  // Standard Ebooks public Atom feed, and Internet Archive catalogue links.
-  const booksResponse = await netlifyHandler(
-    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=books&q=Pride%20and%20Prejudice'),
-    { ip: '127.0.0.84' }
-  );
-  assert.equal(booksResponse.status, 200);
-  const booksPayload = await booksResponse.json();
-  assert.ok(booksPayload.results.some(book => book.provider === 'Project Gutenberg' && book.accessKind === 'public-domain-epub' && book.downloadId === '1342' && book.downloadUrl === 'https://www.gutenberg.org/ebooks/1342.epub.images'));
-  assert.equal(booksPayload.results.some(book => book.downloadUrl?.includes('evil.example')), false, 'untrusted EPUB acquisition hosts must be discarded');
-  assert.ok(booksPayload.providers.some(provider => provider.name === 'Project Gutenberg' && provider.ok), 'official Gutenberg OPDS search should be online');
-  assert.match(apiSource, /searchProjectGutenberg/);
-  assert.equal(apiSource.includes('gutendex.com'), false, 'Koma must no longer depend on the blocked Gutendex API');
-  assert.ok(booksPayload.results.some(book => book.sources?.includes('Open Library') && book.sourceLinks?.some(link => link.provider === 'Open Library')));
-  assert.ok(booksPayload.results.some(book => book.sources?.includes('Standard Ebooks') && book.sourceLinks?.some(link => link.provider === 'Standard Ebooks' && link.url.startsWith('https://standardebooks.org/'))));
-  assert.ok(booksPayload.results.some(book => book.sources?.includes('Internet Archive') && book.sourceLinks?.some(link => link.provider === 'Internet Archive' && link.url.startsWith('https://archive.org/details/'))));
-  assert.ok(booksPayload.providers.some(provider => provider.name === 'Standard Ebooks' && provider.ok));
-  assert.ok(booksPayload.providers.some(provider => provider.name === 'Internet Archive' && provider.ok));
-
-  const publicEpub = await netlifyHandler(
-    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=book-file&bookId=1342'),
-    { ip: '127.0.0.83' }
-  );
-  assert.equal(publicEpub.status, 200);
-  assert.equal(publicEpub.headers.get('content-type'), 'application/epub+zip');
-  assert.deepEqual([...new Uint8Array(await publicEpub.arrayBuffer())], [80, 75, 3, 4, 20, 0, 0, 0]);
-
   // A rejected metadata key rotates to the next server-side key.
   process.env.MAL_CLIENT_IDS = 'invalid-key,working-key';
   delete process.env.MAL_CLIENT_ID;
@@ -612,4 +779,4 @@ const preflight = await netlifyHandler(
 assert.equal(preflight.status, 204);
 assert.equal(preflight.headers.get('access-control-allow-origin'), '*');
 
-console.log('Koma smoke tests passed: app syntax, in-app-only navigation, health/CORS, MangaDex pages, MangaBaka/MangaUpdates fallbacks, disabled Comick, Comic Vine key rotation and MAL key rotation.');
+console.log('Koma smoke tests passed: app syntax, in-app-only navigation, health/CORS, MangaDex pages, MangaFire/1Manga/Asura Scans, removed books, MangaBaka/MangaUpdates fallbacks, disabled Comick and MAL key rotation.');

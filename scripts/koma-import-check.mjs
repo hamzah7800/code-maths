@@ -1,14 +1,60 @@
-// Real-browser check for Koma EPUB import and offline local library.
+// Real-browser check for Koma CBZ import and offline local reading.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const URL_TO_TEST = process.argv[2] || 'https://koma-reader-hz.netlify.app/games/koma/';
 const port = 9700 + Math.floor(Math.random() * 80);
 const profile = mkdtempSync(path.join(tmpdir(), 'cm-import-'));
-const epubPath = path.join(profile, 'Pride and Prejudice.epub');
+const cbzPath = path.join(profile, 'Sample Chapter.cbz');
+
+function makeStoredZip(entries) {
+  const chunks = [];
+  const central = [];
+  let offset = 0;
+  for (const entry of entries) {
+    const name = Buffer.from(entry.name);
+    const data = entry.data;
+    const crc = typeof zlib.crc32 === 'function' ? zlib.crc32(data) >>> 0 : 0;
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(name.length, 26);
+    chunks.push(local, name, data);
+    const header = Buffer.alloc(46);
+    header.writeUInt32LE(0x02014b50, 0);
+    header.writeUInt16LE(20, 4);
+    header.writeUInt16LE(20, 6);
+    header.writeUInt32LE(crc, 16);
+    header.writeUInt32LE(data.length, 20);
+    header.writeUInt32LE(data.length, 24);
+    header.writeUInt16LE(name.length, 28);
+    header.writeUInt32LE(offset, 42);
+    central.push(header, name);
+    offset += local.length + name.length + data.length;
+  }
+  const centralBuffer = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(centralBuffer.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...chunks, centralBuffer, end]);
+}
+
+const gif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64');
+writeFileSync(cbzPath, makeStoredZip([
+  { name: '001.gif', data: gif },
+  { name: '002.gif', data: gif }
+]));
+
 const chrome = spawn(CHROME, [
   '--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--disable-popup-blocking',
   `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--window-size=1366,900', 'about:blank'
@@ -28,11 +74,7 @@ async function pageWs() {
 }
 let code = 0;
 try {
-  const epubRes = await fetch(URL_TO_TEST.replace(/\/games\/koma\/?$/, '') + '/api/proxy?type=book-file&bookId=1342');
-  if (!epubRes.ok) throw new Error('Could not fetch EPUB fixture: HTTP ' + epubRes.status);
-  const bytes = Buffer.from(await epubRes.arrayBuffer());
-  writeFileSync(epubPath, bytes);
-  console.log('EPUB_FIXTURE_BYTES:', bytes.length);
+  console.log('CBZ_FIXTURE_BYTES:', makeStoredZip([{ name: '001.gif', data: gif }]).length);
 
   const ws = new WebSocket(await pageWs());
   await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
@@ -65,26 +107,24 @@ try {
   const doc = await send('DOM.getDocument', { depth: -1 });
   const node = await send('DOM.querySelector', { nodeId: doc.root.nodeId, selector: '#fileInput' });
   if (!node.nodeId) throw new Error('file input not found');
-  await send('DOM.setFileInputFiles', { files: [epubPath], nodeId: node.nodeId });
+  await send('DOM.setFileInputFiles', { files: [cbzPath], nodeId: node.nodeId });
   await sleep(9000);
   const result = await send('Runtime.evaluate', { expression: `({
     toast:document.getElementById('toast')?.textContent||'',
     readerOpen:document.getElementById('readerOverlay')?.classList.contains('show')||false,
     readerTitle:document.getElementById('readerTitle')?.textContent||'',
     readerType:state.currentReader?.type||'',
-    epubBookTitle:state.epubBook?.packaging?.metadata?.title||'',
     localFiles:state.localFiles?.map(f=>({name:f.name,kind:f.kind,size:f.size})).slice(0,5)||[],
-    libraryFiles:(typeof state!=='undefined'&&state.localFiles)?state.localFiles.length:0,
-    error:document.getElementById('readerEpub')?.innerText?.slice(0,120)||''
+    libraryFiles:(typeof state!=='undefined'&&state.localFiles)?state.localFiles.length:0
   })`, returnByValue: true });
   const value = result.result?.value || {};
   console.log('IMPORT_STATE:', JSON.stringify(value));
   console.log('CONSOLE_ERRORS:', JSON.stringify(errors.slice(0, 5)));
-  const imported = value.readerType === 'epub' && value.localFiles.some(f => /Pride and Prejudice/i.test(f.name));
+  const imported = value.readerType === 'local' && value.localFiles.some(f => /Sample Chapter/i.test(f.name));
   if (!imported) { console.error('KOMA IMPORT CHECK FAILED'); code = 1; }
   else console.log('KOMA IMPORT CHECK PASSED');
 
-  // Offline reading check: reload with the network disabled, then open the local EPUB.
+  // Offline reading check: reload with the network disabled, then open the local CBZ.
   await send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
   await send('Page.reload', { ignoreCache: false });
   await sleep(5500);
@@ -101,7 +141,7 @@ try {
   })()`, awaitPromise: true, returnByValue: true });
   const off = offline.result?.value || {};
   console.log('OFFLINE_STATE:', JSON.stringify(off));
-  if (!(off.shell && off.files >= 1 && off.openBtn && off.readerOpen && off.readerType === 'epub' && errors.length === 0)) {
+  if (!(off.shell && off.files >= 1 && off.openBtn && off.readerOpen && off.readerType === 'local' && errors.length === 0)) {
     console.error('KOMA OFFLINE CHECK FAILED'); code = 1;
   } else console.log('KOMA OFFLINE CHECK PASSED');
   ws.close();

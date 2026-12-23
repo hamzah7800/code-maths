@@ -1,5 +1,7 @@
-// Koma Netlify API gateway — fixed provider routes only.
+// Koma Netlify API gateway — fixed manga/manhwa provider routes only.
 // No arbitrary URL proxying. Keep provider credentials in Netlify Environment Variables.
+import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 
 const MD = 'https://api.mangadex.org';
 const ANILIST = 'https://graphql.anilist.co';
@@ -16,6 +18,18 @@ const INTERNET_ARCHIVE = 'https://archive.org';
 const MANGA_BAKA = 'https://api.mangabaka.org/v2';
 const MANGA_UPDATES = 'https://api.mangaupdates.com/v1';
 const COMIC_VINE = 'https://comicvine.gamespot.com/api';
+const MANGA_FIRE = 'https://mangafire.to';
+const ONE_MANGA = 'https://1manga.co';
+const ASURA_API = 'https://api.asurascans.com/api';
+const ASURA_SITE = 'https://asurascans.com';
+const BROWSER_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+// Current MangaFire web API signing keys. Override with Netlify environment
+// variables if MangaFire rotates them; other manga sources still act as fallback.
+const MANGA_FIRE_KEYS = {
+  hmac: '4ff812cd960fd41351a85023886ccb9224cbd2fbda64befa86c0f0078e0e7234',
+  aes: '55b802a50ae433b8c1e5bf89f0ca78e2bae784904c0de9d239884c322bb05fc0',
+  prefix: 'kd0'
+};
 
 const cache = new Map();
 const inFlightCache = new Map();
@@ -42,17 +56,15 @@ const DEFAULT_COVER_HOSTS = [
   'media.kitsu.app',
   'uploads.mangadex.org',
   ...DEFAULT_COMICK_IMAGE_HOSTS,
-  'covers.openlibrary.org',
-  'archive.org',
-  'books.google.com',
-  'books.googleusercontent.com',
-  'www.gutenberg.org',
   'cdn.mangabaka.dev',
   'cdn.mangabaka.org',
   'images.mangabaka.dev',
   'cdn.mangaupdates.com',
-  'comicvine.gamespot.com',
-  'static.comicvine.com'
+  's.mfcdn.nl',
+  'thumb.mghcdn.com',
+  'imgx.mghcdn.com',
+  'img.mghcdn.com',
+  'cdn.asurascans.com'
 ];
 
 function sendJson(res, status, data, extra = {}) {
@@ -277,7 +289,7 @@ function normaliseCountry(value) {
   if (['kr', 'ko', 'korea', 'south korea', 'manhwa'].includes(v)) return 'KR';
   return '';
 }
-const BLOCKED_TERMS = ['doujinshi','doujin','fan made','fan-made','fan comic','fancomic','fan fiction','fanfiction','hentai','erotica','ecchi','smut','adult','porn','pornographic','nsfw','explicit','suggestive','sexual content','nudity'];
+const BLOCKED_TERMS = ['doujinshi','doujin','fan made','fan-made','fan comic','fancomic','fan colored','fan-colored','fan coloured','fan fiction','fanfiction','hentai','erotica','ecchi','smut','adult','porn','pornographic','nsfw','explicit','suggestive','sexual content','nudity'];
 function containsBlockedTerms(values) {
   const chunks = (Array.isArray(values) ? values : [values]).flat(Infinity)
     .map(v => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()).filter(Boolean);
@@ -316,11 +328,14 @@ function checkedHttpsUrl(raw, hostSet) {
   return url;
 }
 
-async function fetchImageBytes(rawUrl, allowedHosts, maxBytes = 12 * 1024 * 1024) {
+async function fetchImageBytes(rawUrl, allowedHosts, maxBytes = 12 * 1024 * 1024, extraHeaders = {}) {
   const url = checkedHttpsUrl(rawUrl, allowedHosts);
   if (!url) throw new Error('Image host is not allowlisted.');
   const response = await fetchResponse(url.href, {
-    headers: { Accept: 'image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8' }
+    headers: {
+      Accept: 'image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8',
+      ...extraHeaders
+    }
   }, 20_000);
   if (!response.ok) throw Object.assign(new Error(`Image server returned HTTP ${response.status}.`), { status: response.status });
   const contentType = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
@@ -424,7 +439,7 @@ async function handleMangaDexPage(q, res) {
 // -------------------- AniList / Kitsu catalogue --------------------
 const ANILIST_QUERY = `query KomaManga($search: String, $country: CountryCode, $sort: [MediaSort], $genres: [String], $blockedTags: [String]) {
   Page(page: 1, perPage: 30) {
-    media(type: MANGA, isAdult: false, isLicensed: true, countryOfOrigin: $country, search: $search, sort: $sort, genre_in: $genres, tag_not_in: $blockedTags) {
+    media(type: MANGA, isAdult: false, countryOfOrigin: $country, search: $search, sort: $sort, genre_in: $genres, tag_not_in: $blockedTags) {
       id
       title { romaji english native }
       synonyms
@@ -476,8 +491,9 @@ async function handleAniListSearch(q) {
     }
     const media = result?.data?.Page?.media;
     if (Array.isArray(media)) {
-      result.data.Page.media = media.filter(item => item?.isAdult === false && item?.isLicensed === true &&
+      result.data.Page.media = media.filter(item => item?.isAdult === false &&
         normaliseCountry(item.countryOfOrigin) === country &&
+        String(item?.format || '').toUpperCase() !== 'NOVEL' &&
         !containsBlockedTerms([item.title?.english, item.title?.romaji, item.tags?.map(tag => tag.name)]));
     }
     return result;
@@ -538,7 +554,11 @@ async function handleTenraiSearch(q) {
   result.data = rows.filter(row => !containsBlockedTerms([
     row.title, row.title_english, row.title_japanese, row.synopsis,
     (row.genres || []).map(item => item.name), (row.themes || []).map(item => item.name)
-  ]));
+  ])).map(row => ({
+    ...row,
+    country: /manhwa/i.test(String(row.type || '')) ? 'KR' : 'JP',
+    format: /manhwa/i.test(String(row.type || '')) ? 'MANHWA' : 'MANGA'
+  }));
   return result;
 }
 
@@ -561,7 +581,11 @@ async function handleMyAnimeListSearch(q) {
   const rows = Array.isArray(payload.data) ? payload.data : [];
   return {
     configured: true,
-    data: rows.map(entry => entry && entry.node ? entry.node : entry).filter(Boolean)
+    data: rows.map(entry => entry && entry.node ? entry.node : entry).filter(Boolean).map(row => ({
+      ...row,
+      country: /manhwa/i.test(String(row.media_type || '')) ? 'KR' : 'JP',
+      format: /manhwa/i.test(String(row.media_type || '')) ? 'MANHWA' : 'MANGA'
+    }))
   };
 }
 
@@ -716,6 +740,405 @@ async function handleComicVineSearch(q) {
       .map(normaliseComicVineRow).filter(Boolean);
     return { provider: 'Comic Vine', configured: true, results };
   });
+}
+
+// -------------------- Direct manga/manhwa reading sources --------------------
+// These providers supply catalogue entries, English chapter lists and page images
+// inside Koma. Page images are always proxied through this fixed-route API.
+function isSafeSourceRef(value) {
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,160}$/.test(String(value || ''));
+}
+function decodeHtmlText(value) {
+  return decodeFeedText(String(value || ''))
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+function publicSourceHeaders(extra = {}) {
+  return {
+    'User-Agent': BROWSER_USER_AGENT,
+    Accept: 'application/json, text/html;q=0.9',
+    ...extra
+  };
+}
+function mangafireSourceKeys() {
+  const envHmac = String(process.env.MANGAFIRE_HMAC_KEY || '').trim();
+  const envAes = String(process.env.MANGAFIRE_AES_KEY || '').trim();
+  const envPrefix = String(process.env.MANGAFIRE_PREFIX || '').trim();
+  const hmac = /^[a-f0-9]{64}$/i.test(envHmac) ? envHmac : MANGA_FIRE_KEYS.hmac;
+  const aes = /^[a-f0-9]{64}$/i.test(envAes) ? envAes : MANGA_FIRE_KEYS.aes;
+  const prefix = /^[a-z0-9]{1,12}$/i.test(envPrefix) ? envPrefix : MANGA_FIRE_KEYS.prefix;
+  return { hmac, aes, prefix };
+}
+function mangafireVrf(pathQuery, keys, now = Date.now()) {
+  const step = Math.floor(now / 1000 / 600).toString(36);
+  const mac = crypto.createHmac('sha256', Buffer.from(keys.hmac, 'hex'))
+    .update(step + '\n' + pathQuery)
+    .digest().subarray(0, 12).toString('base64url');
+  return keys.prefix + '.' + step + '.' + mac;
+}
+function decryptMangafireBody(bytes, aesHex) {
+  if (!bytes || bytes.length < 28) throw new Error('MangaFire returned an empty encrypted response.');
+  const nonce = bytes.subarray(0, 12);
+  const tag = bytes.subarray(bytes.length - 16);
+  const ciphertext = bytes.subarray(12, bytes.length - 16);
+  const decipher = crypto.createDecipheriv('aes-256-gcm', Buffer.from(aesHex, 'hex'), nonce);
+  decipher.setAuthTag(tag);
+  let plain = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+  if (plain[0] !== 0x7b) {
+    try { plain = zlib.inflateRawSync(plain); } catch { /* keep the original plaintext */ }
+  }
+  return JSON.parse(plain.toString('utf8'));
+}
+async function mangafireRequest(pathQuery, timeout = 20_000) {
+  const keys = mangafireSourceKeys();
+  const signed = pathQuery + (pathQuery.includes('?') ? '&' : '?') + 'vrf=' + mangafireVrf(pathQuery, keys);
+  const response = await fetchResponse(MANGA_FIRE + signed, {
+    headers: publicSourceHeaders({ Accept: 'application/json', Referer: MANGA_FIRE + '/', Origin: MANGA_FIRE })
+  }, timeout);
+  const buffer = Buffer.from(await response.arrayBuffer());
+  if (!response.ok) {
+    const message = buffer.toString('utf8').slice(0, 200) || ('MangaFire returned HTTP ' + response.status);
+    throw Object.assign(new Error(message), { status: response.status });
+  }
+  if (response.headers.get('x-enc') === '1') return decryptMangafireBody(buffer, keys.aes);
+  return JSON.parse(buffer.toString('utf8'));
+}
+async function mangafireGet(pathQuery, ttl = 2 * 60_000) {
+  return cacheLoad('mangafire:' + pathQuery, ttl, () => mangafireRequest(pathQuery));
+}
+function mangafireImageAllowed(raw) {
+  try {
+    const url = new URL(String(raw || ''));
+    if (url.protocol !== 'https:') return false;
+    const host = url.hostname.toLowerCase();
+    return host === 's.mfcdn.nl' || /^[a-z0-9-]+\.mfcdn\d+\.xyz$/.test(host);
+  } catch { return false; }
+}
+function normaliseMangafireRow(row) {
+  if (!row?.id || !row.title) return null;
+  const contentRating = String(row.content_rating || '').trim().toLowerCase();
+  if (contentRating && contentRating !== 'safe') return null;
+  const type = String(row.type || '').trim().toLowerCase();
+  const country = type === 'manhwa' ? 'KR' : type === 'manga' ? 'JP' : '';
+  if (!country) return null;
+  if (containsBlockedTerms([row.title, row.alt_titles, row.synopsis_html])) return null;
+  const poster = row.poster || {};
+  const cover = poster.medium || poster.large || poster.small || '';
+  return {
+    id: String(row.id), title: String(row.title).trim(), altTitle: '',
+    aliases: Array.isArray(row.alt_titles) ? row.alt_titles.slice(0, 24) : [],
+    description: decodeHtmlText(row.synopsis_html || ''),
+    cover, coverLarge: poster.large || cover,
+    score: Number(row.rated_avg) > 0 ? Number(row.rated_avg) : null,
+    chapters: Number(row.latest_chapter) || null, volumes: null,
+    status: String(row.status || '').trim().toUpperCase(),
+    format: type === 'manhwa' ? 'MANHWA' : 'MANGA', genres: [],
+    year: Number(row.year) || null, country, url: '',
+    viewable: true, licensed: false, isAdult: false
+  };
+}
+async function mangafireSearch(query) {
+  const q = String(query || '').trim().slice(0, 120);
+  if (q.length < 2) return { results: [] };
+  const params = new URLSearchParams();
+  params.set('keyword', q);
+  params.set('page', '1');
+  params.set('limit', '20');
+  params.append('content_ratings[]', 'safe');
+  const payload = await mangafireRequest('/api/v2/titles?' + params.toString());
+  const results = (Array.isArray(payload?.data) ? payload.data : [])
+    .map(normaliseMangafireRow).filter(Boolean);
+  return { results };
+}
+async function mangafireChapters(titleId) {
+  if (!isSafeSourceRef(titleId)) throw Object.assign(new Error('Invalid MangaFire title ID.'), { status: 400 });
+  return cacheLoad('mangafire:chapters:' + titleId, 3 * 60_000, async () => {
+    const all = [];
+    for (let page = 1; page <= 20; page++) {
+      const payload = await mangafireRequest(`/api/v2/titles/${encodeURIComponent(titleId)}/chapters?language=en&sort=number&order=asc&page=${page}&limit=200`);
+      const rows = Array.isArray(payload?.data) ? payload.data : [];
+      all.push(...rows);
+      if (!rows.length || !payload?.meta?.has_more) break;
+    }
+    const byNumber = new Map();
+    for (const row of all.filter(item => item?.id)) {
+      const cleanName = String(row.name || '').replace(/^Chapter\s+[\d.]+\s*[-:]?\s*/i, '').trim();
+      const label = `Ch. ${row.number ?? ''}${cleanName ? ' — ' + cleanName : ''}`.trim();
+      const candidate = {
+        id: String(row.id), titleHid: String(titleId), label,
+        group: row.type === 'official' ? 'MangaFire Official' : 'MangaFire',
+        number: row.number ?? null, volume: row.volume ?? null
+      };
+      const key = row.number != null ? String(row.number) : 'id:' + candidate.id;
+      const existing = byNumber.get(key);
+      // MangaFire often returns two uploads for the same chapter number.
+      // Keep the cleaner non-mirror row first; fall back to the official row.
+      if (!existing || (existing.group === 'MangaFire Official' && candidate.group !== 'MangaFire Official')) {
+        byNumber.set(key, candidate);
+      }
+    }
+    return [...byNumber.values()];
+  });
+}
+async function mangafireChapter(titleId, chapterId) {
+  if (!isSafeSourceRef(chapterId)) throw Object.assign(new Error('Invalid MangaFire chapter ID.'), { status: 400 });
+  return cacheLoad('mangafire:chapter:' + chapterId, 5 * 60_000, async () => {
+    const payload = await mangafireRequest(`/api/v2/chapters/${encodeURIComponent(chapterId)}`);
+    const items = payload?.data?.pages?.items;
+    const pages = (Array.isArray(items) ? items : []).map((item, index) => ({
+      url: String(item?.url || ''), index
+    })).filter(page => mangafireImageAllowed(page.url));
+    return {
+      pages, firstPageVerified: pages.length > 0,
+      titleId: String(payload?.data?.title?.id || titleId || ''), chapterId
+    };
+  });
+}
+
+// 1Manga is server-rendered. Search, chapter lists and reader images are read
+// from its own public HTML pages; no browser or external reader is opened.
+function oneMangaCoverForSlug(slug) {
+  const base = String(slug || '').replace(/(?:_\d+|--\d+)$/, '');
+  return base ? 'https://thumb.mghcdn.com/mn/' + encodeURIComponent(base) + '.jpg' : '';
+}
+async function oneMangaSearch(query) {
+  const q = String(query || '').trim().slice(0, 120);
+  if (q.length < 2) return { results: [] };
+  const html = await cacheLoad('onemanga:search:' + q.toLowerCase(), 3 * 60_000, () =>
+    fetchText(ONE_MANGA + '/search?q=' + encodeURIComponent(q), {
+      headers: publicSourceHeaders({ Accept: 'text/html,application/xhtml+xml' })
+    }, 20_000));
+  const rows = [];
+  const seenSlugs = new Set();
+  const seenTitles = new Set();
+  const titlePattern = /<a\b[^>]*href="https:\/\/1manga\.co\/manga\/([^"\/]+)"[^>]*>([^<]{2,160})<\/a>/gi;
+  for (const match of html.matchAll(titlePattern)) {
+    const slug = match[1];
+    const title = decodeHtmlText(match[2]);
+    const titleKey = title.toLowerCase();
+    if (!isSafeSourceRef(slug) || !title || seenSlugs.has(slug) || seenTitles.has(titleKey)) continue;
+    seenSlugs.add(slug); seenTitles.add(titleKey);
+    if (containsBlockedTerms([title])) continue;
+    const cover = oneMangaCoverForSlug(slug);
+    rows.push({
+      id: slug, title, altTitle: '', aliases: [], description: '',
+      cover, coverLarge: cover, score: null, chapters: null, volumes: null,
+      status: '', format: 'MANGA', genres: [], year: null, country: 'JP', url: '',
+      viewable: true, licensed: false, isAdult: false
+    });
+    if (rows.length >= 24) break;
+  }
+  return { results: rows };
+}
+async function oneMangaChapters(slug) {
+  if (!isSafeSourceRef(slug)) throw Object.assign(new Error('Invalid 1Manga title slug.'), { status: 400 });
+  return cacheLoad('onemanga:chapters:' + slug, 5 * 60_000, async () => {
+    const html = await fetchText(ONE_MANGA + '/manga/' + encodeURIComponent(slug), {
+      headers: publicSourceHeaders({ Accept: 'text/html,application/xhtml+xml' })
+    }, 20_000);
+    const wanted = slug.toLowerCase();
+    const byLabel = new Map();
+    const seen = new Set();
+    const isShortChapterId = value => /^chapter-\d+(?:\.\d+)?$/i.test(value);
+    const linkPattern = /<a\b[^>]*href="https:\/\/1manga\.co\/chapter\/([^"\/]+)\/([^"\/]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+    for (const match of html.matchAll(linkPattern)) {
+      if (match[1].toLowerCase() !== wanted) continue;
+      const chapterId = match[2];
+      if (!isSafeSourceRef(chapterId) || seen.has(chapterId)) continue;
+      seen.add(chapterId);
+      let label = decodeHtmlText(match[3]).replace(/\b\d{2}-\d{2}-\d{4}\b/g, '').trim();
+      const idNumber = chapterId.match(/^chapter-(\d+(?:\.\d+)?)$/i);
+      const labelNumber = label.match(/^#\s*(\d+(?:\.\d+)?)/);
+      const number = idNumber ? Number(idNumber[1]) : labelNumber ? Number(labelNumber[1]) : null;
+      if (!label || /^start reading$/i.test(label)) {
+        label = number != null ? 'Ch. ' + number : chapterId.replace(/^chapter-/i, 'Ch. ');
+      } else if (labelNumber) {
+        const rest = label.replace(/^#\s*\d+(?:\.\d+)?\s*[-–—:]?\s*/, '').trim();
+        label = 'Ch. ' + labelNumber[1] + (rest ? ' — ' + rest : '');
+      }
+      const candidate = {
+        id: chapterId, titleHid: slug, label,
+        group: '1Manga', number: Number.isFinite(number) ? number : null, volume: null
+      };
+      const key = label.toLowerCase();
+      const existing = byLabel.get(key);
+      // 1Manga keeps legacy short chapter IDs and newer internal IDs for the
+      // same chapter. The short ID is the one that still returns page images.
+      if (!existing || (isShortChapterId(chapterId) && !isShortChapterId(existing.id)) ||
+          (isShortChapterId(chapterId) === isShortChapterId(existing.id) && chapterId.length < existing.id.length)) {
+        byLabel.set(key, candidate);
+      }
+    }
+    return [...byLabel.values()].sort((a, b) => {
+      if (Number.isFinite(a.number) && Number.isFinite(b.number) && a.number !== b.number) return a.number - b.number;
+      return String(a.id).localeCompare(String(b.id), undefined, { numeric: true });
+    });
+  });
+}
+function oneMangaImageAllowed(raw) {
+  try {
+    const url = new URL(String(raw || ''));
+    return url.protocol === 'https:' && ['imgx.mghcdn.com', 'img.mghcdn.com'].includes(url.hostname.toLowerCase());
+  } catch { return false; }
+}
+async function oneMangaChapter(slug, chapterId) {
+  if (!isSafeSourceRef(slug) || !isSafeSourceRef(chapterId)) {
+    throw Object.assign(new Error('Invalid 1Manga chapter request.'), { status: 400 });
+  }
+  return cacheLoad('onemanga:chapter:' + slug + ':' + chapterId, 5 * 60_000, async () => {
+    const html = await fetchText(`${ONE_MANGA}/chapter/${encodeURIComponent(slug)}/${encodeURIComponent(chapterId)}`, {
+      headers: publicSourceHeaders({ Accept: 'text/html,application/xhtml+xml' })
+    }, 20_000);
+    const pages = [];
+    const seen = new Set();
+    const add = raw => {
+      let value = decodeHtmlText(raw).replace(/&amp;/g, '&');
+      if (value.startsWith('//')) value = 'https:' + value;
+      if (!oneMangaImageAllowed(value) || seen.has(value)) return;
+      seen.add(value);
+      pages.push({ url: value, index: pages.length });
+    };
+    for (const match of html.matchAll(/<img\b[^>]*?(?:src|data-src)="([^"]+)"/gi)) add(match[1]);
+    if (!pages.length) {
+      for (const match of html.matchAll(/<link\b[^>]*rel="preload"[^>]*as="image"[^>]*href="([^"]+)"/gi)) add(match[1]);
+    }
+    return { pages, firstPageVerified: pages.length > 0, titleId: slug, chapterId };
+  });
+}
+
+// Asura Scans exposes a public JSON API for catalogue, chapters and page URLs.
+function asuraLocked(row) {
+  if (row?.is_premium) return true;
+  if (!row?.early_access_until) return false;
+  const until = Date.parse(row.early_access_until);
+  return Number.isFinite(until) && until > Date.now();
+}
+function normaliseAsuraRow(row) {
+  if (!row?.slug || !row.title) return null;
+  const type = String(row.type || '').trim().toLowerCase();
+  const country = type === 'manhwa' ? 'KR' : type === 'manga' ? 'JP' : '';
+  if (!country) return null;
+  if (containsBlockedTerms([row.title, row.alt_titles, row.description])) return null;
+  const cover = row.cover || row.cover_url || '';
+  const genres = (Array.isArray(row.genres) ? row.genres : []).map(g => g?.name || g).filter(Boolean);
+  return {
+    id: String(row.slug), title: String(row.title).trim(),
+    altTitle: Array.isArray(row.alt_titles) ? String(row.alt_titles[0] || '') : '',
+    aliases: Array.isArray(row.alt_titles) ? row.alt_titles.slice(0, 24) : [],
+    description: decodeHtmlText(row.description || ''), cover, coverLarge: cover,
+    score: Number(row.rating) > 0 ? Number(row.rating) : null,
+    chapters: Number(row.chapter_count) || null, volumes: null,
+    status: String(row.status || '').trim().toUpperCase(),
+    format: type === 'manhwa' ? 'MANHWA' : 'MANGA', genres,
+    year: Number(row.year) || null, country, url: '',
+    viewable: true, licensed: false, isAdult: false
+  };
+}
+async function asuraSearch(query) {
+  const q = String(query || '').trim().slice(0, 120);
+  if (q.length < 2) return { results: [] };
+  const params = new URLSearchParams({ offset: '0', limit: '20', search: q });
+  const payload = await cacheLoad('asura:search:' + q.toLowerCase(), 3 * 60_000, () =>
+    fetchJsonWithRetry(ASURA_API + '/series?' + params.toString(), {
+      headers: publicSourceHeaders({ Accept: 'application/json' })
+    }, 18_000));
+  const results = (Array.isArray(payload?.data) ? payload.data : [])
+    .map(normaliseAsuraRow).filter(Boolean);
+  return { results };
+}
+async function asuraChapters(slug) {
+  if (!isSafeSourceRef(slug)) throw Object.assign(new Error('Invalid Asura Scans title slug.'), { status: 400 });
+  return cacheLoad('asura:chapters:' + slug, 5 * 60_000, async () => {
+    const payload = await fetchJsonWithRetry(`${ASURA_API}/series/${encodeURIComponent(slug)}/chapters`, {
+      headers: publicSourceHeaders({ Accept: 'application/json' })
+    }, 18_000);
+    return (Array.isArray(payload?.data) ? payload.data : []).filter(row => !asuraLocked(row)).map(row => {
+      const title = String(row.title || '').trim();
+      return {
+        id: String(row.number), titleHid: slug,
+        label: `Ch. ${row.number}${title ? ' — ' + title : ''}`,
+        group: 'Asura Scans', number: row.number ?? null, volume: null
+      };
+    }).sort((a, b) => {
+      const av = Number(a.number), bv = Number(b.number);
+      if (Number.isFinite(av) && Number.isFinite(bv) && av !== bv) return av - bv;
+      return String(a.id).localeCompare(String(b.id), undefined, { numeric: true });
+    });
+  });
+}
+function asuraImageAllowed(raw) {
+  try {
+    const url = new URL(String(raw || ''));
+    return url.protocol === 'https:' && (url.hostname === 'cdn.asurascans.com' || url.hostname.endsWith('.asurascans.com'));
+  } catch { return false; }
+}
+async function asuraChapter(slug, chapterId) {
+  if (!isSafeSourceRef(slug) || !isSafeSourceRef(chapterId)) {
+    throw Object.assign(new Error('Invalid Asura Scans chapter request.'), { status: 400 });
+  }
+  return cacheLoad('asura:chapter:' + slug + ':' + chapterId, 5 * 60_000, async () => {
+    const payload = await fetchJsonWithRetry(`${ASURA_API}/series/${encodeURIComponent(slug)}/chapters/${encodeURIComponent(chapterId)}`, {
+      headers: publicSourceHeaders({ Accept: 'application/json' })
+    }, 18_000);
+    if (payload?.data?.is_locked) throw Object.assign(new Error('This Asura Scans chapter is locked.'), { status: 403 });
+    const items = payload?.data?.chapter?.pages;
+    const pages = (Array.isArray(items) ? items : []).map((item, index) => ({
+      url: String(item?.url || ''), index
+    })).filter(page => asuraImageAllowed(page.url));
+    return { pages, firstPageVerified: pages.length > 0, titleId: slug, chapterId };
+  });
+}
+const MANGA_SOURCES = {
+  mangafire: {
+    label: 'MangaFire', search: mangafireSearch, chapters: mangafireChapters,
+    chapter: mangafireChapter, imageAllowed: mangafireImageAllowed, referer: MANGA_FIRE + '/'
+  },
+  onemanga: {
+    label: '1Manga', search: oneMangaSearch, chapters: oneMangaChapters,
+    chapter: oneMangaChapter, imageAllowed: oneMangaImageAllowed, referer: ONE_MANGA + '/'
+  },
+  asura: {
+    label: 'Asura Scans', search: asuraSearch, chapters: asuraChapters,
+    chapter: asuraChapter, imageAllowed: asuraImageAllowed, referer: ASURA_SITE + '/'
+  }
+};
+function getMangaSource(value) {
+  const key = String(value || '').trim().toLowerCase();
+  if (!MANGA_SOURCES[key]) throw Object.assign(new Error('Unknown manga source.'), { status: 400 });
+  return key;
+}
+async function sourceSearch(source, query) {
+  const data = await MANGA_SOURCES[source].search(query);
+  return { source, provider: MANGA_SOURCES[source].label, results: data.results || [] };
+}
+async function sourceChapters(source, titleId) {
+  if (!isSafeSourceRef(titleId)) throw Object.assign(new Error('Invalid source title ID.'), { status: 400 });
+  const chapters = await MANGA_SOURCES[source].chapters(titleId);
+  return { source, provider: MANGA_SOURCES[source].label, titleId, chapters };
+}
+async function sourceChapter(source, titleId, chapterId) {
+  if (!isSafeSourceRef(chapterId)) throw Object.assign(new Error('Invalid source chapter ID.'), { status: 400 });
+  if (titleId && !isSafeSourceRef(titleId)) throw Object.assign(new Error('Invalid source title ID.'), { status: 400 });
+  const manifest = await MANGA_SOURCES[source].chapter(titleId, chapterId);
+  return { source, provider: MANGA_SOURCES[source].label, ...manifest };
+}
+async function handleSourcePage(q, res) {
+  const source = getMangaSource(q.source);
+  const { label, imageAllowed, referer } = MANGA_SOURCES[source];
+  const titleId = String(q.titleId || '');
+  const chapterId = String(q.chapterId || '');
+  const pageIndex = Number(q.page);
+  if (!isSafeSourceRef(chapterId) || (titleId && !isSafeSourceRef(titleId)) || !Number.isInteger(pageIndex) || pageIndex < 0 || pageIndex > 1000) {
+    return sendJson(res, 400, { error: 'Invalid ' + label + ' page request.' });
+  }
+  const manifest = await sourceChapter(source, titleId, chapterId);
+  const page = manifest.pages?.[pageIndex];
+  if (!page || !imageAllowed(page.url)) return sendJson(res, 404, { error: 'Page is not in the ' + label + ' chapter manifest.' });
+  const host = new URL(page.url).hostname.toLowerCase();
+  const image = await fetchImageBytes(page.url, new Set([host]), 12 * 1024 * 1024, { Referer: referer });
+  return sendBytes(res, 200, image.bytes, image.contentType, 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800');
 }
 
 // -------------------- Comick catalogue / chapter adapter --------------------
@@ -1152,6 +1575,7 @@ function decodeFeedText(value) {
   return String(value || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
     .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16) || 0))
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n) || 0));
 }
 async function searchStandardEbooks(query) {
@@ -1386,6 +1810,36 @@ async function runSourceDiagnostics() {
       const count = Array.isArray(result?.results) ? result.results.length : 0;
       return { status: 'online', catalogue: `${count} matching catalogue entries`, chapters: 'metadata only', pages: 'not provided', detail: 'Keyless MangaUpdates catalogue fallback responded; it does not host chapter pages.' };
     }),
+    check('MangaFire', async () => {
+      const search = await mangafireSearch('Boruto');
+      const top = search.results?.[0];
+      if (!top) return { status: 'partial', catalogue: '0 search results', chapters: 'no match', pages: 'not tested', detail: 'MangaFire search responded but returned no safe title.' };
+      const chapters = await mangafireChapters(top.id);
+      const first = chapters[0];
+      if (!first) return { status: 'partial', catalogue: `${search.results.length} search results`, chapters: 'no English chapters', pages: 'not tested', detail: 'MangaFire matched a title but returned no English chapter rows.' };
+      const manifest = await mangafireChapter(top.id, first.id);
+      return { status: manifest.pages.length ? 'online' : 'partial', catalogue: `${search.results.length} search results`, chapters: `${chapters.length} English chapter rows`, pages: `${manifest.pages.length} page images in the first chapter`, detail: 'MangaFire catalogue, chapter list and page manifest responded.' };
+    }),
+    check('1Manga', async () => {
+      const search = await oneMangaSearch('Boruto');
+      const top = search.results?.[0];
+      if (!top) return { status: 'partial', catalogue: '0 search results', chapters: 'no match', pages: 'not tested', detail: '1Manga search responded but returned no safe title.' };
+      const chapters = await oneMangaChapters(top.id);
+      const first = chapters[0];
+      if (!first) return { status: 'partial', catalogue: `${search.results.length} search results`, chapters: 'no English chapters', pages: 'not tested', detail: '1Manga matched a title but returned no English chapter rows.' };
+      const manifest = await oneMangaChapter(top.id, first.id);
+      return { status: manifest.pages.length ? 'online' : 'partial', catalogue: `${search.results.length} search results`, chapters: `${chapters.length} English chapter rows`, pages: `${manifest.pages.length} page images in the first chapter`, detail: '1Manga catalogue, chapter list and page manifest responded.' };
+    }),
+    check('Asura Scans', async () => {
+      const search = await asuraSearch('Solo Leveling');
+      const top = search.results?.find(row => /^solo leveling$/i.test(row.title)) || search.results?.[0];
+      if (!top) return { status: 'partial', catalogue: '0 search results', chapters: 'no match', pages: 'not tested', detail: 'Asura Scans search responded but returned no safe title.' };
+      const chapters = await asuraChapters(top.id);
+      const first = chapters[0];
+      if (!first) return { status: 'partial', catalogue: `${search.results.length} search results`, chapters: 'no unlocked chapters', pages: 'not tested', detail: 'Asura Scans matched a title but returned no unlocked chapter rows.' };
+      const manifest = await asuraChapter(top.id, first.id);
+      return { status: manifest.pages.length ? 'online' : 'partial', catalogue: `${search.results.length} search results`, chapters: `${chapters.length} unlocked chapter rows`, pages: `${manifest.pages.length} page images in the first chapter`, detail: 'Asura Scans catalogue, chapter list and page manifest responded.' };
+    }),
     check('MyAnimeList', async () => {
       if (!envKeyCount('MAL_CLIENT_IDS', 'MAL_CLIENT_ID')) {
         return { status: 'not-configured', catalogue: 'optional Client ID not configured', chapters: 'metadata only', pages: 'not provided', detail: 'A Client ID is optional and only enables metadata lookup.' };
@@ -1416,39 +1870,6 @@ async function runSourceDiagnostics() {
       const info = await consumetInfo(match.id);
       return { status: 'online', catalogue: `${rows.length} search results`, chapters: `${Array.isArray(info.chapters) ? info.chapters.length : 0} chapter rows`, pages: 'not tested', detail: 'Self-hosted provider information endpoint responded.' };
     }),
-    check('Project Gutenberg', async () => {
-      const books = await searchProjectGutenberg('Pride and Prejudice');
-      const downloadable = books.filter(book => book.downloadId && book.isFullText && book.downloadUrl);
-      return { status: 'online', catalogue: `${books.length} OPDS catalogue records with EPUB links`, chapters: 'not applicable', pages: 'not applicable', fullText: `${downloadable.length} EPUB acquisition links listed`, detail: 'Official Project Gutenberg OPDS search and book records responded. The file is validated when opened or downloaded.' };
-    }),
-    check('Open Library', async () => {
-      const books = await searchOpenLibrary('Pride and Prejudice');
-      return { status: 'online', catalogue: `${books.length} book records`, chapters: 'not applicable', pages: 'not applicable', fullText: 'metadata/record only in this integration', detail: 'Koma does not currently fetch full book files from Open Library.' };
-    }),
-    check('Standard Ebooks', async () => {
-      const books = await searchStandardEbooks('Pride and Prejudice');
-      return { status: 'online', catalogue: `${books.length} matching public new-release records`, chapters: 'not applicable', pages: 'not applicable', fullText: 'official publisher/reader link only', detail: 'Public Atom new-releases feed responds; full catalogue feeds may require membership.' };
-    }),
-    check('Internet Archive', async () => {
-      const books = await searchInternetArchive('Pride and Prejudice');
-      return { status: 'online', catalogue: `${books.length} search records`, chapters: 'not applicable', pages: 'not tested', fullText: 'reading/download access varies by item', detail: 'Search metadata works; each item must be opened to check lending or public access.' };
-    }),
-    check('Google Books', async () => {
-      if (!envKeyCount('GOOGLE_BOOKS_API_KEYS', 'GOOGLE_BOOKS_API_KEY')) return { status: 'not-configured', catalogue: 'API key not configured', chapters: 'not applicable', pages: 'not applicable', fullText: 'not tested', detail: 'Optional metadata integration; not required for Project Gutenberg books.' };
-      const books = await searchGoogleBooks('Pride and Prejudice');
-      return { status: 'online', catalogue: `${books.length} book records`, chapters: 'not applicable', pages: 'not applicable', fullText: `${books.filter(book => book.downloadUrl).length} direct EPUB links reported`, detail: 'A direct download is only shown when Google Books reports one.' };
-    }),
-    check('Hardcover', async () => {
-      if (!envKeyCount('HARDCOVER_API_KEYS', 'HARDCOVER_API_KEY')) return { status: 'not-configured', catalogue: 'API key not configured', chapters: 'not applicable', pages: 'not applicable', fullText: 'metadata only', detail: 'Optional book metadata integration; it does not serve EPUB files.' };
-      const books = await searchHardcover('Pride and Prejudice');
-      return { status: 'online', catalogue: `${books.length} book records`, chapters: 'not applicable', pages: 'not applicable', fullText: 'metadata only', detail: 'Hardcover supplies book metadata, not downloadable EPUB files.' };
-    }),
-    check('Comic Vine', async () => {
-      if (!envKeyCount('COMIC_VINE_API_KEYS', 'COMIC_VINE_API_KEY')) return { status: 'not-configured', catalogue: 'optional API key not configured', chapters: 'not applicable', pages: 'not applicable', fullText: 'metadata only', detail: 'Optional comic metadata integration. It enriches matching titles and never hosts chapter pages.' };
-      const result = await handleComicVineSearch({ q: 'Batman' });
-      const count = Array.isArray(result?.results) ? result.results.length : 0;
-      return { status: 'online', catalogue: `${count} matching comic records`, chapters: 'metadata only', pages: 'not provided', fullText: 'metadata only', detail: 'Comic Vine metadata endpoint responded; it does not host chapter pages.' };
-    })
   ]);
   const result = {
     ok: true,
@@ -1457,11 +1878,9 @@ async function runSourceDiagnostics() {
     configured: {
       tenraiServerKeys: envKeyCount('TENRAI_SERVER_KEYS', 'TENRAI_SERVER_KEY'),
       myAnimeListClientIds: envKeyCount('MAL_CLIENT_IDS', 'MAL_CLIENT_ID'),
-      googleBooksApiKeys: envKeyCount('GOOGLE_BOOKS_API_KEYS', 'GOOGLE_BOOKS_API_KEY'),
-      hardcoverApiKeys: envKeyCount('HARDCOVER_API_KEYS', 'HARDCOVER_API_KEY'),
-      comicVineApiKeys: envKeyCount('COMIC_VINE_API_KEYS', 'COMIC_VINE_API_KEY'),
       consumetServer: Boolean(consumetBase()),
-      comickChapterAccessEnabled: comickChapterAccessEnabled()
+      comickChapterAccessEnabled: comickChapterAccessEnabled(),
+      mangafireKeys: 1
     }
   };
   diagnosticsCache = result;
@@ -1596,7 +2015,7 @@ export default async function handler(req, res) {
       return sendJson(res, 200, {
         ok: true,
         service: 'Koma API',
-        providers: ['AniList', 'MangaBaka', 'MangaUpdates', 'Tenrai', 'MyAnimeList (optional)', 'Kitsu', 'MangaDex', 'Consumet (self-hosted)', 'Project Gutenberg OPDS', 'Open Library', 'Google Books (optional)', 'Hardcover (optional)', 'Comic Vine (optional)'],
+        providers: ['AniList', 'MangaBaka', 'MangaUpdates', 'Tenrai', 'MyAnimeList (optional)', 'Kitsu', 'MangaDex', 'MangaFire', '1Manga', 'Asura Scans', 'Consumet (self-hosted)'],
         configured: {
           comickChapterAllowlist: approvedComickHids().size,
           comickAllSafeTitles: comickChapterAccessEnabled(),
@@ -1610,12 +2029,9 @@ export default async function handler(req, res) {
           tenraiServerKeys: envKeyCount('TENRAI_SERVER_KEYS', 'TENRAI_SERVER_KEY'),
           myAnimeList: envKeyCount('MAL_CLIENT_IDS', 'MAL_CLIENT_ID') > 0,
           myAnimeListClientIds: envKeyCount('MAL_CLIENT_IDS', 'MAL_CLIENT_ID'),
-          googleBooks: envKeyCount('GOOGLE_BOOKS_API_KEYS', 'GOOGLE_BOOKS_API_KEY') > 0,
-          googleBooksApiKeys: envKeyCount('GOOGLE_BOOKS_API_KEYS', 'GOOGLE_BOOKS_API_KEY'),
-          hardcover: envKeyCount('HARDCOVER_API_KEYS', 'HARDCOVER_API_KEY') > 0,
-          hardcoverApiKeys: envKeyCount('HARDCOVER_API_KEYS', 'HARDCOVER_API_KEY'),
-          comicVine: envKeyCount('COMIC_VINE_API_KEYS', 'COMIC_VINE_API_KEY') > 0,
-          comicVineApiKeys: envKeyCount('COMIC_VINE_API_KEYS', 'COMIC_VINE_API_KEY'),
+          mangaFireConfigured: true,
+          oneMangaConfigured: true,
+          asuraScansConfigured: true,
           comickDisabledByDefault: !comickProviderEnabled()
         }
       });
@@ -1633,11 +2049,6 @@ export default async function handler(req, res) {
 
     if (type === 'mangaupdates-search') {
       const data = await handleMangaUpdatesSearch(q);
-      return sendJson(res, 200, data, { 'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600' });
-    }
-
-    if (type === 'comicvine-search') {
-      const data = await handleComicVineSearch(q);
       return sendJson(res, 200, data, { 'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600' });
     }
 
@@ -1796,21 +2207,31 @@ export default async function handler(req, res) {
 
     if (type === 'consumet-page') return await handleConsumetPage(q, res);
 
+    if (type === 'source-search') {
+      const source = getMangaSource(q.source);
+      const data = await sourceSearch(source, q.q);
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600' });
+    }
+
+    if (type === 'source-chapters') {
+      const source = getMangaSource(q.source);
+      const data = await sourceChapters(source, String(q.titleId || ''));
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, max-age=30, s-maxage=180, stale-while-revalidate=300' });
+    }
+
+    if (type === 'source-chapter') {
+      const source = getMangaSource(q.source);
+      const data = await sourceChapter(source, String(q.titleId || ''), String(q.chapterId || ''));
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, max-age=30, s-maxage=180, stale-while-revalidate=300' });
+    }
+
+    if (type === 'source-page') return await handleSourcePage(q, res);
+
     if (type === 'image') {
       const raw = String(q.url || '');
       const allowed = parseAllowedHosts(process.env.COVER_IMAGE_HOSTS, DEFAULT_COVER_HOSTS);
       const image = await fetchImageBytes(raw, allowed, 4 * 1024 * 1024);
       return sendBytes(res, 200, image.bytes, image.contentType, 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=2592000');
-    }
-
-    if (type === 'books') {
-      const data = await booksSearch(q.q);
-      return sendJson(res, 200, data, { 'Cache-Control': 'public, max-age=60, s-maxage=1800, stale-while-revalidate=3600' });
-    }
-
-    if (type === 'book-file') {
-      const file = await fetchGutenbergEpub(q.bookId);
-      return sendBytes(res, 200, file.bytes, 'application/epub+zip', 'private, no-store');
     }
 
     return sendJson(res, 400, { error: 'Unknown API operation.' });
