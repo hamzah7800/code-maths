@@ -358,6 +358,7 @@ const ANILIST_QUERY = `query KomaManga($search: String, $country: CountryCode, $
     media(type: MANGA, isAdult: false, isLicensed: true, countryOfOrigin: $country, search: $search, sort: $sort, tag_not_in: $blockedTags) {
       id
       title { romaji english native }
+      synonyms
       description(asHtml: false)
       coverImage { extraLarge large medium }
       averageScore popularity chapters volumes status format genres
