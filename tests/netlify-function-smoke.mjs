@@ -29,6 +29,10 @@ assert.ok(html.includes('!externalUrl&&Number(attributes.pages)>0'), 'MangaDex c
 assert.ok(html.includes('publisher-only entries were excluded'), 'empty results must explain why external-only records were hidden');
 assert.match(html, /async function validateMangaDexChapters/);
 assert.match(html, /async function findMatchingMangaDexTitles/);
+assert.match(html, /async function testComickForTitle/);
+assert.match(html, /catalogueTitleMatchScore/);
+assert.ok(html.includes('id="testComickBtn"'), 'title details should expose a live Comick diagnostic action');
+assert.ok(html.includes('title/origin/approval filters applied'), 'Comick fallback should explain why no catalogue match was accepted');
 assert.match(html, /titleVariantMatchScore/);
 assert.ok(html.includes('Checking MangaDex edition'), 'Koma should inspect multiple matching MangaDex editions');
 assert.ok(html.includes('nativeTitle:m.title?.native'), 'AniList native titles must be retained for source matching');
@@ -281,6 +285,19 @@ try {
   const comickManifestData = await comickManifest.json();
   assert.equal(comickManifestData.firstPageVerified, true);
   assert.equal(comickManifestData.pages.length, 1);
+
+  // Title-specific Comick diagnostics must verify the selected title, English
+  // chapter feed and a real first-page image rather than reusing the generic sample.
+  const comickTitleDiagnostics = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=comick-title-diagnostics&q=Boruto&expectedTitle=Boruto%3A%20Two%20Blue%20Vortex&country=JP'),
+    { ip: '127.0.0.90' }
+  );
+  assert.equal(comickTitleDiagnostics.status, 200);
+  const comickTitleReport = await comickTitleDiagnostics.json();
+  assert.equal(comickTitleReport.status, 'readable');
+  assert.equal(comickTitleReport.candidates[0].titleMatchScore, 100);
+  assert.equal(comickTitleReport.candidates[0].englishChapterCount, 1);
+  assert.equal(comickTitleReport.candidates[0].firstPageVerified, true);
 
   // Consumet must work only after an HTTPS self-host and page-image host are configured.
   process.env.CONSUMET_BASE_URL = 'https://consumet.test';
