@@ -136,6 +136,31 @@ globalThis.fetch = async (input, init = {}) => {
     });
   }
 
+  if (url.includes('gutendex.com/books/')) {
+    return new Response(JSON.stringify({ results: [{
+      id: 1342, title: 'Pride and Prejudice', authors: [{ name: 'Jane Austen', birth_year: 1775 }],
+      formats: { 'image/jpeg': 'https://www.gutenberg.org/cache/epub/1342/pg1342.cover.medium.jpg', 'application/epub+zip': 'https://www.gutenberg.org/ebooks/1342.epub3.images' }
+    }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+
+  if (url.includes('openlibrary.org/search.json')) {
+    return new Response(JSON.stringify({ docs: [{
+      key: '/works/OL123W', title: 'Pride and Prejudice', author_name: ['Jane Austen'], cover_i: 123, first_publish_year: 1813
+    }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+
+  if (url.includes('standardebooks.org/feeds/atom/new-releases')) {
+    return new Response(`<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Pride and Prejudice</title><id>https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice</id><author><name>Jane Austen</name></author><link rel="alternate" href="https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice"/></entry></feed>`, {
+      status: 200, headers: { 'Content-Type': 'application/atom+xml' }
+    });
+  }
+
+  if (url.includes('archive.org/advancedsearch.php')) {
+    return new Response(JSON.stringify({ response: { docs: [{
+      identifier: 'prideandprejudice_test', title: 'Pride and Prejudice', creator: ['Jane Austen'], year: '1813', mediatype: 'texts'
+    }] } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+
   if (url.includes('api.mangadex.network/report')) {
     return new Response('', { status: 200 });
   }
@@ -366,6 +391,21 @@ try {
   );
   assert.equal(consumetPage.status, 200);
   assert.equal(consumetPage.headers.get('content-type'), 'image/jpeg');
+
+  // Book discovery integrations: Gutenberg EPUB, Open Library metadata,
+  // Standard Ebooks public Atom feed, and Internet Archive catalogue links.
+  const booksResponse = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=books&q=Pride%20and%20Prejudice'),
+    { ip: '127.0.0.84' }
+  );
+  assert.equal(booksResponse.status, 200);
+  const booksPayload = await booksResponse.json();
+  assert.ok(booksPayload.results.some(book => book.provider === 'Project Gutenberg' && book.accessKind === 'public-domain-epub' && book.downloadId === '1342'));
+  assert.ok(booksPayload.results.some(book => book.provider === 'Open Library'));
+  assert.ok(booksPayload.results.some(book => book.provider === 'Standard Ebooks' && book.externalUrl.startsWith('https://standardebooks.org/')));
+  assert.ok(booksPayload.results.some(book => book.provider === 'Internet Archive' && book.externalUrl.startsWith('https://archive.org/details/')));
+  assert.ok(booksPayload.providers.some(provider => provider.name === 'Standard Ebooks' && provider.ok));
+  assert.ok(booksPayload.providers.some(provider => provider.name === 'Internet Archive' && provider.ok));
 
   // A rejected metadata key rotates to the next server-side key.
   process.env.MAL_CLIENT_IDS = 'invalid-key,working-key';
