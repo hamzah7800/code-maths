@@ -11,6 +11,8 @@ const GUTENDEX = 'https://gutendex.com';
 const OPEN_LIBRARY = 'https://openlibrary.org';
 const GOOGLE_BOOKS = 'https://www.googleapis.com/books/v1';
 const HARDCOVER = 'https://api.hardcover.app/v1/graphql';
+const STANDARD_EBOOKS_FEED = 'https://standardebooks.org/feeds/atom/new-releases';
+const INTERNET_ARCHIVE = 'https://archive.org';
 
 const cache = new Map();
 const inFlightCache = new Map();
@@ -37,6 +39,7 @@ const DEFAULT_COVER_HOSTS = [
   'uploads.mangadex.org',
   ...DEFAULT_COMICK_IMAGE_HOSTS,
   'covers.openlibrary.org',
+  'archive.org',
   'books.google.com',
   'books.googleusercontent.com',
   'www.gutenberg.org'
@@ -172,6 +175,15 @@ async function fetchJson(url, options = {}, timeout = 15_000) {
   }
 
   return payload;
+}
+
+async function fetchText(url, options = {}, timeout = 15_000) {
+  const response = await fetchResponse(url, options, timeout);
+  const body = await response.text();
+  if (!response.ok) {
+    throw Object.assign(new Error(`Upstream returned HTTP ${response.status}: ${body.slice(0, 300)}`), { status: response.status });
+  }
+  return body;
 }
 
 function csvSet(value, defaults = []) {
@@ -812,13 +824,14 @@ async function handleConsumetPage(q, res) {
 
 // -------------------- Books --------------------
 function bookKey(title, author) { return `${String(title || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}|${String(author || '').toLowerCase()}`; }
-function normalisedBook({ id, title, author, cover, year, provider, downloadUrl = '', downloadId = '', isFullText = false, externalUrl = '' }) {
+function normalisedBook({ id, title, author, cover, year, provider, downloadUrl = '', downloadId = '', isFullText = false, externalUrl = '', accessKind = 'catalogue-only' }) {
   if (!title) return null;
   return {
     id: String(id), title: String(title), authors: author ? [{ name: String(author) }] : [],
     cover: cover || '', year: year || null, provider,
     downloadUrl: downloadUrl || '', downloadId: downloadId || '', isFullText: Boolean(isFullText || downloadUrl),
-    externalUrl: externalUrl || ''
+    accessKind: isFullText || downloadUrl ? accessKind : 'catalogue-only',
+    externalUrl: externalUrl || '', sources: [provider], sourceLinks: externalUrl ? [{ provider, url: externalUrl }] : []
   };
 }
 async function searchGutendex(query) {
@@ -830,8 +843,8 @@ async function searchGutendex(query) {
     cover: book.formats?.['image/jpeg'] || '', year: book.authors?.[0]?.birth_year || null,
     provider: 'Project Gutenberg',
     downloadId: book.formats?.['application/epub+zip'] ? String(book.id) : '',
-    isFullText: Boolean(book.formats?.['application/epub+zip']),
-    externalUrl: ''
+    isFullText: Boolean(book.formats?.['application/epub+zip']), accessKind: 'public-domain-epub',
+    externalUrl: book.formats?.['text/html'] || ''
   })).filter(Boolean);
 }
 async function searchOpenLibrary(query) {
@@ -845,6 +858,67 @@ async function searchOpenLibrary(query) {
     externalUrl: book.key ? `https://openlibrary.org${book.key}` : ''
   })).filter(Boolean);
 }
+function decodeFeedText(value) {
+  return String(value || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n) || 0));
+}
+async function searchStandardEbooks(query) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return [];
+  const xml = await fetchText(STANDARD_EBOOKS_FEED, {
+    headers: { Accept: 'application/atom+xml, application/xml;q=0.9' }
+  }, 15_000);
+  const entries = xml.match(/<entry\b[\s\S]*?<\/entry>/gi) || [];
+  return entries.map((entry, index) => {
+    const title = decodeFeedText((entry.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1]).replace(/<[^>]+>/g, '').trim();
+    const author = decodeFeedText((entry.match(/<author\b[\s\S]*?<name[^>]*>([\s\S]*?)<\/name>[\s\S]*?<\/author>/i) || [])[1]).replace(/<[^>]+>/g, '').trim();
+    const id = decodeFeedText((entry.match(/<id[^>]*>([\s\S]*?)<\/id>/i) || [])[1]).trim();
+    const hrefs = [...entry.matchAll(/<link\b([^>]+)>/gi)].map(match => {
+      const attrs = match[1];
+      return {
+        rel: (attrs.match(/\brel=["']([^"']+)/i) || [])[1] || '',
+        href: (attrs.match(/\bhref=["']([^"']+)/i) || [])[1] || '',
+        type: (attrs.match(/\btype=["']([^"']+)/i) || [])[1] || ''
+      };
+    });
+    const pageUrl = hrefs.find(link => link.rel === 'alternate')?.href || id;
+    if (!title || !(title.toLowerCase().includes(q) || author.toLowerCase().includes(q))) return null;
+    let externalUrl = '';
+    try {
+      const url = new URL(pageUrl);
+      if (url.protocol === 'https:' && url.hostname === 'standardebooks.org') externalUrl = url.href;
+    } catch {}
+    return normalisedBook({
+      id: 'standardebooks:' + (id || index), title, author, provider: 'Standard Ebooks',
+      externalUrl, accessKind: 'official-reader'
+    });
+  }).filter(Boolean);
+}
+async function searchInternetArchive(query) {
+  const q = String(query || '').trim().slice(0, 120);
+  if (!q) return [];
+  const params = new URLSearchParams({
+    q: `mediatype:texts AND (title:"${q.replace(/["\\]/g, ' ')}" OR creator:"${q.replace(/["\\]/g, ' ')}")`,
+    fl: 'identifier,title,creator,year,mediatype',
+    rows: '12', page: '1', output: 'json'
+  });
+  const data = await fetchJson(`${INTERNET_ARCHIVE}/advancedsearch.php?${params}`, {}, 18_000);
+  return (data?.response?.docs || []).map((book, index) => {
+    const identifier = String(book.identifier || '');
+    if (!/^[A-Za-z0-9._-]{1,120}$/.test(identifier)) return null;
+    return normalisedBook({
+      id: 'archive:' + identifier, title: book.title,
+      author: Array.isArray(book.creator) ? book.creator[0] : book.creator,
+      year: Number(book.year) || null, provider: 'Internet Archive',
+      cover: `https://archive.org/services/img/${encodeURIComponent(identifier)}`,
+      externalUrl: `https://archive.org/details/${encodeURIComponent(identifier)}`,
+      accessKind: 'archive-access-check'
+    });
+  }).filter(Boolean);
+}
+
 async function searchGoogleBooks(query) {
   const keys = envKeyList('GOOGLE_BOOKS_API_KEYS', 'GOOGLE_BOOKS_API_KEY');
   if (!keys.length) return [];
@@ -895,7 +969,9 @@ async function booksSearch(query) {
     ['Gutendex', () => searchGutendex(q)],
     ['Open Library', () => searchOpenLibrary(q)],
     ['Google Books', () => searchGoogleBooks(q)],
-    ['Hardcover', () => searchHardcover(q)]
+    ['Hardcover', () => searchHardcover(q)],
+    ['Standard Ebooks', () => searchStandardEbooks(q)],
+    ['Internet Archive', () => searchInternetArchive(q)]
   ];
   const settled = await Promise.allSettled(providers.map(([, fn]) => fn()));
   const resultGroups = [];
@@ -912,6 +988,8 @@ async function booksSearch(query) {
     else {
       const current = map.get(key);
       if (!current.cover && book.cover) current.cover = book.cover;
+      current.sources = [...new Set([...(current.sources || [current.provider]), ...(book.sources || [book.provider])])];
+      current.sourceLinks = [...new Map([...(current.sourceLinks || []), ...(book.sourceLinks || [])].map(link => [link.provider, link])).values()];
       if (!current.downloadUrl && book.downloadUrl) current.downloadUrl = book.downloadUrl;
       if (!current.downloadId && book.downloadId) current.downloadId = book.downloadId;
       current.isFullText = Boolean(current.isFullText || book.isFullText);
@@ -924,7 +1002,7 @@ async function booksSearch(query) {
 
 async function fetchGutenbergEpub(bookId) {
   const id = String(bookId || '');
-  if (!/^\\d{1,8}$/.test(id)) throw Object.assign(new Error('Invalid public-domain book ID.'), { status: 400 });
+  if (!/^\d{1,8}$/.test(id)) throw Object.assign(new Error('Invalid public-domain book ID.'), { status: 400 });
   const metadata = await fetchJson(`${GUTENDEX}/books/${id}`, {}, 15_000);
   if (metadata?.copyright !== false) {
     throw Object.assign(new Error('This book is not marked public domain by Gutendex in its catalogue.'), { status: 403 });
@@ -1042,6 +1120,14 @@ async function runSourceDiagnostics() {
     check('Open Library', async () => {
       const books = await searchOpenLibrary('Pride and Prejudice');
       return { status: 'online', catalogue: `${books.length} book records`, chapters: 'not applicable', pages: 'not applicable', fullText: 'metadata/record only in this integration', detail: 'Koma does not currently fetch full book files from Open Library.' };
+    }),
+    check('Standard Ebooks', async () => {
+      const books = await searchStandardEbooks('Pride and Prejudice');
+      return { status: 'online', catalogue: `${books.length} matching public new-release records`, chapters: 'not applicable', pages: 'not applicable', fullText: 'official publisher/reader link only', detail: 'Public Atom new-releases feed responds; full catalogue feeds may require membership.' };
+    }),
+    check('Internet Archive', async () => {
+      const books = await searchInternetArchive('Pride and Prejudice');
+      return { status: 'online', catalogue: `${books.length} search records`, chapters: 'not applicable', pages: 'not tested', fullText: 'reading/download access varies by item', detail: 'Search metadata works; each item must be opened to check lending or public access.' };
     }),
     check('Google Books', async () => {
       if (!envKeyCount('GOOGLE_BOOKS_API_KEYS', 'GOOGLE_BOOKS_API_KEY')) return { status: 'not-configured', catalogue: 'API key not configured', chapters: 'not applicable', pages: 'not applicable', fullText: 'not tested', detail: 'Optional metadata integration; not required for Gutendex books.' };
@@ -1383,7 +1469,7 @@ export default async function handler(req, res) {
 
     if (type === 'books') {
       const data = await booksSearch(q.q);
-      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=1800, stale-while-revalidate=3600' });
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, max-age=60, s-maxage=1800, stale-while-revalidate=3600' });
     }
 
     if (type === 'book-file') {

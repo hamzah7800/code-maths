@@ -15,6 +15,7 @@ assert.equal(healthData.ok, true);
 assert.equal(healthData.service, 'Koma API');
 
 const html = await readFile(new URL('../games/koma/index.html', import.meta.url), 'utf8');
+const apiSource = await readFile(new URL('../api/proxy.js', import.meta.url), 'utf8');
 const inlineScripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
   .map(match => match[1])
   .filter(source => source.trim().length > 0)
@@ -32,6 +33,15 @@ assert.match(html, /coverThumb:cleanCover/);
 assert.match(html, /loading="lazy" decoding="async" fetchpriority="low" width="140" height="210"/);
 assert.match(html, /Promise\.allSettled\(jobs\.map\(async\(job,index\)=>/);
 assert.match(html, /coverLarge\|\|item\.cover\|\|item\.coverThumb/);
+assert.match(apiSource, /searchStandardEbooks/);
+assert.match(apiSource, /searchInternetArchive/);
+assert.match(html, /data-book-open/);
+assert.match(html, /record\.kind==='text'/);
+assert.match(html, /ext==='docx'/);
+assert.match(html, /getElementsByTagNameNS\('\*','p'\)/);
+assert.match(html, /accessKind==='public-domain-epub'/);
+assert.ok(html.includes('cbz|zip|pdf|epub|txt|md|html?|fb2|docx'), 'local importer should advertise the supported text and archive extensions');
+assert.ok(html.includes('id="booksFullTextOnly" type="checkbox">'), 'book discovery should show catalogue records by default');
 assert.match(html, /async function validateMangaDexChapters/);
 assert.match(html, /async function findMatchingMangaDexTitles/);
 assert.ok(html.includes('MangaDex page failed'), 'a failed MangaDex page should trigger the approved alternate-source fallback');
@@ -51,7 +61,7 @@ assert.ok(html.includes('readerFullscreen'), 'reader should expose fullscreen co
 assert.ok(html.includes('if(cached?.blob)return cached.blob;'), 'reader should load locally cached page blobs first');
 assert.ok(html.includes('await saveLocalBlob(blob,'), 'completed CBZ archives should be stored offline');
 const serviceWorker = await readFile(new URL('../games/koma/service-worker.js', import.meta.url), 'utf8');
-assert.match(serviceWorker, /koma-shell-v11/);
+assert.match(serviceWorker, /koma-shell-v18/);
 
 // Use controlled upstream responses for API behavior tests.
 const realFetch = globalThis.fetch;
@@ -134,6 +144,44 @@ globalThis.fetch = async (input, init = {}) => {
       status: 200,
       headers: { 'Content-Type': 'image/jpeg' }
     });
+  }
+
+  if (url.includes('gutendex.com/books/1342')) {
+    return new Response(JSON.stringify({
+      id: 1342, title: 'Pride and Prejudice', copyright: false,
+      formats: { 'application/epub+zip': 'https://www.gutenberg.org/ebooks/1342.epub3.images' }
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+
+  if (url.includes('www.gutenberg.org/ebooks/1342.epub3.images')) {
+    return new Response(new Uint8Array([80, 75, 3, 4, 20, 0, 0, 0]), {
+      status: 200, headers: { 'Content-Type': 'application/epub+zip' }
+    });
+  }
+
+  if (url.includes('gutendex.com/books/')) {
+    return new Response(JSON.stringify({ results: [{
+      id: 1342, title: 'Pride and Prejudice', authors: [{ name: 'Jane Austen', birth_year: 1775 }],
+      formats: { 'image/jpeg': 'https://www.gutenberg.org/cache/epub/1342/pg1342.cover.medium.jpg', 'application/epub+zip': 'https://www.gutenberg.org/ebooks/1342.epub3.images' }
+    }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+
+  if (url.includes('openlibrary.org/search.json')) {
+    return new Response(JSON.stringify({ docs: [{
+      key: '/works/OL123W', title: 'Pride and Prejudice', author_name: ['Jane Austen'], cover_i: 123, first_publish_year: 1813
+    }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+
+  if (url.includes('standardebooks.org/feeds/atom/new-releases')) {
+    return new Response(`<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Pride and Prejudice</title><id>https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice</id><author><name>Jane Austen</name></author><link rel="alternate" href="https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice"/></entry></feed>`, {
+      status: 200, headers: { 'Content-Type': 'application/atom+xml' }
+    });
+  }
+
+  if (url.includes('archive.org/advancedsearch.php')) {
+    return new Response(JSON.stringify({ response: { docs: [{
+      identifier: 'prideandprejudice_test', title: 'Pride and Prejudice', creator: ['Jane Austen'], year: '1813', mediatype: 'texts'
+    }] } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }
 
   if (url.includes('api.mangadex.network/report')) {
@@ -366,6 +414,29 @@ try {
   );
   assert.equal(consumetPage.status, 200);
   assert.equal(consumetPage.headers.get('content-type'), 'image/jpeg');
+
+  // Book discovery integrations: Gutenberg EPUB, Open Library metadata,
+  // Standard Ebooks public Atom feed, and Internet Archive catalogue links.
+  const booksResponse = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=books&q=Pride%20and%20Prejudice'),
+    { ip: '127.0.0.84' }
+  );
+  assert.equal(booksResponse.status, 200);
+  const booksPayload = await booksResponse.json();
+  assert.ok(booksPayload.results.some(book => book.provider === 'Project Gutenberg' && book.accessKind === 'public-domain-epub' && book.downloadId === '1342'));
+  assert.ok(booksPayload.results.some(book => book.sources?.includes('Open Library') && book.sourceLinks?.some(link => link.provider === 'Open Library')));
+  assert.ok(booksPayload.results.some(book => book.sources?.includes('Standard Ebooks') && book.sourceLinks?.some(link => link.provider === 'Standard Ebooks' && link.url.startsWith('https://standardebooks.org/'))));
+  assert.ok(booksPayload.results.some(book => book.sources?.includes('Internet Archive') && book.sourceLinks?.some(link => link.provider === 'Internet Archive' && link.url.startsWith('https://archive.org/details/'))));
+  assert.ok(booksPayload.providers.some(provider => provider.name === 'Standard Ebooks' && provider.ok));
+  assert.ok(booksPayload.providers.some(provider => provider.name === 'Internet Archive' && provider.ok));
+
+  const publicEpub = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=book-file&bookId=1342'),
+    { ip: '127.0.0.83' }
+  );
+  assert.equal(publicEpub.status, 200);
+  assert.equal(publicEpub.headers.get('content-type'), 'application/epub+zip');
+  assert.deepEqual([...new Uint8Array(await publicEpub.arrayBuffer())], [80, 75, 3, 4, 20, 0, 0, 0]);
 
   // A rejected metadata key rotates to the next server-side key.
   process.env.MAL_CLIENT_IDS = 'invalid-key,working-key';
