@@ -61,7 +61,7 @@ assert.ok(html.includes('readerFullscreen'), 'reader should expose fullscreen co
 assert.ok(html.includes('if(cached?.blob)return cached.blob;'), 'reader should load locally cached page blobs first');
 assert.ok(html.includes('await saveLocalBlob(blob,'), 'completed CBZ archives should be stored offline');
 const serviceWorker = await readFile(new URL('../games/koma/service-worker.js', import.meta.url), 'utf8');
-assert.match(serviceWorker, /koma-shell-v18/);
+assert.match(serviceWorker, /koma-shell-v19/);
 
 // Use controlled upstream responses for API behavior tests.
 const realFetch = globalThis.fetch;
