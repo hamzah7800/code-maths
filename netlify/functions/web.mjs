@@ -120,7 +120,10 @@ async function validateTarget(rawUrl) {
   if (parsed.port && !ALLOWED_PORTS.has(parsed.port)) {
     throw Object.assign(new Error('That port is not allowed.'), { status: 400 });
   }
-  const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
+  const rawHost = parsed.hostname.toLowerCase().replace(/\.$/, '');
+  // Node keeps IPv6 brackets in URL.hostname (for example "[::1]"). Strip them
+  // before net.isIP and DNS lookup so loopback and private IPv6 targets are blocked.
+  const host = rawHost.startsWith('[') && rawHost.endsWith(']') ? rawHost.slice(1, -1) : rawHost;
   if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.home.arpa')) {
     throw Object.assign(new Error('Local and private network addresses are blocked.'), { status: 403 });
   }
