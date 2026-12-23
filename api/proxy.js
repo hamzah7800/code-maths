@@ -831,7 +831,7 @@ function normalisedBook({ id, title, author, cover, year, provider, downloadUrl 
     cover: cover || '', year: year || null, provider,
     downloadUrl: downloadUrl || '', downloadId: downloadId || '', isFullText: Boolean(isFullText || downloadUrl),
     accessKind: isFullText || downloadUrl ? accessKind : 'catalogue-only',
-    externalUrl: externalUrl || '', sources: [provider]
+    externalUrl: externalUrl || '', sources: [provider], sourceLinks: externalUrl ? [{ provider, url: externalUrl }] : []
   };
 }
 async function searchGutendex(query) {
@@ -989,6 +989,7 @@ async function booksSearch(query) {
       const current = map.get(key);
       if (!current.cover && book.cover) current.cover = book.cover;
       current.sources = [...new Set([...(current.sources || [current.provider]), ...(book.sources || [book.provider])])];
+      current.sourceLinks = [...new Map([...(current.sourceLinks || []), ...(book.sourceLinks || [])].map(link => [link.provider, link])).values()];
       if (!current.downloadUrl && book.downloadUrl) current.downloadUrl = book.downloadUrl;
       if (!current.downloadId && book.downloadId) current.downloadId = book.downloadId;
       current.isFullText = Boolean(current.isFullText || book.isFullText);
