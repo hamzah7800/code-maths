@@ -767,9 +767,9 @@ async function validateMangaDexChapters(chapters,onProgress,item){
   return valid.filter(Boolean);
 }
 async function validateComickChapters(titleHid,chapters,onProgress,item){
-  const valid=[];let cursor=0,done=0;
+  const valid=[];let cursor=0,done=0,fatalError=null;
   const workers=Array.from({length:3},async()=>{
-    while(cursor<chapters.length){
+    while(cursor<chapters.length&&!fatalError){
       const index=cursor++,row=chapters[index];
       try{
         if(row.lang&&!['en','gb','eng','english'].includes(String(row.lang).trim().toLowerCase())&&!/^en[-_]/i.test(String(row.lang).trim()))continue;
@@ -779,11 +779,17 @@ async function validateComickChapters(titleHid,chapters,onProgress,item){
           const chapterNo=row.chap??row.chapter??'';
           valid[index]={id:String(row.hid),source:'comick',titleHid,label:`${row.vol?'Vol. '+row.vol+' · ':''}${chapterNo!==''?'Ch. '+chapterNo:'Chapter'}${row.title?' — '+row.title:''}`,group:(row.group_name||[]).join(', ')||'Comick source',_komaManifest:{pages,firstPageVerified:true}};await cacheRemoteChapter(valid[index],item);
         }
-      }catch{}
+      }catch(error){
+        if(/Cloudflare challenge|temporarily blocked Koma API requests/i.test(String(error?.message||''))){
+          fatalError=error;cursor=chapters.length;
+        }
+      }
       done++;if(onProgress)onProgress(done,chapters.length);
     }
   });
-  await Promise.all(workers);return valid.filter(Boolean);
+  await Promise.all(workers);
+  if(fatalError)throw fatalError;
+  return valid.filter(Boolean);
 }
 async function validateConsumetChapters(titleId,chapters,onProgress,item){
   const valid=[];let cursor=0,done=0;
