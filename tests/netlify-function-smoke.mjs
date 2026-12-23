@@ -438,7 +438,7 @@ try {
   assert.equal(booksPayload.results.some(book => book.downloadUrl?.includes('evil.example')), false, 'untrusted EPUB acquisition hosts must be discarded');
   assert.ok(booksPayload.providers.some(provider => provider.name === 'Project Gutenberg' && provider.ok), 'official Gutenberg OPDS search should be online');
   assert.match(apiSource, /searchProjectGutenberg/);
-  assert.doesNotMatch(apiSource, /gutendex\\.com/, 'Koma must no longer depend on the blocked Gutendex API');
+  assert.equal(apiSource.includes('gutendex.com'), false, 'Koma must no longer depend on the blocked Gutendex API');
   assert.ok(booksPayload.results.some(book => book.sources?.includes('Open Library') && book.sourceLinks?.some(link => link.provider === 'Open Library')));
   assert.ok(booksPayload.results.some(book => book.sources?.includes('Standard Ebooks') && book.sourceLinks?.some(link => link.provider === 'Standard Ebooks' && link.url.startsWith('https://standardebooks.org/'))));
   assert.ok(booksPayload.results.some(book => book.sources?.includes('Internet Archive') && book.sourceLinks?.some(link => link.provider === 'Internet Archive' && link.url.startsWith('https://archive.org/details/'))));
