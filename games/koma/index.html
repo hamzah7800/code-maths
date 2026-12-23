@@ -1222,7 +1222,22 @@ async function openAnyRemoteChapter(ch,manga){
     $('readerFrame').classList.add('hidden');$('readerEpub').classList.add('hidden');$('readerPages').classList.remove('hidden');
     mountRemotePages(pages);$('readerCount').textContent='1 / '+pages.length;$('readerProgress').textContent=`${pages.length} pages · ${source} · offline cache enabled`;syncReaderControls();updateReaderMode();
     addHistory({key:source+':'+ch.id,type:source,title:label+' - '+chapterLabel,cover:manga?.item?.cover||'',page:0,chapterId:ch.id,mangaId:manga?.id||'',mangaTitle:label,remoteChapter:ch,group:chapterGroupFor(ch),source});
-  }catch(error){toast(error.message||'Could not open this chapter')}
+  }catch(error){
+    const owner=manga?.item||manga||state.remoteManga?.item||{};
+    if(chapterSource(ch)==='mangadex'&&owner?.licensed===true&&owner?.isAdult===false&&['JP','KR'].includes(owner?.country)){
+      const status=$('mangaDexStatus');
+      if(status)status.textContent='MangaDex page failed ('+(error.message||'image error')+'). Checking approved alternative providers…';
+      try{
+        const found=await findApprovedFallbackSources(owner,status,$('mangaDexChapterList'),true);
+        if(found){
+          if(status)status.textContent='MangaDex could not open this chapter. Verified alternative chapters have been added below; choose the matching chapter number.';
+          toast('MangaDex failed. Verified alternative chapters were added.');
+          return;
+        }
+      }catch(fallbackError){console.info('Automatic chapter fallback failed:',fallbackError.message)}
+    }
+    toast(error.message||'Could not open this chapter');
+  }
 }
 async function createRemoteChapterCbz(ch,manga,onProgress=()=>{},onPageBytes=()=>{}){
   if(typeof JSZip==='undefined')throw new Error('The bundled ZIP engine did not load. Re-check games/koma/vendor/jszip.min.js.');
