@@ -9,13 +9,15 @@ Koma is a manga and manhwa reader. It no longer includes a Books & novels page, 
 | MangaFire | Yes | Yes | Yes | Signed API with server-side keys; primary reading source |
 | 1Manga | Yes | Yes | Yes | HTML catalogue, chapter list and page images |
 | Asura Scans | Yes | Yes | Yes | Public JSON API; premium/locked chapters are filtered out |
+| MangaKatana | Yes | Yes | Yes | Challenge-free live fallback; cover images and page images are proxied |
 | MangaDex | Yes | Yes | Yes, after page verification | Fallback reading source |
 | Consumet | Optional | Optional | Optional | Self-hosted HTTPS server only |
 | Comick | Off by default | No | No | Turned off because its upstream blocks Koma requests |
 
 ## Metadata and catalogue fallbacks
 
-- AniList is the preferred catalogue. MangaFire, 1Manga and Asura Scans results are added even when AniList has no match.
+- AniList is the preferred catalogue. MangaFire, 1Manga, Asura Scans and MangaKatana results are added even when AniList has no match.
+- MangaFire and 1Manga are blocked from Netlify's servers by Cloudflare challenges. They still work on local/residential connections; hosted Koma falls back to Asura Scans or MangaKatana.
 - MangaBaka, Kitsu, Tenrai/Jikan, MyAnimeList and MangaUpdates enrich titles, covers, scores and aliases. They do not host pages.
 - Koma keeps safe Japanese manga and Korean manhwa only. Adult, novel, fan-coloured and blocked terms are filtered out.
 - Koma is in-app only: reading never opens another website, and publisher-only/external rows are hidden from the chapter list.
@@ -25,6 +27,7 @@ Koma is a manga and manhwa reader. It no longer includes a Books & novels page, 
 1. MangaFire
 2. Asura Scans
 3. 1Manga
+4. MangaKatana
 4. MangaDex
 5. Optional self-hosted Consumet
 
@@ -50,4 +53,4 @@ Never infer `readableContent` from a catalogue result. Page images are validated
 
 ## Verification
 
-Run `npm run test:netlify` for API route, mocked MangaFire/1Manga/Asura Scans, frontend syntax, reader and cache regression checks. Mocked tests prove adapter behavior against controlled responses, not live provider availability. Use Settings → Source health and diagnostics for live checks.
+Run `npm run test:netlify` for API route, mocked MangaFire/1Manga/Asura Scans/MangaKatana, frontend syntax, reader and cache regression checks. Mocked tests prove adapter behavior against controlled responses, not live provider availability. Use Settings → Source health and diagnostics for live checks.

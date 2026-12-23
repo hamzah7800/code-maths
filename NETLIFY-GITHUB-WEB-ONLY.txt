@@ -66,11 +66,11 @@ Optional metadata credentials (multiple credentials can be comma- or newline-sep
 - TENRAI_SERVER_KEYS (legacy single-key name: TENRAI_SERVER_KEY)
 - MAL_CLIENT_IDS (legacy: MAL_CLIENT_ID)
 
-MangaFire signing keys are built in and can be overridden with MANGAFIRE_HMAC_KEY, MANGAFIRE_AES_KEY and MANGAFIRE_PREFIX if MangaFire rotates them. Koma rotates through optional credentials when a provider rejects one. Credentials are used server-side only. MangaFire, 1Manga, Asura Scans, MangaDex, AniList, Kitsu, MangaBaka and MangaUpdates do not require user API keys. Comick is off by default because its upstream currently blocks automated requests.
+MangaFire signing keys are built in and can be overridden with MANGAFIRE_HMAC_KEY, MANGAFIRE_AES_KEY and MANGAFIRE_PREFIX if MangaFire rotates them. Koma rotates through optional credentials when a provider rejects one. Credentials are used server-side only. MangaFire, 1Manga, Asura Scans, MangaKatana, MangaDex, AniList, Kitsu, MangaBaka and MangaUpdates do not require user API keys. Comick is off by default because its upstream currently blocks automated requests.
 
 WHAT TO EXPECT
 - Koma keeps only manga and manhwa. The Books & novels page, EPUB/PDF imports, book routes and Comic Vine integration have been removed.
-- Search results merge AniList with MangaFire, 1Manga and Asura Scans. Reading loads MangaFire first, then Asura Scans, 1Manga, MangaDex and optional Consumet.
+- Search results merge AniList with MangaFire, 1Manga, Asura Scans and MangaKatana. Reading loads MangaFire first, then Asura Scans, 1Manga, MangaKatana, MangaDex and optional Consumet. MangaFire and 1Manga currently show Cloudflare challenges from Netlify's servers; MangaKatana and Asura Scans keep hosted reading working.
 - Chapters open through Koma's fixed source routes. Page images remain lazy-loaded near the reader viewport and are cached locally in IndexedDB.
 - A completed single-chapter CBZ is also stored in Koma's local chapter library when browser storage allows it. Imported CBZ and ZIP files remain available offline.
 - Fallback results depend on the provider and your environment variables. Koma does not guarantee that every title has a readable chapter at every provider.

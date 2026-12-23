@@ -19,6 +19,7 @@ assert.ok(healthData.providers.includes('MangaUpdates'), 'health should list the
 assert.ok(healthData.providers.includes('MangaFire'), 'health should list MangaFire');
 assert.ok(healthData.providers.includes('1Manga'), 'health should list 1Manga');
 assert.ok(healthData.providers.includes('Asura Scans'), 'health should list Asura Scans');
+assert.ok(healthData.providers.includes('MangaKatana'), 'health should list MangaKatana');
 assert.ok(!healthData.providers.some(name => /books|gutenberg|open library|hardcover|comic vine/i.test(name)), 'health should not list book or Comic Vine sources');
 
 const html = await readFile(new URL('../games/koma/index.html', import.meta.url), 'utf8');
@@ -43,6 +44,7 @@ assert.match(html, /coverLarge\|\|item\.cover\|\|item\.coverThumb/);
 assert.match(apiSource, /mangafireRequest/);
 assert.match(apiSource, /oneMangaSearch/);
 assert.match(apiSource, /asuraSearch/);
+assert.match(apiSource, /mangaKatanaSearch/);
 assert.ok(!/data-book-open|window\.open|target="_blank"/.test(html), 'Koma must keep all reading and links inside the app');
 assert.match(html, /id="heroResumeBtn"/);
 assert.match(html, /id="searchClear"/);
@@ -53,7 +55,7 @@ assert.ok(!html.includes('booksFullTextOnly'), 'book discovery controls should b
 assert.ok(!html.includes('openAs:'), 'EPUB reader wiring should be removed');
 assert.ok(!html.includes('vendor/epub.min.js'), 'the EPUB vendor script should not load');
 assert.ok(html.includes('.cbz,.cbr,.zip,application/zip'), 'the importer should only advertise manga archives');
-assert.ok(html.includes("searchDirectSource('mangafire'") && html.includes("searchDirectSource('onemanga'") && html.includes("searchDirectSource('asura'"), 'the UI should search MangaFire, 1Manga and Asura Scans');
+assert.ok(html.includes("searchDirectSource('mangafire'") && html.includes("searchDirectSource('onemanga'") && html.includes("searchDirectSource('asura'") && html.includes("searchDirectSource('mangakatana'"), 'the UI should search MangaFire, 1Manga, Asura Scans and MangaKatana');
 assert.ok(html.includes("type:'source-chapters'") && html.includes("type:'source-chapter'") && html.includes("type:'source-page'"), 'the UI should use the new source chapter and page routes');
 assert.match(html, /function findApprovedFallbackSources/);
 assert.match(html, /async function validateMangaDexChapters/);
@@ -424,6 +426,31 @@ globalThis.fetch = async (input, init = {}) => {
       status: 200, headers: { 'Content-Type': 'image/jpeg' }
     });
   }
+  if (url.startsWith('https://mangakatana.com/?search=One%20Piece')) {
+    return new Response(`<html><body>
+      <div class="item"><div class="wrap_img"><a href="https://mangakatana.com/manga/one-piece.49"><img src="https://mangakatana.com/imgs/cover/one-piece.jpg" alt="[Cover]"></a></div>
+        <div class="status ongoing">Ongoing</div><div class="text"><h3 class="title"><a href="https://mangakatana.com/manga/one-piece.49">One Piece</a><span> - Update chapter 1202</span></h3>
+        <div class="genres"><a href="https://mangakatana.com/genre/action">Action</a></div><div class="summary">A pirate adventure.</div></div></div>
+      <div class="item"><div class="wrap_img"><a href="https://mangakatana.com/manga/one-piece-party.9999"><img src="https://mangakatana.com/imgs/cover/party.jpg" alt="[Cover]"></a></div>
+        <div class="status completed">Completed</div><div class="text"><h3 class="title"><a href="https://mangakatana.com/manga/one-piece-party.9999">One Piece Party</a><span> - 2 chapter(s)</span></h3>
+        <div class="genres"><a href="https://mangakatana.com/genre/comedy">Comedy</a></div><div class="summary">A spin-off.</div></div></div>
+    </body></html>`, { status: 200, headers: { 'Content-Type': 'text/html' } });
+  }
+  if (url === 'https://mangakatana.com/manga/one-piece.49') {
+    return new Response(`<html><body><table>
+      <tr><td><div class="chapter"><a href="https://mangakatana.com/manga/one-piece.49/c2">Chapter 2: They Call Him Strawhat Luffy</a></div></td><td><div class="update_time">Jan-02-2020</div></td></tr>
+      <tr><td><div class="chapter"><a href="https://mangakatana.com/manga/one-piece.49/c1">Chapter 1: Romance Dawn</a></div></td><td><div class="update_time">Jan-01-2020</div></td></tr>
+    </table></body></html>`, { status: 200, headers: { 'Content-Type': 'text/html' } });
+  }
+  if (url === 'https://mangakatana.com/manga/one-piece.49/c1') {
+    return new Response(`<html><body><!-- ${'page filler '.repeat(50)} --><script>var thzq=['https://i1.mangakatana.com/token/test/0.jpg',];</script></body></html>`, { status: 200, headers: { 'Content-Type': 'text/html' } });
+  }
+  if (url.startsWith('https://i1.mangakatana.com/token/test/0.jpg')) {
+    assert.ok(new Headers(init.headers || {}).get('referer')?.includes('mangakatana.com'), 'MangaKatana page proxy must send its referer');
+    return new Response(new Uint8Array([255, 216, 255, 224, 0, 16, 74, 70, 73, 70, 0, 1]), {
+      status: 200, headers: { 'Content-Type': 'application/octet-stream' }
+    });
+  }
   if (url.startsWith('https://api.asurascans.com/api/series?')) {
     assert.equal(new URL(url).searchParams.get('search'), 'Solo Leveling');
     return new Response(JSON.stringify({ data: [{
@@ -633,6 +660,43 @@ try {
   assert.equal(asuraPage.headers.get('content-type'), 'image/webp');
   assert.deepEqual([...new Uint8Array(await asuraPage.arrayBuffer())], [82, 73, 70, 70]);
 
+  const katanaSearch = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=source-search&source=mangakatana&q=One%20Piece'),
+    { ip: '127.0.0.104' }
+  );
+  assert.equal(katanaSearch.status, 200, 'MangaKatana search should respond');
+  const katanaSearchBody = await katanaSearch.json();
+  assert.equal(katanaSearchBody.provider, 'MangaKatana');
+  assert.equal(katanaSearchBody.results[0].id, 'one-piece.49');
+  assert.equal(katanaSearchBody.results[0].chapters, 1202);
+
+  const katanaChapters = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=source-chapters&source=mangakatana&titleId=one-piece.49'),
+    { ip: '127.0.0.104' }
+  );
+  assert.equal(katanaChapters.status, 200);
+  const katanaChaptersBody = await katanaChapters.json();
+  assert.equal(katanaChaptersBody.chapters.length, 2);
+  assert.equal(katanaChaptersBody.chapters[0].id, 'c1', 'chapters must be sorted oldest first');
+  assert.equal(katanaChaptersBody.chapters[0].label, 'Ch. 1 — Romance Dawn');
+
+  const katanaManifest = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=source-chapter&source=mangakatana&titleId=one-piece.49&chapterId=c1'),
+    { ip: '127.0.0.104' }
+  );
+  assert.equal(katanaManifest.status, 200);
+  const katanaManifestBody = await katanaManifest.json();
+  assert.equal(katanaManifestBody.firstPageVerified, true);
+  assert.equal(katanaManifestBody.pages.length, 1);
+
+  const katanaPage = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=source-page&source=mangakatana&titleId=one-piece.49&chapterId=c1&page=0'),
+    { ip: '127.0.0.104' }
+  );
+  assert.equal(katanaPage.status, 200);
+  assert.equal(katanaPage.headers.get('content-type'), 'image/jpeg', 'octet-stream image bytes must be sniffed as JPEG');
+  assert.deepEqual([...new Uint8Array(await katanaPage.arrayBuffer())], [255, 216, 255, 224, 0, 16, 74, 70, 73, 70, 0, 1]);
+
   const removedBooks = await netlifyHandler(
     new Request('https://koma-reader-hz.netlify.app/api/proxy?type=books&q=Pride%20and%20Prejudice'),
     { ip: '127.0.0.80' }
@@ -779,4 +843,4 @@ const preflight = await netlifyHandler(
 assert.equal(preflight.status, 204);
 assert.equal(preflight.headers.get('access-control-allow-origin'), '*');
 
-console.log('Koma smoke tests passed: app syntax, in-app-only navigation, health/CORS, MangaDex pages, MangaFire/1Manga/Asura Scans, removed books, MangaBaka/MangaUpdates fallbacks, disabled Comick and MAL key rotation.');
+console.log('Koma smoke tests passed: app syntax, in-app-only navigation, health/CORS, MangaDex pages, MangaFire/1Manga/Asura Scans/MangaKatana, removed books, MangaBaka/MangaUpdates fallbacks, disabled Comick and MAL key rotation.');
