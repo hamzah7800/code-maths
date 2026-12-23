@@ -55,7 +55,7 @@ OPTIONAL PROVIDER ENVIRONMENT VARIABLES
 Add these under Netlify → Site configuration → Environment variables. Never put keys in GitHub, HTML or browser storage.
 
 Chapter fallbacks:
-- COMICK_CHAPTERS_ENABLED=true enables the configured Comick chapter adapter for titles Koma has already matched to its safe, licensed JP/KR AniList catalogue. Alternatively use COMICK_APPROVED_HIDS with a comma-separated list of individually approved Comick HIDs.
+- Comick is disabled by default. Leave COMICK_CHAPTERS_ENABLED unset; Koma does not call Comick and does not show upstream challenge errors. Only enable the optional adapter if its upstream works for you again: COMICK_CHAPTERS_ENABLED=true (or COMICK_APPROVED_HIDS) enables the previously configured Comick chapter adapter for safe, licensed JP/KR catalogue matches.
 - COMICK_IMAGE_HOSTS is optional; the built-in defaults include the Comick image hosts used by the adapter.
 - Consumet is not a public hosted API any more. You must run your own HTTPS instance before setting CONSUMET_BASE_URL. The default adapter provider is "mangadex"; set CONSUMET_PROVIDER only if your instance exposes a different provider name.
 - CONSUMET_CHAPTERS_ENABLED=true enables chapter access through that self-hosted instance for Koma catalogue matches. Alternatively use CONSUMET_APPROVED_IDS for a comma-separated list of approved manga IDs.
@@ -67,8 +67,9 @@ Optional metadata credentials (multiple credentials can be comma- or newline-sep
 - MAL_CLIENT_IDS (legacy: MAL_CLIENT_ID)
 - GOOGLE_BOOKS_API_KEYS (legacy: GOOGLE_BOOKS_API_KEY)
 - HARDCOVER_API_KEYS (legacy: HARDCOVER_API_KEY)
+- COMIC_VINE_API_KEYS (legacy: COMIC_VINE_API_KEY)
 
-Koma rotates through these credentials when a provider rejects a credential or returns a quota response. Credentials are used server-side only. MangaDex and AniList do not require API keys. Tenrai, MyAnimeList, Google Books and Hardcover credentials add catalogue/book metadata; they do not create chapter pages or unlock MangaDex chapters.
+Koma rotates through these credentials when a provider rejects a credential or returns a quota response. Credentials are used server-side only. MangaDex, AniList, Kitsu, MangaBaka and MangaUpdates do not require API keys. Tenrai, MyAnimeList, Google Books, Hardcover and Comic Vine credentials add catalogue/book/comic metadata; they do not create chapter pages or unlock MangaDex chapters. Comick is off by default because its upstream currently blocks automated requests; Koma uses challenge-free sources and automatic fallbacks instead.
 
 WHAT TO EXPECT
 - MangaDex chapters are checked against their page manifest before appearing as readable chapters. External MangaDex entries get an outbound source link instead of reader/download controls.

@@ -13,6 +13,9 @@ assert.equal(health.headers.get('access-control-allow-origin'), '*');
 const healthData = await health.json();
 assert.equal(healthData.ok, true);
 assert.equal(healthData.service, 'Koma API');
+assert.ok(healthData.providers.includes('MangaBaka'), 'health should list the MangaBaka fallback');
+assert.ok(healthData.providers.includes('MangaUpdates'), 'health should list the MangaUpdates fallback');
+assert.ok(healthData.providers.includes('Comic Vine (optional)'), 'health should list the optional Comic Vine key source');
 
 const html = await readFile(new URL('../games/koma/index.html', import.meta.url), 'utf8');
 const apiSource = await readFile(new URL('../api/proxy.js', import.meta.url), 'utf8');
@@ -35,7 +38,10 @@ assert.match(html, /Promise\.allSettled\(jobs\.map\(async\(job,index\)=>/);
 assert.match(html, /coverLarge\|\|item\.cover\|\|item\.coverThumb/);
 assert.match(apiSource, /searchStandardEbooks/);
 assert.match(apiSource, /searchInternetArchive/);
-assert.match(html, /data-book-open/);
+assert.ok(!/data-book-open|window\.open|target="_blank"/.test(html), 'Koma must keep all reading and links inside the app');
+assert.match(html, /id="heroResumeBtn"/);
+assert.match(html, /id="searchClear"/);
+assert.match(html, /id="apiSourcesList"/);
 assert.match(html, /record\.kind==='text'/);
 assert.match(html, /ext==='docx'/);
 assert.match(html, /getElementsByTagNameNS\('\*','p'\)/);
@@ -46,10 +52,13 @@ assert.match(html, /async function validateMangaDexChapters/);
 assert.match(html, /async function findMatchingMangaDexTitles/);
 assert.ok(html.includes('MangaDex page failed'), 'a failed MangaDex page should trigger the approved alternate-source fallback');
 assert.ok(html.includes('Verified alternative chapters were added'), 'fallback should explain when alternate chapters are available');
-assert.match(html, /async function testComickForTitle/);
+assert.match(html, /async function searchMangaBaka/);
+assert.match(html, /async function searchMangaUpdates/);
+assert.match(html, /async function searchComicVine/);
 assert.match(html, /catalogueTitleMatchScore/);
-assert.ok(html.includes('id="testComickBtn"'), 'title details should expose a live Comick diagnostic action');
-assert.ok(html.includes('title/origin/approval filters applied'), 'Comick fallback should explain why no catalogue match was accepted');
+assert.ok(html.includes("comick:false"), 'Comick must stay off in the default frontend configuration');
+assert.ok(!/id="testComickBtn"|type:'comick-search'|type:'comick-chapters'|type:'comick-chapter'/.test(html), 'the Koma UI must not call Comick');
+assert.ok(html.includes('Checking MangaBaka aliases'), 'Koma should expand title aliases from MangaBaka before chapter matching');
 assert.match(html, /titleVariantMatchScore/);
 assert.ok(html.includes('Checking MangaDex edition'), 'Koma should inspect multiple matching MangaDex editions');
 assert.ok(html.includes('nativeTitle:m.title?.native'), 'AniList native titles must be retained for source matching');
@@ -60,8 +69,10 @@ assert.ok(html.includes('readerSeek'), 'reader should support jumping to a selec
 assert.ok(html.includes('readerFullscreen'), 'reader should expose fullscreen controls');
 assert.ok(html.includes('if(cached?.blob)return cached.blob;'), 'reader should load locally cached page blobs first');
 assert.ok(html.includes('await saveLocalBlob(blob,'), 'completed CBZ archives should be stored offline');
+assert.ok(html.includes("openAs:'epub'"), 'EPUB books opened from Blob URLs must force EPUB mode');
 const serviceWorker = await readFile(new URL('../games/koma/service-worker.js', import.meta.url), 'utf8');
-assert.match(serviceWorker, /koma-shell-v20/);
+assert.match(serviceWorker, /koma-shell-v21/);
+assert.match(serviceWorker, /config\.js/);
 
 // Use controlled upstream responses for API behavior tests.
 const realFetch = globalThis.fetch;
@@ -69,6 +80,8 @@ const previousMalIds = process.env.MAL_CLIENT_IDS;
 const previousMalId = process.env.MAL_CLIENT_ID;
 const previousComickEnabled = process.env.COMICK_CHAPTERS_ENABLED;
 const previousComickAllowlist = process.env.COMICK_APPROVED_HIDS;
+const previousComicVineKeys = process.env.COMIC_VINE_API_KEYS;
+const previousComicVineKey = process.env.COMIC_VINE_API_KEY;
 const previousConsumetBase = process.env.CONSUMET_BASE_URL;
 const previousConsumetProvider = process.env.CONSUMET_PROVIDER;
 const previousConsumetHosts = process.env.CONSUMET_IMAGE_HOSTS;
@@ -80,6 +93,7 @@ let sawUnavailableFeedQuery = false;
 let sawMinimalFeedFallback = false;
 let sawKnownGoodFeedFallback = false;
 let comickChallengeHits = 0;
+const seenComicVineKeys = [];
 
 globalThis.fetch = async (input, init = {}) => {
   const url = String(input);
@@ -294,10 +308,73 @@ globalThis.fetch = async (input, init = {}) => {
     });
   }
 
+  if (url.includes('api.mangabaka.org/v2/series/search')) {
+    assert.ok(url.includes('content_rating=safe'), 'MangaBaka requests must filter safe content');
+    assert.ok(url.includes('original_language=ja'), 'MangaBaka requests must keep the selected origin');
+    return new Response(JSON.stringify({
+      data: [{
+        id: 377, state: 'active', merged_with: null, content_rating: 'safe',
+        original_language: 'ja', type: 'manga', is_licensed: true, rating: 89.4,
+        total_chapters: 1100, status: 'releasing', published: { start_date: '1997-07-22' },
+        description: 'A pirate adventure.', cover: { x250: 'https://cdn.mangabaka.dev/cover.jpg' },
+        titles: [
+          { language: 'en', traits: ['official'], title: 'One Piece', is_primary: true },
+          { language: 'ja', traits: ['native'], title: 'ONE PIECE', is_primary: true }
+        ]
+      }]
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+
+  if (url.includes('api.mangaupdates.com/v1/series/search')) {
+    const body = JSON.parse(String(init.body || '{}'));
+    assert.equal(body.search, 'One Piece');
+    return new Response(JSON.stringify({ results: [{
+      record: {
+        series_id: 55099564912, title: 'One Piece', type: 'Manga', description: 'A pirate adventure.',
+        image: { url: { original: 'https://cdn.mangaupdates.com/image/i1.jpg', thumb: 'https://cdn.mangaupdates.com/image/thumb/i1.jpg' } },
+        year: '1997', genres: [{ genre: 'Action' }], bayesian_rating: 8.9
+      }
+    }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+
+  if (url.includes('comicvine.gamespot.com/api/search/')) {
+    const parsed = new URL(url);
+    assert.equal(parsed.searchParams.get('resources'), 'volume');
+    const key = parsed.searchParams.get('api_key');
+    seenComicVineKeys.push(key);
+    if (key === 'bad-cv') {
+      return new Response(JSON.stringify({ error: 'Invalid API Key', status_code: 401 }), {
+        status: 401, headers: { 'Content-Type': 'application/json' }
+      });
+    }
+    if (key === 'good-cv') {
+      return new Response(JSON.stringify({ status_code: 200, results: [{
+        id: 123, name: 'One Piece', description: 'A pirate comic.',
+        image: { small_url: 'https://comicvine.gamespot.com/a/uploads/cover.jpg' },
+        start_year: 1997, count_of_issues: 100
+      }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    throw new Error('Unexpected Comic Vine key: ' + key);
+  }
+
   throw new Error('Unexpected test fetch URL: ' + url);
 };
 
 try {
+  // Comick is off by default: the route must answer without touching the
+  // blocked upstream, so users never see a Cloudflare challenge.
+  delete process.env.COMICK_CHAPTERS_ENABLED;
+  delete process.env.COMICK_APPROVED_HIDS;
+  const comickDisabled = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=comick-search&q=Boruto'),
+    { ip: '127.0.0.94' }
+  );
+  assert.equal(comickDisabled.status, 200);
+  const comickDisabledBody = await comickDisabled.json();
+  assert.equal(comickDisabledBody.disabled, true);
+  assert.equal(comickDisabledBody.results.length, 0);
+  assert.equal(comickChallengeHits, 0, 'Comick must not be requested while disabled');
+
   // MangaDex external-link chapters must remain in the feed for the UI to
   // render publisher links, rather than silently discarding those rows.
   const feed = await netlifyHandler(
@@ -332,6 +409,40 @@ try {
   assert.equal(image.headers.get('content-type'), 'image/jpeg');
   assert.equal(image.headers.get('access-control-allow-origin'), '*');
   assert.deepEqual([...new Uint8Array(await image.arrayBuffer())], [255, 216, 255, 217]);
+
+  // New keyless catalogue fallbacks and the optional Comic Vine key route.
+  const mangabaka = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=mangabaka-search&q=One%20Piece&mode=search&country=JP'),
+    { ip: '127.0.0.82' }
+  );
+  assert.equal(mangabaka.status, 200);
+  const mangabakaBody = await mangabaka.json();
+  assert.equal(mangabakaBody.provider, 'MangaBaka');
+  assert.equal(mangabakaBody.results[0].title, 'One Piece');
+  assert.equal(mangabakaBody.results[0].country, 'JP');
+  assert.ok(mangabakaBody.results[0].aliases.includes('ONE PIECE'));
+
+  const mangaupdates = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=mangaupdates-search&q=One%20Piece'),
+    { ip: '127.0.0.81' }
+  );
+  assert.equal(mangaupdates.status, 200);
+  const mangaupdatesBody = await mangaupdates.json();
+  assert.equal(mangaupdatesBody.provider, 'MangaUpdates');
+  assert.equal(mangaupdatesBody.results[0].title, 'One Piece');
+  assert.equal(mangaupdatesBody.results[0].country, 'JP');
+
+  delete process.env.COMIC_VINE_API_KEY;
+  process.env.COMIC_VINE_API_KEYS = 'bad-cv,good-cv';
+  const comicvine = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=comicvine-search&q=One%20Piece'),
+    { ip: '127.0.0.80' }
+  );
+  assert.equal(comicvine.status, 200);
+  const comicvineBody = await comicvine.json();
+  assert.equal(comicvineBody.configured, true);
+  assert.equal(comicvineBody.results[0].title, 'One Piece');
+  assert.deepEqual(seenComicVineKeys, ['bad-cv', 'good-cv']);
 
   // Comick's optional chapter switch must allow the whole safe title flow:
   // catalogue search -> chapter list -> verified first image.
@@ -473,6 +584,10 @@ try {
   else process.env.COMICK_CHAPTERS_ENABLED = previousComickEnabled;
   if (previousComickAllowlist === undefined) delete process.env.COMICK_APPROVED_HIDS;
   else process.env.COMICK_APPROVED_HIDS = previousComickAllowlist;
+  if (previousComicVineKeys === undefined) delete process.env.COMIC_VINE_API_KEYS;
+  else process.env.COMIC_VINE_API_KEYS = previousComicVineKeys;
+  if (previousComicVineKey === undefined) delete process.env.COMIC_VINE_API_KEY;
+  else process.env.COMIC_VINE_API_KEY = previousComicVineKey;
   if (previousConsumetBase === undefined) delete process.env.CONSUMET_BASE_URL;
   else process.env.CONSUMET_BASE_URL = previousConsumetBase;
   if (previousConsumetProvider === undefined) delete process.env.CONSUMET_PROVIDER;
@@ -492,4 +607,4 @@ const preflight = await netlifyHandler(
 assert.equal(preflight.status, 204);
 assert.equal(preflight.headers.get('access-control-allow-origin'), '*');
 
-console.log('Koma smoke tests passed: app syntax, health/CORS, external chapter feed, MangaDex 404, binary pages, Comick Cloudflare cooldown and API-key rotation.');
+console.log('Koma smoke tests passed: app syntax, in-app-only navigation, health/CORS, MangaDex pages, MangaBaka/MangaUpdates fallbacks, disabled Comick, Comic Vine key rotation and MAL key rotation.');

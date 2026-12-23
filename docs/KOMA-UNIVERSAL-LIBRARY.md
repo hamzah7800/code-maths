@@ -10,18 +10,19 @@ This document describes what Koma actually supports. A catalogue hit is not proo
 | Open Library | Yes | No general full-text proxy | Metadata and official work/edition link |
 | Standard Ebooks | Public new-release Atom feed | Not claimed by this integration | Matching public feed records and official title link |
 | Internet Archive | Yes | Not claimed by search metadata alone | Catalogue record and official item page; lending/access must be checked there |
-| Google Books | Optional API key | Not claimed automatically | Metadata and Google Books information link |
+| Google Books | Optional API key | Not claimed automatically | Metadata only inside Koma; no external link button |
 | Hardcover | Optional API key | No | Metadata only |
+| Comic Vine | Optional API key | No | Optional comic metadata enrichment; never opens externally |
 
 Project Gutenberg's OPDS catalogue is designed for ebook-reader clients. Koma no longer depends on Gutendex, which returned a Cloudflare 403 challenge from the deployed function. Koma does not bypass that challenge. Project Gutenberg states its works are public domain in the United States; copyright status can differ in the reader's country, so users must check local rights before downloading. Standard Ebooks' all-books OPDS feed may require Patrons Circle access; Koma currently uses only its public new-releases Atom feed. Internet Archive items may be public, borrowable, restricted, or unavailable; the item page is authoritative. Open Library APIs are used for low-volume human search and should be cached, not bulk harvested.
 
 ## Manga and comics
 
 - MangaDex: catalogue, chapter metadata, and hosted pages only after page verification.
-- AniList, Kitsu, Tenrai/Jikan, MyAnimeList: discovery/metadata, not page hosting.
-- Comick: optional chapter provider; a Cloudflare challenge is an upstream outage and is not bypassed.
+- AniList, Kitsu, Tenrai/Jikan, MyAnimeList, MangaBaka, MangaUpdates, Comic Vine: discovery/metadata and fallback enrichment, not page hosting. AniList is preferred; MangaBaka is the first safe catalogue fallback when AniList returns nothing.
+- Comick: off by default. Koma does not call it and never shows its upstream challenge to users. Enabling the optional adapter is an explicit owner decision.
 - Consumet: disabled unless the owner configures an HTTPS self-hosted server and explicit provider/image-host allowlists.
-- Publisher-only links remain external; Koma does not disguise them as in-app chapters.
+- Koma is in-app only: publisher-only records are hidden from reading and book cards never open external websites. Catalogue-only books stay visible as unavailable in Koma.
 
 ## Local import formats
 

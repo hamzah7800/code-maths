@@ -1,12 +1,13 @@
 /* Koma offline shell cache.
    API and third-party requests are deliberately left to the browser. */
-const VERSION = 'koma-shell-v20';
+const VERSION = 'koma-shell-v21';
 const SHELL = `${VERSION}-shell`;
 const SCOPE = new URL('./', self.registration.scope);
 const APP_FILES = [
   new URL('./', SCOPE).href,
   new URL('./index.html', SCOPE).href,
   new URL('./manifest.webmanifest', SCOPE).href,
+  new URL('./config.js', SCOPE).href,
   new URL('./icon.svg', SCOPE).href,
   new URL('./vendor/jszip.min.js', SCOPE).href,
   new URL('./vendor/epub.min.js', SCOPE).href

@@ -13,6 +13,9 @@ const GOOGLE_BOOKS = 'https://www.googleapis.com/books/v1';
 const HARDCOVER = 'https://api.hardcover.app/v1/graphql';
 const STANDARD_EBOOKS_FEED = 'https://standardebooks.org/feeds/atom/new-releases';
 const INTERNET_ARCHIVE = 'https://archive.org';
+const MANGA_BAKA = 'https://api.mangabaka.org/v2';
+const MANGA_UPDATES = 'https://api.mangaupdates.com/v1';
+const COMIC_VINE = 'https://comicvine.gamespot.com/api';
 
 const cache = new Map();
 const inFlightCache = new Map();
@@ -42,7 +45,13 @@ const DEFAULT_COVER_HOSTS = [
   'archive.org',
   'books.google.com',
   'books.googleusercontent.com',
-  'www.gutenberg.org'
+  'www.gutenberg.org',
+  'cdn.mangabaka.dev',
+  'cdn.mangabaka.org',
+  'images.mangabaka.dev',
+  'cdn.mangaupdates.com',
+  'comicvine.gamespot.com',
+  'static.comicvine.com'
 ];
 
 function sendJson(res, status, data, extra = {}) {
@@ -131,6 +140,23 @@ async function fetchResponse(url, options = {}, timeout = 15_000) {
   }
 }
 
+async function fetchJsonWithRetry(url, options = {}, timeout = 15_000, attempts = 2) {
+  let lastError;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      return await fetchJson(url, options, timeout);
+    } catch (error) {
+      lastError = error;
+      const status = Number(error?.status) || 0;
+      // Only retry transient statuses and transport failures. Auth, not-found
+      // and validation errors need a different path, not another request.
+      if (status && ![408, 425, 429, 500, 502, 503, 504].includes(status)) throw error;
+      if (attempt + 1 < attempts) await new Promise(resolve => setTimeout(resolve, 250 * (attempt + 1)));
+    }
+  }
+  throw lastError;
+}
+
 async function fetchJson(url, options = {}, timeout = 15_000) {
   const response = await fetchResponse(url, options, timeout);
   const text = await response.text();
@@ -203,7 +229,7 @@ async function fetchJsonWithKeyRotation(provider, keys, makeRequest, timeout = 1
     const index = (start + offset) % keys.length;
     const request = makeRequest(keys[index]);
     try {
-      const payload = await fetchJson(request.url, request.options || {}, timeout);
+      const payload = await fetchJsonWithRetry(request.url, request.options || {}, timeout);
       apiKeyRotation.set(provider, (index + 1) % keys.length);
       return payload;
     } catch (error) {
@@ -250,8 +276,16 @@ function normaliseCountry(value) {
 }
 const BLOCKED_TERMS = ['doujinshi','doujin','fan made','fan-made','fan comic','fancomic','fan fiction','fanfiction','hentai','erotica','ecchi','smut','adult','porn','pornographic','nsfw','explicit','suggestive','sexual content','nudity'];
 function containsBlockedTerms(values) {
-  const text = (Array.isArray(values) ? values : [values]).flat(Infinity).map(v => String(v || '').toLowerCase()).join(' ');
-  return BLOCKED_TERMS.some(term => text.includes(term));
+  const chunks = (Array.isArray(values) ? values : [values]).flat(Infinity)
+    .map(v => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()).filter(Boolean);
+  const text = chunks.join(' ');
+  return BLOCKED_TERMS.some(term => {
+    const wanted = term.toLowerCase();
+    // Single words must match whole words so innocent tags such as
+    // "Primarily Adult Cast" do not hide a safe title. Phrases stay substring matches.
+    if (wanted.includes(' ')) return text.includes(wanted);
+    return chunks.some(chunk => chunk === wanted || chunk.startsWith(wanted + ' '));
+  });
 }
 function isEnglish(value) {
   const v = String(value || '').trim().toLowerCase();
@@ -429,7 +463,7 @@ async function handleAniListSearch(q) {
         blockedTags: ['Doujinshi', 'Fan Made', 'Fan Fiction', 'Indie', 'Anthology']
       }
     };
-    const result = await fetchJson(ANILIST, {
+    const result = await fetchJsonWithRetry(ANILIST, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(body)
@@ -460,7 +494,7 @@ async function handleKitsuSearch(q) {
     if (query) p.set('filter[text]', query);
     p.set('page[limit]', '20');
     p.set('sort', mode === 'new' ? '-startDate' : '-userCount');
-    const data = await fetchJson(`${KITSU}/manga?${p.toString()}`, {
+    const data = await fetchJsonWithRetry(`${KITSU}/manga?${p.toString()}`, {
       headers: { Accept: 'application/vnd.api+json' }
     }, 15_000);
     const results = [];
@@ -496,7 +530,7 @@ async function handleTenraiSearch(q) {
         url,
         options: { headers: { 'X-Server-Key': key } }
       }), 15_000)
-    : await fetchJson(url, {}, 15_000);
+    : await fetchJsonWithRetry(url, {}, 15_000);
   const rows = Array.isArray(result.data) ? result.data : [];
   result.data = rows.filter(row => !containsBlockedTerms([
     row.title, row.title_english, row.title_japanese, row.synopsis,
@@ -528,6 +562,159 @@ async function handleMyAnimeListSearch(q) {
   };
 }
 
+// -------------------- MangaBaka catalogue fallback --------------------
+// Public MangaBaka search needs no key. It aggregates AniList, Kitsu,
+// MyAnimeList, MangaUpdates, Anime-Planet and Shikimori metadata, so it is a
+// reliable fallback when a primary catalogue is unavailable.
+function pickMangaBakaTitle(row) {
+  const titles = Array.isArray(row?.titles)
+    ? row.titles.filter(item => item && String(item.title || '').trim())
+    : [];
+  const language = item => String(item?.language || '').toLowerCase();
+  const english = titles.find(item => language(item) === 'en' && item.is_primary) || titles.find(item => language(item) === 'en');
+  const romaji = titles.find(item => ['ja-latn', 'ko-latn'].includes(language(item)) && item.is_primary)
+    || titles.find(item => ['ja-latn', 'ko-latn'].includes(language(item)));
+  const native = titles.find(item => ['ja', 'ko'].includes(language(item)) && item.is_primary)
+    || titles.find(item => ['ja', 'ko'].includes(language(item)));
+  return {
+    title: String(english?.title || row?.title || romaji?.title || native?.title || titles[0]?.title || '').trim(),
+    altTitle: String(romaji?.title || native?.title || '').trim(),
+    nativeTitle: String(native?.title || '').trim(),
+    aliases: [...new Set(titles.map(item => String(item.title || '').trim()).filter(Boolean))].slice(0, 24)
+  };
+}
+function normaliseMangaBakaRow(row, country) {
+  if (!row || row.state === 'deleted' || row.merged_with) return null;
+  const contentRating = String(row.content_rating || '').trim().toLowerCase();
+  if (contentRating && contentRating !== 'safe') return null;
+  const origin = normaliseCountry(row.original_language === 'ja' ? 'manga' : row.original_language === 'ko' ? 'manhwa' : row.original_language);
+  if (!origin || (country && origin !== country)) return null;
+  const type = String(row.type || '').trim().toLowerCase();
+  if (type && !['manga', 'manhwa', 'one_shot', 'one-shot'].includes(type)) return null;
+  const titleInfo = pickMangaBakaTitle(row);
+  if (!titleInfo.title) return null;
+  if (containsBlockedTerms([titleInfo.title, titleInfo.altTitle, titleInfo.nativeTitle, row.description])) return null;
+  const cover = row.cover || {};
+  const thumb = cover.x250 || cover.x350 || cover.raw || '';
+  const large = cover.x350 || cover.x250 || cover.raw || '';
+  const score = Number(row.rating) > 0 ? Number(row.rating) / 10 : null;
+  const start = row.published?.start_date ? String(row.published.start_date) : '';
+  const genres = Array.isArray(row.genres)
+    ? row.genres.map(item => typeof item === 'string' ? item : item?.name).filter(Boolean)
+    : (Array.isArray(row.tags) ? row.tags.filter(tag => tag?.is_genre).map(tag => tag.name).filter(Boolean).slice(0, 12) : []);
+  return {
+    id: String(row.id), title: titleInfo.title, altTitle: titleInfo.altTitle,
+    nativeTitle: titleInfo.nativeTitle, aliases: titleInfo.aliases,
+    description: String(row.description || ''), cover: thumb, coverLarge: large, score,
+    chapters: Number(row.total_chapters) || null, volumes: Number(row.final_volume) || null,
+    status: String(row.status || '').trim().toUpperCase(),
+    format: origin === 'KR' || type === 'manhwa' ? 'MANHWA' : 'MANGA',
+    genres, year: start ? Number(start.slice(0, 4)) || null : null,
+    country: origin, url: '', viewable: false, licensed: row.is_licensed === true, isAdult: false
+  };
+}
+async function handleMangaBakaSearch(q) {
+  const query = String(q.q || '').trim().slice(0, 140);
+  const mode = String(q.mode || (query ? 'search' : 'popular'));
+  const country = ['JP', 'KR'].includes(String(q.country || '').toUpperCase())
+    ? String(q.country).toUpperCase() : '';
+  if (!country) return { provider: 'MangaBaka', results: [] };
+  const cacheKey = `catalogue:mangabaka:${country}:${mode}:${query.toLowerCase()}`;
+  return cacheLoad(cacheKey, 3 * 60_000, async () => {
+    const params = new URLSearchParams({
+      limit: '20', content_rating: 'safe',
+      original_language: country === 'KR' ? 'ko' : 'ja'
+    });
+    if (query) params.set('q', query);
+    if (!query) params.set('sort_by', mode === 'new' ? 'created_at_desc' : 'popularity_asc');
+    else if (mode === 'new') params.set('sort_by', 'created_at_desc');
+    const payload = await fetchJsonWithRetry(`${MANGA_BAKA}/series/search?${params.toString()}`, {
+      headers: { Accept: 'application/json' }
+    }, 18_000);
+    const results = (Array.isArray(payload?.data) ? payload.data : [])
+      .map(row => normaliseMangaBakaRow(row, country)).filter(Boolean);
+    return { provider: 'MangaBaka', results };
+  });
+}
+
+// -------------------- MangaUpdates catalogue fallback --------------------
+function normaliseMangaUpdatesRow(record) {
+  if (!record) return null;
+  const type = String(record.type || '').trim().toLowerCase();
+  const country = type === 'manhwa' ? 'KR' : type === 'manga' ? 'JP' : '';
+  if (!country) return null;
+  const title = String(record.title || '').replace(/\s+/g, ' ').trim();
+  if (!title) return null;
+  const genres = (Array.isArray(record.genres) ? record.genres : [])
+    .map(item => typeof item === 'string' ? item : item?.genre).filter(Boolean);
+  if (containsBlockedTerms([title, record.description, genres])) return null;
+  const image = record.image?.url?.thumb || record.image?.url?.original || '';
+  const large = record.image?.url?.original || record.image?.url?.thumb || '';
+  return {
+    id: String(record.series_id || ''), title, altTitle: '', nativeTitle: '', aliases: [title],
+    description: String(record.description || ''), cover: image, coverLarge: large,
+    score: Number(record.bayesian_rating) > 0 ? Number(record.bayesian_rating) : null,
+    chapters: null, volumes: null, status: record.completed === true ? 'FINISHED' : '',
+    format: country === 'KR' ? 'MANHWA' : 'MANGA', genres,
+    year: Number(String(record.year || '').slice(0, 4)) || null,
+    country, url: '', viewable: false, licensed: false, isAdult: false
+  };
+}
+async function handleMangaUpdatesSearch(q) {
+  const query = String(q.q || '').trim().slice(0, 140);
+  if (query.length < 2) return { provider: 'MangaUpdates', results: [] };
+  const cacheKey = `catalogue:mangaupdates:${query.toLowerCase()}`;
+  return cacheLoad(cacheKey, 5 * 60_000, async () => {
+    const payload = await fetchJsonWithRetry(`${MANGA_UPDATES}/series/search`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ search: query, page: 1, perpage: 20 })
+    }, 18_000);
+    const results = (Array.isArray(payload?.results) ? payload.results : [])
+      .map(entry => normaliseMangaUpdatesRow(entry?.record || entry)).filter(Boolean);
+    return { provider: 'MangaUpdates', results };
+  });
+}
+
+// -------------------- Comic Vine metadata (optional API key) --------------------
+function normaliseComicVineRow(row) {
+  if (!row) return null;
+  const title = String(row.name || row.title || '').replace(/\s+/g, ' ').trim();
+  if (!title) return null;
+  if (containsBlockedTerms([title, row.description])) return null;
+  const image = row.image || {};
+  const thumb = image.small_url || image.medium_url || image.original_url || '';
+  const large = image.medium_url || image.original_url || image.small_url || '';
+  return {
+    id: String(row.id || ''), title, altTitle: '', nativeTitle: '', aliases: [title],
+    description: String(row.description || ''), cover: thumb, coverLarge: large,
+    score: null, chapters: Number(row.count_of_issues) || null, volumes: null, status: '',
+    format: 'COMICS', genres: [], year: Number(row.start_year) || null,
+    country: '', url: '', viewable: false, licensed: false, isAdult: false
+  };
+}
+async function handleComicVineSearch(q) {
+  const keys = envKeyList('COMIC_VINE_API_KEYS', 'COMIC_VINE_API_KEY');
+  const query = String(q.q || '').trim().slice(0, 140);
+  if (!keys.length || query.length < 2) {
+    return { provider: 'Comic Vine', configured: Boolean(keys.length), results: [] };
+  }
+  const cacheKey = `catalogue:comicvine:${query.toLowerCase()}`;
+  return cacheLoad(cacheKey, 10 * 60_000, async () => {
+    const params = new URLSearchParams({
+      query, resources: 'volume', format: 'json', limit: '20',
+      field_list: 'id,name,image,start_year,description,count_of_issues,publisher'
+    });
+    const url = `${COMIC_VINE}/search/?${params.toString()}`;
+    const payload = await fetchJsonWithKeyRotation('Comic Vine', keys, key => ({
+      url: url + '&api_key=' + encodeURIComponent(key)
+    }), 15_000);
+    const results = (Array.isArray(payload?.results) ? payload.results : [])
+      .map(normaliseComicVineRow).filter(Boolean);
+    return { provider: 'Comic Vine', configured: true, results };
+  });
+}
+
 // -------------------- Comick catalogue / chapter adapter --------------------
 const COMICK_TTL = 5 * 60_000;
 function extractComickImageUrls(chapterPayload) {
@@ -546,7 +733,16 @@ function extractComickImageUrls(chapterPayload) {
   }).filter(Boolean);
 }
 
+function comickProviderEnabled() {
+  return comickChapterAccessEnabled() || approvedComickHids().size > 0;
+}
 async function fetchComickJson(path) {
+  if (!comickProviderEnabled()) {
+    throw Object.assign(
+      new Error('Comick is turned off because its upstream blocks Koma requests. Koma uses challenge-free providers instead.'),
+      { status: 503, providerDisabled: true }
+    );
+  }
   if (Date.now() < comickBlockedUntil) {
     throw Object.assign(
       new Error('Comick is temporarily unavailable: its API returned a Cloudflare challenge (HTTP 403). Koma has paused Comick requests; retry after the cooldown or use another authorised source.'),
@@ -570,6 +766,7 @@ async function fetchComickJson(path) {
 
 async function comickSearch(query) {
   const q = String(query || '').trim().slice(0, 100);
+  if (!comickProviderEnabled()) return { results: [], disabled: true };
   if (q.length < 2) return { results: [] };
   const key = `comick:search:${q.toLowerCase()}`;
   const cached = cacheGet(key, COMICK_TTL);
@@ -1112,9 +1309,16 @@ async function fetchGutenbergEpub(bookId) {
   }
   return { bytes, title: String(record.title || 'Project Gutenberg ' + id) };
 }
+function safeProviderMessage(message) {
+  const text = String(message || 'Provider request failed.').slice(0, 300);
+  if (/!doctype html|<html/i.test(text) || (/cloudflare|just a moment|cf-chl/i.test(text) && !/comick/i.test(text))) {
+    return 'This source is temporarily unavailable. Koma will use another source.';
+  }
+  return text;
+}
 function diagnosticState(error) {
   const status = Number(error?.status) || 0;
-  const message = String(error?.message || 'Provider request failed.').slice(0, 240);
+  const message = safeProviderMessage(error?.message || 'Provider request failed.').slice(0, 240);
   if (status === 403 && /cloudflare|just a moment|challenge/i.test(message)) return { status: 'blocked', detail: message };
   if (status === 401 || status === 403) return { status: 'forbidden', detail: message };
   if (status === 404) return { status: 'not-found', detail: message };
@@ -1169,6 +1373,16 @@ async function runSourceDiagnostics() {
       const count = Array.isArray(result?.data) ? result.data.length : 0;
       return { status: 'online', catalogue: `${count} matching catalogue entries`, chapters: 'metadata only', pages: 'not provided', detail: 'Jikan-compatible metadata service; no chapter-page endpoint is used by Koma.' };
     }),
+    check('MangaBaka', async () => {
+      const result = await handleMangaBakaSearch({ q: 'Myst, Might, Mayhem', mode: 'search', country: 'KR' });
+      const count = Array.isArray(result?.results) ? result.results.length : 0;
+      return { status: 'online', catalogue: `${count} matching catalogue entries`, chapters: 'metadata only', pages: 'not provided', detail: 'Keyless MangaBaka catalogue fallback responded; it does not host chapter pages.' };
+    }),
+    check('MangaUpdates', async () => {
+      const result = await handleMangaUpdatesSearch({ q: 'Myst, Might, Mayhem' });
+      const count = Array.isArray(result?.results) ? result.results.length : 0;
+      return { status: 'online', catalogue: `${count} matching catalogue entries`, chapters: 'metadata only', pages: 'not provided', detail: 'Keyless MangaUpdates catalogue fallback responded; it does not host chapter pages.' };
+    }),
     check('MyAnimeList', async () => {
       if (!envKeyCount('MAL_CLIENT_IDS', 'MAL_CLIENT_ID')) {
         return { status: 'not-configured', catalogue: 'optional Client ID not configured', chapters: 'metadata only', pages: 'not provided', detail: 'A Client ID is optional and only enables metadata lookup.' };
@@ -1177,6 +1391,9 @@ async function runSourceDiagnostics() {
       return { status: 'online', catalogue: `${(result.data || []).length} matching catalogue entries`, chapters: 'metadata only', pages: 'not provided', detail: 'MAL metadata endpoint responded.' };
     }),
     check('Comick', async () => {
+      if (!comickProviderEnabled()) {
+        return { status: 'disabled', catalogue: 'Turned off', chapters: 'unavailable', pages: 'not provided', detail: 'Comick is turned off because its upstream blocks Koma requests. Koma uses challenge-free providers instead.' };
+      }
       const result = await comickSearch('Myst, Might, Mayhem');
       const rows = Array.isArray(result.results) ? result.results : [];
       const match = rows.find(row => isComickChapterApproved(row.hid));
@@ -1222,6 +1439,12 @@ async function runSourceDiagnostics() {
       if (!envKeyCount('HARDCOVER_API_KEYS', 'HARDCOVER_API_KEY')) return { status: 'not-configured', catalogue: 'API key not configured', chapters: 'not applicable', pages: 'not applicable', fullText: 'metadata only', detail: 'Optional book metadata integration; it does not serve EPUB files.' };
       const books = await searchHardcover('Pride and Prejudice');
       return { status: 'online', catalogue: `${books.length} book records`, chapters: 'not applicable', pages: 'not applicable', fullText: 'metadata only', detail: 'Hardcover supplies book metadata, not downloadable EPUB files.' };
+    }),
+    check('Comic Vine', async () => {
+      if (!envKeyCount('COMIC_VINE_API_KEYS', 'COMIC_VINE_API_KEY')) return { status: 'not-configured', catalogue: 'optional API key not configured', chapters: 'not applicable', pages: 'not applicable', fullText: 'metadata only', detail: 'Optional comic metadata integration. It enriches matching titles and never hosts chapter pages.' };
+      const result = await handleComicVineSearch({ q: 'Batman' });
+      const count = Array.isArray(result?.results) ? result.results.length : 0;
+      return { status: 'online', catalogue: `${count} matching comic records`, chapters: 'metadata only', pages: 'not provided', fullText: 'metadata only', detail: 'Comic Vine metadata endpoint responded; it does not host chapter pages.' };
     })
   ]);
   const result = {
@@ -1233,6 +1456,7 @@ async function runSourceDiagnostics() {
       myAnimeListClientIds: envKeyCount('MAL_CLIENT_IDS', 'MAL_CLIENT_ID'),
       googleBooksApiKeys: envKeyCount('GOOGLE_BOOKS_API_KEYS', 'GOOGLE_BOOKS_API_KEY'),
       hardcoverApiKeys: envKeyCount('HARDCOVER_API_KEYS', 'HARDCOVER_API_KEY'),
+      comicVineApiKeys: envKeyCount('COMIC_VINE_API_KEYS', 'COMIC_VINE_API_KEY'),
       consumetServer: Boolean(consumetBase()),
       comickChapterAccessEnabled: comickChapterAccessEnabled()
     }
@@ -1257,6 +1481,13 @@ function comickTitleMatchScore(candidateTitle, expectedTitle) {
 }
 
 async function runComickTitleDiagnostics(query, expectedTitle, expectedCountry) {
+  if (!comickProviderEnabled()) {
+    return {
+      ok: true, testedAt: new Date().toISOString(), query: String(query || ''), expectedTitle: String(expectedTitle || ''),
+      status: 'disabled', detail: 'Comick is turned off because its upstream blocks Koma requests. Koma uses challenge-free providers instead.',
+      searchResults: 0, candidates: []
+    };
+  }
   const q = String(query || expectedTitle || '').trim().slice(0, 100);
   const title = String(expectedTitle || q).trim().slice(0, 140);
   const country = normaliseCountry(expectedCountry);
@@ -1362,7 +1593,7 @@ export default async function handler(req, res) {
       return sendJson(res, 200, {
         ok: true,
         service: 'Koma API',
-        providers: ['AniList', 'Tenrai', 'MyAnimeList (optional)', 'Kitsu', 'MangaDex', 'Comick', 'Consumet (self-hosted)', 'Project Gutenberg OPDS', 'Open Library', 'Google Books (optional)', 'Hardcover (optional)'],
+        providers: ['AniList', 'MangaBaka', 'MangaUpdates', 'Tenrai', 'MyAnimeList (optional)', 'Kitsu', 'MangaDex', 'Consumet (self-hosted)', 'Project Gutenberg OPDS', 'Open Library', 'Google Books (optional)', 'Hardcover (optional)', 'Comic Vine (optional)'],
         configured: {
           comickChapterAllowlist: approvedComickHids().size,
           comickAllSafeTitles: comickChapterAccessEnabled(),
@@ -1379,13 +1610,31 @@ export default async function handler(req, res) {
           googleBooks: envKeyCount('GOOGLE_BOOKS_API_KEYS', 'GOOGLE_BOOKS_API_KEY') > 0,
           googleBooksApiKeys: envKeyCount('GOOGLE_BOOKS_API_KEYS', 'GOOGLE_BOOKS_API_KEY'),
           hardcover: envKeyCount('HARDCOVER_API_KEYS', 'HARDCOVER_API_KEY') > 0,
-          hardcoverApiKeys: envKeyCount('HARDCOVER_API_KEYS', 'HARDCOVER_API_KEY')
+          hardcoverApiKeys: envKeyCount('HARDCOVER_API_KEYS', 'HARDCOVER_API_KEY'),
+          comicVine: envKeyCount('COMIC_VINE_API_KEYS', 'COMIC_VINE_API_KEY') > 0,
+          comicVineApiKeys: envKeyCount('COMIC_VINE_API_KEYS', 'COMIC_VINE_API_KEY'),
+          comickDisabledByDefault: !comickProviderEnabled()
         }
       });
     }
 
     if (type === 'anilist-search') {
       const data = await handleAniListSearch(q);
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600' });
+    }
+
+    if (type === 'mangabaka-search') {
+      const data = await handleMangaBakaSearch(q);
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600' });
+    }
+
+    if (type === 'mangaupdates-search') {
+      const data = await handleMangaUpdatesSearch(q);
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600' });
+    }
+
+    if (type === 'comicvine-search') {
+      const data = await handleComicVineSearch(q);
       return sendJson(res, 200, data, { 'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600' });
     }
 
@@ -1570,6 +1819,6 @@ export default async function handler(req, res) {
       });
     }
     const status = upstreamStatus || (error.name === 'AbortError' || error.name === 'TimeoutError' ? 504 : 502);
-    return sendJson(res, status, { error: error.message || 'Provider request failed.' });
+    return sendJson(res, status, { error: safeProviderMessage(error.message || 'Provider request failed.') });
   }
 }
