@@ -373,6 +373,9 @@ async function searchAniList(query='',mode='popular',country='JP'){
     id:'anilist:'+m.id,provider:'AniList',providerId:String(m.id),country:m.countryOfOrigin,
     title:m.title?.english||m.title?.romaji||m.title?.native||'Untitled',
     altTitle:m.title?.romaji||m.title?.native||'',
+    nativeTitle:m.title?.native||'',
+    aliases:[m.title?.english,m.title?.romaji,m.title?.native,...(m.synonyms||[])].filter(Boolean),
+    synonyms:m.synonyms||[],
     description:(m.description||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim(),
     cover:cleanCover(m.coverImage?.extraLarge||m.coverImage?.large||m.coverImage?.medium),
     score:m.averageScore?m.averageScore/10:null,chapters:m.chapters||null,
@@ -476,10 +479,26 @@ function matchesCatalogueTitle(row,item){
   const wanted=new Set(catalogueTitleVariants(item));
   return providerTitleVariants(row).some(value=>wanted.has(value));
 }
-function mdTitleMatches(m,item){
-  const wanted=new Set(catalogueTitleVariants(item));
-  return mdTitleVariants(m).some(value=>wanted.has(value));
+function titleVariantMatchScore(left,right){
+  const a=normalTitle(left),b=normalTitle(right);
+  if(!a||!b)return 0;
+  if(a===b)return 100;
+  // AniList sometimes stores a subtitle after the main series name. Accept
+  // only very strong token containment, requiring at least two shared words.
+  const aSet=new Set(a.split(' ').filter(Boolean));
+  const bSet=new Set(b.split(' ').filter(Boolean));
+  const shared=[...aSet].filter(token=>bSet.has(token)).length;
+  const smaller=Math.min(aSet.size,bSet.size);
+  if(smaller>=2&&shared/smaller>=0.9)return 85+Math.round((shared/smaller)*10);
+  return 0;
 }
+function mdTitleMatchScore(m,item){
+  const catalogue=catalogueTitleVariants(item),manga=mdTitleVariants(m);
+  let best=0;
+  for(const left of catalogue)for(const right of manga)best=Math.max(best,titleVariantMatchScore(left,right));
+  return best;
+}
+function mdTitleMatches(m,item){return mdTitleMatchScore(m,item)>=85;}
 const OFFICIAL_EXTERNAL_HOSTS=new Set(['mangaplus.shueisha.co.jp','viz.com','comikey.com','webtoons.com','tapas.io','kodansha.us','globalcomix.com','mangaplaza.com','inkr.com']);
 function externalChapterHref(ch){
   const raw=ch?.attributes?.externalUrl||ch?.externalUrl||ch?._externalUrl||'';
@@ -501,14 +520,35 @@ function externalChapterIsOfficial(ch){
 }
 function mdCover(m){const rel=(m?.relationships||[]).find(x=>x.type==='cover_art');if(!rel?.attributes?.fileName)return '';return cleanCover('https://uploads.mangadex.org/covers/'+m.id+'/'+rel.attributes.fileName+'.256.jpg')}
 async function searchMangaDex(query){return proxyJSON({type:'manga-search',q:query,limit:25})}
-async function findMatchingMangaDexTitle(item){
-  const queries=[...new Set([item?.title,item?.altTitle,item?.nativeTitle,...(item?.aliases||[]),...(item?.altTitles||[]),...(item?.synonyms||[])].filter(Boolean).map(value=>String(value).trim()).filter(value=>value.length>1))].slice(0,6);
-  for(const query of queries){
-    const data=await searchMangaDex(query);
-    const exact=(data.data||[]).find(m=>mdTitleMatches(m,item));
-    if(exact)return exact;
+async function findMatchingMangaDexTitles(item){
+  const values=[item?.title,item?.altTitle,item?.nativeTitle,...(item?.aliases||[]),...(item?.altTitles||[]),...(item?.synonyms||[])];
+  const queries=[];
+  for(const raw of values.filter(Boolean)){
+    const value=String(raw).trim();
+    if(value.length<2)continue;
+    queries.push(value);
+    // Search the main series name before a subtitle: e.g. "Series: subtitle".
+    const main=value.split(/\\s*[:：|–—]\\s*|\\s+\\(/,1)[0].trim();
+    if(main.length>2&&main!==value)queries.push(main);
   }
-  return null;
+  const found=new Map();
+  for(const query of [...new Set(queries)].slice(0,10)){
+    try{
+      const data=await searchMangaDex(query);
+      for(const manga of Array.isArray(data.data)?data.data:[]){
+        if(!manga?.id)continue;
+        const score=mdTitleMatchScore(manga,item);
+        if(score<85)continue;
+        const previous=found.get(manga.id);
+        if(!previous||score>previous._komaMatchScore)found.set(manga.id,{...manga,_komaMatchScore:score});
+      }
+    }catch(error){console.info('MangaDex alias search failed:',query,error.message)}
+  }
+  const matches=[...found.values()];
+  // Prefer exact matches. Fuzzy prefix/subtitle matching is only a fallback,
+  // so a related spin-off cannot displace an exact main-series match.
+  const exact=matches.filter(row=>row._komaMatchScore===100);
+  return (exact.length?exact:matches).sort((a,b)=>b._komaMatchScore-a._komaMatchScore).slice(0,4);
 }
 function mdScanlationGroup(ch){const rel=(ch.relationships||[]).find(x=>x.type==='scanlation_group');return rel?.attributes?.name||'Uncredited group'}
 async function fetchAllMangaDexChapters(mangaId,onProgress){
@@ -777,27 +817,47 @@ async function findAndFetchMangaDex(item){
   if(state.remoteManga?.id!==item.id){state.remoteManga={id:item.id,title:item.title,item,source:'cache'};state.remoteChapters=[];}
   state.remoteChaptersShown=160;state.remoteChapterSearch='';state.selectedRemoteChapterIds=state.selectedRemoteChapterIds||[];
   try{
-    const exact=await findMatchingMangaDexTitle(item);
-    if(!exact){
-      status.textContent='No exact MangaDex title match found across the catalogue aliases.';
+    const mangaMatches=await findMatchingMangaDexTitles(item);
+    if(!mangaMatches.length){
+      status.textContent='No confident MangaDex title match found after searching the catalogue aliases.';
       if(await findApprovedFallbackSources(item,status,list)){
         status.textContent='Readable chapters verified from a configured fallback source.';
         return;
       }
-      list.innerHTML='<div class="empty-state">No matching hosted MangaDex title was found. Catalogue metadata providers do not supply chapter pages.</div>';
+      list.innerHTML='<div class="empty-state"><h3>No matching MangaDex catalogue entry</h3><p>Try a shorter title or alternate spelling. Metadata providers do not provide chapter pages.</p></div>';
       return;
     }
-    status.textContent='Found '+mdTitle(exact)+'. Loading English chapter records…';
-    const raw=await fetchAllMangaDexChapters(exact.id);
-    const publisherOnlyCount=raw.filter(ch=>{
-      const attributes=ch?.attributes||{};
-      return Boolean(String(attributes.externalUrl||ch?.externalUrl||'').trim());
-    }).length;
-    const candidates=raw.filter(ch=>{
-      const attributes=ch?.attributes||{};
-      const externalUrl=String(attributes.externalUrl||ch?.externalUrl||'').trim();
-      return Boolean(ch?.id)&&attributes.isUnavailable!==true&&!externalUrl&&Number(attributes.pages)>0;
-    }).map(ch=>({...ch,source:'mangadex'}));
+    let exact=null,raw=[],candidates=[],publisherOnlyCount=0;
+    const matchErrors=[];
+    for(let index=0;index<mangaMatches.length;index++){
+      const match=mangaMatches[index];
+      status.textContent='Checking MangaDex edition '+(index+1)+'/'+mangaMatches.length+': '+mdTitle(match)+'…';
+      try{
+        const rows=await fetchAllMangaDexChapters(match.id);
+        const externalCount=rows.filter(ch=>Boolean(String(ch?.attributes?.externalUrl||ch?.externalUrl||'').trim())).length;
+        const hosted=rows.filter(ch=>{
+          const attributes=ch?.attributes||{};
+          const externalUrl=String(attributes.externalUrl||ch?.externalUrl||'').trim();
+          return Boolean(ch?.id)&&attributes.isUnavailable!==true&&!externalUrl&&Number(attributes.pages)>0;
+        }).map(ch=>({...ch,source:'mangadex'}));
+        publisherOnlyCount+=externalCount;
+        if(hosted.length>candidates.length){exact=match;raw=rows;candidates=hosted;}
+        // An exact series edition with hosted chapters wins immediately.
+        if(hosted.length&&match._komaMatchScore===100)break;
+      }catch(error){matchErrors.push(mdTitle(match)+': '+(error.message||'feed error'))}
+    }
+    if(!exact){
+      status.textContent='Matching MangaDex entries found, but none returned hosted English chapters. Checking configured fallbacks…';
+      if(await findApprovedFallbackSources(item,status,list)){
+        status.textContent='Readable chapters verified from a configured fallback source.';
+        return;
+      }
+      status.textContent=publisherOnlyCount
+        ? 'Only publisher-linked entries were found ('+publisherOnlyCount+' records); no Koma-readable page source was available.'
+        : 'No hosted English chapter records were found.'+(matchErrors.length?' '+matchErrors.join(' · '):'');
+      list.innerHTML='<div class="empty-state"><h3>No verified in-app chapters found</h3><p>Koma checked '+mangaMatches.length+' matching MangaDex edition(s). Publisher-only records and entries without hosted pages were excluded. Import a chapter file you are authorised to use, or try another title spelling.</p></div>';
+      return;
+    }
     const cachedRecords=await idbGetAll('remoteChapters').catch(()=>[]);
     const cachedById=new Map(cachedRecords.filter(row=>row.mangaId===item.id&&row.chapter?._komaManifest).map(row=>[String(row.id),row.chapter]));
     const chapters=candidates.map(ch=>{
@@ -807,7 +867,7 @@ async function findAndFetchMangaDex(item){
     state.remoteChapters=(state.remoteChapters||[]).filter(ch=>['comick','consumet'].includes(chapterSource(ch))).concat(chapters);
     renderOnlineChapterList(chapters,exact,item);
     if(chapters.length){
-      status.textContent=chapters.length+' English MangaDex chapter records found. Page manifests and the first image are checked only when you open a chapter, so the list loads faster.';
+      status.textContent=chapters.length+' hosted English MangaDex chapters found in '+mdTitle(exact)+'. Page manifests are checked when opened; loading remains lazy.';
       return;
     }
     status.textContent='MangaDex returned no hosted English chapter records. Checking configured fallback sources…';
