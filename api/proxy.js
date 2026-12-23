@@ -1063,7 +1063,6 @@ export default async function handler(req, res) {
       // treating a transient empty response as "no chapters".
       if (rawRows.length === 0) {
         const fallbackVariants = [
-          { limit: Math.min(limit, 10), includeUnavailable: '1', includeExternalUrl: '1' },
           { limit: Math.min(limit, 10), includeUnavailable: '1' },
           { limit: Math.min(limit, 10) }
         ];
@@ -1099,8 +1098,7 @@ export default async function handler(req, res) {
       const scanned = rawRows.length;
       data.data = rawRows.filter(row => {
         const attributes = row?.attributes || {};
-        const externalUrl = String(attributes.externalUrl || '').trim();
-        return attributes.isUnavailable !== true && !externalUrl;
+        return attributes.isUnavailable !== true;
       });
       const total = Number(data.total) || 0;
       data.komaPagination = {
