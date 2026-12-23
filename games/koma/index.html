@@ -195,7 +195,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
     <button class="active" data-page="discover"><span class="nav-ico">⌂</span><span class="nav-text">Home</span></button>
     <button data-page="library"><span class="nav-ico">▣</span><span class="nav-text">My Library</span></button>
     <button data-page="history"><span class="nav-ico">◷</span><span class="nav-text">Continue reading</span></button>
-    <button data-page="books"><span class="nav-ico">▤</span><span class="nav-text">Public-domain books</span></button>
+    <button data-page="books"><span class="nav-ico">▤</span><span class="nav-text">Books & novels</span></button>
     <div class="nav-label">Personalise</div>
     <button data-page="settings"><span class="nav-ico">⚙</span><span class="nav-text">Settings</span></button>
   </nav>
@@ -210,7 +210,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 
   <section class="page active" id="page-discover">
     <section class="hero">
-      <div class="hero-content"><div class="eyebrow">Your next favourite starts here</div><h1>Stories worth staying up for.</h1><p>Search across established catalogues, keep a personal shelf, and return to the page where you stopped. Read and download chapters inside Koma when a source provides page data; imported chapters stay on this device.</p><div class="hero-actions"><button class="primary-btn" id="exploreBtn">Explore titles <span>→</span></button><button class="secondary-btn" id="heroImportBtn">Import chapters</button></div></div>
+      <div class="hero-content"><div class="eyebrow">Your next favourite starts here</div><h1>Stories worth staying up for.</h1><p>Search across established catalogues, keep a personal shelf, and return to the page where you stopped. Read and download chapters inside Koma when a source provides page data; imported chapters stay on this device.</p><div class="hero-actions"><button class="primary-btn" id="exploreBtn">Explore titles <span>→</span></button><button class="secondary-btn" id="heroImportBtn">Import books & chapters</button></div></div>
       <div class="hero-art" aria-hidden="true"><div class="tile">漫</div><div class="tile">漫</div><div class="tile">✦</div></div>
     </section>
     <div class="tabs" id="catalogueTabs">
@@ -225,14 +225,14 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
   <section class="page" id="page-books">
     <div class="page-heading"><div><h1>Books & novels</h1><p>Discover public-domain ebooks, library records and authorised online reading options.</p></div></div>
     <div class="book-search"><input id="bookSearchInput" type="search" placeholder="Search books or authors…" autocomplete="off"><button class="primary-btn" id="bookSearchBtn">Search books</button></div>
-    <label class="book-filter"><input id="booksFullTextOnly" type="checkbox" checked> Show complete downloadable EPUBs only</label>
+    <label class="book-filter"><input id="booksFullTextOnly" type="checkbox"> Show complete downloadable EPUBs only</label>
     <div class="remote-credit">Project Gutenberg provides complete public-domain EPUBs inside Koma. Standard Ebooks provides a public new-releases catalogue; Internet Archive and Open Library show records and official reading/availability links where offered. Google Books and Hardcover are discovery sources. Catalogue records are not full-text files, and Koma never bypasses borrowing or copyright restrictions.</div>
     <div id="booksStatus" class="online-status">Search for a title or author to get started.</div>
     <div id="booksGrid" class="book-grid"></div>
   </section>
 
   <section class="page" id="page-library">
-    <div class="page-heading"><div><h1>My Library</h1><p>Open a saved title, add its chapter files, then read or download each chapter.</p></div><button class="primary-btn" id="libraryImportBtn">＋ Import chapter</button></div>
+    <div class="page-heading"><div><h1>My Library</h1><p>Open a saved title, add its chapter files, then read or download each chapter.</p></div><button class="primary-btn" id="libraryImportBtn">＋ Import books & chapters</button></div>
     <div class="tabs"><button class="tab active" data-library-filter="all">All</button><button class="tab" data-library-filter="saved">Saved titles</button><button class="tab" data-library-filter="files">Imported chapters</button></div>
     <div id="libraryContent"></div>
   </section>
@@ -1342,7 +1342,7 @@ function renderPublicBooks(books){
 async function runBookSearch(){
   const q=$('bookSearchInput').value.trim();
   if(!q){$('booksStatus').textContent='Enter a title or author.';return;}
-  $('booksStatus').textContent='Searching public-domain full text and book catalogues…';
+  $('booksStatus').textContent='Searching book catalogues and public reading sources…';
   $('booksGrid').innerHTML='<div class="loader"></div>';
   try{
     const data=await searchPublicBooks(q);
