@@ -424,7 +424,7 @@ try {
   assert.equal(booksResponse.status, 200);
   const booksPayload = await booksResponse.json();
   assert.ok(booksPayload.results.some(book => book.provider === 'Project Gutenberg' && book.accessKind === 'public-domain-epub' && book.downloadId === '1342'));
-  assert.ok(booksPayload.results.some(book => book.provider === 'Open Library'));
+  assert.ok(booksPayload.results.some(book => book.sources?.includes('Open Library') && book.sourceLinks?.some(link => link.provider === 'Open Library')));
   assert.ok(booksPayload.results.some(book => book.sources?.includes('Standard Ebooks') && book.sourceLinks?.some(link => link.provider === 'Standard Ebooks' && link.url.startsWith('https://standardebooks.org/'))));
   assert.ok(booksPayload.results.some(book => book.sources?.includes('Internet Archive') && book.sourceLinks?.some(link => link.provider === 'Internet Archive' && link.url.startsWith('https://archive.org/details/'))));
   assert.ok(booksPayload.providers.some(provider => provider.name === 'Standard Ebooks' && provider.ok));
