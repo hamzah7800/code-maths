@@ -7,7 +7,7 @@ const TENRAI = 'https://api.tenrai.org/v1';
 const MAL_API = 'https://api.myanimelist.net/v2';
 const KITSU = 'https://kitsu.io/api/edge';
 const COMICK = 'https://api.comick.dev';
-const GUTENDEX = 'https://gutendex.com';
+const PROJECT_GUTENBERG = 'https://www.gutenberg.org';
 const OPEN_LIBRARY = 'https://openlibrary.org';
 const GOOGLE_BOOKS = 'https://www.googleapis.com/books/v1';
 const HARDCOVER = 'https://api.hardcover.app/v1/graphql';
@@ -834,18 +834,109 @@ function normalisedBook({ id, title, author, cover, year, provider, downloadUrl 
     externalUrl: externalUrl || '', sources: [provider], sourceLinks: externalUrl ? [{ provider, url: externalUrl }] : []
   };
 }
-async function searchGutendex(query) {
-  if (String(process.env.GUTENDEX_ENABLED || 'true').toLowerCase() === 'false') return [];
-  const p = new URLSearchParams({ search: query, copyright: 'false', mime_type: 'application/epub+zip', page: '1' });
-  const data = await fetchJson(`${GUTENDEX}/books/?${p}`);
-  return (data.results || []).map(book => normalisedBook({
-    id: `gutendex:${book.id}`, title: book.title, author: book.authors?.[0]?.name,
-    cover: book.formats?.['image/jpeg'] || '', year: book.authors?.[0]?.birth_year || null,
-    provider: 'Project Gutenberg',
-    downloadId: book.formats?.['application/epub+zip'] ? String(book.id) : '',
-    isFullText: Boolean(book.formats?.['application/epub+zip']), accessKind: 'public-domain-epub',
-    externalUrl: book.formats?.['text/html'] || ''
-  })).filter(Boolean);
+// Project Gutenberg's own OPDS catalogue is intended for ebook-reader clients.
+// Do not scrape its human-facing HTML pages or attempt to bypass automated-access challenges.
+function xmlTextField(source, tagName) {
+  const match = String(source || '').match(new RegExp('<' + tagName + '\\b[^>]*>([\\s\\S]*?)<\\/' + tagName + '\\s*>', 'i'));
+  return decodeFeedText(match?.[1] || '').replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim();
+}
+function xmlLinkFields(source) {
+  return [...String(source || '').matchAll(/<link\\b([^>]*)\\/?\\s*>/gi)].map(match => {
+    const attrs = match[1];
+    const read = name => {
+      const value = attrs.match(new RegExp('(?:^|\\\\s)' + name + '\\\\s*=\\\\s*(?:"([^"]*)"|\\'([^\\']*)\\')', 'i'));
+      return decodeFeedText(value?.[1] ?? value?.[2] ?? '');
+    };
+    return { rel: read('rel'), type: read('type'), href: read('href'), title: read('title') };
+  });
+}
+function gutenbergBookId(entry) {
+  const candidates = [xmlTextField(entry, 'id'), ...xmlLinkFields(entry).map(link => link.href)];
+  for (const candidate of candidates) {
+    const match = String(candidate).match(/\\/ebooks\\/(\\d+)(?:\\.opds)?(?:[/?#\\s]|$)/i);
+    if (match) return match[1];
+  }
+  return '';
+}
+function gutenbergSafeUrl(raw) {
+  try {
+    const url = new URL(String(raw || ''), PROJECT_GUTENBERG + '/');
+    if (url.protocol !== 'https:' || !['www.gutenberg.org', 'gutenberg.org'].includes(url.hostname.toLowerCase()) || url.username || url.password) return null;
+    return url;
+  } catch { return null; }
+}
+function gutenbergEpubLink(links) {
+  return (Array.isArray(links) ? links : []).find(link => {
+    const rel = String(link.rel || '').toLowerCase();
+    const type = String(link.type || '').split(';')[0].trim().toLowerCase();
+    return type === 'application/epub+zip' &&
+      (rel === 'http://opds-spec.org/acquisition' || rel.startsWith('http://opds-spec.org/acquisition/') ||
+       rel === 'https://opds-spec.org/acquisition' || rel.startsWith('https://opds-spec.org/acquisition/')) &&
+      Boolean(gutenbergSafeUrl(link.href));
+  }) || null;
+}
+async function fetchGutenbergRecord(bookId) {
+  const id = String(bookId || '');
+  if (!/^\\d{1,8}$/.test(id)) throw Object.assign(new Error('Invalid Project Gutenberg book ID.'), { status: 400 });
+  return cacheLoad('gutenberg:record:' + id, 60 * 60_000, async () => {
+    const xml = await fetchText(PROJECT_GUTENBERG + '/ebooks/' + id + '.opds', {
+      headers: { Accept: 'application/atom+xml, application/xml;q=0.9' }
+    }, 20_000);
+    return { xml, title: xmlTextField(xml, 'title'), links: xmlLinkFields(xml) };
+  });
+}
+async function searchProjectGutenberg(query) {
+  if (String(process.env.GUTENBERG_ENABLED || 'true').toLowerCase() === 'false') return [];
+  const text = String(query || '').trim().slice(0, 140);
+  if (!text) return [];
+  const params = new URLSearchParams({ query: text });
+  const xml = await cacheLoad('gutenberg:search:' + text.toLowerCase(), 5 * 60_000, () =>
+    fetchText(PROJECT_GUTENBERG + '/ebooks/search.opds/?' + params, {
+      headers: { Accept: 'application/atom+xml, application/xml;q=0.9' }
+    }, 20_000)
+  );
+  const entries = xml.match(/<entry\\b[\\s\\S]*?<\\/entry>/gi) || [];
+  const candidates = [];
+  const seen = new Set();
+  for (const entry of entries) {
+    const id = gutenbergBookId(entry);
+    const title = xmlTextField(entry, 'title');
+    const authorBlock = (entry.match(/<author\\b[^>]*>[\\s\\S]*?<\\/author>/i) || [])[0] || '';
+    const author = xmlTextField(authorBlock, 'name') || xmlTextField(entry, 'content');
+    if (!id || !title || seen.has(id)) continue;
+    seen.add(id);
+    candidates.push({ id, title, author, links: xmlLinkFields(entry) });
+  }
+  // Search entries are lightweight navigation records. Read a limited first
+  // page of full book records to confirm a genuine EPUB acquisition link.
+  const checked = await Promise.allSettled(candidates.slice(0, 8).map(async candidate => {
+    const record = await fetchGutenbergRecord(candidate.id);
+    const links = [...candidate.links, ...record.links];
+    const acquisition = gutenbergEpubLink(links);
+    if (!acquisition) return null;
+    const fileUrl = gutenbergSafeUrl(acquisition.href);
+    if (!fileUrl) return null;
+    const imageLink = links.find(link =>
+      /^https?:\\/\\/opds-spec.org\\/(?:image|image\\/thumbnail)$/i.test(String(link.rel || '')) &&
+      String(link.type || '').toLowerCase().startsWith('image/')
+    );
+    const cover = imageLink ? gutenbergSafeUrl(imageLink.href)?.href || '' : '';
+    return normalisedBook({
+      id: 'gutenberg:' + candidate.id,
+      title: candidate.title,
+      author: candidate.author,
+      cover,
+      provider: 'Project Gutenberg',
+      downloadId: candidate.id,
+      downloadUrl: fileUrl.href,
+      isFullText: true,
+      accessKind: 'public-domain-epub',
+      externalUrl: PROJECT_GUTENBERG + '/ebooks/' + candidate.id
+    });
+  }));
+  const results = checked.filter(item => item.status === 'fulfilled' && item.value).map(item => item.value);
+  if (!results.length && checked.length && checked.every(item => item.status === 'rejected')) throw checked[0].reason;
+  return results;
 }
 async function searchOpenLibrary(query) {
   if (String(process.env.OPEN_LIBRARY_ENABLED || 'true').toLowerCase() === 'false') return [];
@@ -966,7 +1057,7 @@ async function booksSearch(query) {
   const q = String(query || '').trim().slice(0, 140);
   if (!q) throw Object.assign(new Error('Book search text is required.'), { status: 400 });
   const providers = [
-    ['Gutendex', () => searchGutendex(q)],
+    ['Project Gutenberg', () => searchProjectGutenberg(q)],
     ['Open Library', () => searchOpenLibrary(q)],
     ['Google Books', () => searchGoogleBooks(q)],
     ['Hardcover', () => searchHardcover(q)],
@@ -1002,32 +1093,26 @@ async function booksSearch(query) {
 
 async function fetchGutenbergEpub(bookId) {
   const id = String(bookId || '');
-  if (!/^\d{1,8}$/.test(id)) throw Object.assign(new Error('Invalid public-domain book ID.'), { status: 400 });
-  const metadata = await fetchJson(`${GUTENDEX}/books/${id}`, {}, 15_000);
-  if (metadata?.copyright !== false) {
-    throw Object.assign(new Error('This book is not marked public domain by Gutendex in its catalogue.'), { status: 403 });
-  }
-  const raw = String(metadata?.formats?.['application/epub+zip'] || '');
-  if (!raw) throw Object.assign(new Error('This title has no EPUB full-text file.'), { status: 404 });
-  const target = new URL(raw);
-  const allowedHosts = new Set(['www.gutenberg.org', 'gutenberg.org', 'aleph.gutenberg.org']);
-  if (target.protocol !== 'https:' || !allowedHosts.has(target.hostname.toLowerCase())) {
-    throw Object.assign(new Error('Unexpected Project Gutenberg download host.'), { status: 502 });
-  }
+  if (!/^\\d{1,8}$/.test(id)) throw Object.assign(new Error('Invalid Project Gutenberg book ID.'), { status: 400 });
+  const record = await fetchGutenbergRecord(id);
+  const acquisition = gutenbergEpubLink(record.links);
+  if (!acquisition) throw Object.assign(new Error('Project Gutenberg does not list an EPUB acquisition link for this title.'), { status: 404 });
+  const target = gutenbergSafeUrl(acquisition.href);
+  if (!target) throw Object.assign(new Error('Project Gutenberg supplied an unapproved EPUB URL.'), { status: 502 });
   const response = await fetchResponse(target.href, {
     headers: { Accept: 'application/epub+zip, application/octet-stream;q=0.9' }
   }, 45_000);
-  if (!response.ok) throw Object.assign(new Error(`Project Gutenberg returned HTTP ${response.status} for the EPUB.`), { status: response.status });
-  const finalUrl = new URL(response.url || target.href);
-  if (finalUrl.protocol !== 'https:' || !allowedHosts.has(finalUrl.hostname.toLowerCase())) {
-    throw Object.assign(new Error('Project Gutenberg redirected to an unapproved download host.'), { status: 502 });
-  }
+  if (!response.ok) throw Object.assign(new Error('Project Gutenberg returned HTTP ' + response.status + ' for the EPUB.'), { status: response.status });
+  const finalUrl = gutenbergSafeUrl(response.url || target.href);
+  if (!finalUrl) throw Object.assign(new Error('Project Gutenberg redirected to an unapproved download host.'), { status: 502 });
   const bytes = Buffer.from(await response.arrayBuffer());
   if (!bytes.length) throw new Error('Project Gutenberg returned an empty EPUB.');
   if (bytes.length > 60 * 1024 * 1024) throw Object.assign(new Error('The EPUB exceeds Koma’s 60 MB download limit.'), { status: 413 });
-  return { bytes, title: String(metadata.title || `Project Gutenberg ${id}`) };
+  if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
+    throw Object.assign(new Error('Project Gutenberg did not return a valid EPUB ZIP file.'), { status: 502 });
+  }
+  return { bytes, title: String(record.title || 'Project Gutenberg ' + id) };
 }
-
 function diagnosticState(error) {
   const status = Number(error?.status) || 0;
   const message = String(error?.message || 'Provider request failed.').slice(0, 240);
@@ -1112,10 +1197,10 @@ async function runSourceDiagnostics() {
       const info = await consumetInfo(match.id);
       return { status: 'online', catalogue: `${rows.length} search results`, chapters: `${Array.isArray(info.chapters) ? info.chapters.length : 0} chapter rows`, pages: 'not tested', detail: 'Self-hosted provider information endpoint responded.' };
     }),
-    check('Gutendex', async () => {
-      const books = await searchGutendex('Pride and Prejudice');
-      const downloadable = books.filter(book => book.downloadId && book.isFullText);
-      return { status: 'online', catalogue: `${books.length} public-domain catalogue results`, chapters: 'not applicable', pages: 'not applicable', fullText: `${downloadable.length} direct EPUB full-text files`, detail: 'Public-domain EPUB availability is checked in the Gutendex catalogue.' };
+    check('Project Gutenberg', async () => {
+      const books = await searchProjectGutenberg('Pride and Prejudice');
+      const downloadable = books.filter(book => book.downloadId && book.isFullText && book.downloadUrl);
+      return { status: 'online', catalogue: `${books.length} OPDS catalogue records with EPUB links`, chapters: 'not applicable', pages: 'not applicable', fullText: `${downloadable.length} EPUB acquisition links listed`, detail: 'Official Project Gutenberg OPDS search and book records responded. The file is validated when opened or downloaded.' };
     }),
     check('Open Library', async () => {
       const books = await searchOpenLibrary('Pride and Prejudice');
@@ -1130,7 +1215,7 @@ async function runSourceDiagnostics() {
       return { status: 'online', catalogue: `${books.length} search records`, chapters: 'not applicable', pages: 'not tested', fullText: 'reading/download access varies by item', detail: 'Search metadata works; each item must be opened to check lending or public access.' };
     }),
     check('Google Books', async () => {
-      if (!envKeyCount('GOOGLE_BOOKS_API_KEYS', 'GOOGLE_BOOKS_API_KEY')) return { status: 'not-configured', catalogue: 'API key not configured', chapters: 'not applicable', pages: 'not applicable', fullText: 'not tested', detail: 'Optional metadata integration; not required for Gutendex books.' };
+      if (!envKeyCount('GOOGLE_BOOKS_API_KEYS', 'GOOGLE_BOOKS_API_KEY')) return { status: 'not-configured', catalogue: 'API key not configured', chapters: 'not applicable', pages: 'not applicable', fullText: 'not tested', detail: 'Optional metadata integration; not required for Project Gutenberg books.' };
       const books = await searchGoogleBooks('Pride and Prejudice');
       return { status: 'online', catalogue: `${books.length} book records`, chapters: 'not applicable', pages: 'not applicable', fullText: `${books.filter(book => book.downloadUrl).length} direct EPUB links reported`, detail: 'A direct download is only shown when Google Books reports one.' };
     }),
@@ -1278,7 +1363,7 @@ export default async function handler(req, res) {
       return sendJson(res, 200, {
         ok: true,
         service: 'Koma API',
-        providers: ['AniList', 'Tenrai', 'MyAnimeList (optional)', 'Kitsu', 'MangaDex', 'Comick', 'Consumet (self-hosted)', 'Gutendex', 'Open Library', 'Google Books (optional)', 'Hardcover (optional)'],
+        providers: ['AniList', 'Tenrai', 'MyAnimeList (optional)', 'Kitsu', 'MangaDex', 'Comick', 'Consumet (self-hosted)', 'Project Gutenberg OPDS', 'Open Library', 'Google Books (optional)', 'Hardcover (optional)'],
         configured: {
           comickChapterAllowlist: approvedComickHids().size,
           comickAllSafeTitles: comickChapterAccessEnabled(),
