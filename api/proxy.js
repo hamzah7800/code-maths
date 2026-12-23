@@ -22,6 +22,7 @@ const MANGA_FIRE = 'https://mangafire.to';
 const ONE_MANGA = 'https://1manga.co';
 const ASURA_API = 'https://api.asurascans.com/api';
 const ASURA_SITE = 'https://asurascans.com';
+const MANGA_KATANA = 'https://mangakatana.com';
 const BROWSER_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 // Current MangaFire web API signing keys. Override with Netlify environment
 // variables if MangaFire rotates them; other manga sources still act as fallback.
@@ -64,7 +65,8 @@ const DEFAULT_COVER_HOSTS = [
   'thumb.mghcdn.com',
   'imgx.mghcdn.com',
   'img.mghcdn.com',
-  'cdn.asurascans.com'
+  'cdn.asurascans.com',
+  'mangakatana.com'
 ];
 
 function sendJson(res, status, data, extra = {}) {
@@ -328,6 +330,18 @@ function checkedHttpsUrl(raw, hostSet) {
   return url;
 }
 
+function sniffImageContentType(bytes) {
+  if (!bytes || bytes.length < 12) return '';
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'image/png';
+  if (bytes.subarray(0, 4).toString('ascii') === 'GIF8') return 'image/gif';
+  if (bytes.subarray(0, 4).toString('ascii') === 'RIFF' && bytes.subarray(8, 12).toString('ascii') === 'WEBP') return 'image/webp';
+  if (bytes.subarray(4, 8).toString('ascii') === 'ftyp') {
+    const brand = bytes.subarray(8, 12).toString('ascii');
+    if (brand === 'avif' || brand === 'avis') return 'image/avif';
+  }
+  return '';
+}
 async function fetchImageBytes(rawUrl, allowedHosts, maxBytes = 12 * 1024 * 1024, extraHeaders = {}) {
   const url = checkedHttpsUrl(rawUrl, allowedHosts);
   if (!url) throw new Error('Image host is not allowlisted.');
@@ -338,13 +352,18 @@ async function fetchImageBytes(rawUrl, allowedHosts, maxBytes = 12 * 1024 * 1024
     }
   }, 20_000);
   if (!response.ok) throw Object.assign(new Error(`Image server returned HTTP ${response.status}.`), { status: response.status });
-  const contentType = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-  if (!contentType.startsWith('image/')) throw new Error('The source did not return an image.');
+  let contentType = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
   const announcedSize = Number(response.headers.get('content-length') || 0);
   if (announcedSize > maxBytes) throw Object.assign(new Error('Image exceeds the 12 MB proxy limit.'), { status: 413 });
   const bytes = Buffer.from(await response.arrayBuffer());
   if (!bytes.length) throw new Error('The source returned an empty image.');
   if (bytes.length > maxBytes) throw Object.assign(new Error('Image exceeds the 12 MB proxy limit.'), { status: 413 });
+  if (!contentType.startsWith('image/')) {
+    // MangaKatana and some CDNs send images as application/octet-stream.
+    const sniffed = sniffImageContentType(bytes);
+    if (!sniffed) throw new Error('The source did not return an image.');
+    contentType = sniffed;
+  }
   return { bytes, contentType };
 }
 
@@ -1255,6 +1274,127 @@ async function asuraChapter(slug, chapterId) {
     return { pages, firstPageVerified: pages.length > 0, titleId: slug, chapterId };
   });
 }
+// MangaKatana is server-rendered and reachable from hosted deployments.
+// Its page CDN returns JPEG bytes with an octet-stream header; the image fetch
+// helper sniffs the real image type.
+async function mangaKatanaHtml(url, timeout = 20_000) {
+  let lastError;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const response = await fetchResponse(url, {
+        headers: publicSourceHeaders({ Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' })
+      }, timeout);
+      const html = await response.text();
+      if (!response.ok) throw Object.assign(new Error('MangaKatana returned HTTP ' + response.status), { status: response.status });
+      if (html.trim().length > 400) return html;
+      lastError = new Error('MangaKatana returned an empty page.');
+    } catch (error) {
+      const status = Number(error?.status) || 0;
+      if (status && status !== 429 && status < 500) throw error;
+      lastError = error;
+    }
+    if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 600 * (attempt + 1)));
+  }
+  throw lastError || new Error('MangaKatana did not respond.');
+}
+function mangaKatanaImageAllowed(raw) {
+  try {
+    const url = new URL(String(raw || ''));
+    if (url.protocol !== 'https:') return false;
+    const host = url.hostname.toLowerCase();
+    return host === 'mangakatana.com' || /^i\d+\.mangakatana\.com$/.test(host);
+  } catch { return false; }
+}
+async function mangaKatanaSearch(query) {
+  const q = String(query || '').trim().slice(0, 120);
+  if (q.length < 2) return { results: [] };
+  return cacheLoad('mangakatana:search:' + q.toLowerCase(), 3 * 60_000, async () => {
+    const html = await mangaKatanaHtml(MANGA_KATANA + '/?search=' + encodeURIComponent(q) + '&search_by=book_name');
+    const cards = html.split('<div class="item"').slice(1);
+    const results = [];
+    const seenSlugs = new Set();
+    const seenTitles = new Set();
+    for (const card of cards) {
+      const href = (card.match(/<h3 class="title">\s*<a href="([^"]+)"/) || card.match(/href="(https:\/\/mangakatana\.com\/manga\/[^"\/]+)"/) || [])[1] || '';
+      const slug = (href.match(/\/manga\/([^\/?#]+)/) || [])[1] || '';
+      if (!slug || !isSafeSourceRef(slug)) continue;
+      const title = decodeHtmlText((card.match(/<h3 class="title">\s*<a[^>]*>([\s\S]*?)<\/a>/) || [])[1] || slug);
+      const key = title.toLowerCase();
+      if (!title || seenSlugs.has(slug) || seenTitles.has(key)) continue;
+      seenSlugs.add(slug); seenTitles.add(key);
+      const genres = [...new Set([...card.matchAll(/\/genre\/([^"]+)"/g)].map(m => decodeHtmlText(m[1].replace(/-/g, ' '))))].slice(0, 16);
+      if (containsBlockedTerms([title, ...genres])) continue;
+      if (genres.some(g => /^(adult|hentai|smut|erotica|yaoi|yuri)$/i.test(g))) continue;
+      const rawCover = (card.match(/<img src="([^"]+)"/) || [])[1] || '';
+      const cover = /^https:\/\//i.test(rawCover) && mangaKatanaImageAllowed(rawCover) ? rawCover : '';
+      const status = ((card.match(/<div class="status ([a-z]+)"/) || [])[1] || '').toUpperCase();
+      const description = decodeHtmlText((card.match(/<div class="summary[^"]*">([\s\S]*?)<\/div>/) || [])[1] || '').slice(0, 1200);
+      const countText = decodeHtmlText((card.match(/<h3 class="title">[\s\S]*?<span>([\s\S]*?)<\/span>/) || [])[1] || '');
+      const countMatch = countText.match(/(\d+)\s*chapter/i) || countText.match(/chapter\s*(\d+)/i);
+      const chapterCount = countMatch ? Number(countMatch[1]) : null;
+      const isManhwa = genres.some(g => /manhwa/i.test(g));
+      results.push({
+        id: slug, title, altTitle: '', aliases: [], description,
+        cover, coverLarge: cover, score: null, chapters: chapterCount, volumes: null,
+        status, format: isManhwa ? 'MANHWA' : 'MANGA', genres,
+        year: null, country: isManhwa ? 'KR' : 'JP', url: '',
+        viewable: true, licensed: false, isAdult: false
+      });
+    }
+    results.sort((a, b) => (Number(b.chapters) || 0) - (Number(a.chapters) || 0));
+    return { results: results.slice(0, 24) };
+  });
+}
+async function mangaKatanaChapters(slug) {
+  if (!isSafeSourceRef(slug)) throw Object.assign(new Error('Invalid MangaKatana title slug.'), { status: 400 });
+  return cacheLoad('mangakatana:chapters:' + slug, 5 * 60_000, async () => {
+    const html = await mangaKatanaHtml(MANGA_KATANA + '/manga/' + encodeURIComponent(slug));
+    const pattern = /<div class="chapter"><a href="(https:\/\/mangakatana\.com\/manga\/([^"\/]+)\/(c[^"\/]+))"[^>]*>([\s\S]*?)<\/a><\/div><\/td><td><div class="update_time">([^<]*)<\/div>/gi;
+    const chapters = [];
+    const seen = new Set();
+    for (const match of html.matchAll(pattern)) {
+      if (String(match[2] || '').toLowerCase() !== slug.toLowerCase()) continue;
+      const chapterId = String(match[3] || '');
+      if (!isSafeSourceRef(chapterId) || seen.has(chapterId)) continue;
+      seen.add(chapterId);
+      const rawLabel = decodeHtmlText(match[4] || '');
+      const numberMatch = rawLabel.match(/chapter\s*(\d+(?:\.\d+)?)/i) || chapterId.match(/^c(\d+(?:\.\d+)?)/i);
+      const number = numberMatch ? Number(numberMatch[1]) : null;
+      let label = rawLabel.replace(/^chapter\s*/i, 'Ch. ').replace(/^(Ch\.\s*[\d.]+)\s*[:\-–—]\s*/i, '$1 — ').trim();
+      if (!/^Ch\./i.test(label)) label = 'Ch. ' + chapterId.replace(/^c/i, '') + (label ? ' — ' + label : '');
+      chapters.push({
+        id: chapterId, titleHid: slug, label, group: 'MangaKatana',
+        number: Number.isFinite(number) ? number : null, volume: null
+      });
+    }
+    if (!chapters.length) throw new Error('MangaKatana returned no chapters.');
+    return chapters.sort((a, b) => {
+      const av = Number(a.number), bv = Number(b.number);
+      if (Number.isFinite(av) && Number.isFinite(bv) && av !== bv) return av - bv;
+      return String(a.id).localeCompare(String(b.id), undefined, { numeric: true });
+    });
+  });
+}
+async function mangaKatanaChapter(slug, chapterId) {
+  if (!isSafeSourceRef(slug) || !isSafeSourceRef(chapterId)) {
+    throw Object.assign(new Error('Invalid MangaKatana chapter request.'), { status: 400 });
+  }
+  return cacheLoad('mangakatana:chapter:' + slug + ':' + chapterId, 5 * 60_000, async () => {
+    const html = await mangaKatanaHtml(MANGA_KATANA + '/manga/' + encodeURIComponent(slug) + '/' + encodeURIComponent(chapterId));
+    const arrayMatch = html.match(/var\s+thzq\s*=\s*(\[[\s\S]*?\]);/);
+    const urls = arrayMatch ? [...arrayMatch[1].matchAll(/https:\/\/[A-Za-z0-9.-]+\.mangakatana\.com\/[^'"]+?\.(?:jpe?g|png|webp)(?:\?[^'"]*)?/gi)].map(m => m[0]) : [];
+    const pages = [];
+    const seen = new Set();
+    for (const url of urls) {
+      if (/\/imgs\/coming_soon\./i.test(url) || !mangaKatanaImageAllowed(url) || seen.has(url)) continue;
+      seen.add(url);
+      pages.push({ url, index: pages.length });
+    }
+    if (!pages.length) throw Object.assign(new Error('This MangaKatana chapter has no readable page images.'), { status: 404 });
+    return { pages, firstPageVerified: pages.length > 0, titleId: slug, chapterId };
+  });
+}
+
 const MANGA_SOURCES = {
   mangafire: {
     label: 'MangaFire', search: mangafireSearch, chapters: mangafireChapters,
@@ -1267,6 +1407,10 @@ const MANGA_SOURCES = {
   asura: {
     label: 'Asura Scans', search: asuraSearch, chapters: asuraChapters,
     chapter: asuraChapter, imageAllowed: asuraImageAllowed, referer: ASURA_SITE + '/'
+  },
+  mangakatana: {
+    label: 'MangaKatana', search: mangaKatanaSearch, chapters: mangaKatanaChapters,
+    chapter: mangaKatanaChapter, imageAllowed: mangaKatanaImageAllowed, referer: MANGA_KATANA + '/'
   }
 };
 function getMangaSource(value) {
@@ -2005,6 +2149,16 @@ async function runSourceDiagnostics() {
       const manifest = await asuraChapter(top.id, first.id);
       return { status: manifest.pages.length ? 'online' : 'partial', catalogue: `${search.results.length} search results`, chapters: `${chapters.length} unlocked chapter rows`, pages: `${manifest.pages.length} page images in the first chapter`, detail: 'Asura Scans catalogue, chapter list and page manifest responded.' };
     }),
+    check('MangaKatana', async () => {
+      const search = await mangaKatanaSearch('One Piece');
+      const top = search.results?.find(row => /^one piece$/i.test(row.title)) || search.results?.[0];
+      if (!top) return { status: 'partial', catalogue: '0 search results', chapters: 'no match', pages: 'not tested', detail: 'MangaKatana search responded but returned no safe title.' };
+      const chapters = await mangaKatanaChapters(top.id);
+      const first = chapters[0];
+      if (!first) return { status: 'partial', catalogue: `${search.results.length} search results`, chapters: 'no chapters', pages: 'not tested', detail: 'MangaKatana matched a title but returned no chapter rows.' };
+      const manifest = await mangaKatanaChapter(top.id, first.id);
+      return { status: manifest.pages.length ? 'online' : 'partial', catalogue: `${search.results.length} search results`, chapters: `${chapters.length} chapter rows`, pages: `${manifest.pages.length} page images in the first chapter`, detail: 'MangaKatana catalogue, chapter list and page manifest responded.' };
+    }),
     check('MyAnimeList', async () => {
       if (!envKeyCount('MAL_CLIENT_IDS', 'MAL_CLIENT_ID')) {
         return { status: 'not-configured', catalogue: 'optional Client ID not configured', chapters: 'metadata only', pages: 'not provided', detail: 'A Client ID is optional and only enables metadata lookup.' };
@@ -2180,7 +2334,7 @@ export default async function handler(req, res) {
       return sendJson(res, 200, {
         ok: true,
         service: 'Koma API',
-        providers: ['AniList', 'MangaBaka', 'MangaUpdates', 'Tenrai', 'MyAnimeList (optional)', 'Kitsu', 'MangaDex', 'MangaFire', '1Manga', 'Asura Scans', 'Consumet (self-hosted)'],
+        providers: ['AniList', 'MangaBaka', 'MangaUpdates', 'Tenrai', 'MyAnimeList (optional)', 'Kitsu', 'MangaDex', 'MangaFire', '1Manga', 'Asura Scans', 'MangaKatana', 'Consumet (self-hosted)'],
         configured: {
           comickChapterAllowlist: approvedComickHids().size,
           comickAllSafeTitles: comickChapterAccessEnabled(),
@@ -2197,6 +2351,7 @@ export default async function handler(req, res) {
           mangaFireConfigured: true,
           oneMangaConfigured: true,
           asuraScansConfigured: true,
+          mangaKatanaConfigured: true,
           comickDisabledByDefault: !comickProviderEnabled()
         }
       });

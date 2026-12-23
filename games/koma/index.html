@@ -253,7 +253,7 @@ body.no-animations *,body.no-animations *::before,body.no-animations *::after{an
 
   <section class="page active" id="page-discover">
     <section class="hero">
-      <div class="hero-content"><div class="eyebrow">Your next favourite starts here</div><h1>Stories worth staying up for.</h1><p>Search manga and manhwa across MangaDex, MangaFire, 1Manga, Asura Scans and catalogues. Keep a personal shelf and return to the page where you stopped. Every chapter opens inside Koma. No external reader links, no redirects.</p><div class="hero-actions"><button class="primary-btn" id="exploreBtn">Explore titles <span>→</span></button><button class="secondary-btn" id="heroResumeBtn" hidden>▶ Continue reading</button><button class="secondary-btn" id="heroImportBtn">Import chapters</button></div></div>
+      <div class="hero-content"><div class="eyebrow">Your next favourite starts here</div><h1>Stories worth staying up for.</h1><p>Search manga and manhwa across MangaDex, MangaFire, 1Manga, Asura Scans, MangaKatana and catalogues. Keep a personal shelf and return to the page where you stopped. Every chapter opens inside Koma. No external reader links, no redirects.</p><div class="hero-actions"><button class="primary-btn" id="exploreBtn">Explore titles <span>→</span></button><button class="secondary-btn" id="heroResumeBtn" hidden>▶ Continue reading</button><button class="secondary-btn" id="heroImportBtn">Import chapters</button></div></div>
       <div class="hero-art" aria-hidden="true"><div class="tile">漫</div><div class="tile">漫</div><div class="tile">✦</div></div>
     </section>
     <div class="tabs" id="catalogueTabs">
@@ -296,8 +296,8 @@ body.no-animations *,body.no-animations *::before,body.no-animations *::after{an
       </div>
       <div class="panel"><h3>Motion and interface</h3><div class="setting-row"><div><strong>Interface animations</strong><small>Use subtle transitions for cards, panels and reader pages.</small></div><button class="switch on" id="animationsSwitch" role="switch" aria-checked="true"></button></div><div class="setting-row"><div><strong>Reduce motion</strong><small>Disable non-essential animation and movement.</small></div><button class="switch" id="reduceMotionSwitch" role="switch" aria-checked="false"></button></div></div>
     </div>
-          <div class="panel source-diagnostics-panel"><div class="panel-heading-row"><div><h3>Source health and diagnostics</h3><p>Test catalogue search, chapter retrieval and page delivery for manga and manhwa.</p></div><button class="primary-btn" id="runDiagnosticsBtn">Run diagnostics</button></div><div class="diagnostics-status" id="sourceDiagnosticsStatus">Not tested yet. A live test checks MangaDex, MangaFire, 1Manga, Asura Scans and the catalogue providers.</div><div class="diagnostics-grid" id="sourceDiagnosticsGrid"></div></div>
-    <div class="panel" id="apiSourcesPanel"><div class="panel-heading-row"><div><h3>Manga sources</h3><p>Koma uses free manga sources first and falls back automatically. Optional keys stay on the server only.</p></div><button class="tiny-btn" id="refreshApiSourcesBtn">Check sources</button></div><div class="api-source-list" id="apiSourcesList"><div class="api-source"><strong>Loading source status <span class="source-state">…</span></strong><small>Checking the configured Koma API.</small></div></div><div class="diagnostics-status">MangaDex, MangaFire, 1Manga, Asura Scans, AniList, Kitsu, MangaBaka and MangaUpdates need no key. Optional server keys: <strong>TENRAI_SERVER_KEYS</strong>, <strong>MAL_CLIENT_IDS</strong>, <strong>CONSUMET_BASE_URL</strong>. Comick stays off because its upstream blocks Koma requests.</div></div>
+          <div class="panel source-diagnostics-panel"><div class="panel-heading-row"><div><h3>Source health and diagnostics</h3><p>Test catalogue search, chapter retrieval and page delivery for manga and manhwa.</p></div><button class="primary-btn" id="runDiagnosticsBtn">Run diagnostics</button></div><div class="diagnostics-status" id="sourceDiagnosticsStatus">Not tested yet. A live test checks MangaDex, MangaFire, 1Manga, Asura Scans, MangaKatana and the catalogue providers.</div><div class="diagnostics-grid" id="sourceDiagnosticsGrid"></div></div>
+    <div class="panel" id="apiSourcesPanel"><div class="panel-heading-row"><div><h3>Manga sources</h3><p>Koma uses free manga sources first and falls back automatically. Optional keys stay on the server only.</p></div><button class="tiny-btn" id="refreshApiSourcesBtn">Check sources</button></div><div class="api-source-list" id="apiSourcesList"><div class="api-source"><strong>Loading source status <span class="source-state">…</span></strong><small>Checking the configured Koma API.</small></div></div><div class="diagnostics-status">MangaDex, MangaFire, 1Manga, Asura Scans, MangaKatana, AniList, Kitsu, MangaBaka and MangaUpdates need no key. Optional server keys: <strong>TENRAI_SERVER_KEYS</strong>, <strong>MAL_CLIENT_IDS</strong>, <strong>CONSUMET_BASE_URL</strong>. Comick stays off because its upstream blocks Koma requests.</div></div>
     <div class="panel"><h3>Storage</h3><p>Saved titles, history and imported reading files are kept in this browser on this device.</p><div class="storage-usage" id="storageUsage">Checking browser storage…</div><div class="dialog-actions"><button class="tiny-btn" id="refreshStorageBtn">Refresh storage usage</button><button class="tiny-btn" id="exportLibraryBtn">Export full offline backup</button><button class="tiny-btn" id="importBackupBtn">Import backup</button><button class="tiny-btn" id="clearDataBtn">Clear local data</button></div></div>
     <div class="panel"><h3>About Koma</h3><p>A browser-based manga and manhwa catalogue and reader with a personal library, local CBZ/CBR/ZIP chapter imports, reading history and CBZ downloads. Every chapter opens inside Koma.</p></div>
   </section>
@@ -368,7 +368,7 @@ function komaRemoteApiBase(){
 }
 const KOMA_API_CONFIG=Object.freeze({
   proxy:IS_LOCAL_KOMA?komaLocalApiBase():(location.hostname.endsWith('.netlify.app')?new URL('/api/proxy',location.origin).href:komaRemoteApiBase()),
-  catalogue:{anilist:true,mangabaka:true,mangaupdates:true,kitsu:true,mangadex:true,mangafire:true,onemanga:true,asura:true,comick:false,consumet:true}
+  catalogue:{anilist:true,mangabaka:true,mangaupdates:true,kitsu:true,mangadex:true,mangafire:true,onemanga:true,asura:true,mangakatana:true,comick:false,consumet:true}
 });
 const CATALOGUE_CACHE_TTL=24*60*60*1000;
 const STORAGE={library:'koma.v2.library',history:'koma.v2.history',settings:'koma.v2.settings',bookmarks:'koma.v2.bookmarks',searches:'koma.v2.searches'};
@@ -533,7 +533,7 @@ async function searchMangaUpdates(query=''){
   const json=await proxyJSON({type:'mangaupdates-search',q:query.trim()});
   return mapProviderCatalogue(json,'MangaUpdates','mangaupdates');
 }
-const DIRECT_SOURCE_LABELS={mangafire:'MangaFire',onemanga:'1Manga',asura:'Asura Scans'};
+const DIRECT_SOURCE_LABELS={mangafire:'MangaFire',onemanga:'1Manga',asura:'Asura Scans',mangakatana:'MangaKatana'};
 function mapDirectSourceRow(m,provider,source){
   const sourceId=String(m.id||'');
   return {
@@ -710,7 +710,7 @@ function mdChapterAvailability(ch){
     return ch?.id&&!ch?.attributes?.externalUrl&&Number(ch?.attributes?.pages)>0?'needs-page-check':'unavailable';
   }
   const manifest=ch?._komaManifest;
-  if(['mangafire','onemanga','asura'].includes(chapterSource(ch))){
+  if(['mangafire','onemanga','asura','mangakatana'].includes(chapterSource(ch))){
     return manifest?.firstPageVerified===true&&Array.isArray(manifest.pages)&&manifest.pages.length>0?'hosted':'needs-page-check';
   }
   return manifest?.firstPageVerified===true&&Array.isArray(manifest.pages)&&manifest.pages.length>0?'hosted':'unavailable';
@@ -1052,7 +1052,7 @@ async function findApprovedFallbackSources(item,status,list,append=false){
   // blocks Koma requests. Only challenge-free in-app sources are tried.
   if(item?.isAdult!==false||!['JP','KR'].includes(item?.country))return false;
   const add=append||state.remoteChapters.length>0;
-  for(const source of ['mangafire','asura','onemanga']){
+  for(const source of ['mangafire','asura','onemanga','mangakatana']){
     try{
       if(await findAndFetchDirectSource(item,source,status,list,add))return true;
     }catch(error){console.info(DIRECT_SOURCE_LABELS[source]+' fallback unavailable:',error.message)}
@@ -1134,7 +1134,7 @@ async function getMangaDexPages(chapterOrId,quality='auto'){
 }
 async function getOtherSourcePages(ch){
   const source=chapterSource(ch);
-  if(['mangafire','onemanga','asura'].includes(source)){
+  if(['mangafire','onemanga','asura','mangakatana'].includes(source)){
     let manifest=ch._komaManifest;
     const manifestAt=Number(ch._komaManifestAt||0);
     const fresh=manifest?.firstPageVerified===true&&Array.isArray(manifest.pages)&&manifest.pages.length&&manifestAt&&Date.now()-manifestAt<7*60_000;
@@ -1311,7 +1311,7 @@ async function openAnyRemoteChapter(ch,manga){
   try{
     const pages=await getMangaDexPages(ch,state.settings.readerQuality||'auto');if(!pages.length)throw new Error('This chapter has no pages.');
     const source=chapterSource(ch);
-    if(source==='mangadex'||['mangafire','onemanga','asura'].includes(source)){
+    if(source==='mangadex'||['mangafire','onemanga','asura','mangakatana'].includes(source)){
       // Verify the first actual image before marking the chapter CBZ-ready.
       await fetchRemotePage(pages[0]);
       ch._komaPageProbeAt=Date.now();
@@ -1463,7 +1463,7 @@ function renderProviderPills(){
   const box=$('providerPills');
   if(!box)return;
   const providers=[
-    ['AniList','online'],['MangaDex','online'],['MangaFire','online'],['1Manga','online'],['Asura Scans','online'],
+    ['AniList','online'],['MangaDex','online'],['MangaFire','online'],['1Manga','online'],['Asura Scans','online'],['MangaKatana','online'],
     ['MangaBaka','online'],['MangaUpdates','online'],['Kitsu · Tenrai · MAL','fallback'],
     ['Offline · CBZ / ZIP / CBR','online']
   ];
@@ -1479,7 +1479,7 @@ function mergeResults(groups){
     if(hasBlockedCatalogueText([item.title,item.altTitle,item.tags,item.genres,item.description]))return false;
     return true;
   };
-  const priority=['AniList','MangaFire','1Manga','Asura Scans','MangaBaka','Kitsu','Tenrai','MyAnimeList','MangaUpdates','Consumet'];
+  const priority=['AniList','MangaFire','1Manga','Asura Scans','MangaKatana','MangaBaka','Kitsu','Tenrai','MyAnimeList','MangaUpdates','Consumet'];
   const rank=provider=>{const index=priority.indexOf(provider);return index<0?priority.length:index};
   const addOrMerge=item=>{
     const key=normalTitle(item.title);
@@ -1508,7 +1508,7 @@ function mergeResults(groups){
     }
   };
   // Add every safe manga/manhwa result. A missing AniList entry no longer hides
-  // readable MangaFire, 1Manga or Asura Scans results.
+  // readable MangaFire, 1Manga, Asura Scans or MangaKatana results.
   for(const item of [...all].sort((a,b)=>rank(a.provider)-rank(b.provider))){
     if(safePrimary(item))addOrMerge(item);
   }
@@ -1585,6 +1585,7 @@ async function loadDiscover(mode=state.mode,query=state.query){
       {name:'MangaFire',run:()=>searchDirectSource('mangafire',query)},
       {name:'1Manga',run:()=>searchDirectSource('onemanga',query)},
       {name:'Asura Scans',run:()=>searchDirectSource('asura',query)},
+      {name:'MangaKatana',run:()=>searchDirectSource('mangakatana',query)},
       {name:'Tenrai',run:()=>searchTenrai(query)},
       {name:'MyAnimeList',run:()=>searchMyAnimeList(query)},
       {name:'MangaUpdates',run:()=>searchMangaUpdates(query)},
@@ -1678,7 +1679,7 @@ function openDetails(item){
   const detailMeta=[item.provider,item.format,item.year?'Published '+item.year:'',item.score?'Rating '+Number(item.score).toFixed(1):'',item.chapters?item.chapters+' catalogue chapters':''].filter(Boolean).map(v=>`<span>${safeText(v)}</span>`).join('');
   const chapters=getTitleChapters(item);
   const chapterList=chapters.length?chapters.map(file=>`<div class="chapter-entry"><div style="font-size:20px">${file.kind==='pdf'?'▤':'▧'}</div><div style="min-width:0;flex:1"><div class="chapter-name">${safeText(file.name)}</div><div class="chapter-meta">${file.kind.toUpperCase()} · ${(file.size/1048576).toFixed(1)} MB</div></div><div class="chapter-actions"><button class="tiny-btn" data-title-read="${safeText(file.id)}">Read</button><button class="tiny-btn download-btn" data-title-download="${safeText(file.id)}">Download</button></div></div>`).join(''):'<p>No chapter files added yet. Add a CBZ, ZIP or CBR chapter to read it here.</p>';
-  d.innerHTML=`${cover}<div><div class="eyebrow">${safeText((item.sources||[item.provider]).join(' · '))}</div><h2 class="detail-title">${safeText(item.title)}</h2><div class="muted" style="font-size:11px">${safeText(item.altTitle||'')}</div><div class="detail-meta">${detailMeta}</div><div class="detail-desc">${safeText(desc)}</div><div class="dialog-actions"><button class="primary-btn" id="detailReadBtn">${chapters.length?'▶ Read':'▶ Read online'}</button><button class="secondary-btn" id="detailImportBtn">＋ Add chapter</button><button class="secondary-btn" id="detailSaveBtn">${already?'♥ Saved':'＋ Add to library'}</button></div><div class="no-external-note"><b>In-app only</b><span>Every readable chapter opens inside Koma. Koma never redirects you to another website.</span></div></div><section class="detail-chapters"><h3>Imported chapters <span class="section-count">${chapters.length}</span></h3>${chapterList}</section><section class="detail-chapters"><h3>Online chapter sources</h3><p>Koma loads MangaFire, Asura Scans or 1Manga first, then MangaDex and other in-app sources. Every chapter opens inside Koma.</p><div class="online-controls"><button class="primary-btn" id="fetchMangaDexBtn">↻ Find English chapters</button><span class="online-status" id="mangaDexStatus">Not fetched yet.</span></div><div class="online-chapters" id="mangaDexChapterList"></div><div class="remote-credit">Source and scanlation-group attribution is retained where applicable. Respect source removal requests and the MangaDex non-commercial API terms.</div></section>`;
+  d.innerHTML=`${cover}<div><div class="eyebrow">${safeText((item.sources||[item.provider]).join(' · '))}</div><h2 class="detail-title">${safeText(item.title)}</h2><div class="muted" style="font-size:11px">${safeText(item.altTitle||'')}</div><div class="detail-meta">${detailMeta}</div><div class="detail-desc">${safeText(desc)}</div><div class="dialog-actions"><button class="primary-btn" id="detailReadBtn">${chapters.length?'▶ Read':'▶ Read online'}</button><button class="secondary-btn" id="detailImportBtn">＋ Add chapter</button><button class="secondary-btn" id="detailSaveBtn">${already?'♥ Saved':'＋ Add to library'}</button></div><div class="no-external-note"><b>In-app only</b><span>Every readable chapter opens inside Koma. Koma never redirects you to another website.</span></div></div><section class="detail-chapters"><h3>Imported chapters <span class="section-count">${chapters.length}</span></h3>${chapterList}</section><section class="detail-chapters"><h3>Online chapter sources</h3><p>Koma loads MangaFire, Asura Scans, 1Manga or MangaKatana first, then MangaDex and other in-app sources. Every chapter opens inside Koma.</p><div class="online-controls"><button class="primary-btn" id="fetchMangaDexBtn">↻ Find English chapters</button><span class="online-status" id="mangaDexStatus">Not fetched yet.</span></div><div class="online-chapters" id="mangaDexChapterList"></div><div class="remote-credit">Source and scanlation-group attribution is retained where applicable. Respect source removal requests and the MangaDex non-commercial API terms.</div></section>`;
   $('detailOverlay').classList.add('show');
   $('detailReadBtn').onclick=()=>openTitleForReading(item);
   $('fetchMangaDexBtn').onclick=()=>findAndFetchMangaDex(item);
@@ -1694,7 +1695,7 @@ function persistReaderProgress(){if(!state.settings.remember)return;const page=M
 function loadJSON(key,fallback){try{return JSON.parse(localStorage.getItem(key)||'null')??fallback}catch{return fallback}}
 function saveJSON(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{toast('Storage is full on this device')}}
 function renderLibrary(){const box=$('libraryContent');const filter=state.libraryFilter;const saved=state.library;const files=state.localFiles;let html='';if((filter==='all'||filter==='saved')&&saved.length){html+='<div class="panel"><h3>Saved titles</h3>'+saved.map(item=>`<div class="library-row"><img class="library-thumb" src="${safeText(item.cover||'')}" onerror="this.style.visibility='hidden'" alt=""><div class="library-info"><strong>${safeText(item.title)}</strong><small>${safeText(item.provider||'Saved title')}${item.year?' · '+item.year:''}</small></div><div class="row-actions"><button class="tiny-btn" data-read-saved="${safeText(item.id)}">Read</button><button class="tiny-btn" data-open-saved="${safeText(item.id)}">Details</button><button class="tiny-btn" data-remove-saved="${safeText(item.id)}">Remove</button></div></div>`).join('')+'</div>'}if((filter==='all'||filter==='files')&&files.length){html+='<div class="panel"><h3>Imported chapters</h3>'+files.map(file=>`<div class="library-row"><div class="library-thumb" style="display:grid;place-items:center;font-size:22px">▧</div><div class="library-info"><strong>${safeText(file.name)}</strong><small>${file.mangaTitle?safeText(file.mangaTitle)+' · ':''}${file.archiveFormat==='CBR'?'CBR':file.kind==='zip'?'CBZ / ZIP':String(file.kind||'chapter').toUpperCase()} · ${new Date(file.addedAt).toLocaleDateString()}</small></div><div class="row-actions"><button class="tiny-btn" data-open-file="${safeText(file.id)}">Read</button><button class="tiny-btn download-btn" data-download-file="${safeText(file.id)}">Download</button><button class="tiny-btn" data-delete-file="${safeText(file.id)}">Delete</button></div></div>`).join('')+'</div>'}if(!html)html='<div class="empty-state"><div class="empty-icon">▣</div><h3>Your library is waiting</h3><p>Save a title, open it, and add a CBZ, ZIP or CBR chapter. Then use Read or Download.</p><button class="primary-btn" style="margin-top:14px" id="emptyImportBtn">Import chapter</button></div>';box.innerHTML=html;const empty=$('emptyImportBtn');if(empty)empty.onclick=()=> $('fileInput').click();box.querySelectorAll('[data-read-saved]').forEach(btn=>btn.onclick=()=>{const item=state.library.find(x=>x.id===btn.dataset.readSaved);if(item)openTitleForReading(item)});box.querySelectorAll('[data-open-saved]').forEach(btn=>btn.onclick=()=>{const item=state.library.find(x=>x.id===btn.dataset.openSaved);if(item)openDetails(item)});box.querySelectorAll('[data-remove-saved]').forEach(btn=>btn.onclick=()=>{state.library=state.library.filter(x=>x.id!==btn.dataset.removeSaved);saveJSON(STORAGE.library,state.library);renderLibrary()});box.querySelectorAll('[data-open-file]').forEach(btn=>btn.onclick=()=>openLocalFile(btn.dataset.openFile));box.querySelectorAll('[data-download-file]').forEach(btn=>btn.onclick=()=>downloadLocalFile(btn.dataset.downloadFile));box.querySelectorAll('[data-delete-file]').forEach(btn=>btn.onclick=()=>deleteLocalFile(btn.dataset.deleteFile));}
-function latestResumeItem(){return (state.history||[]).find(item=>(item.type==='file'||item.fileId)?(state.localFiles||[]).some(file=>file.id===item.fileId):(item.remoteChapter&&['mangadex','mangafire','onemanga','asura','comick','consumet'].includes(item.type)))||null}
+function latestResumeItem(){return (state.history||[]).find(item=>(item.type==='file'||item.fileId)?(state.localFiles||[]).some(file=>file.id===item.fileId):(item.remoteChapter&&['mangadex','mangafire','onemanga','asura','mangakatana','comick','consumet'].includes(item.type)))||null}
 function updateHeroResume(){
   const btn=$('heroResumeBtn');if(!btn)return;
   const latest=latestResumeItem();
@@ -1716,11 +1717,11 @@ function resumeHistoryItem(item){
 function renderHistory(){
   const box=$('historyContent');
   updateHeroResume();
-  const items=state.history.filter(item=>(item.type==='file'||item.fileId)?(state.localFiles||[]).some(file=>file.id===item.fileId):['mangadex','mangafire','onemanga','asura','comick','consumet'].includes(item.type));
+  const items=state.history.filter(item=>(item.type==='file'||item.fileId)?(state.localFiles||[]).some(file=>file.id===item.fileId):['mangadex','mangafire','onemanga','asura','mangakatana','comick','consumet'].includes(item.type));
   if(!items.length){box.innerHTML='<div class="empty-state"><div class="empty-icon">◷</div><h3>No reading history yet</h3><p>Your recent chapters will appear here.</p></div>';return}
   box.innerHTML='<div class="panel">'+items.map(item=>`<div class="library-row"><img class="library-thumb" src="${safeText(item.cover||'')}" onerror="this.style.visibility='hidden'" alt=""><div class="library-info"><strong>${safeText(item.title)}</strong><small>${item.type==='file'?'Imported chapter':safeText(item.source||item.type)+' chapter'} · page ${Number(item.page||0)+1} · ${new Date(item.openedAt).toLocaleString()}</small></div><div class="row-actions">${item.type==='file'||item.fileId?`<button class="tiny-btn" data-history-file="${safeText(item.fileId)}">Continue · page ${Number(item.page||0)+1}</button>`:`<button class="tiny-btn" data-history-md="${safeText(item.key||((item.source||item.type)+':'+item.chapterId))}">Continue</button>`}</div></div>`).join('')+'</div>';
   box.querySelectorAll('[data-history-file]').forEach(btn=>btn.onclick=()=>openLocalFile(btn.dataset.historyFile));
-  box.querySelectorAll('[data-history-md]').forEach(btn=>btn.onclick=()=>{const item=state.history.find(x=>['mangadex','mangafire','onemanga','asura','comick','consumet'].includes(x.type)&&(x.key||((x.source||x.type)+':'+x.chapterId))===btn.dataset.historyMd);resumeHistoryItem(item)});
+  box.querySelectorAll('[data-history-md]').forEach(btn=>btn.onclick=()=>{const item=state.history.find(x=>['mangadex','mangafire','onemanga','asura','mangakatana','comick','consumet'].includes(x.type)&&(x.key||((x.source||x.type)+':'+x.chapterId))===btn.dataset.historyMd);resumeHistoryItem(item)});
 }
 let dbPromise=null;
 function openDB(){if(dbPromise)return dbPromise;dbPromise=new Promise((resolve,reject)=>{const req=indexedDB.open('KomaReaderDB',2);req.onupgradeneeded=()=>{const db=req.result;for(const name of ['chapters','apiCache','remoteChapters','remotePages'])if(!db.objectStoreNames.contains(name))db.createObjectStore(name,{keyPath:'id'})};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(new Error('Close other Koma tabs to upgrade its offline database.'))});return dbPromise}
@@ -1919,6 +1920,7 @@ function renderApiSources(health){
     ['MangaFire','Manga and manhwa catalogue, English chapters and page images. No key needed.','on','Ready'],
     ['1Manga','Manga and manhwa catalogue, chapters and page images. No key needed.','on','Ready'],
     ['Asura Scans','Manhwa and manga catalogue, chapters and page images. No key needed.','on','Ready'],
+    ['MangaKatana','Manga catch-all used when another source is blocked or missing a title. No key needed.','on','Ready'],
     ['MangaDex','Chapters and hosted page images. No key needed.','on','Ready'],
     ['AniList','Primary manga/manhwa catalogue. No key needed.','on','Ready'],
     ['MangaBaka','Keyless fallback catalogue and title aliases.','on','Ready'],
@@ -1962,7 +1964,7 @@ function renderSourceDiagnostics(data){
   }).join('');
   const configured=data?.configured||{};
   $('sourceDiagnosticsStatus').textContent='Tested '+new Date(data.testedAt||Date.now()).toLocaleString()+
-    ' · MangaFire, 1Manga, Asura Scans ready'+
+    ' · MangaFire, 1Manga, Asura Scans, MangaKatana ready'+
     ' · optional keys: Tenrai '+(configured.tenraiServerKeys||0)+
     ', MAL '+(configured.myAnimeListClientIds||0)+
     ' · Consumet server '+(configured.consumetServer?'configured':'not configured')+
@@ -1971,7 +1973,7 @@ function renderSourceDiagnostics(data){
 async function runSourceDiagnostics(){
   const button=$('runDiagnosticsBtn'),status=$('sourceDiagnosticsStatus');
   if(button){button.disabled=true;button.textContent='Testing…'}
-  if(status)status.textContent='Testing MangaFire, 1Manga, Asura Scans, MangaDex, catalogue APIs and optional sources…';
+  if(status)status.textContent='Testing MangaFire, 1Manga, Asura Scans, MangaKatana, MangaDex, catalogue APIs and optional sources…';
   try{
     const data=await proxyJSON({type:'diagnostics'});
     renderSourceDiagnostics(data);
