@@ -64,6 +64,7 @@ let sawExternalFeedQuery = false;
 let sawUnavailableFeedQuery = false;
 let sawMinimalFeedFallback = false;
 let sawKnownGoodFeedFallback = false;
+let comickChallengeHits = 0;
 
 globalThis.fetch = async (input, init = {}) => {
   const url = String(input);
@@ -151,6 +152,13 @@ globalThis.fetch = async (input, init = {}) => {
       });
     }
     throw new Error('Unexpected MyAnimeList key in rotation test: ' + key);
+  }
+
+  if (url.includes('/comic/cloudflare-test')) {
+    comickChallengeHits++;
+    return new Response('<!doctype html><html><title>Just a moment...</title><body>Cloudflare challenge</body></html>', {
+      status: 403, headers: { 'Content-Type': 'text/html' }
+    });
   }
 
   if (url.includes('/v1.0/search/')) {
@@ -301,6 +309,23 @@ try {
   assert.equal(comickTitleReport.candidates[0].englishChapterCount, 1);
   assert.equal(comickTitleReport.candidates[0].firstPageVerified, true);
 
+  // A Cloudflare HTML challenge must be converted to a short, safe JSON
+  // outage and subsequent Comick requests must be paused during cooldown.
+  const blockedComick = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=comick-chapters&hid=cloudflare-test&slug=cloudflare-test'),
+    { ip: '127.0.0.86' }
+  );
+  assert.equal(blockedComick.status, 503);
+  const blockedBody = await blockedComick.json();
+  assert.match(blockedBody.error, /Cloudflare challenge/i);
+  assert.doesNotMatch(blockedBody.error, /<!doctype html|Just a moment/i);
+  const blockedChapter = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=comick-chapter&hid=some-chapter&titleHid=boruto-title'),
+    { ip: '127.0.0.85' }
+  );
+  assert.equal(blockedChapter.status, 503);
+  assert.equal(comickChallengeHits, 1, 'Comick requests should stop during the cooldown');
+
   // Consumet must work only after an HTTPS self-host and page-image host are configured.
   process.env.CONSUMET_BASE_URL = 'https://consumet.test';
   process.env.CONSUMET_PROVIDER = 'mangadex';
@@ -376,4 +401,4 @@ const preflight = await netlifyHandler(
 assert.equal(preflight.status, 204);
 assert.equal(preflight.headers.get('access-control-allow-origin'), '*');
 
-console.log('Koma smoke tests passed: app syntax, health/CORS, external chapter feed, MangaDex 404, binary pages and API-key rotation.');
+console.log('Koma smoke tests passed: app syntax, health/CORS, external chapter feed, MangaDex 404, binary pages, Comick Cloudflare cooldown and API-key rotation.');
