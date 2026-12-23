@@ -13,6 +13,7 @@ const GOOGLE_BOOKS = 'https://www.googleapis.com/books/v1';
 const HARDCOVER = 'https://api.hardcover.app/v1/graphql';
 
 const cache = new Map();
+const inFlightCache = new Map();
 const rateMap = new Map();
 const atHomeCache = new Map();
 const comickChapterCache = new Map();
@@ -91,6 +92,21 @@ function cacheSet(key, value, ttlMs) {
     for (const [key, item] of cache) if (item.expires <= now) cache.delete(key);
     while (cache.size > 1000) cache.delete(cache.keys().next().value);
   }
+}
+async function cacheLoad(key, ttlMs, loader) {
+  const cached = cacheGet(key, ttlMs);
+  if (cached !== null) return cached;
+  const pending = inFlightCache.get(key);
+  if (pending) return pending;
+  const request = Promise.resolve()
+    .then(loader)
+    .then(value => {
+      cacheSet(key, value, ttlMs);
+      return value;
+    })
+    .finally(() => inFlightCache.delete(key));
+  inFlightCache.set(key, request);
+  return request;
 }
 
 async function fetchResponse(url, options = {}, timeout = 15_000) {
@@ -342,7 +358,7 @@ async function handleMangaDexPage(q, res) {
   const imageUrl = mdImageUrl(manifest, quality, filename);
   try {
     const image = await fetchMangaDexImage(imageUrl, 12 * 1024 * 1024);
-    return sendBytes(res, 200, image.bytes, image.contentType, 'public, s-maxage=86400, stale-while-revalidate=604800');
+    return sendBytes(res, 200, image.bytes, image.contentType, 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800');
   } catch (error) {
     if (quality === 'data-saver') throw error;
     // The UI asks for data-saver first. If full quality fails here, try the data-saver
@@ -352,7 +368,7 @@ async function handleMangaDexPage(q, res) {
     if (!saverFilename) throw error;
     const saverUrl = mdImageUrl(manifest, 'data-saver', saverFilename);
     const image = await fetchMangaDexImage(saverUrl, 12 * 1024 * 1024);
-    return sendBytes(res, 200, image.bytes, image.contentType, 'public, s-maxage=86400, stale-while-revalidate=604800');
+    return sendBytes(res, 200, image.bytes, image.contentType, 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800');
   }
 }
 
@@ -377,58 +393,78 @@ async function handleAniListSearch(q) {
   const country = ['JP', 'KR'].includes(String(q.country || '').toUpperCase()) ? String(q.country).toUpperCase() : '';
   if (!country) return sendJsonDummy();
   const mode = String(q.mode || 'popular');
-  const sort = mode === 'new' ? ['START_DATE_DESC'] : mode === 'search' && q.q ? ['SEARCH_MATCH'] : ['TRENDING_DESC', 'POPULARITY_DESC'];
-  const body = {
-    query: ANILIST_QUERY,
-    variables: {
-      search: String(q.q || '').trim().slice(0, 100) || null,
-      country,
-      sort,
-      blockedTags: ['Doujinshi', 'Fan Made', 'Fan Fiction', 'Indie', 'Anthology']
+  const search = String(q.q || '').trim().slice(0, 100);
+  const cacheKey = `catalogue:anilist:${country}:${mode}:${search.toLowerCase()}`;
+
+  return cacheLoad(cacheKey, 3 * 60_000, async () => {
+    const sort = mode === 'new' ? ['START_DATE_DESC'] : mode === 'search' && search ? ['SEARCH_MATCH'] : ['TRENDING_DESC', 'POPULARITY_DESC'];
+    const body = {
+      query: ANILIST_QUERY,
+      variables: {
+        search: search || null,
+        country,
+        sort,
+        blockedTags: ['Doujinshi', 'Fan Made', 'Fan Fiction', 'Indie', 'Anthology']
+      }
+    };
+    const result = await fetchJson(ANILIST, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body)
+    }, 18_000);
+    if (Array.isArray(result.errors) && result.errors.length) {
+      throw new Error(result.errors[0].message || 'AniList query failed.');
     }
-  };
-  const result = await fetchJson(ANILIST, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify(body)
-  }, 18_000);
-  if (Array.isArray(result.errors) && result.errors.length) {
-    throw new Error(result.errors[0].message || 'AniList query failed.');
-  }
-  const media = result?.data?.Page?.media;
-  if (Array.isArray(media)) {
-    result.data.Page.media = media.filter(item => item?.isAdult === false && item?.isLicensed === true &&
-      normaliseCountry(item.countryOfOrigin) === country &&
-      !containsBlockedTerms([item.title?.english, item.title?.romaji, item.tags?.map(tag => tag.name)]));
-  }
-  return result;
+    const media = result?.data?.Page?.media;
+    if (Array.isArray(media)) {
+      result.data.Page.media = media.filter(item => item?.isAdult === false && item?.isLicensed === true &&
+        normaliseCountry(item.countryOfOrigin) === country &&
+        !containsBlockedTerms([item.title?.english, item.title?.romaji, item.tags?.map(tag => tag.name)]));
+    }
+    return result;
+  });
 }
 function sendJsonDummy() { return { data: { Page: { media: [] } } }; }
 
 async function handleKitsuSearch(q) {
   const query = String(q.q || '').trim().slice(0, 100);
-  const results = [];
-  for (const ageRating of ['G', 'PG']) {
-    const p = new URLSearchParams();
-    if (query) p.set('filter[text]', query);
-    p.set('filter[nsfw]', 'false');
-    p.set('filter[ageRating]', ageRating);
-    p.set('page[limit]', '20');
-    p.set('sort', String(q.mode || '') === 'new' ? '-startDate' : '-userCount');
-    const url = `${KITSU}/manga?${p.toString()}`;
-    try {
-      const data = await fetchJson(url, { headers: { Accept: 'application/vnd.api+json' } }, 15_000);
-      for (const item of Array.isArray(data.data) ? data.data : []) {
-        const a = item.attributes || {};
-        if (a.nsfw !== false || !['G', 'PG'].includes(String(a.ageRating || '').toUpperCase()) || containsBlockedTerms([a.canonicalTitle, a.synopsis])) continue;
-        const origin = normaliseCountry(a.countryOfOrigin || a.origin || a.originalLanguage);
+  const mode = String(q.mode || '');
+  const cacheKey = `catalogue:kitsu:${mode}:${query.toLowerCase()}`;
+
+  return cacheLoad(cacheKey, 3 * 60_000, async () => {
+    // Fetch the two safe age-rating buckets concurrently; a failed bucket
+    // should not discard the successful one.
+    const buckets = await Promise.all(['G', 'PG'].map(async ageRating => {
+      const p = new URLSearchParams();
+      if (query) p.set('filter[text]', query);
+      p.set('filter[nsfw]', 'false');
+      p.set('filter[ageRating]', ageRating);
+      p.set('page[limit]', '20');
+      p.set('sort', mode === 'new' ? '-startDate' : '-userCount');
+      try {
+        return await fetchJson(`${KITSU}/manga?${p.toString()}`, {
+          headers: { Accept: 'application/vnd.api+json' }
+        }, 15_000);
+      } catch {
+        return null;
+      }
+    }));
+
+    const results = [];
+    for (const data of buckets) {
+      for (const item of Array.isArray(data?.data) ? data.data : []) {
+        const attributes = item.attributes || {};
+        if (attributes.nsfw !== false ||
+            !['G', 'PG'].includes(String(attributes.ageRating || '').toUpperCase()) ||
+            containsBlockedTerms([attributes.canonicalTitle, attributes.synopsis])) continue;
+        const origin = normaliseCountry(attributes.countryOfOrigin || attributes.origin || attributes.originalLanguage);
         if (!origin) continue;
         results.push(item);
       }
-    } catch {}
-  }
-  const deduped = [...new Map(results.map(item => [String(item.id), item])).values()];
-  return { data: deduped };
+    }
+    const deduped = [...new Map(results.map(item => [String(item.id), item])).values()];
+    return { data: deduped };
+  });
 }
 
 // -------------------- Tenrai / MyAnimeList metadata --------------------
@@ -684,7 +720,7 @@ async function handleComickPage(q, res) {
   const page = manifest.pages?.[pageIndex];
   if (!manifest.firstPageVerified || !page || page.key !== key) return sendJson(res, 404, { error: 'Page is not in the approved Comick chapter manifest.' });
   const image = await fetchImageBytes(page.url, comickImageHosts(), 4 * 1024 * 1024);
-  return sendBytes(res, 200, image.bytes, image.contentType, 'public, s-maxage=86400, stale-while-revalidate=604800');
+  return sendBytes(res, 200, image.bytes, image.contentType, 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800');
 }
 
 // -------------------- Optional self-hosted Consumet adapter --------------------
@@ -771,7 +807,7 @@ async function handleConsumetPage(q, res) {
   const page = manifest.pages?.[pageIndex];
   if (!manifest.firstPageVerified || !page || page.url !== rawUrl) return sendJson(res, 404, { error: 'Page is not in the approved Consumet chapter manifest.' });
   const image = await fetchImageBytes(page.url, consumetImageHosts(), 4 * 1024 * 1024);
-  return sendBytes(res, 200, image.bytes, image.contentType, 'public, s-maxage=86400, stale-while-revalidate=604800');
+  return sendBytes(res, 200, image.bytes, image.contentType, 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800');
 }
 
 // -------------------- Books --------------------
@@ -1180,29 +1216,29 @@ export default async function handler(req, res) {
 
     if (type === 'anilist-search') {
       const data = await handleAniListSearch(q);
-      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' });
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600' });
     }
 
     if (type === 'kitsu-search') {
       const data = await handleKitsuSearch(q);
-      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' });
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600' });
     }
 
     if (type === 'tenrai-search') {
       const data = await handleTenraiSearch(q);
-      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=600, stale-while-revalidate=1200' });
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, max-age=60, s-maxage=600, stale-while-revalidate=1200' });
     }
 
     if (type === 'mal-search') {
       const data = await handleMyAnimeListSearch(q);
-      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=600, stale-while-revalidate=1200' });
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, max-age=60, s-maxage=600, stale-while-revalidate=1200' });
     }
 
     if (type === 'manga-search') {
       const title = String(q.q || '').trim().slice(0, 140);
       if (!title) return sendJson(res, 400, { error: 'Search text is required.' });
       const data = await fetchJson(buildMangaDexSearchUrl(title, q.limit));
-      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' });
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600' });
     }
 
     if (type === 'chapters') {
@@ -1277,7 +1313,7 @@ export default async function handler(req, res) {
         total,
         hasMore: scanned > 0 && offset + scanned < total
       };
-      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=180, stale-while-revalidate=300' });
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, max-age=30, s-maxage=180, stale-while-revalidate=300' });
     }
 
     if (type === 'chapter') {
@@ -1291,49 +1327,49 @@ export default async function handler(req, res) {
       const full = Array.isArray(chapter.data) ? chapter.data : [];
       const pageCount = full.length || saver.length;
       if (!pageCount) return sendJson(res, 404, { error: 'This chapter has no hosted page images.' });
-      return sendJson(res, 200, { ...manifest, pageCount }, { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' });
+      return sendJson(res, 200, { ...manifest, pageCount }, { 'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600' });
     }
 
     if (type === 'page') return await handleMangaDexPage(q, res);
 
     if (type === 'comick-search') {
       const data = await comickSearch(q.q);
-      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' });
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600' });
     }
 
     if (type === 'comick-chapters') {
       const hid = String(q.hid || ''), slug = String(q.slug || '');
       if (!isSafeHid(hid) || !isComickChapterApproved(hid)) return sendJson(res, 403, { error: 'Comick title is not approved for chapter access.' });
       const data = await comickChapters(hid, slug);
-      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=180, stale-while-revalidate=300' });
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, max-age=30, s-maxage=180, stale-while-revalidate=300' });
     }
 
     if (type === 'comick-chapter') {
       const hid = String(q.hid || ''), titleHid = String(q.titleHid || '');
       if (!isSafeHid(hid) || !isSafeHid(titleHid)) return sendJson(res, 400, { error: 'Invalid Comick chapter request.' });
       const data = await comickChapter(hid, titleHid);
-      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=180, stale-while-revalidate=300' });
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, max-age=30, s-maxage=180, stale-while-revalidate=300' });
     }
 
     if (type === 'comick-page') return await handleComickPage(q, res);
 
     if (type === 'consumet-search') {
       const data = await consumetSearch(q.q);
-      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=180, stale-while-revalidate=300' });
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, max-age=30, s-maxage=180, stale-while-revalidate=300' });
     }
 
     if (type === 'consumet-info') {
       const id = String(q.id || '');
       if (!consumetApproved(id)) return sendJson(res, 403, { error: 'Consumet title is not approved for chapter access.' });
       const data = await consumetInfo(id);
-      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=180, stale-while-revalidate=300' });
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, max-age=30, s-maxage=180, stale-while-revalidate=300' });
     }
 
     if (type === 'consumet-chapter') {
       const chapterId = String(q.chapterId || ''), mangaId = String(q.mangaId || '');
       if (!isSafeHid(chapterId) || !consumetApproved(mangaId)) return sendJson(res, 403, { error: 'Consumet title or chapter is not approved.' });
       const data = await consumetChapter(chapterId, mangaId);
-      return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=240' });
+      return sendJson(res, 200, data, { 'Cache-Control': 'public, max-age=30, s-maxage=120, stale-while-revalidate=240' });
     }
 
     if (type === 'consumet-page') return await handleConsumetPage(q, res);
@@ -1342,7 +1378,7 @@ export default async function handler(req, res) {
       const raw = String(q.url || '');
       const allowed = parseAllowedHosts(process.env.COVER_IMAGE_HOSTS, DEFAULT_COVER_HOSTS);
       const image = await fetchImageBytes(raw, allowed, 4 * 1024 * 1024);
-      return sendBytes(res, 200, image.bytes, image.contentType, 'public, s-maxage=86400, stale-while-revalidate=604800');
+      return sendBytes(res, 200, image.bytes, image.contentType, 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=2592000');
     }
 
     if (type === 'books') {
