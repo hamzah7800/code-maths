@@ -33,7 +33,7 @@ Standard Ebooks' all-books OPDS feed may require Patrons Circle access; Koma cur
 | CBR | Local-PC conversion route only | Convert to ZIP/CBZ before static-host import |
 | TXT / Markdown | Supported as plain text | Safe text view |
 | HTML / HTM | Supported as extracted text; scripts and active embeds removed | Safe text view |
-| FB2 | Supported as extracted text | Safe text view |
+| FB2 / DOCX | Supported as extracted text | Safe text view |
 | MOBI / AZW / AZW3 | Not supported directly in browser | Convert a legally obtained copy to EPUB first |
 
 ## Source adapter rules
