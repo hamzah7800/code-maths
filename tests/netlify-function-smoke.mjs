@@ -23,6 +23,7 @@ assert.ok(inlineScripts.length, 'Koma should contain its application script');
 new vm.Script(inlineScripts[0], { filename: 'games/koma/index.html' });
 
 // Guard the core reader behavior while its UI and provider adapters evolve.
+// Performance regression guards: small covers, progressive catalogue rendering and cache versions.
 assert.match(html, /OFFICIAL_EXTERNAL_HOSTS/);
 assert.ok(html.includes("['hosted','needs-page-check'].includes(mdChapterAvailability(ch))"), 'external publisher-only rows must never appear in the in-app chapter list');
 assert.ok(html.includes('!externalUrl&&Number(attributes.pages)>0'), 'MangaDex chapter candidates must have hosted page metadata and no publisher URL');
