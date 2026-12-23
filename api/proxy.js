@@ -1056,24 +1056,41 @@ export default async function handler(req, res) {
       let data = await fetchJson(MD + '/manga/' + mangaId + '/feed?' + p.toString());
       let rawRows = Array.isArray(data.data) ? data.data : [];
 
-      // Retry an empty feed once with a minimal English query. Some combinations
-      // of optional MangaDex feed parameters have returned empty collections
-      // even though the same title has chapters. This mirrors the successful
-      // direct API test and keeps the chapter list resilient.
+      // MangaDex has intermittently returned an empty collection for the
+      // fully-filtered feed even when the same manga has English chapters.
+      // Retry progressively simpler, bounded queries. Keep the upstream total
+      // and raw page size so the frontend can paginate without silently
+      // treating a transient empty response as "no chapters".
       if (rawRows.length === 0) {
-        const fallback = new URLSearchParams();
-        // Match the known-good direct MangaDex test exactly: a small
-        // page, English language, and unavailable entries included. Avoid
-        // optional include/order parameters on this recovery request.
-        fallback.set('limit', String(Math.min(limit, 10)));
-        if (offset > 0) fallback.set('offset', String(offset));
-        fallback.append('translatedLanguage[]', 'en');
-        fallback.set('includeUnavailable', '1');
-        const fallbackData = await fetchJson(MD + '/manga/' + mangaId + '/feed?' + fallback.toString());
-        const fallbackRows = Array.isArray(fallbackData.data) ? fallbackData.data : [];
-        if (fallbackRows.length > 0) {
-          data = fallbackData;
-          rawRows = fallbackRows;
+        const fallbackVariants = [
+          { limit: Math.min(limit, 10), includeUnavailable: '1', includeExternalUrl: '1' },
+          { limit: Math.min(limit, 10), includeUnavailable: '1' },
+          { limit: Math.min(limit, 10) }
+        ];
+        let lastFallbackError = null;
+        for (const variant of fallbackVariants) {
+          const fallback = new URLSearchParams();
+          fallback.set('limit', String(variant.limit));
+          if (offset > 0) fallback.set('offset', String(offset));
+          fallback.append('translatedLanguage[]', 'en');
+          if (variant.includeUnavailable) fallback.set('includeUnavailable', variant.includeUnavailable);
+          if (variant.includeExternalUrl) fallback.set('includeExternalUrl', variant.includeExternalUrl);
+          try {
+            const fallbackData = await fetchJson(MD + '/manga/' + mangaId + '/feed?' + fallback.toString());
+            const fallbackRows = Array.isArray(fallbackData.data) ? fallbackData.data : [];
+            if (fallbackRows.length > 0) {
+              data = fallbackData;
+              rawRows = fallbackRows;
+              break;
+            }
+            // Preserve a non-zero total even if this particular page is empty.
+            if (Number(fallbackData.total) > Number(data.total || 0)) data.total = fallbackData.total;
+          } catch (error) {
+            lastFallbackError = error;
+          }
+        }
+        if (!rawRows.length && lastFallbackError && Number(data.total || 0) === 0) {
+          throw lastFallbackError;
         }
       }
 
