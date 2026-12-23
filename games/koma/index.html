@@ -112,7 +112,7 @@ body{background:var(--bg)!important;font-family:Inter,ui-sans-serif,system-ui,-a
 .reader-small-control{min-width:28px;padding:6px 7px;font-size:14px}
 .reader-width-value{min-width:28px;text-align:center;color:#888;font-size:10px;font-variant-numeric:tabular-nums}
 .reader-body{background:#000;overscroll-behavior:contain}
-.reader-pages{width:min(100%,var(--reader-page-width,760px));margin:0 auto}
+.reader-pages{width:min(100%,var(--reader-page-width,760px));margin:0 auto}.text-document{width:min(100%,760px);margin:0 auto;padding:36px 28px 80px;color:var(--text);background:var(--panel);min-height:100%;overflow-wrap:anywhere}.text-document pre{white-space:pre-wrap;overflow-wrap:anywhere;font:18px/1.85 Georgia,serif;margin:0;max-width:68ch}
 .reader-page{display:block;width:100%;max-width:var(--reader-page-width,760px);height:auto;min-height:0;object-fit:contain;background:#050505;margin:0 auto 5px}
 .reader-page.remote-page-pending{min-height:260px;background:#0b0b0b}
 .reader-page.page-error{min-height:180px;cursor:pointer;background:#101010}
@@ -204,8 +204,8 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 <main class="main">
   <div class="topbar">
     <div class="mobile-brand">KO<span>MA</span></div>
-    <div class="global-search"><span class="search-symbol">⌕</span><input id="searchInput" type="search" autocomplete="off" placeholder="Search manga, manhwa, authors..." aria-label="Search manga"><span class="search-shortcut">ENTER ↵</span></div>
-    <div class="top-actions"><button class="primary-btn" id="searchBtn" style="padding:10px 13px">Search</button><button class="soft-btn" id="importTopBtn">＋ Import chapter</button><button class="icon-btn" id="themeQuick" aria-label="Toggle appearance">☼</button></div>
+    <div class="global-search"><span class="search-symbol">⌕</span><input id="searchInput" type="search" autocomplete="off" placeholder="Search manga, comics, books, authors..." aria-label="Search all reading titles"><span class="search-shortcut">ENTER ↵</span></div>
+    <div class="top-actions"><button class="primary-btn" id="searchBtn" style="padding:10px 13px">Search</button><button class="soft-btn" id="importTopBtn">＋ Import files</button><button class="icon-btn" id="themeQuick" aria-label="Toggle appearance">☼</button></div>
   </div>
 
   <section class="page active" id="page-discover">
@@ -223,10 +223,10 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
   </section>
 
   <section class="page" id="page-books">
-    <div class="page-heading"><div><h1>Books</h1><p>Read complete public-domain EPUBs inside Koma, or browse catalogue records without leaving the app.</p></div></div>
+    <div class="page-heading"><div><h1>Books & novels</h1><p>Discover public-domain ebooks, library records and authorised online reading options.</p></div></div>
     <div class="book-search"><input id="bookSearchInput" type="search" placeholder="Search books or authors…" autocomplete="off"><button class="primary-btn" id="bookSearchBtn">Search books</button></div>
-    <label class="book-filter"><input id="booksFullTextOnly" type="checkbox" checked> Show full-text EPUBs only</label>
-    <div class="remote-credit">Full-text reading is currently supported for public-domain EPUB files served through Koma from Project Gutenberg. Open Library, Google Books and Hardcover can return catalogue records without a complete downloadable book. Koma does not bypass borrowing, preview or copyright restrictions.</div>
+    <label class="book-filter"><input id="booksFullTextOnly" type="checkbox" checked> Show complete downloadable EPUBs only</label>
+    <div class="remote-credit">Project Gutenberg provides complete public-domain EPUBs inside Koma. Standard Ebooks provides a public new-releases catalogue; Internet Archive and Open Library show records and official reading/availability links where offered. Google Books and Hardcover are discovery sources. Catalogue records are not full-text files, and Koma never bypasses borrowing or copyright restrictions.</div>
     <div id="booksStatus" class="online-status">Search for a title or author to get started.</div>
     <div id="booksGrid" class="book-grid"></div>
   </section>
@@ -261,7 +261,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 </main>
 </div>
 
-<input id="fileInput" type="file" accept=".cbz,.cbr,.zip,.pdf,.epub,application/pdf,application/zip,application/epub+zip" multiple hidden>
+<input id="fileInput" type="file" accept=".cbz,.cbr,.zip,.pdf,.epub,.txt,.md,.html,.htm,.fb2,application/pdf,application/zip,application/epub+zip,text/plain,text/html,application/x-fictionbook+xml" multiple hidden>
 <input id="backupInput" type="file" accept="application/json,.json,.zip,application/zip" hidden>
 
 <div class="overlay" id="detailOverlay" role="dialog" aria-modal="true" aria-label="Title details"><div class="dialog"><div class="dialog-head"><strong>Title details</strong><button class="close-btn" id="detailClose" aria-label="Close">✕</button></div><div class="detail-content" id="detailContent"></div></div></div>
@@ -1633,11 +1633,11 @@ async function cacheRemoteChapter(ch,item){
   }catch(error){console.warn('Could not save chapter manifest:',error.message)}
 }
 async function hydrateCachedRemoteChapters(item){try{const records=(await idbGetAll('remoteChapters')).filter(row=>row.mangaId===item.id&&row.chapter?._komaManifest);if(!records.length)return;if(state.activeDetailId!==item.id)return;state.remoteManga={id:item.id,title:item.title,item,source:'cache'};state.remoteChapters=records.map(row=>row.chapter);state.remoteChaptersShown=160;renderVisibleMangaDexChapters();const status=$('mangaDexStatus');if(status)status.textContent=`${records.length} saved chapter manifests · saved pages open without internet`}catch(error){console.warn('Offline chapter restore failed:',error.message)}}
-async function saveLocalBlob(file,manga=state.pendingManga,nameOverride='',archiveFormat=''){const id='file:'+crypto.randomUUID();const name=nameOverride||file.name||'Koma import';const lower=name.toLowerCase();const kind=file.type==='application/pdf'||lower.endsWith('.pdf')?'pdf':(file.type==='application/epub+zip'||lower.endsWith('.epub')?'epub':'zip');const record={id,name,kind,archiveFormat,addedAt:Date.now(),size:file.size,mangaId:manga?.id||'',mangaTitle:manga?.title||''};const db=await openDB();await new Promise((resolve,reject)=>{const tx=db.transaction('chapters','readwrite');tx.objectStore('chapters').put({...record,blob:file});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});state.localFiles.unshift(record);return record}
+async function saveLocalBlob(file,manga=state.pendingManga,nameOverride='',archiveFormat=''){const id='file:'+crypto.randomUUID();const name=nameOverride||file.name||'Koma import';const lower=name.toLowerCase();const kind=file.type==='application/pdf'||lower.endsWith('.pdf')?'pdf':(file.type==='application/epub+zip'||lower.endsWith('.epub')?'epub':(/\.(txt|md|html?|fb2)$/i.test(lower)?'text':'zip'));const record={id,name,kind,archiveFormat,addedAt:Date.now(),size:file.size,mangaId:manga?.id||'',mangaTitle:manga?.title||''};const db=await openDB();await new Promise((resolve,reject)=>{const tx=db.transaction('chapters','readwrite');tx.objectStore('chapters').put({...record,blob:file});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});state.localFiles.unshift(record);return record}
 async function refreshLocalFiles(){try{const db=await openDB();state.localFiles=await new Promise((resolve,reject)=>{const tx=db.transaction('chapters','readonly');const req=tx.objectStore('chapters').getAll();req.onsuccess=()=>resolve(req.result.map(({blob,...meta})=>meta).sort((a,b)=>b.addedAt-a.addedAt));req.onerror=()=>reject(req.error)})}catch{state.localFiles=[]}}
 async function fetchLocalFile(id){const db=await openDB();return await new Promise((resolve,reject)=>{const req=db.transaction('chapters','readonly').objectStore('chapters').get(id);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error)})}
 async function deleteLocalFile(id){try{await idbDelete('chapters',id);state.localFiles=state.localFiles.filter(x=>x.id!==id);state.history=state.history.filter(x=>x.fileId!==id);saveJSON(STORAGE.history,state.history);renderLibrary();renderHistory();toast('Chapter file removed')}catch{toast('Could not remove this file')}}
-async function importFiles(files){const association=state.pendingManga?{...state.pendingManga}:null;state.pendingManga=null;let newest=null;for(const file of files){try{if(file.size>(/\.cbr$/i.test(file.name)?140:250)*1024*1024){toast(file.name+' exceeds the import size limit');continue}if(/\.cbr$/i.test(file.name)){if(!IS_LOCAL_KOMA)throw new Error('CBR extraction is available in the local PC app. Convert this archive to CBZ before importing on static hosting.');toast('Extracting CBR archive…');const response=await fetch('/api/archive/rar',{method:'POST',headers:{'Content-Type':'application/vnd.rar'},body:file});if(!response.ok)throw new Error((await response.text())||`CBR conversion failed (${response.status})`);const converted=await response.blob();const name=file.name.replace(/\.cbr$/i,'')+'.zip';newest=await saveLocalBlob(converted,association,name,'CBR')}else{const lower=file.name.toLowerCase();if(!/\.(cbz|zip|pdf|epub)$/i.test(lower))throw new Error('Supported imports: CBZ, ZIP, PDF, EPUB and (local PC only) CBR.');newest=await saveLocalBlob(file,association)}}catch(e){toast(file.name+': '+(e.message||'import failed'))}}$('fileInput').value='';await refreshLocalFiles();renderLibrary();if(newest){toast('Chapter added'+(association?' to '+association.title:''));openLocalFile(newest.id)}else toast('No chapter was imported')}
+async function importFiles(files){const association=state.pendingManga?{...state.pendingManga}:null;state.pendingManga=null;let newest=null;for(const file of files){try{if(file.size>(/\.cbr$/i.test(file.name)?140:250)*1024*1024){toast(file.name+' exceeds the import size limit');continue}if(/\.cbr$/i.test(file.name)){if(!IS_LOCAL_KOMA)throw new Error('CBR extraction is available in the local PC app. Convert this archive to CBZ before importing on static hosting.');toast('Extracting CBR archive…');const response=await fetch('/api/archive/rar',{method:'POST',headers:{'Content-Type':'application/vnd.rar'},body:file});if(!response.ok)throw new Error((await response.text())||`CBR conversion failed (${response.status})`);const converted=await response.blob();const name=file.name.replace(/\.cbr$/i,'')+'.zip';newest=await saveLocalBlob(converted,association,name,'CBR')}else{const lower=file.name.toLowerCase();if(!/\.(cbz|zip|pdf|epub|txt|md|html?|fb2)$/i.test(lower))throw new Error('Supported imports: CBZ, ZIP, PDF, EPUB, TXT, Markdown, HTML and FB2; CBR is local-PC only.');newest=await saveLocalBlob(file,association)}}catch(e){toast(file.name+': '+(e.message||'import failed'))}}$('fileInput').value='';await refreshLocalFiles();renderLibrary();if(newest){toast('Chapter added'+(association?' to '+association.title:''));openLocalFile(newest.id)}else toast('No chapter was imported')}
 async function unzipImages(blob){
   if(typeof JSZip==='undefined')throw new Error('The bundled ZIP reader did not load.');
   let archive;try{archive=await JSZip.loadAsync(blob,{checkCRC32:false,createFolders:false})}catch(error){throw new Error('Archive is damaged or uses an unsupported ZIP method: '+error.message)}
@@ -1668,6 +1668,25 @@ async function openLocalFile(id){
     const previous=state.history.find(item=>item.fileId===id);
     if(record.kind==='pdf'){
       $('readerFrame').src=URL.createObjectURL(record.blob);activeObjectUrls.push($('readerFrame').src);$('readerFrame').classList.remove('hidden');$('readerPages').classList.add('hidden');$('readerEpub').classList.add('hidden');$('readerCount').textContent='PDF';$('readerProgress').textContent='PDF document';
+    }else if(record.kind==='text'){
+      $('readerFrame').classList.add('hidden');$('readerEpub').classList.add('hidden');$('readerPages').classList.remove('hidden');
+      let text=await record.blob.text();
+      const ext=(record.name.match(/\.([a-z0-9]+)$/i)||[])[1]?.toLowerCase()||'txt';
+      if(ext==='html'||ext==='htm'){
+        const parsed=new DOMParser().parseFromString(text,'text/html');
+        parsed.querySelectorAll('script,style,noscript,iframe,object,embed,form').forEach(node=>node.remove());
+        text=parsed.body?.innerText||parsed.body?.textContent||'';
+      }else if(ext==='fb2'){
+        const parsed=new DOMParser().parseFromString(text,'application/xml');
+        if(parsed.querySelector('parsererror'))throw new Error('This FB2 file contains invalid XML.');
+        const title=parsed.querySelector('book-title')?.textContent||'';
+        const paragraphs=[...parsed.querySelectorAll('body p, body section > title, body section > epigraph p')].map(node=>node.textContent.trim()).filter(Boolean);
+        text=[title,...paragraphs].filter(Boolean).join('\n\n');
+      }
+      if(!text.trim())throw new Error('This text file is empty or has no readable text.');
+      const article=document.createElement('article');article.className='text-document';
+      const pre=document.createElement('pre');pre.textContent=text;article.appendChild(pre);
+      $('readerPages').replaceChildren(article);$('readerCount').textContent='Text';$('readerProgress').textContent='Imported '+ext.toUpperCase()+' · text view';state.currentReader.type='text';
     }else if(record.kind==='epub'){
       if(typeof ePub!=='function')throw new Error('EPUB reader library did not load; refresh the page');
       $('readerFrame').classList.add('hidden');$('readerPages').classList.add('hidden');$('readerEpub').classList.remove('hidden');
