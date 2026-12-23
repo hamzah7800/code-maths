@@ -838,14 +838,15 @@ function normalisedBook({ id, title, author, cover, year, provider, downloadUrl 
 // Do not scrape its human-facing HTML pages or attempt to bypass automated-access challenges.
 function xmlTextField(source, tagName) {
   const match = String(source || '').match(new RegExp('<' + tagName + '\\b[^>]*>([\\s\\S]*?)<\\/' + tagName + '\\s*>', 'i'));
-  return decodeFeedText(match?.[1] || '').replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim();
+  return decodeFeedText(match?.[1] || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 function xmlLinkFields(source) {
-  return [...String(source || '').matchAll(/<link\\b([^>]*)\\/?\\s*>/gi)].map(match => {
+  return [...String(source || '').matchAll(/<link\b([^>]*)>/gi)].map(match => {
     const attrs = match[1];
     const read = name => {
-      const value = attrs.match(new RegExp('(?:^|\\\\s)' + name + '\\\\s*=\\\\s*(?:"([^"]*)"|\\'([^\\']*)\\')', 'i'));
-      return decodeFeedText(value?.[1] ?? value?.[2] ?? '');
+      const attribute = [...attrs.matchAll(/([a-zA-Z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)]
+        .find(value => value[1].toLowerCase() === name.toLowerCase());
+      return decodeFeedText(attribute?.[2] ?? attribute?.[3] ?? '');
     };
     return { rel: read('rel'), type: read('type'), href: read('href'), title: read('title') };
   });
@@ -853,7 +854,7 @@ function xmlLinkFields(source) {
 function gutenbergBookId(entry) {
   const candidates = [xmlTextField(entry, 'id'), ...xmlLinkFields(entry).map(link => link.href)];
   for (const candidate of candidates) {
-    const match = String(candidate).match(/\\/ebooks\\/(\\d+)(?:\\.opds)?(?:[/?#\\s]|$)/i);
+    const match = String(candidate).match(/\/ebooks\/(\d+)(?:\.opds)?(?:[/?#\s]|$)/i);
     if (match) return match[1];
   }
   return '';
@@ -877,7 +878,7 @@ function gutenbergEpubLink(links) {
 }
 async function fetchGutenbergRecord(bookId) {
   const id = String(bookId || '');
-  if (!/^\\d{1,8}$/.test(id)) throw Object.assign(new Error('Invalid Project Gutenberg book ID.'), { status: 400 });
+  if (!/^\d{1,8}$/.test(id)) throw Object.assign(new Error('Invalid Project Gutenberg book ID.'), { status: 400 });
   return cacheLoad('gutenberg:record:' + id, 60 * 60_000, async () => {
     const xml = await fetchText(PROJECT_GUTENBERG + '/ebooks/' + id + '.opds', {
       headers: { Accept: 'application/atom+xml, application/xml;q=0.9' }
@@ -895,13 +896,13 @@ async function searchProjectGutenberg(query) {
       headers: { Accept: 'application/atom+xml, application/xml;q=0.9' }
     }, 20_000)
   );
-  const entries = xml.match(/<entry\\b[\\s\\S]*?<\\/entry>/gi) || [];
+  const entries = xml.match(/<entry\b[\s\S]*?<\/entry>/gi) || [];
   const candidates = [];
   const seen = new Set();
   for (const entry of entries) {
     const id = gutenbergBookId(entry);
     const title = xmlTextField(entry, 'title');
-    const authorBlock = (entry.match(/<author\\b[^>]*>[\\s\\S]*?<\\/author>/i) || [])[0] || '';
+    const authorBlock = (entry.match(/<author\b[^>]*>[\s\S]*?<\/author>/i) || [])[0] || '';
     const author = xmlTextField(authorBlock, 'name') || xmlTextField(entry, 'content');
     if (!id || !title || seen.has(id)) continue;
     seen.add(id);
@@ -917,7 +918,7 @@ async function searchProjectGutenberg(query) {
     const fileUrl = gutenbergSafeUrl(acquisition.href);
     if (!fileUrl) return null;
     const imageLink = links.find(link =>
-      /^https?:\\/\\/opds-spec.org\\/(?:image|image\\/thumbnail)$/i.test(String(link.rel || '')) &&
+      /^https?:\/\/opds-spec.org\/(?:image|image\/thumbnail)$/i.test(String(link.rel || '')) &&
       String(link.type || '').toLowerCase().startsWith('image/')
     );
     const cover = imageLink ? gutenbergSafeUrl(imageLink.href)?.href || '' : '';
@@ -1093,7 +1094,7 @@ async function booksSearch(query) {
 
 async function fetchGutenbergEpub(bookId) {
   const id = String(bookId || '');
-  if (!/^\\d{1,8}$/.test(id)) throw Object.assign(new Error('Invalid Project Gutenberg book ID.'), { status: 400 });
+  if (!/^\d{1,8}$/.test(id)) throw Object.assign(new Error('Invalid Project Gutenberg book ID.'), { status: 400 });
   const record = await fetchGutenbergRecord(id);
   const acquisition = gutenbergEpubLink(record.links);
   if (!acquisition) throw Object.assign(new Error('Project Gutenberg does not list an EPUB acquisition link for this title.'), { status: 404 });
