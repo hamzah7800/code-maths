@@ -158,16 +158,19 @@ globalThis.fetch = async (input, init = {}) => {
     }]), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }
 
+  if (url.includes('/comic/boruto-title/chapters')) {
+    assert.ok(url.includes('lang=gb'), 'Comick English chapters must use its gb language code');
+    assert.ok(url.includes('page=0'), 'Comick chapter pagination must start at zero');
+    return new Response(JSON.stringify([{
+      hid: 'boruto-chapter-1',
+      chap: '1',
+      title: 'Boruto',
+      lang: 'gb',
+      group_name: ['English sample']
+    }]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+
   if (url.includes('/comic/boruto-two-blue-vortex')) {
-    if (url.includes('/chapters?')) {
-      return new Response(JSON.stringify([{
-        hid: 'boruto-chapter-1',
-        chap: '1',
-        title: 'Boruto',
-        lang: 'en',
-        group_name: ['Official sample']
-      }]), { status: 200, headers: { 'Content-Type': 'application/json' } });
-    }
     return new Response(JSON.stringify({
       comic: { slug: 'boruto-two-blue-vortex' }
     }), { status: 200, headers: { 'Content-Type': 'application/json' } });
