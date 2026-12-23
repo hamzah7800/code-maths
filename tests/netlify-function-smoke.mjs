@@ -15,6 +15,7 @@ assert.equal(healthData.ok, true);
 assert.equal(healthData.service, 'Koma API');
 
 const html = await readFile(new URL('../games/koma/index.html', import.meta.url), 'utf8');
+const apiSource = await readFile(new URL('../api/proxy.js', import.meta.url), 'utf8');
 const inlineScripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
   .map(match => match[1])
   .filter(source => source.trim().length > 0)
@@ -32,8 +33,8 @@ assert.match(html, /coverThumb:cleanCover/);
 assert.match(html, /loading="lazy" decoding="async" fetchpriority="low" width="140" height="210"/);
 assert.match(html, /Promise\.allSettled\(jobs\.map\(async\(job,index\)=>/);
 assert.match(html, /coverLarge\|\|item\.cover\|\|item\.coverThumb/);
-assert.match(html, /searchStandardEbooks/);
-assert.match(html, /searchInternetArchive/);
+assert.match(apiSource, /searchStandardEbooks/);
+assert.match(apiSource, /searchInternetArchive/);
 assert.match(html, /data-book-open/);
 assert.match(html, /record\.kind==='text'/);
 assert.match(html, /ext==='docx'/);
