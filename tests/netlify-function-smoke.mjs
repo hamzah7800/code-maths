@@ -61,7 +61,7 @@ assert.ok(html.includes('readerFullscreen'), 'reader should expose fullscreen co
 assert.ok(html.includes('if(cached?.blob)return cached.blob;'), 'reader should load locally cached page blobs first');
 assert.ok(html.includes('await saveLocalBlob(blob,'), 'completed CBZ archives should be stored offline');
 const serviceWorker = await readFile(new URL('../games/koma/service-worker.js', import.meta.url), 'utf8');
-assert.match(serviceWorker, /koma-shell-v18/);
+assert.match(serviceWorker, /koma-shell-v19/);
 
 // Use controlled upstream responses for API behavior tests.
 const realFetch = globalThis.fetch;
@@ -146,24 +146,35 @@ globalThis.fetch = async (input, init = {}) => {
     });
   }
 
-  if (url.includes('gutendex.com/books/1342')) {
-    return new Response(JSON.stringify({
-      id: 1342, title: 'Pride and Prejudice', copyright: false,
-      formats: { 'application/epub+zip': 'https://www.gutenberg.org/ebooks/1342.epub3.images' }
-    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  if (url.includes('www.gutenberg.org/ebooks/search.opds/')) {
+    assert.ok(url.includes('query=Pride+and+Prejudice'), 'Gutenberg search must use its official OPDS query');
+    return new Response(`<?xml version="1.0"?>
+      <feed xmlns="http://www.w3.org/2005/Atom" xmlns:opds="http://opds-spec.org/2010/catalog">
+        <entry><title>Pride and Prejudice</title><id>https://www.gutenberg.org/ebooks/1342.opds</id><author><name>Jane Austen</name></author><content type="text">Jane Austen</content></entry>
+        <entry><title>Unsafe external file</title><id>https://www.gutenberg.org/ebooks/999.opds</id><author><name>Example Author</name></author></entry>
+      </feed>`, { status: 200, headers: { 'Content-Type': 'application/atom+xml' } });
   }
 
-  if (url.includes('www.gutenberg.org/ebooks/1342.epub3.images')) {
+  if (url.includes('www.gutenberg.org/ebooks/1342.opds')) {
+    return new Response(`<?xml version="1.0"?>
+      <feed xmlns="http://www.w3.org/2005/Atom">
+        <entry><title>Pride and Prejudice</title><author><name>Jane Austen</name></author>
+          <link rel="http://opds-spec.org/acquisition" type="application/epub+zip" href="https://www.gutenberg.org/ebooks/1342.epub.images"/>
+          <link rel="http://opds-spec.org/image" type="image/jpeg" href="https://www.gutenberg.org/cache/epub/1342/pg1342.cover.medium.jpg"/>
+        </entry>
+      </feed>`, { status: 200, headers: { 'Content-Type': 'application/atom+xml' } });
+  }
+
+  if (url.includes('www.gutenberg.org/ebooks/999.opds')) {
+    return new Response(`<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Unsafe external file</title>
+      <link rel="http://opds-spec.org/acquisition" type="application/epub+zip" href="https://evil.example/borrowed.epub"/>
+    </entry></feed>`, { status: 200, headers: { 'Content-Type': 'application/atom+xml' } });
+  }
+
+  if (url.includes('www.gutenberg.org/ebooks/1342.epub.images')) {
     return new Response(new Uint8Array([80, 75, 3, 4, 20, 0, 0, 0]), {
       status: 200, headers: { 'Content-Type': 'application/epub+zip' }
     });
-  }
-
-  if (url.includes('gutendex.com/books/')) {
-    return new Response(JSON.stringify({ results: [{
-      id: 1342, title: 'Pride and Prejudice', authors: [{ name: 'Jane Austen', birth_year: 1775 }],
-      formats: { 'image/jpeg': 'https://www.gutenberg.org/cache/epub/1342/pg1342.cover.medium.jpg', 'application/epub+zip': 'https://www.gutenberg.org/ebooks/1342.epub3.images' }
-    }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }
 
   if (url.includes('openlibrary.org/search.json')) {
@@ -415,7 +426,7 @@ try {
   assert.equal(consumetPage.status, 200);
   assert.equal(consumetPage.headers.get('content-type'), 'image/jpeg');
 
-  // Book discovery integrations: Gutenberg EPUB, Open Library metadata,
+  // Book discovery integrations: Project Gutenberg official OPDS, Open Library metadata,
   // Standard Ebooks public Atom feed, and Internet Archive catalogue links.
   const booksResponse = await netlifyHandler(
     new Request('https://koma-reader-hz.netlify.app/api/proxy?type=books&q=Pride%20and%20Prejudice'),
@@ -423,7 +434,11 @@ try {
   );
   assert.equal(booksResponse.status, 200);
   const booksPayload = await booksResponse.json();
-  assert.ok(booksPayload.results.some(book => book.provider === 'Project Gutenberg' && book.accessKind === 'public-domain-epub' && book.downloadId === '1342'));
+  assert.ok(booksPayload.results.some(book => book.provider === 'Project Gutenberg' && book.accessKind === 'public-domain-epub' && book.downloadId === '1342' && book.downloadUrl === 'https://www.gutenberg.org/ebooks/1342.epub.images'));
+  assert.equal(booksPayload.results.some(book => book.downloadUrl?.includes('evil.example')), false, 'untrusted EPUB acquisition hosts must be discarded');
+  assert.ok(booksPayload.providers.some(provider => provider.name === 'Project Gutenberg' && provider.ok), 'official Gutenberg OPDS search should be online');
+  assert.match(apiSource, /searchProjectGutenberg/);
+  assert.equal(apiSource.includes('gutendex.com'), false, 'Koma must no longer depend on the blocked Gutendex API');
   assert.ok(booksPayload.results.some(book => book.sources?.includes('Open Library') && book.sourceLinks?.some(link => link.provider === 'Open Library')));
   assert.ok(booksPayload.results.some(book => book.sources?.includes('Standard Ebooks') && book.sourceLinks?.some(link => link.provider === 'Standard Ebooks' && link.url.startsWith('https://standardebooks.org/'))));
   assert.ok(booksPayload.results.some(book => book.sources?.includes('Internet Archive') && book.sourceLinks?.some(link => link.provider === 'Internet Archive' && link.url.startsWith('https://archive.org/details/'))));

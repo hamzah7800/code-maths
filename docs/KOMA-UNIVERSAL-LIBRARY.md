@@ -6,14 +6,14 @@ This document describes what Koma actually supports. A catalogue hit is not proo
 
 | Provider | Discovery | In-app full text | What Koma exposes |
 |---|---:|---:|---|
-| Project Gutenberg via Gutendex | Yes | Yes, when a public-domain EPUB is listed and revalidated | Complete EPUB fetched through the fixed Gutenberg allowlist |
+| Project Gutenberg official OPDS | Yes | Yes, when the official book record advertises an EPUB acquisition link | Complete EPUB fetched only from the official Gutenberg OPDS acquisition URL |
 | Open Library | Yes | No general full-text proxy | Metadata and official work/edition link |
 | Standard Ebooks | Public new-release Atom feed | Not claimed by this integration | Matching public feed records and official title link |
 | Internet Archive | Yes | Not claimed by search metadata alone | Catalogue record and official item page; lending/access must be checked there |
 | Google Books | Optional API key | Not claimed automatically | Metadata and Google Books information link |
 | Hardcover | Optional API key | No | Metadata only |
 
-Standard Ebooks' all-books OPDS feed may require Patrons Circle access; Koma currently uses only its public new-releases Atom feed. Internet Archive items may be public, borrowable, restricted, or unavailable; the item page is authoritative. Open Library APIs are used for low-volume human search and should be cached, not bulk harvested.
+Project Gutenberg's OPDS catalogue is designed for ebook-reader clients. Koma no longer depends on Gutendex, which returned a Cloudflare 403 challenge from the deployed function. Koma does not bypass that challenge. Project Gutenberg states its works are public domain in the United States; copyright status can differ in the reader's country, so users must check local rights before downloading. Standard Ebooks' all-books OPDS feed may require Patrons Circle access; Koma currently uses only its public new-releases Atom feed. Internet Archive items may be public, borrowable, restricted, or unavailable; the item page is authoritative. Open Library APIs are used for low-volume human search and should be cached, not bulk harvested.
 
 ## Manga and comics
 
