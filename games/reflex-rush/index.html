@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reflex Rush · Code Maths Arcade</title>
+<meta name="description" content="Wait for green, then tap as fast as you can. Five rounds — lower average reaction time wins.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Ccircle cx='32' cy='32' r='21' fill='%2322c55e'/%3E%3Cpath d='M32 18v16l10 6' stroke='%23052e16' stroke-width='5' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 560, H = 640, TRIALS = 5;
+let state, waitTimer, goTime, times, penalties, falseStarts, lastMsg, penaltiesFlash, particles;
+
+function beginTrial(g) {
+  state = 'wait';
+  waitTimer = GameKit.rand(1.3, 3.2);
+  lastMsg = 'Wait for green…';
+}
+function startGo(g) {
+  state = 'go'; goTime = 0;
+  lastMsg = 'TAP NOW!';
+  g.sfx(880, 0.08, 'sine', 0.05, 1100);
+}
+function click(g) {
+  if (state === 'wait') {
+    penalties += 350; falseStarts += 1; penaltiesFlash = 0.5;
+    lastMsg = 'Too early! +350 ms penalty';
+    g.sfx(150, 0.2, 'sawtooth', 0.055, 70);
+    beginTrial(g);
+  } else if (state === 'go') {
+    const ms = Math.max(60, Math.round(goTime * 1000));
+    times.push(ms); lastMsg = ms + ' ms';
+    g.sfx(660 + Math.max(0, 400 - ms), 0.09, 'triangle', 0.045, 990);
+    for (let i = 0; i < 12; i++) particles.push({ x: W / 2, y: H / 2, vx: GameKit.rand(-220, 220), vy: GameKit.rand(-220, 220), life: 0.6, color: i % 2 ? '#4ade80' : '#fde047' });
+    if (times.length >= TRIALS) {
+      const avg = Math.round((times.reduce((a, b) => a + b, 0) + penalties) / TRIALS);
+      g.score = avg;
+      state = 'done';
+      g.win('Average reaction: ' + avg + ' ms');
+    } else {
+      state = 'between'; waitTimer = 0.95;
+    }
+  }
+}
+
+const api = GameKit.game({
+  id: 'reflex-rush', title: 'Reflex Rush', width: W, height: H,
+  hint: 'Wait for the screen to turn green, then tap as fast as you can. Five trials.',
+  hints: ['<b>Tap</b> — click, touch or press Space the instant it turns green', 'Tapping early adds a 350 ms penalty', 'Your score is the average reaction time — lower is better!'],
+  touch: 'tap', accent: '#22c55e', scoreMode: 'low', scoreLabel: 'Avg ', scoreUnit: ' ms', bestUnit: ' ms',
+
+  reset(g) {
+    state = 'ready'; waitTimer = 0; goTime = 0; times = []; penalties = 0; falseStarts = 0;
+    lastMsg = 'When the panel turns green, tap it.'; penaltiesFlash = 0; particles = [];
+  },
+
+  onDown(x, y, g) {
+    if (g.state !== 'playing') return;
+    if (state === 'ready') { beginTrial(g); return; }
+    if (state === 'wait' || state === 'go') click(g);
+  },
+
+  update(dt, g) {
+    penaltiesFlash = Math.max(0, penaltiesFlash - dt);
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.96; p.vy *= 0.96; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+    if (state === 'wait') {
+      waitTimer -= dt;
+      if (waitTimer <= 0) startGo(g);
+    } else if (state === 'go') {
+      goTime += dt;
+    } else if (state === 'between') {
+      waitTimer -= dt;
+      if (waitTimer <= 0) beginTrial(g);
+    }
+  },
+
+  draw(ctx) {
+    const done = state === 'done' || (api.state === 'over');
+    // Panel background colour by state
+    let top = '#1e3a8a', bot = '#0b1e45', title = 'REFLEX RUSH';
+    if (state === 'wait') { top = '#7f1d1d'; bot = '#3b0a0a'; title = 'WAIT FOR GREEN…'; }
+    else if (state === 'go') { top = '#16a34a'; bot = '#052e16'; title = 'TAP NOW!'; }
+    else if (state === 'between') { top = '#1d4ed8'; bot = '#0b1e45'; title = 'Get ready…'; }
+    else if (done) { top = '#0f766e'; bot = '#042f2e'; title = 'FINISHED'; }
+    const bg = ctx.createLinearGradient(0, 80, 0, 420); bg.addColorStop(0, top); bg.addColorStop(1, bot);
+    ctx.fillStyle = bg; GameKit.rr(ctx, 26, 96, W - 52, 290, 26); ctx.fill();
+    ctx.strokeStyle = penaltiesFlash > 0 ? 'rgba(251,113,133,.9)' : 'rgba(191,219,254,.4)'; ctx.lineWidth = 4; ctx.stroke();
+
+    // Rest of page
+    ctx.fillStyle = '#030914'; ctx.fillRect(0, 0, W, 96); ctx.fillRect(0, 386, W, H - 386);
+    GameKit.text(ctx, 'Reflex Rush', 28, 46, 19, '#eaf4ff', 'left', 800);
+    GameKit.text(ctx, 'Trial ' + Math.min(TRIALS, times.length + (state === 'go' || state === 'wait' ? 1 : 0)) + ' / ' + TRIALS, W - 28, 46, 15, '#93c5fd', 'right', 800);
+    if (penalties > 0) GameKit.text(ctx, 'Penalties +' + penalties + ' ms', W - 28, 72, 12, '#fb7185', 'right', 700);
+
+    // Big state title + timer
+    GameKit.text(ctx, title, W / 2, 222, state === 'go' ? 46 : 34, state === 'go' ? '#ffffff' : '#e2e8f0', 'center', 900);
+    if (state === 'go') GameKit.text(ctx, (goTime * 1000).toFixed(0) + ' ms', W / 2, 282, 28, '#bbf7d0', 'center', 800);
+    else if (state === 'wait') GameKit.text(ctx, 'Don’t tap yet…', W / 2, 274, 18, '#fecaca', 'center', 600);
+    else if (state === 'ready') GameKit.text(ctx, 'Tap here to begin', W / 2, 278, 18, '#bfdbfe', 'center', 700);
+    else if (state === 'done' || done) GameKit.text(ctx, 'Average ' + Math.round(api.score) + ' ms', W / 2, 280, 24, '#fde047', 'center', 850);
+    GameKit.text(ctx, lastMsg, W / 2, 342, 16, '#eaf4ff', 'center', 700);
+
+    // Trial chips
+    for (let i = 0; i < TRIALS; i++) {
+      const x = 38 + i * ((W - 76) / TRIALS), y = 436, w = (W - 76) / TRIALS - 12, h = 84;
+      ctx.fillStyle = 'rgba(12,28,56,.85)'; GameKit.rr(ctx, x, y, w, h, 14); ctx.fill();
+      ctx.strokeStyle = i < times.length ? 'rgba(74,222,128,.6)' : 'rgba(96,165,250,.25)'; ctx.lineWidth = 2; ctx.stroke();
+      GameKit.text(ctx, 'Trial ' + (i + 1), x + w / 2, y + 28, 11, '#93c5fd', 'center', 700);
+      GameKit.text(ctx, i < times.length ? times[i] + ' ms' : '—', x + w / 2, y + 60, 20, i < times.length ? '#4ade80' : '#475569', 'center', 850);
+    }
+    // Stats row
+    ctx.fillStyle = 'rgba(12,28,56,.7)'; GameKit.rr(ctx, 38, 540, W - 76, 62, 14); ctx.fill();
+    GameKit.text(ctx, 'Completed ' + times.length + '/' + TRIALS + ' · False starts ' + falseStarts + ' · Best average saved automatically', W / 2, 577, 12, '#94a3b8', 'center', 600);
+
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / 0.6); ctx.fillStyle = p.color; ctx.fillRect(p.x - 3, p.y - 3, 6, 6); }
+    ctx.globalAlpha = 1;
+  }
+});
+</script>
+</body>
+</html>

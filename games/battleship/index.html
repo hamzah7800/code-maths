@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Battleship · Code Maths Arcade</title>
+<meta name="description" content="Place your fleet, then hunt down the CPU's ships on an 8×8 grid. Classic naval strategy.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Cpath d='M10 40h44l-6 10H18z' fill='%2338bdf8'/%3E%3Crect x='24' y='24' width='16' height='16' rx='3' fill='%2360a5fa'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const N = 8, CELL = 46, W = 900, H = 620, OX1 = 70, OX2 = 510, OY = 128;
+const FLEET = [{ n: 'Carrier', len: 4 }, { n: 'Battleship', len: 3 }, { n: 'Cruiser', len: 3 }, { n: 'Submarine', len: 2 }, { n: 'Destroyer', len: 2 }];
+const LETTERS = 'ABCDEFGH', NUM = '12345678';
+let phase, playerShips, cpuShips, enemyView, ownView, shipIndex, horizontal, turn, hover, messages, cpuDelay, cpuTargets, winner, autoBtn, rotateBtn, particles, lastShot, cpuLast, shake;
+
+function emptyGuard() { return Array.from({ length: N }, () => Array(N).fill(-1)); }
+function shipCells(s) { const out = []; for (let i = 0; i < s.len; i++) out.push({ r: s.r + (s.h ? 0 : i), c: s.c + (s.h ? i : 0) }); return out; }
+function canPlace(ships, len, r, c, h) {
+  if (h ? c + len > N : r + len > N) return false;
+  for (let i = 0; i < len; i++) { const rr = r + (h ? 0 : i), cc = c + (h ? i : 0); for (const s of ships) for (const cell of shipCells(s)) if (cell.r === rr && cell.c === cc) return false; }
+  return true;
+}
+function randomFleet() {
+  const ships = [];
+  for (const f of FLEET) {
+    let tries = 0;
+    while (tries++ < 500) {
+      const h = Math.random() < 0.5, r = GameKit.randInt(0, N - 1), c = GameKit.randInt(0, N - 1);
+      if (canPlace(ships, f.len, r, c, h)) { ships.push({ n: f.n, len: f.len, r, c, h, hits: 0, sunk: false }); break; }
+    }
+  }
+  return ships;
+}
+function startBattle(g) {
+  phase = 'battle'; turn = 'player'; cpuDelay = 0; enemyView = emptyGuard(); ownView = emptyGuard();
+  messages = ['Fleet deployed! Fire at the enemy grid.']; cpuTargets = []; winner = null; particles = []; lastShot = null; cpuLast = null;
+  g.sfx(520, 0.14, 'triangle', 0.045, 760);
+}
+function autoPlacePlayer(g) { playerShips = randomFleet(); shipIndex = FLEET.length; startBattle(g); }
+function resetGame(g) {
+  phase = 'place'; playerShips = []; cpuShips = randomFleet(); enemyView = emptyGuard(); ownView = emptyGuard(); shipIndex = 0; horizontal = true; turn = 'player';
+  cpuDelay = 0; messages = ['Place your fleet: click a cell to drop the ' + FLEET[0].n + '.']; cpuTargets = []; winner = null; particles = []; lastShot = null; cpuLast = null; hover = null; shake = 0; cpuDelay = 0;
+  autoBtn = { x: OX2 + 40, y: OY + N * CELL + 20, w: 150, h: 44 };
+  rotateBtn = { x: OX1 + 40, y: OY + N * CELL + 20, w: 150, h: 44 };
+}
+function shipAt(ships, r, c) { for (const s of ships) for (const cell of shipCells(s)) if (cell.r === r && cell.c === c) return s; return null; }
+function allSunk(ships) { return ships.every(s => s.sunk); }
+function registerHit(ship) { ship.hits += 1; if (ship.hits >= ship.len) ship.sunk = true; }
+function playerFire(r, c, g) {
+  if (phase !== 'battle' || turn !== 'player' || enemyView[r][c] !== -1) return;
+  const ship = shipAt(cpuShips, r, c);
+  enemyView[r][c] = ship ? 1 : 0;
+  lastShot = { r, c, hit: !!ship, life: 0.8 };
+  if (ship) {
+    registerHit(ship);
+    g.sfx(ship.sunk ? 150 : 420, ship.sunk ? 0.3 : 0.12, ship.sunk ? 'sawtooth' : 'square', 0.055, ship.sunk ? 60 : 640);
+    messages = [ship.sunk ? '💥 Direct hit — you sank the CPU’s ' + ship.n + '!' : '💥 Hit! Keep firing.'];
+    burst(c, r, true);
+  } else {
+    g.sfx(180, 0.08, 'sine', 0.035, 120);
+    messages = ['Splash… miss. CPU is aiming…'];
+    burst(c, r, false);
+  }
+  if (allSunk(cpuShips)) {
+    phase = 'over'; winner = 'player'; g.score = 200 + Math.max(0, 120 - Math.floor(g.time * 1.5));
+    g.win('Victory! You sank the entire enemy fleet.');
+    return;
+  }
+  turn = 'cpu'; cpuDelay = 0.85;
+}
+function burst(c, r, hit) {
+  const x = OX1 + c * CELL + CELL / 2, y = OY + r * CELL + CELL / 2;
+  for (let i = 0; i < (hit ? 16 : 10); i++) particles.push({ x, y, vx: GameKit.rand(-150, 150), vy: GameKit.rand(-150, 150), life: GameKit.rand(0.3, 0.7), color: hit ? (i % 2 ? '#fb923c' : '#fde047') : (i % 2 ? '#38bdf8' : '#e0f2fe') });
+}
+function cpuPick() {
+  // Target neighbours of existing hits first, otherwise random unexplored cell
+  const options = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    if (ownView[r][c] === 1) {
+      for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < N && cc >= 0 && cc < N && ownView[rr][cc] === -1) options.push({ r: rr, c: cc }); }
+    }
+  }
+  if (options.length && Math.random() < 0.8) return GameKit.pick(options);
+  // Hunt in a checkerboard pattern for efficiency
+  const hunt = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (ownView[r][c] === -1 && (r + c) % 2 === 0) hunt.push({ r, c });
+  if (hunt.length) return GameKit.pick(hunt);
+  const any = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (ownView[r][c] === -1) any.push({ r, c });
+  return any.length ? GameKit.pick(any) : null;
+}
+function cpuFire(g) {
+  const pick = cpuPick(); if (!pick) return;
+  const { r, c } = pick, ship = shipAt(playerShips, r, c);
+  ownView[r][c] = ship ? 1 : 0;
+  cpuLast = { r, c, hit: !!ship, life: 0.9 };
+  if (ship) {
+    registerHit(ship);
+    g.sfx(ship.sunk ? 110 : 260, ship.sunk ? 0.35 : 0.14, 'sawtooth', 0.055, ship.sunk ? 50 : 180);
+    messages = [ship.sunk ? '⚠ The CPU sank your ' + ship.n + '!' : '⚠ The CPU hit your ship!'];
+    const x = OX2 + c * CELL + CELL / 2, y = OY + r * CELL + CELL / 2;
+    for (let i = 0; i < 14; i++) particles.push({ x, y, vx: GameKit.rand(-150, 150), vy: GameKit.rand(-150, 150), life: GameKit.rand(0.3, 0.7), color: i % 2 ? '#fb7185' : '#fde047' });
+  } else {
+    g.sfx(200, 0.08, 'sine', 0.03, 150);
+    messages = ['The CPU missed. Your turn!'];
+  }
+  if (allSunk(playerShips)) {
+    phase = 'over'; winner = 'cpu'; g.score = (cpuShips.filter(s => s.sunk).length) * 20;
+    g.over('Your fleet was destroyed. Try again!', 'Final score');
+    return;
+  }
+  turn = 'player';
+}
+
+const api = GameKit.game({
+  id: 'battleship', title: 'Battleship', width: W, height: H,
+  hint: 'Place your ships, then take turns firing at the CPU’s hidden fleet. Sink all five ships to win!',
+  hints: ['<b>Placement</b> — click your right-hand grid to drop a ship. Press R or ROTATE to change orientation, or AUTO PLACE', '<b>Battle</b> — click a cell in the enemy grid (left) to fire', 'The CPU hunts in a checkerboard pattern and targets neighbours of its hits — be unpredictable!'],
+  touch: 'tap', accent: '#38bdf8',
+
+  reset(g) { resetGame(g); },
+
+  onKey(key, down, g) {
+    if (!down || g.state !== 'playing') return false;
+    if (key === 'r' || key === 'R') { if (phase === 'place') { horizontal = !horizontal; g.sfx(480, 0.05, 'triangle', 0.03); } return true; }
+    if (key === 'a' || key === 'A') { if (phase === 'place') autoPlacePlayer(g); return true; }
+    return false;
+  },
+
+  onMove(x, y) {
+    if (phase !== 'place') { hover = null; return; }
+    const c = Math.floor((x - OX2) / CELL), r = Math.floor((y - OY) / CELL);
+    hover = (r >= 0 && r < N && c >= 0 && c < N) ? { r, c } : null;
+  },
+
+  onDown(x, y, g) {
+    if (phase === 'over' || g.state !== 'playing') return;
+    if (phase === 'place') {
+      if (x >= autoBtn.x && x <= autoBtn.x + autoBtn.w && y >= autoBtn.y && y <= autoBtn.y + autoBtn.h) { autoPlacePlayer(g); return; }
+      if (x >= rotateBtn.x && x <= rotateBtn.x + rotateBtn.w && y >= rotateBtn.y && y <= rotateBtn.y + rotateBtn.h) { horizontal = !horizontal; g.sfx(480, 0.05, 'triangle', 0.03); return; }
+      const c = Math.floor((x - OX2) / CELL), r = Math.floor((y - OY) / CELL);
+      if (r < 0 || r >= N || c < 0 || c >= N) return;
+      const f = FLEET[shipIndex];
+      if (canPlace(playerShips, f.len, r, c, horizontal)) {
+        playerShips.push({ n: f.n, len: f.len, r, c, h: horizontal, hits: 0, sunk: false });
+        shipIndex += 1; g.sfx(520, 0.08, 'triangle', 0.04, 700);
+        if (shipIndex >= FLEET.length) startBattle(g);
+        else messages = ['Place your ' + FLEET[shipIndex].n + ' (length ' + FLEET[shipIndex].len + ').'];
+      } else { messages = ['Can’t place there — try another spot or rotate (R).']; g.sfx(170, 0.07, 'square', 0.03); }
+    } else if (phase === 'battle') {
+      const c = Math.floor((x - OX1) / CELL), r = Math.floor((y - OY) / CELL);
+      if (r < 0 || r >= N || c < 0 || c >= N) return;
+      playerFire(r, c, g);
+    }
+  },
+
+  update(dt, g) {
+    shake = Math.max(0, shake - dt * 3);
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.95; p.vy *= 0.95; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+    if (lastShot) { lastShot.life -= dt; if (lastShot.life <= 0) lastShot = null; }
+    if (cpuLast) { cpuLast.life -= dt; if (cpuLast.life <= 0) cpuLast = null; }
+    if (phase === 'battle' && turn === 'cpu') {
+      cpuDelay -= dt;
+      if (cpuDelay <= 0) cpuFire(g);
+    }
+  },
+
+  draw(ctx) {
+    // Ocean backdrop
+    const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#061a33'); bg.addColorStop(0.55, '#0a2b52'); bg.addColorStop(1, '#06182c');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    // Wave lines
+    ctx.strokeStyle = 'rgba(125,211,252,.07)'; ctx.lineWidth = 2;
+    for (let i = 0; i < 14; i++) { const y = 22 + i * 44; ctx.beginPath(); for (let x = 0; x <= W; x += 30) { const yy = y + Math.sin(x * 0.02 + api.time * 0.8 + i) * 5; x === 0 ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy); } ctx.stroke(); }
+
+    // Title + message
+    GameKit.text(ctx, 'Battleship', 26, 40, 22, '#eaf4ff', 'left', 850);
+    GameKit.text(ctx, phase === 'place' ? 'DEPLOYMENT' : phase === 'battle' ? (turn === 'player' ? 'YOUR TURN — FIRE!' : 'CPU IS AIMING…') : 'BATTLE OVER', W - 26, 40, 16, turn === 'player' || phase === 'place' ? '#7dd3fc' : '#fda4af', 'right', 800);
+    // Message ticker
+    ctx.fillStyle = 'rgba(4,12,28,.8)'; GameKit.rr(ctx, 22, 54, W - 44, 34, 12); ctx.fill();
+    ctx.strokeStyle = 'rgba(96,165,250,.3)'; ctx.lineWidth = 1.5; ctx.stroke();
+    GameKit.text(ctx, messages[0] || '', W / 2, 77, 14, '#e2e8f0', 'center', 700);
+
+    const drawGridBase = (ox, label, highlight) => {
+      GameKit.text(ctx, label, ox, OY - 14, 13, '#93c5fd', 'left', 800);
+      // Coordinates
+      ctx.fillStyle = 'rgba(10,25,52,.9)'; GameKit.rr(ctx, ox - 10, OY - 8, N * CELL + 20, N * CELL + 20, 14); ctx.fill();
+      ctx.strokeStyle = 'rgba(96,165,250,.35)'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.font = '700 11px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#7c9ac2';
+      for (let i = 0; i < N; i++) { ctx.fillText(LETTERS[i], ox + i * CELL + CELL / 2, OY - 1 + 0); ctx.fillText(NUM[i], ox - 20, OY + i * CELL + CELL / 2); }
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+        const x = ox + c * CELL, y = OY + r * CELL;
+        ctx.fillStyle = (r + c) % 2 ? 'rgba(16,44,84,.9)' : 'rgba(12,34,68,.9)';
+        GameKit.rr(ctx, x + 2, y + 2, CELL - 4, CELL - 4, 7); ctx.fill();
+        ctx.strokeStyle = 'rgba(96,165,250,.12)'; ctx.lineWidth = 1; ctx.stroke();
+      }
+    };
+    drawGridBase(OX1, 'ENEMY WATERS — FIRE HERE'); drawGridBase(OX2, 'YOUR FLEET');
+
+    // Player ships on own grid
+    for (const s of playerShips) {
+      for (const { r, c } of shipCells(s)) {
+        const x = OX2 + c * CELL, y = OY + r * CELL;
+        const sg = ctx.createLinearGradient(x, y, x + CELL, y + CELL); sg.addColorStop(0, '#64748b'); sg.addColorStop(1, '#334155');
+        ctx.fillStyle = s.sunk ? 'rgba(127,29,29,.85)' : sg; GameKit.rr(ctx, x + 5, y + 5, CELL - 10, CELL - 10, 8); ctx.fill();
+        ctx.fillStyle = 'rgba(226,232,240,.35)'; ctx.fillRect(x + 9, y + 9, CELL - 18, 5);
+      }
+    }
+    // Own grid results
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const v = ownView[r][c]; if (v === -1) continue;
+      const cx = OX2 + c * CELL + CELL / 2, cy = OY + r * CELL + CELL / 2;
+      if (v === 1) { // hit
+        ctx.strokeStyle = '#fde047'; ctx.lineWidth = 4; ctx.lineCap = 'round'; const s = 11; ctx.beginPath(); ctx.moveTo(cx - s, cy - s); ctx.lineTo(cx + s, cy + s); ctx.moveTo(cx + s, cy - s); ctx.lineTo(cx - s, cy + s); ctx.stroke();
+      } else { ctx.fillStyle = 'rgba(226,232,240,.75)'; ctx.beginPath(); ctx.arc(cx, cy, 6, 0, 6.3); ctx.fill(); ctx.fillStyle = 'rgba(14,42,80,.9)'; ctx.beginPath(); ctx.arc(cx, cy, 3, 0, 6.3); ctx.fill(); }
+    }
+    // Enemy grid results
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const v = enemyView[r][c]; if (v === -1) continue;
+      const cx = OX1 + c * CELL + CELL / 2, cy = OY + r * CELL + CELL / 2;
+      if (v === 1) {
+        ctx.fillStyle = 'rgba(251,146,60,.25)'; ctx.beginPath(); ctx.arc(cx, cy, 14, 0, 6.3); ctx.fill();
+        // Explosion star
+        ctx.fillStyle = '#fb923c'; ctx.beginPath();
+        for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 - Math.PI / 2, rr = k % 2 ? 5 : 12; ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(cx, cy, 4.5, 0, 6.3); ctx.fill();
+      } else { ctx.fillStyle = 'rgba(226,232,240,.8)'; ctx.beginPath(); ctx.arc(cx, cy, 6, 0, 6.3); ctx.fill(); ctx.fillStyle = 'rgba(10,34,68,.95)'; ctx.beginPath(); ctx.arc(cx - 1.5, cy - 1.5, 2.4, 0, 6.3); ctx.fill(); }
+    }
+    // Hover preview during placement
+    if (phase === 'place' && hover) {
+      const f = FLEET[shipIndex], ok = canPlace(playerShips, f.len, hover.r, hover.c, horizontal);
+      for (let i = 0; i < f.len; i++) {
+        const rr = hover.r + (horizontal ? 0 : i), cc = hover.c + (horizontal ? i : 0);
+        if (rr >= N || cc >= N) continue;
+        const x = OX2 + cc * CELL, y = OY + rr * CELL;
+        ctx.fillStyle = ok ? 'rgba(74,222,128,.35)' : 'rgba(251,113,133,.35)'; GameKit.rr(ctx, x + 4, y + 4, CELL - 8, CELL - 8, 8); ctx.fill();
+        ctx.strokeStyle = ok ? '#86efac' : '#fda4af'; ctx.lineWidth = 2; ctx.stroke();
+      }
+    }
+
+    // Sunk ship lists
+    const shipList = (ships, ox, label, color) => {
+      GameKit.text(ctx, label, ox, OY + N * CELL + 76, 12, '#93c5fd', 'left', 800);
+      ships.forEach((s, i) => {
+        const y = OY + N * CELL + 94 + i * 19;
+        GameKit.text(ctx, (s.sunk ? '✕ ' : '• ') + s.n + ' (' + s.len + ')', ox, y, 12, s.sunk ? '#fb7185' : '#cbd5e1', 'left', 700);
+      });
+    };
+    shipList(cpuShips, OX1, 'ENEMY FLEET', '#38bdf8'); shipList(playerShips, OX2, 'YOUR FLEET', '#38bdf8');
+
+    // Place buttons
+    if (phase === 'place') {
+      const drawBtn = (b, label, active) => {
+        ctx.fillStyle = active ? 'rgba(37,99,235,.8)' : 'rgba(12,28,54,.9)'; GameKit.rr(ctx, b.x, b.y, b.w, b.h, 12); ctx.fill();
+        ctx.strokeStyle = active ? '#7dd3fc' : 'rgba(96,165,250,.4)'; ctx.lineWidth = 2; ctx.stroke();
+        GameKit.text(ctx, label, b.x + b.w / 2, b.y + 28, 13, '#eaf4ff', 'center', 800);
+      };
+      drawBtn(rotateBtn, 'ROTATE [R]: ' + (horizontal ? 'HORIZONTAL' : 'VERTICAL'), false);
+      drawBtn(autoBtn, 'AUTO PLACE [A]', true);
+    }
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2)); ctx.fillStyle = p.color; ctx.fillRect(p.x - 3, p.y - 3, 6, 6); }
+    ctx.globalAlpha = 1;
+
+    // Turn indicator glow
+    if (phase === 'battle') {
+      const pulse = 0.4 + Math.sin(api.time * 5) * 0.25;
+      ctx.strokeStyle = turn === 'player' ? `rgba(56,189,248,${pulse})` : `rgba(251,113,133,${pulse})`; ctx.lineWidth = 4;
+      GameKit.rr(ctx, OX1 - 14, OY - 12, N * CELL + 28, N * CELL + 28, 18); ctx.stroke();
+    }
+    GameKit.text(ctx, 'Ships remaining — Enemy: ' + cpuShips.filter(s => !s.sunk).length + ' · Yours: ' + playerShips.filter(s => !s.sunk).length, W / 2, H - 14, 12, '#7c9ac2', 'center', 700);
+  }
+});
+</script>
+</body>
+</html>

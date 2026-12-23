@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Target Pop · Code Maths Arcade</title>
+<meta name="description" content="Pop as many targets as you can in 30 seconds. Smaller targets score more points.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Ccircle cx='32' cy='32' r='22' fill='%23f87171'/%3E%3Ccircle cx='32' cy='32' r='14' fill='%23fff'/%3E%3Ccircle cx='32' cy='32' r='7' fill='%23f87171'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 800, H = 600, DURATION = 30;
+let targets, pops, spawnTimer, combo, shots, hits, cursor;
+
+function spawnTarget() {
+  const roll = Math.random();
+  const type = roll < 0.12 ? 'gold' : roll < 0.45 ? 'small' : 'bull';
+  const r = type === 'small' ? GameKit.rand(15, 21) : type === 'gold' ? 20 : GameKit.rand(28, 38);
+  targets.push({
+    x: GameKit.rand(70 + r, W - 70 - r), y: GameKit.rand(96 + r, H - 70 - r), r, type,
+    life: type === 'gold' ? 1.1 : type === 'small' ? 1.5 : 2.2,
+    maxLife: type === 'gold' ? 1.1 : type === 'small' ? 1.5 : 2.2,
+    drift: type === 'gold' ? GameKit.rand(-90, 90) : 0,
+    age: 0, hue: GameKit.randInt(0, 3)
+  });
+}
+
+function hitAt(x, y, g) {
+  shots += 1;
+  for (let i = targets.length - 1; i >= 0; i--) {
+    const t = targets[i];
+    if (Math.hypot(x - t.x, y - t.y) <= t.r) {
+      targets.splice(i, 1);
+      hits += 1;
+      combo += 1;
+      const mult = 1 + Math.min(4, Math.floor(combo / 4)) * 0.5;
+      const base = t.type === 'gold' ? 60 : t.type === 'small' ? 30 : 15;
+      const gained = Math.round(base * mult * (0.5 + 0.5 * t.life / t.maxLife));
+      g.score += gained;
+      pops.push({ x: t.x, y: t.y, text: '+' + gained, life: 0.8, color: t.type === 'gold' ? '#fde047' : '#7dd3fc' });
+      // Ring particles
+      for (let k = 0; k < 8; k++) {
+        const a = k / 8 * Math.PI * 2;
+        pops.push({ x: t.x, y: t.y, vx: Math.cos(a) * 160, vy: Math.sin(a) * 160, life: 0.4, ring: true, color: t.type === 'gold' ? '#fde047' : '#f87171' });
+      }
+      g.sfx(t.type === 'gold' ? 990 : t.type === 'small' ? 720 : 560, 0.06, 'triangle', 0.04, t.type === 'gold' ? 1480 : 300);
+      return;
+    }
+  }
+  combo = 0;
+  g.sfx(160, 0.08, 'sawtooth', 0.035, 100);
+}
+
+const api = GameKit.game({
+  id: 'target-pop', title: 'Target Pop', width: W, height: H,
+  hint: 'Pop as many targets as you can in 30 seconds.',
+  hints: ['<b>Pop</b> — click or tap a target', 'Bull +15 · Small +30 · Gold +60', 'Chain hits to build a multiplier. Misses reset it.'],
+  touch: 'tap',
+  accent: '#f87171',
+
+  reset(g) {
+    targets = []; pops = []; spawnTimer = 0.2; combo = 0; shots = 0; hits = 0; cursor = { x: W / 2, y: H / 2 };
+  },
+
+  onDown(x, y, g) {
+    cursor.x = x; cursor.y = y;
+    if (g.state === 'playing') hitAt(x, y, g);
+  },
+  onMove(x, y) { cursor.x = x; cursor.y = y; },
+
+  update(dt, g) {
+    const timeLeft = DURATION - g.time;
+    if (timeLeft <= 0) {
+      const acc = shots ? Math.round(hits / shots * 100) : 0;
+      g.over('Time! Accuracy ' + acc + '% · ' + hits + ' hits');
+      return;
+    }
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnTarget();
+      spawnTimer = Math.max(0.28, 0.62 - (DURATION - timeLeft) * 0.008);
+    }
+    for (const t of targets) { t.life -= dt; t.age += dt; t.x = GameKit.clamp(t.x + t.drift * dt, 60, W - 60); }
+    const before = targets.length;
+    targets = targets.filter(t => t.life > 0);
+    if (targets.length < before) combo = 0;
+    for (const p of pops) {
+      p.life -= dt;
+      if (!p.ring) { p.y -= 60 * dt; }
+      else { p.x += p.vx * dt; p.y += p.vy * dt; }
+    }
+    pops = pops.filter(p => p.life > 0);
+  },
+
+  draw(ctx) {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#0b1f3d'); grad.addColorStop(1, '#040c1b');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+    // Grid
+    ctx.strokeStyle = 'rgba(96,165,250,.07)'; ctx.lineWidth = 1;
+    for (let x = 0; x <= W; x += 50) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y <= H; y += 50) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+    for (const t of targets) {
+      const alpha = GameKit.clamp(t.life / 0.5, 0, 1);
+      const pop = Math.min(1, t.age * 8);
+      ctx.save(); ctx.globalAlpha = alpha; ctx.translate(t.x, t.y); ctx.scale(pop, pop);
+      if (t.type === 'gold') {
+        ctx.fillStyle = '#facc15'; ctx.beginPath();
+        for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2; const rr = i % 2 ? t.r * 0.5 : t.r; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#fef9c3'; ctx.beginPath(); ctx.arc(0, 0, t.r * 0.35, 0, 6.3); ctx.fill();
+      } else {
+        const rings = t.type === 'small' ? ['#fb7185', '#f8fafc', '#fb7185'] : ['#ef4444', '#f8fafc', '#ef4444', '#f8fafc', '#ef4444'];
+        ctx.fillStyle = '#0b1220'; ctx.beginPath(); ctx.arc(0, 0, t.r + 4, 0, 6.3); ctx.fill();
+        for (let i = 0; i < rings.length; i++) {
+          ctx.fillStyle = rings[i];
+          ctx.beginPath(); ctx.arc(0, 0, t.r * (1 - i / rings.length), 0, 6.3); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+    for (const p of pops) {
+      ctx.globalAlpha = Math.max(0, p.life / (p.ring ? 0.4 : 0.8));
+      if (p.ring) { ctx.fillStyle = p.color; ctx.fillRect(p.x - 3, p.y - 3, 6, 6); }
+      else GameKit.text(ctx, p.text, p.x, p.y, 20, p.color, 'center', 800);
+    }
+    ctx.globalAlpha = 1;
+
+    // Timer bar (below top bar)
+    const left = Math.max(0, DURATION - api.time);
+    ctx.fillStyle = 'rgba(148,163,184,.18)'; GameKit.rr(ctx, 190, 68, W - 380, 12, 6); ctx.fill();
+    ctx.fillStyle = left < 6 ? '#fb7185' : '#38bdf8'; GameKit.rr(ctx, 190, 68, (W - 380) * (left / DURATION), 12, 6); ctx.fill();
+    GameKit.text(ctx, left.toFixed(1) + 's', W / 2, 100, 14, '#cbd5e1', 'center', 700);
+
+    if (combo >= 2) GameKit.text(ctx, 'COMBO ×' + (1 + Math.min(4, Math.floor(combo / 4)) * 0.5).toFixed(1), W - 24, 104, 16, '#fde047', 'right', 800);
+    GameKit.text(ctx, 'Accuracy ' + (shots ? Math.round(hits / shots * 100) : 0) + '%', 24, 104, 14, '#93c5fd', 'left', 700);
+
+    // Crosshair
+    ctx.strokeStyle = 'rgba(224,242,254,.5)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(cursor.x, cursor.y, 12, 0, 6.3); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cursor.x - 18, cursor.y); ctx.lineTo(cursor.x - 5, cursor.y); ctx.moveTo(cursor.x + 5, cursor.y); ctx.lineTo(cursor.x + 18, cursor.y);
+    ctx.moveTo(cursor.x, cursor.y - 18); ctx.lineTo(cursor.x, cursor.y - 5); ctx.moveTo(cursor.x, cursor.y + 5); ctx.lineTo(cursor.x, cursor.y + 18); ctx.stroke();
+  }
+});
+</script>
+</body>
+</html>

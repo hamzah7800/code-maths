@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Memory Match · Code Maths Arcade</title>
+<meta name="description" content="Turn over pairs of cards and remember where each symbol hides. Clear both boards to win.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Crect x='10' y='16' width='20' height='32' rx='5' fill='%2338bdf8'/%3E%3Crect x='34' y='16' width='20' height='32' rx='5' fill='%23a78bfa'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 560, H = 660;
+const SYMBOLS = ['🍎', '🚀', '🐳', '🌙', '🎈', '🦊', '🍄', '⚡', '🌈', '🎸'];
+const LEVELS = [
+  { name: 'Warm-up', cols: 4, rows: 4 },
+  { name: 'Challenge', cols: 5, rows: 4 },
+  { name: 'Expert', cols: 5, rows: 6 }
+];
+let levelIndex, cards, flipped, matchedPairs, moves, lockTimer, particles, layout, cardW, cardH, gap;
+
+function setupLevel(i) {
+  levelIndex = i;
+  const L = LEVELS[i], pairs = (L.cols * L.rows) / 2;
+  const pool = SYMBOLS.slice(0, pairs);
+  let deck = [];
+  for (const s of pool) deck.push(s, s);
+  for (let k = deck.length - 1; k > 0; k--) { const j = GameKit.randInt(0, k); [deck[k], deck[j]] = [deck[j], deck[k]]; }
+  cards = deck.map((s, k) => ({ s, idx: k, flipped: false, matched: false, wob: 0 }));
+  flipped = []; matchedPairs = 0; moves = 0; lockTimer = 0; particles = [];
+  const maxW = W - 56, maxH = H - 200;
+  gap = 12;
+  cardW = Math.min(112, (maxW - (L.cols - 1) * gap) / L.cols);
+  cardH = Math.min(126, (maxH - (L.rows - 1) * gap) / L.rows);
+  const totalW = L.cols * cardW + (L.cols - 1) * gap, totalH = L.rows * cardH + (L.rows - 1) * gap;
+  layout = { x: (W - totalW) / 2, y: 128 + (maxH - totalH) / 2, cols: L.cols, rows: L.rows, totalW, totalH };
+}
+function cardAt(x, y) {
+  const col = Math.floor((x - layout.x) / (cardW + gap)), row = Math.floor((y - layout.y) / (cardH + gap));
+  if (col < 0 || col >= layout.cols || row < 0 || row >= layout.rows) return null;
+  const lx = x - layout.x - col * (cardW + gap), ly = y - layout.y - row * (cardH + gap);
+  if (lx > cardW || ly > cardH) return null;
+  return cards[row * layout.cols + col];
+}
+function flipCard(card, g) {
+  if (!card || card.flipped || card.matched || flipped.length >= 2 || lockTimer > 0) return;
+  card.flipped = true; flipped.push(card);
+  g.sfx(560, 0.05, 'triangle', 0.035, 700);
+  if (flipped.length === 2) {
+    moves += 1;
+    const [a, b] = flipped;
+    if (a.s === b.s) {
+      a.matched = b.matched = true; flipped = []; matchedPairs += 1;
+      g.score += 30;
+      g.sfx(880, 0.12, 'sine', 0.045, 1320);
+      const pa = cardCenter(a), pb = cardCenter(b);
+      for (const p of [pa, pb]) for (let k = 0; k < 8; k++) particles.push({ x: p.x, y: p.y, vx: GameKit.rand(-110, 110), vy: GameKit.rand(-130, 20), life: 0.5, color: k % 2 ? '#4ade80' : '#fde047' });
+      if (matchedPairs === cards.length / 2) {
+        g.score += Math.max(0, 150 - moves * 4);
+        g.sfx(660, 0.2, 'triangle', 0.05, 1100);
+        if (levelIndex < LEVELS.length - 1) lockTimer = 0.9;
+        else g.win('All boards cleared in ' + moves + ' moves!');
+      }
+    } else {
+      lockTimer = 0.85;
+      g.sfx(240, 0.08, 'square', 0.03, 180);
+    }
+  }
+}
+function cardCenter(card) {
+  const col = card.idx % layout.cols, row = Math.floor(card.idx / layout.cols);
+  return { x: layout.x + col * (cardW + gap) + cardW / 2, y: layout.y + row * (cardH + gap) + cardH / 2 };
+}
+
+const api = GameKit.game({
+  id: 'memory-match', title: 'Memory Match', width: W, height: H,
+  hint: 'Flip two cards at a time. If the symbols match they stay face up.',
+  hints: ['<b>Flip</b> — click or tap a card', 'Remember the positions — mismatches flip back', 'Clear three increasingly large boards'],
+  touch: 'tap', accent: '#a78bfa',
+
+  reset(g) { setupLevel(0); },
+
+  onDown(x, y, g) { if (g.state === 'playing') flipCard(cardAt(x, y), g); },
+
+  update(dt, g) {
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 320 * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+    if (lockTimer > 0) {
+      lockTimer -= dt;
+      if (lockTimer <= 0) {
+        if (matchedPairs === cards.length / 2) {
+          // Advance to the next board, keeping the score and resetting the move counter.
+          const keepScore = g.score; setupLevel(levelIndex + 1); g.score = keepScore; g.sfx(740, 0.1, 'sine', 0.04, 1100);
+        } else {
+          for (const c of flipped) c.flipped = false;
+          flipped = [];
+        }
+      }
+    }
+  },
+
+  draw(ctx) {
+    const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0b1c3c'); bg.addColorStop(1, '#030a16');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    // HUD
+    GameKit.text(ctx, 'Level ' + (levelIndex + 1) + '/' + LEVELS.length + ' · ' + LEVELS[levelIndex].name, 24, 46, 16, '#bfdbfe', 'left', 800);
+    GameKit.text(ctx, 'Moves ' + moves, 24, 74, 13, '#93c5fd', 'left', 700);
+    GameKit.text(ctx, 'Pairs ' + matchedPairs + ' / ' + cards.length / 2, W - 24, 46, 15, '#7dd3fc', 'right', 800);
+    GameKit.text(ctx, 'Score ' + Math.round(api.score), W - 24, 74, 13, '#fde047', 'right', 700);
+
+    for (const card of cards) {
+      const col = card.idx % layout.cols, row = Math.floor(card.idx / layout.cols);
+      const x = layout.x + col * (cardW + gap), y = layout.y + row * (cardH + gap);
+      const cx = x + cardW / 2, cy = y + cardH / 2;
+      ctx.save();
+      if (card.flipped || card.matched) {
+        ctx.fillStyle = card.matched ? 'rgba(20,60,50,.9)' : '#e8f1ff';
+        ctx.shadowColor = card.matched ? '#34d399' : 'rgba(56,189,248,.6)'; ctx.shadowBlur = card.matched ? 16 : 8;
+        GameKit.rr(ctx, x, y, cardW, cardH, 14); ctx.fill(); ctx.shadowBlur = 0;
+        ctx.strokeStyle = card.matched ? '#34d399' : '#93c5fd'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.font = Math.round(Math.min(cardW, cardH) * 0.5) + 'px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(card.s, cx, cy + 3);
+        if (card.matched) {
+          ctx.fillStyle = 'rgba(52,211,153,.18)'; GameKit.rr(ctx, x + 4, y + 4, cardW - 8, cardH - 8, 10); ctx.fill();
+          ctx.fillStyle = '#34d399'; ctx.font = '800 14px sans-serif'; ctx.fillText('✓', x + cardW - 16, y + 18);
+        }
+      } else {
+        const g2 = ctx.createLinearGradient(x, y, x + cardW, y + cardH);
+        g2.addColorStop(0, '#2563eb'); g2.addColorStop(0.55, '#1e40af'); g2.addColorStop(1, '#172554');
+        ctx.fillStyle = g2; GameKit.rr(ctx, x, y, cardW, cardH, 14); ctx.fill();
+        ctx.strokeStyle = 'rgba(125,211,252,.45)'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.strokeStyle = 'rgba(191,219,254,.18)'; ctx.lineWidth = 2;
+        ctx.save(); ctx.beginPath(); GameKit.rr(ctx, x + 5, y + 5, cardW - 10, cardH - 10, 10); ctx.clip();
+        for (let d = -cardH; d < cardW; d += 16) { ctx.beginPath(); ctx.moveTo(x + d, y + cardH); ctx.lineTo(x + d + cardH, y); ctx.stroke(); }
+        ctx.restore();
+        ctx.fillStyle = 'rgba(224,242,254,.55)'; ctx.beginPath(); ctx.arc(cx, cy, Math.min(cardW, cardH) * 0.16, 0, 6.3); ctx.fill();
+        ctx.fillStyle = '#1e40af'; ctx.font = '900 ' + Math.round(Math.min(cardW, cardH) * 0.24) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', cx, cy + 1);
+      }
+      ctx.restore();
+    }
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / 0.5); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2.5, p.y - 2.5, 5, 5); }
+    ctx.globalAlpha = 1;
+  }
+});
+</script>
+</body>
+</html>

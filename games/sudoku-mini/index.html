@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mini Sudoku · Code Maths Arcade</title>
+<meta name="description" content="A friendly 6×6 Sudoku with 2×3 boxes. Fill every row, column and box with 1–6.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Crect x='12' y='12' width='40' height='40' rx='6' fill='none' stroke='%2338bdf8' stroke-width='5'/%3E%3Cpath d='M25 12v40M38 12v40M12 25h40M12 38h40' stroke='%2360a5fa' stroke-width='2.5'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const N = 6, BOX_R = 2, BOX_C = 3, CELL = 72, OX = (560 - N * CELL) / 2, OY = 96, W = 560, H = 672, MAX_MISTAKES = 8;
+let solution, puzzle, given, grid, selected, mistakes, notesMode, elapsed, won, numButtons, shakeCell, shakeLife, particles, hintsUsed;
+
+function shuffled(arr) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = GameKit.randInt(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function buildSolution() {
+  // Valid 6x6 base pattern, then shuffle rows within bands, columns within stacks and digits.
+  const base = (r, c) => (r * 3 + Math.floor(r / 2) + c) % N + 1;
+  const rowBands = shuffled([0, 1, 2]).flatMap(b => shuffled([0, 1]).map(k => b * 2 + k));
+  const colStacks = shuffled([0, 1]).flatMap(s => shuffled([0, 1, 2]).map(k => s * 3 + k));
+  const digits = shuffled([1, 2, 3, 4, 5, 6]);
+  return rowBands.map(r => colStacks.map(c => digits[base(r, c) - 1]));
+}
+function countSolutions(g, limit) {
+  let best = null, bestOpts = null;
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    if (g[r][c]) continue;
+    const opts = [];
+    for (let d = 1; d <= N; d++) if (valid(g, r, c, d)) opts.push(d);
+    if (!bestOpts || opts.length < bestOpts.length) { best = [r, c]; bestOpts = opts; if (!opts.length) break; }
+  }
+  if (!best) return 1;
+  if (!bestOpts.length) return 0;
+  let total = 0;
+  for (const d of bestOpts) {
+    g[best[0]][best[1]] = d;
+    total += countSolutions(g, limit - total);
+    g[best[0]][best[1]] = 0;
+    if (total >= limit) break;
+  }
+  return total;
+}
+function valid(g, r, c, d) {
+  for (let k = 0; k < N; k++) { if (g[r][k] === d || g[k][c] === d) return false; }
+  const br = Math.floor(r / BOX_R) * BOX_R, bc = Math.floor(c / BOX_C) * BOX_C;
+  for (let rr = br; rr < br + BOX_R; rr++) for (let cc = bc; cc < bc + BOX_C; cc++) if (g[rr][cc] === d) return false;
+  return true;
+}
+function makePuzzle() {
+  solution = buildSolution();
+  const puz = solution.map(r => r.slice());
+  const order = shuffled(Array.from({ length: N * N }, (_, i) => i));
+  let removed = 0;
+  for (const idx of order) {
+    if (removed >= 20) break;
+    const r = Math.floor(idx / N), c = idx % N;
+    if (!puz[r][c]) continue;
+    const backup = puz[r][c]; puz[r][c] = 0;
+    if (countSolutions(puz.map(row => row.slice()), 2) !== 1) puz[r][c] = backup;
+    else removed += 1;
+  }
+  puzzle = puz;
+  given = puzzle.map(row => row.map(v => v > 0));
+  grid = puzzle.map(row => row.slice());
+  selected = null; mistakes = 0; elapsed = 0; won = false; shakeLife = 0; particles = []; hintsUsed = 0;
+  numButtons = [];
+  for (let d = 1; d <= N; d++) numButtons.push({ d, x: OX + (d - 1) * (CELL + 6) + CELL / 2, y: OY + N * CELL + 46, w: CELL + 6, h: 50 });
+}
+function cellCenter(r, c) { return { x: OX + c * CELL + CELL / 2, y: OY + r * CELL + CELL / 2 }; }
+function place(d, g) {
+  if (!selected || won) return;
+  const [r, c] = selected;
+  if (given[r][c]) { g.sfx(180, 0.05, 'square', 0.025); return; }
+  if (grid[r][c] === d) { grid[r][c] = 0; g.sfx(360, 0.04, 'triangle', 0.025); return; }
+  grid[r][c] = d;
+  if (d !== solution[r][c]) {
+    mistakes += 1; shakeLife = 0.4; g.sfx(150, 0.18, 'sawtooth', 0.045, 90);
+    const p = cellCenter(r, c);
+    for (let k = 0; k < 8; k++) particles.push({ x: p.x, y: p.y, vx: GameKit.rand(-120, 120), vy: GameKit.rand(-120, 120), life: 0.4, color: '#fb7185' });
+    if (mistakes >= MAX_MISTAKES) { g.over('Too many mistakes — try again!'); return; }
+  } else {
+    g.sfx(620, 0.06, 'sine', 0.035, 880);
+    const p = cellCenter(r, c);
+    for (let k = 0; k < 5; k++) particles.push({ x: p.x, y: p.y, vx: GameKit.rand(-70, 70), vy: GameKit.rand(-90, 0), life: 0.4, color: '#4ade80' });
+  }
+  // Win check: every cell must be filled AND match the unique solution
+  let solved = true;
+  for (let rr = 0; rr < N && solved; rr++) for (let cc = 0; cc < N; cc++) if (grid[rr][cc] !== solution[rr][cc]) { solved = false; break; }
+  if (solved) {
+    won = true;
+    const bonus = Math.max(0, 900 - Math.floor(elapsed) * 3 - mistakes * 70);
+    g.score = bonus;
+    g.win('Puzzle solved with ' + mistakes + ' mistake' + (mistakes === 1 ? '' : 's') + '!');
+  }
+}
+
+const api = GameKit.game({
+  id: 'sudoku-mini', title: 'Mini Sudoku', width: W, height: H,
+  hint: 'Fill the 6×6 grid so every row, column and 2×3 box contains the digits 1 to 6 once.',
+  hints: ['<b>Select</b> — click or tap a cell, then choose a number (or press 1–6)', '<b>Remove</b> — tap the same number again, or press 0 / Backspace', 'Fewer mistakes and a faster time give a higher score. ' + MAX_MISTAKES + ' mistakes ends the game.'],
+  touch: 'tap', accent: '#38bdf8', scoreMode: 'high', scoreLabel: 'Score ',
+
+  reset(g) { makePuzzle(); },
+
+  onKey(key, down, g) {
+    if (!down || won) return false;
+    if (/^[1-6]$/.test(key)) { place(Number(key), g); return true; }
+    if (key === '0' || key === 'Backspace' || key === 'Delete') {
+      if (selected && !given[selected[0]][selected[1]]) { grid[selected[0]][selected[1]] = 0; g.sfx(360, 0.04, 'triangle', 0.025); }
+      return true;
+    }
+    if (key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight') {
+      if (!selected) { selected = [0, 0]; return true; }
+      let [r, c] = selected;
+      if (key === 'ArrowUp') r = (r + N - 1) % N; if (key === 'ArrowDown') r = (r + 1) % N;
+      if (key === 'ArrowLeft') c = (c + N - 1) % N; if (key === 'ArrowRight') c = (c + 1) % N;
+      selected = [r, c]; return true;
+    }
+    return false;
+  },
+
+  onDown(x, y, g) {
+    if (won) return;
+    const c = Math.floor((x - OX) / CELL), r = Math.floor((y - OY) / CELL);
+    if (r >= 0 && r < N && c >= 0 && c < N) {
+      selected = [r, c];
+      g.sfx(520, 0.03, 'sine', 0.02);
+      return;
+    }
+    for (const b of numButtons) {
+      if (x >= b.x - b.w / 2 && x <= b.x + b.w / 2 && y >= b.y - b.h / 2 && y <= b.y + b.h / 2) { place(b.d, g); return; }
+    }
+  },
+
+  update(dt, g) {
+    if (!won && g.state === 'playing') elapsed += dt;
+    shakeLife = Math.max(0, shakeLife - dt);
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 280 * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+  },
+
+  draw(ctx) {
+    const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0a1c38'); bg.addColorStop(1, '#030a16');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    // HUD
+    GameKit.text(ctx, 'Mini Sudoku 6×6', 24, 42, 17, '#eaf4ff', 'left', 800);
+    GameKit.text(ctx, Math.floor(elapsed) + 's', W - 24, 42, 17, '#eaf4ff', 'right', 800);
+    GameKit.text(ctx, 'Mistakes ' + mistakes + ' / ' + MAX_MISTAKES, 24, 68, 13, mistakes >= MAX_MISTAKES - 2 ? '#fb7185' : '#93c5fd', 'left', 700);
+    GameKit.text(ctx, 'Fill every row, column & 2×3 box with 1–6', W - 24, 68, 12, '#93c5fd', 'right', 600);
+
+    // Board
+    ctx.fillStyle = 'rgba(10,25,52,.85)'; GameKit.rr(ctx, OX - 8, OY - 8, N * CELL + 16, N * CELL + 16, 14); ctx.fill();
+    // Selected row/col/cell highlights
+    if (selected) {
+      const [sr, sc] = selected;
+      ctx.fillStyle = 'rgba(56,189,248,.09)';
+      ctx.fillRect(OX, OY + sr * CELL, N * CELL, CELL); ctx.fillRect(OX + sc * CELL, OY, CELL, N * CELL);
+      ctx.fillStyle = 'rgba(56,189,248,.2)'; ctx.fillRect(OX + sc * CELL, OY + sr * CELL, CELL, CELL);
+    }
+    // Grid lines
+    for (let i = 0; i <= N; i++) {
+      const thick = i % 6 === 0 || i % BOX_C === 0;
+      ctx.strokeStyle = thick ? 'rgba(147,197,253,.8)' : 'rgba(96,165,250,.3)';
+      ctx.lineWidth = thick ? 3 : 1.5;
+      ctx.beginPath(); ctx.moveTo(OX + i * CELL, OY); ctx.lineTo(OX + i * CELL, OY + N * CELL); ctx.stroke();
+      const thickR = i % 6 === 0 || i % BOX_R === 0;
+      ctx.strokeStyle = thickR ? 'rgba(147,197,253,.8)' : 'rgba(96,165,250,.3)'; ctx.lineWidth = thickR ? 3 : 1.5;
+      ctx.beginPath(); ctx.moveTo(OX, OY + i * CELL); ctx.lineTo(OX + N * CELL, OY + i * CELL); ctx.stroke();
+    }
+    // Numbers
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const v = grid[r][c];
+      if (!v) continue;
+      const cx = OX + c * CELL + CELL / 2, cy = OY + r * CELL + CELL / 2;
+      const wrong = v !== solution[r][c];
+      if (selected && selected[0] === r && selected[1] === c && wrong && shakeLife > 0) {
+        ctx.fillStyle = 'rgba(251,113,133,.32)'; ctx.fillRect(OX + c * CELL + 2, OY + r * CELL + 2, CELL - 4, CELL - 4);
+      }
+      GameKit.text(ctx, v, cx, cy + 13, given[r][c] ? 36 : 38, given[r][c] ? '#eaf4ff' : wrong ? '#fb7185' : '#7dd3fc', 'center', given[r][c] ? 800 : 700);
+    }
+    // Selection ring
+    if (selected) {
+      const [sr, sc] = selected;
+      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3; GameKit.rr(ctx, OX + sc * CELL + 3, OY + sr * CELL + 3, CELL - 6, CELL - 6, 8); ctx.stroke();
+    }
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / 0.4); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2.5, p.y - 2.5, 5, 5); }
+    ctx.globalAlpha = 1;
+
+    // Number pad
+    for (const b of numButtons) {
+      const x = b.x - b.w / 2, y = b.y - b.h / 2;
+      const active = selected && grid[selected[0]] && grid[selected[0]][selected[1]] === b.d;
+      ctx.fillStyle = active ? 'rgba(37,99,235,.85)' : 'rgba(14,32,62,.9)';
+      GameKit.rr(ctx, x, y, b.w, b.h, 12); ctx.fill();
+      ctx.strokeStyle = active ? '#7dd3fc' : 'rgba(96,165,250,.35)'; ctx.lineWidth = 2; ctx.stroke();
+      GameKit.text(ctx, b.d, b.x, b.y + 9, 24, '#eaf4ff', 'center', 800);
+    }
+    GameKit.text(ctx, won ? 'Solved!' : 'Tap a cell, then a number · keys 1–6 also work', W / 2, H - 14, 12, won ? '#4ade80' : '#64748b', 'center', 700);
+  }
+});
+</script>
+</body>
+</html>

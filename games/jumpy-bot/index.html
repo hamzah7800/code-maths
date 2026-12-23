@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jumpy Bot · Code Maths Arcade</title>
+<meta name="description" content="Guide a small robot across four platforming levels. Stomp rogue bots, grab coins and reach the flag.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Crect x='20' y='18' width='24' height='22' rx='6' fill='%2338bdf8'/%3E%3Ccircle cx='27' cy='28' r='3' fill='%230b1e3a'/%3E%3Ccircle cx='37' cy='28' r='3' fill='%230b1e3a'/%3E%3Crect x='24' y='42' width='16' height='8' rx='3' fill='%2360a5fa'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 960, H = 540, GROUND = 470, GRAV = 2200, JUMP_V = -790, RUN = 290;
+const LEVELS = [
+  { name: 'Warm Up', width: 1000, spawn: [60, GROUND],
+    platforms: [[240, 380, 150, 18], [470, 310, 150, 18], [700, 380, 150, 18]],
+    spikes: [[520, GROUND - 20, 60, 20]],
+    enemies: [{ x: 340, left: 290, right: 430 }],
+    coins: [[300, 330], [540, 260], [760, 330], [100, 410]],
+    goal: [900, GROUND] },
+  { name: 'Mind the Gap', width: 1450, spawn: [60, GROUND],
+    ground: [[0, GROUND, 540, 70], [710, GROUND, 740, 70]],
+    platforms: [[560, 400, 150, 18], [840, 360, 140, 18], [1060, 320, 140, 18]],
+    spikes: [[1180, GROUND - 20, 60, 20]],
+    enemies: [{ x: 1000, left: 900, right: 1120 }],
+    coins: [[610, 350], [900, 310], [1120, 270], [780, 420]],
+    goal: [1340, GROUND] },
+  { name: 'Staircase', width: 1500, spawn: [60, GROUND],
+    platforms: [[200, 380, 140, 18], [420, 320, 140, 18], [640, 260, 140, 18], [900, 320, 140, 18], [1120, 380, 150, 18]],
+    spikes: [[450, GROUND - 20, 70, 20], [690, GROUND - 20, 90, 20], [950, GROUND - 20, 60, 20]],
+    enemies: [{ x: 1100, left: 1030, right: 1180 }, { x: 500, left: 460, right: 540, onPlat: 320 }],
+    coins: [[260, 330], [480, 270], [700, 210], [960, 270], [1180, 330], [1380, 420]],
+    goal: [1400, GROUND] },
+  { name: 'Bot Factory', width: 1700, spawn: [60, GROUND],
+    platforms: [[180, 390, 130, 18], [360, 320, 130, 18], [560, 260, 130, 18], [800, 320, 130, 18], [1000, 380, 130, 18], [1240, 330, 130, 18], [1440, 400, 130, 18]],
+    spikes: [[640, GROUND - 20, 140, 20], [1040, GROUND - 20, 120, 20]],
+    enemies: [{ x: 450, left: 400, right: 480, onPlat: 320 }, { x: 1330, left: 1260, right: 1400 }, { x: 1640, left: 1560, right: 1690 }],
+    coins: [[240, 340], [420, 270], [620, 210], [860, 270], [1060, 330], [1300, 280], [1500, 350], [760, 420]],
+    goal: [1600, GROUND] }
+];
+let levelIndex, level, player, lives, coins, enemies, particles, camX, coyote, goalGlow, hazardFlash, hazards;
+
+function loadLevel(i) {
+  levelIndex = i; level = LEVELS[i];
+  const solids = [];
+  if (level.ground) for (const g of level.ground) solids.push({ x: g[0], y: g[1], w: g[2], h: g[3] });
+  else solids.push({ x: 0, y: GROUND, w: level.width, h: 70 });
+  for (const p of level.platforms) solids.push({ x: p[0], y: p[1], w: p[2], h: p[3] });
+  level.solids = solids;
+  player = { x: level.spawn[0], y: level.spawn[1], vx: 0, vy: 0, w: 30, h: 44, onGround: true, face: 1, anim: 0 };
+  coins = level.coins.map(c => ({ x: c[0], y: c[1], got: false, phase: Math.random() * 6 }));
+  enemies = level.enemies.map(e => ({ x: e.x, y: (e.onPlat != null ? e.onPlat : GROUND) - 30, left: e.left, right: e.right, dir: 1, dead: false, anim: 0 }));
+  hazards = level.spikes.map(s => ({ x: s[0], y: s[1], w: s[2], h: s[3] }));
+  particles = []; coyote = 0; camX = 0; goalGlow = 0; hazardFlash = 0;
+}
+
+function overlaps(x, y, w, h, s) { return x - w / 2 < s.x + s.w && x + w / 2 > s.x && y - h < s.y + s.h && y > s.y; }
+
+function hitHazard(x, y, w, h, s) {
+  return x - w / 2 + 4 < s.x + s.w && x + w / 2 - 4 > s.x && y - 2 > s.y && y - h < s.y + s.h;
+}
+
+function die(g, msg) {
+  hazardFlash = 1;
+  g.sfx(130, 0.35, 'sawtooth', 0.06, 50);
+  for (let i = 0; i < 16; i++) particles.push({ x: player.x, y: player.y - 24, vx: GameKit.rand(-180, 180), vy: GameKit.rand(-220, 40), life: 0.6, color: i % 2 ? '#38bdf8' : '#fde047' });
+  lives -= 1;
+  if (lives <= 0) { g.over(msg || 'Bot out of power'); return; }
+  const keepCoins = coins.map(c => c.got);
+  loadLevel(levelIndex);
+  coins.forEach((c, idx) => { c.got = keepCoins[idx]; });
+  hazardFlash = 0;
+}
+
+const api = GameKit.game({
+  id: 'jumpy-bot', title: 'Jumpy Bot', width: W, height: H,
+  hint: 'Run, jump and stomp through four levels to reach the flag.',
+  hints: ['<b>Move</b> — ← → / A D or the D-pad', '<b>Jump</b> — Space, ↑ / W or ACTION', 'Stomp enemies from above, collect coins, and avoid spikes and pits!'],
+  touch: 'dpad', accent: '#38bdf8',
+
+  reset(g) {
+    lives = 3;
+    loadLevel(0);
+  },
+
+  update(dt, g) {
+    camX = GameKit.clamp(player.x - W * 0.4, 0, Math.max(0, level.width - W));
+    goalGlow += dt; hazardFlash = Math.max(0, hazardFlash - dt * 3);
+
+    // Horizontal input
+    const move = (g.keys.right ? 1 : 0) - (g.keys.left ? 1 : 0);
+    const accel = player.onGround ? 2600 : 1700;
+    if (move) {
+      player.vx += move * accel * dt;
+      player.vx = GameKit.clamp(player.vx, -RUN, RUN);
+      player.face = move;
+    } else {
+      player.vx *= Math.pow(player.onGround ? 0.0005 : 0.2, dt);
+      if (Math.abs(player.vx) < 6) player.vx = 0;
+    }
+    player.anim += Math.abs(player.vx) * dt * 0.05;
+
+    // Jump (with small coyote window)
+    if (player.onGround) coyote = 0.09; else coyote = Math.max(0, coyote - dt);
+    if ((g.pressed.action || g.pressed.up) && coyote > 0) {
+      player.vy = JUMP_V; player.onGround = false; coyote = 0;
+      g.sfx(480, 0.09, 'square', 0.035, 760);
+      for (let i = 0; i < 5; i++) particles.push({ x: player.x, y: player.y, vx: GameKit.rand(-70, 70), vy: GameKit.rand(-30, 20), life: 0.3, color: '#94a3b8' });
+    }
+    // Variable jump height: releasing the button early cuts upward speed.
+    const holding = g.keys.action || g.keys.up;
+    if (!holding && player.vy < -260) player.vy += 1900 * dt;
+
+    // Move X and resolve
+    player.x += player.vx * dt;
+    const minX = 16, maxX = level.width - 16;
+    if (player.x < minX) { player.x = minX; player.vx = 0; }
+    if (player.x > maxX) { player.x = maxX; player.vx = 0; }
+    for (const s of level.solids) {
+      if (overlaps(player.x, player.y, player.w, player.h, s)) {
+        if (player.vx > 0) player.x = s.x - player.w / 2; else if (player.vx < 0) player.x = s.x + s.w + player.w / 2;
+        player.vx = 0;
+      }
+    }
+
+    // Move Y and resolve
+    player.vy = Math.min(1150, player.vy + GRAV * dt);
+    player.y += player.vy * dt;
+    player.onGround = false;
+    for (const s of level.solids) {
+      if (overlaps(player.x, player.y, player.w, player.h, s)) {
+        if (player.vy >= 0) { player.y = s.y; player.vy = 0; player.onGround = true; }
+        else { player.y = s.y + s.h + player.h; player.vy = 0; }
+      }
+    }
+
+    if (player.y > H + 120) { die(g, 'Fell into a pit'); return; }
+
+    // Spikes
+    for (const s of hazards) {
+      if (hitHazard(player.x, player.y, player.w, player.h, s)) { die(g, 'Ouch! Spikes'); return; }
+    }
+
+    // Enemies patrol + collide
+    for (const e of enemies) {
+      if (e.dead) continue;
+      e.anim += dt;
+      e.x += e.dir * 62 * dt;
+      if (e.x > e.right) { e.x = e.right; e.dir = -1; }
+      if (e.x < e.left) { e.x = e.left; e.dir = 1; }
+      const ex = e.x - 16, ey = e.y, ew = 32, eh = 30;
+      const px = player.x - player.w / 2, py = player.y - player.h, pw = player.w, ph = player.h;
+      if (px < ex + ew && px + pw > ex && py < ey + eh && py + ph > ey) {
+        if (player.vy > 80 && player.y - 14 < ey + 12) {
+          e.dead = true; player.vy = -560; g.score += 60;
+          g.sfx(520, 0.1, 'square', 0.045, 240);
+          for (let i = 0; i < 10; i++) particles.push({ x: e.x, y: ey + 15, vx: GameKit.rand(-150, 150), vy: GameKit.rand(-180, 0), life: 0.5, color: i % 2 ? '#fb7185' : '#fbbf24' });
+        } else { die(g, 'Bumped into a rogue bot'); return; }
+      }
+    }
+
+    // Coins
+    for (const c of coins) {
+      if (c.got) continue;
+      if (Math.hypot(c.x - player.x, c.y - (player.y - 24)) < 34) {
+        c.got = true; g.score += 25;
+        g.sfx(900, 0.07, 'sine', 0.045, 1350);
+        for (let i = 0; i < 6; i++) particles.push({ x: c.x, y: c.y, vx: GameKit.rand(-80, 80), vy: GameKit.rand(-120, 0), life: 0.4, color: '#fde047' });
+      }
+    }
+
+    // Goal
+    const gx = level.goal[0], gy = level.goal[1];
+    if (player.x + 14 > gx - 18 && player.x - 14 < gx + 22 && player.y > gy - 84 && player.y - player.h < gy) {
+      g.score += 100 + Math.max(0, 120 - Math.floor(g.time * 2));
+      g.sfx(740, 0.16, 'triangle', 0.055, 1180);
+      if (levelIndex < LEVELS.length - 1) {
+        loadLevel(levelIndex + 1);
+      } else {
+        g.win('All ' + LEVELS.length + ' levels cleared!');
+      }
+      return;
+    }
+
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 600 * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+  },
+
+  draw(ctx) {
+    // Sky
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#08182f'); sky.addColorStop(0.7, '#0e2c4d'); sky.addColorStop(1, '#16405f');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    // Far hills parallax
+    ctx.fillStyle = 'rgba(20,55,95,.7)';
+    ctx.beginPath(); ctx.moveTo(0, H);
+    for (let x = 0; x <= W; x += 30) ctx.lineTo(x, 360 + Math.sin((x + camX * 0.2) * 0.006) * 48 + Math.sin((x + camX * 0.2) * 0.013) * 20);
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(15,45,80,.85)';
+    ctx.beginPath(); ctx.moveTo(0, H);
+    for (let x = 0; x <= W; x += 30) ctx.lineTo(x, 410 + Math.sin((x + camX * 0.45) * 0.008 + 1) * 30);
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+    // Stars
+    for (let i = 0; i < 36; i++) {
+      const x = ((i * 137 - camX * 0.1) % (W + 40) + W + 40) % (W + 40) - 20, y = 26 + (i * 53) % 200;
+      ctx.fillStyle = 'rgba(191,219,254,.45)'; ctx.fillRect(x, y, 2, 2);
+    }
+    // Clouds
+    ctx.fillStyle = 'rgba(148,197,255,.10)';
+    for (let i = 0; i < 5; i++) {
+      const cx = ((i * 290 + 80 - camX * 0.25) % (W + 300) + W + 300) % (W + 300) - 150;
+      ctx.beginPath(); ctx.ellipse(cx, 90 + i * 26, 80, 20, 0, 0, 6.3); ctx.ellipse(cx + 50, 84 + i * 26, 54, 16, 0, 0, 6.3); ctx.fill();
+    }
+
+    ctx.save(); ctx.translate(-camX, 0);
+
+    // Solids
+    for (const s of level.solids) {
+      const isGround = s.h > 30;
+      const sg = ctx.createLinearGradient(0, s.y, 0, s.y + s.h);
+      sg.addColorStop(0, isGround ? '#2b4e86' : '#3b6fb8'); sg.addColorStop(1, isGround ? '#12233f' : '#1a3763');
+      ctx.fillStyle = sg; GameKit.rr(ctx, s.x, s.y, s.w, s.h, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(125,211,252,.75)'; GameKit.rr(ctx, s.x + 3, s.y, s.w - 6, 5, 3); ctx.fill();
+      if (isGround) {
+        ctx.fillStyle = 'rgba(125,211,252,.22)';
+        for (let x = s.x + 14; x < s.x + s.w - 10; x += 46) ctx.fillRect(x, s.y + 16, 16, 4);
+      }
+    }
+    // Spikes
+    for (const s of hazards) {
+      ctx.fillStyle = '#fb7185'; ctx.beginPath();
+      const n = Math.max(1, Math.round(s.w / 15));
+      for (let i = 0; i < n; i++) { const sx = s.x + i * s.w / n; ctx.moveTo(sx, s.y + s.h); ctx.lineTo(sx + s.w / n / 2, s.y); ctx.lineTo(sx + s.w / n, s.y + s.h); }
+      ctx.fill();
+    }
+    // Goal flag
+    const gx = level.goal[0], gy = level.goal[1];
+    ctx.fillStyle = 'rgba(74,222,128,.12)'; ctx.beginPath(); ctx.arc(gx, gy - 40, 52 + Math.sin(goalGlow * 4) * 5, 0, 6.3); ctx.fill();
+    ctx.fillStyle = '#cbd5e1'; ctx.fillRect(gx - 3, gy - 86, 6, 86);
+    ctx.fillStyle = '#34d399'; ctx.beginPath(); ctx.moveTo(gx + 3, gy - 86); ctx.lineTo(gx + 40 + Math.sin(goalGlow * 5) * 4, gy - 72); ctx.lineTo(gx + 3, gy - 56); ctx.closePath(); ctx.fill();
+    GameKit.text(ctx, 'GOAL', gx, gy - 96, 11, '#a7f3d0', 'center', 800);
+
+    // Coins
+    for (const c of coins) {
+      if (c.got) continue;
+      const y = c.y + Math.sin(goalGlow * 3.2 + c.phase) * 4, sx = Math.max(0.3, Math.abs(Math.cos(goalGlow * 4 + c.phase)));
+      ctx.save(); ctx.translate(c.x, y); ctx.scale(sx, 1);
+      ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(0, 0, 11, 0, 6.3); ctx.fill();
+      ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(0, 0, 7, 0, 6.3); ctx.fill(); ctx.restore();
+    }
+
+    // Enemies (rogue bots)
+    for (const e of enemies) {
+      if (e.dead) continue;
+      const bob = Math.abs(Math.sin(e.anim * 7)) * 3;
+      ctx.save(); ctx.translate(e.x, e.y + 30);
+      ctx.fillStyle = 'rgba(2,6,15,.4)'; ctx.beginPath(); ctx.ellipse(0, 2, 18, 5, 0, 0, 6.3); ctx.fill();
+      ctx.fillStyle = '#fb7185'; GameKit.rr(ctx, -16, -26 - bob, 32, 22, 7); ctx.fill();
+      ctx.fillStyle = '#fee2e2'; GameKit.rr(ctx, -11, -22 - bob, 22, 9, 4); ctx.fill();
+      ctx.fillStyle = '#7f1d1d'; const look = e.dir * 4;
+      ctx.beginPath(); ctx.arc(-5 + look, -17.5 - bob, 2.4, 0, 6.3); ctx.arc(5 + look, -17.5 - bob, 2.4, 0, 6.3); ctx.fill();
+      ctx.fillStyle = '#9f1239'; ctx.fillRect(-10, -5, 6, 5); ctx.fillRect(4, -5, 6, 5 + (Math.sin(e.anim * 14) > 0.5 ? 2 : 0));
+      ctx.restore();
+    }
+
+    // Player bot
+    const pb = player;
+    ctx.save(); ctx.translate(pb.x, pb.y);
+    ctx.fillStyle = 'rgba(2,6,15,.35)'; ctx.beginPath(); ctx.ellipse(0, 2, 18, 5, 0, 0, 6.3); ctx.fill();
+    const runCycle = pb.onGround ? Math.sin(pb.anim * 2) * 5 : 0;
+    // legs
+    ctx.fillStyle = '#1e3a5f'; ctx.fillRect(-11 + runCycle * 0.4, -12, 8, 12); ctx.fillRect(3 - runCycle * 0.4, -12, 8, 12);
+    // body
+    const bg = ctx.createLinearGradient(0, -46, 0, -10); bg.addColorStop(0, '#7dd3fc'); bg.addColorStop(1, '#2563eb');
+    ctx.fillStyle = bg; GameKit.rr(ctx, -16, -46, 32, 36, 9); ctx.fill();
+    // faceplate
+    ctx.fillStyle = '#0b1e3a'; GameKit.rr(ctx, -11, -40, 22, 14, 5); ctx.fill();
+    const blink = (Math.floor(api.time * 2) % 7 === 0 && (api.time * 2) % 1 < 0.35);
+    ctx.fillStyle = '#7dd3fc';
+    if (!blink) { ctx.beginPath(); ctx.arc(-5 + pb.face * 3, -33, 3.2, 0, 6.3); ctx.arc(5 + pb.face * 3, -33, 3.2, 0, 6.3); ctx.fill(); }
+    // antenna
+    ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(0, -46); ctx.lineTo(0, -55); ctx.stroke();
+    ctx.fillStyle = Math.sin(goalGlow * 6) > 0 ? '#fde047' : '#f59e0b'; ctx.beginPath(); ctx.arc(0, -57, 3.5, 0, 6.3); ctx.fill();
+    // chest light
+    ctx.fillStyle = 'rgba(224,242,254,.8)'; ctx.fillRect(-6, -24, 12, 4);
+    ctx.restore();
+
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / 0.6); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2.5, p.y - 2.5, 5, 5); }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    if (hazardFlash > 0) { ctx.fillStyle = `rgba(251,113,133,${hazardFlash * 0.22})`; ctx.fillRect(0, 0, W, H); }
+
+    // HUD
+    GameKit.text(ctx, 'Level ' + (levelIndex + 1) + '/' + LEVELS.length + ' · ' + level.name, 24, 32, 15, '#bfdbfe', 'left', 800);
+    ctx.fillStyle = 'rgba(8,20,40,.6)'; GameKit.rr(ctx, 22, 42, Math.min(360, level.width), 8, 4); ctx.fill();
+    ctx.fillStyle = '#38bdf8'; GameKit.rr(ctx, 22, 42, Math.min(360, level.width) * (player.x / level.width), 8, 4); ctx.fill();
+    GameKit.text(ctx, '♥'.repeat(Math.max(0, lives)) + '♡'.repeat(Math.max(0, 3 - lives)), W - 24, 34, 20, '#fb7185', 'right', 700);
+    GameKit.text(ctx, 'Coins ' + coins.filter(c => c.got).length + '/' + coins.length, W - 24, 60, 13, '#fde047', 'right', 700);
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,145 @@
+// Local static file server + web proxy endpoint for development/self-hosting.
+// Usage: node proxy-server.mjs   (then open http://localhost:8787/)
+// The same proxy handler is used by the Netlify function (netlify/functions/web.mjs).
+
+import { createServer } from 'node:http';
+import { readFile, stat } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { handleWebProxy } from './netlify/functions/web.mjs';
+import komaApiHandler from './api/proxy.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)));
+const PORT = Number(process.env.PORT) || 8787;
+const HOST = process.env.HOST || '127.0.0.1';
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
+  '.map': 'application/json',
+  '.epk': 'application/octet-stream'
+};
+
+async function serveStatic(req, res, pathname) {
+  let rel = decodeURIComponent(pathname);
+  if (rel.endsWith('/')) rel += 'index.html';
+  const filePath = path.resolve(ROOT, '.' + rel);
+  if (filePath !== ROOT && !filePath.startsWith(ROOT + path.sep)) {
+    res.writeHead(403, { 'Content-Type': 'text/plain' });
+    res.end('Forbidden');
+    return;
+  }
+  let info;
+  try {
+    info = await stat(filePath);
+    if (info.isDirectory()) {
+      return serveStatic(req, res, pathname.replace(/\/?$/, '/'));
+    }
+  } catch {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Not found');
+    return;
+  }
+  const ext = path.extname(filePath).toLowerCase();
+  try {
+    const data = await readFile(filePath);
+    res.writeHead(200, {
+      'Content-Type': MIME[ext] || 'application/octet-stream',
+      'Content-Length': data.length,
+      'Cache-Control': ext === '.epk' || ext === '.js' ? 'public, max-age=3600' : 'no-cache',
+      'X-Content-Type-Options': 'nosniff'
+    });
+    res.end(req.method === 'HEAD' ? undefined : data);
+  } catch {
+    res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Server error');
+  }
+}
+
+const server = createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url || '/', `http://${req.headers.host || `${HOST}:${PORT}`}`);
+    if (url.pathname === '/api/web') {
+      const headers = new Headers();
+      for (const [key, value] of Object.entries(req.headers)) {
+        if (value == null) continue;
+        if (key.toLowerCase() === 'host' || key.toLowerCase() === 'connection' || key.toLowerCase() === 'cookie') continue;
+        headers.set(key, Array.isArray(value) ? value.join(', ') : String(value));
+      }
+      let body;
+      if (!['GET', 'HEAD'].includes(req.method || 'GET')) {
+        const chunks = [];
+        let size = 0;
+        for await (const chunk of req) {
+          size += chunk.length;
+          if (size > 1024 * 1024) { res.writeHead(413, { 'Content-Type': 'application/json' }); res.end('{"ok":false,"error":"Body too large"}'); return; }
+          chunks.push(chunk);
+        }
+        body = Buffer.concat(chunks);
+      }
+      const request = new Request(url.href, {
+        method: req.method,
+        headers,
+        body: ['GET', 'HEAD'].includes(req.method || 'GET') ? undefined : body
+      });
+      const response = await handleWebProxy(request, { ip: req.socket.remoteAddress || 'local' });
+      const outHeaders = {};
+      response.headers.forEach((value, key) => { outHeaders[key] = value; });
+      res.writeHead(response.status, outHeaders);
+      if (req.method === 'HEAD') { res.end(); return; }
+      const buffer = Buffer.from(await response.arrayBuffer());
+      res.end(buffer);
+      return;
+    }
+    if (url.pathname === '/api/proxy') {
+      const reqObj = {
+        method: req.method,
+        headers: req.headers,
+        query: Object.fromEntries(url.searchParams.entries()),
+        socket: { remoteAddress: req.socket.remoteAddress || 'local' }
+      };
+      await komaApiHandler(reqObj, res);
+      return;
+    }
+    if (url.pathname === '/favicon.ico') {
+      try {
+        const icon = await readFile(path.join(ROOT, 'favicon.png'));
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': icon.length });
+        res.end(icon);
+        return;
+      } catch {}
+    }
+    await serveStatic(req, res, url.pathname);
+  } catch (error) {
+    console.error('proxy-server error:', error);
+    if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Server error');
+  }
+});
+
+server.on('error', (error) => {
+  if (error.code === 'EADDRINUSE') {
+    console.error(`Port ${PORT} is already in use. Stop the other server or run: PORT=${PORT + 1} node proxy-server.mjs`);
+    process.exitCode = 1;
+    return;
+  }
+  throw error;
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`Code Maths local server: http://localhost:${PORT}/`);
+  console.log(`Koma page:             http://localhost:${PORT}/games/koma/`);
+  console.log(`Koma API endpoint:     http://localhost:${PORT}/api/proxy`);
+  console.log(`Web proxy endpoint:    http://localhost:${PORT}/api/web`);
+});

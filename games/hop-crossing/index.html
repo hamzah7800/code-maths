@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hop Crossing · Code Maths Arcade</title>
+<meta name="description" content="Guide the frog across busy roads and a log-filled river to reach the lily pads.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Ccircle cx='24' cy='24' r='7' fill='%234ade80'/%3E%3Ccircle cx='40' cy='24' r='7' fill='%234ade80'/%3E%3Crect x='20' y='32' width='24' height='16' rx='8' fill='%2322c55e'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 520, H = 640, CELL = 40, COLS = 13;
+const ROWS = 14;
+let frog, lanes, lives, level, homes, moveCool, startX;
+
+function laneDefs(lvl) {
+  const speedUp = 1 + (lvl - 1) * 0.16;
+  const defs = [];
+  // row 0 = top goal row, rows 1..10 playable, row 11 safe start, 12-13 spare
+  defs[1] = { type: 'river', dir: 1, speed: 52 * speedUp, items: [{ x: 40, len: 110 }, { x: 280, len: 130 }], gap: 38 };
+  defs[2] = { type: 'river', dir: -1, speed: 68 * speedUp, items: [{ x: 120, len: 90 }, { x: 360, len: 140 }, { x: 560, len: 90 }], gap: 38 };
+  defs[3] = { type: 'river', dir: 1, speed: 46 * speedUp, items: [{ x: 0, len: 150 }, { x: 250, len: 100 }, { x: 470, len: 130 }], gap: 38 };
+  defs[4] = { type: 'river', dir: -1, speed: 80 * speedUp, items: [{ x: 60, len: 90 }, { x: 300, len: 120 }], gap: 38 };
+  defs[5] = { type: 'safe', y: 5 };
+  defs[6] = { type: 'road', dir: -1, speed: 86 * speedUp, count: 4 };
+  defs[7] = { type: 'road', dir: 1, speed: 66 * speedUp, count: 4 };
+  defs[8] = { type: 'road', dir: -1, speed: 112 * speedUp, count: 3 };
+  defs[9] = { type: 'road', dir: 1, speed: 78 * speedUp, count: 4 };
+  defs[10] = { type: 'road', dir: -1, speed: 96 * speedUp, count: 4 };
+  defs[11] = { type: 'safe', y: 11 };
+  return defs;
+}
+
+function rowY(r) { return H - (r + 1) * CELL - 8; }
+
+function buildLanes(g) {
+  lanes = laneDefs(level);
+  for (let r = 1; r <= 10; r++) {
+    const lane = lanes[r];
+    lane.row = r;
+    if (lane.type === 'road') {
+      lane.cars = [];
+      const spacing = (W + 90) / lane.count;
+      for (let i = 0; i < lane.count; i++) {
+        lane.cars.push({ x: (i * spacing + GameKit.rand(0, 40)) % (W + 90) - 90, w: GameKit.rand(64, 96), color: ['#f87171', '#fbbf24', '#60a5fa', '#c084fc', '#34d399'][i % 5] });
+      }
+    } else if (lane.type === 'river') {
+      lane.logs = lane.items.map(it => ({ x: it.x, w: it.len }));
+      lane.gap = 36;
+    }
+  }
+  frog = { x: (COLS >> 1) * CELL, y: rowY(11), row: 11, riding: null };
+  homes = [false, false, false, false, false];
+  moveCool = 0;
+}
+
+function hopHoriz(dx, g) {
+  const nx = frog.x + dx * CELL;
+  if (nx < 0 || nx + CELL > W) return;
+  frog.x = nx; frog.riding = null;
+  g.sfx(420, 0.04, 'sine', 0.03, 520);
+  checkRow(g);
+}
+
+function hopVert(dy, g) {
+  const nr = frog.row + dy;
+  if (nr < 0 || nr > 11) return;
+  frog.row = nr; frog.y = rowY(nr); frog.riding = null;
+  g.sfx(360, 0.05, 'sine', 0.035, 500);
+  checkRow(g);
+}
+
+function loseLife(g, msg) {
+  lives -= 1;
+  g.sfx(140, 0.3, 'sawtooth', 0.05, 60);
+  if (lives <= 0) { g.over(msg || 'The frog ran out of luck'); return; }
+  frog.x = startX; frog.row = 11; frog.y = rowY(11); frog.riding = null;
+}
+
+function checkRow(g) {
+  if (frog.row === 0) {
+    // Reached the far bank: land on a free lily pad
+    const slot = GameKit.clamp(Math.floor((frog.x + CELL / 2) / (W / 5)), 0, 4);
+    const hx = slot * (W / 5) + (W / 5 - CELL) / 2;
+    if (homes[slot]) { loseLife(g, 'That lily pad is taken'); return; }
+    homes[slot] = true;
+    frog.x = hx; frog.y = rowY(0);
+    g.score += 50 + Math.floor(g.time) * 2;
+    g.sfx(660, 0.1, 'triangle', 0.05, 990);
+    if (homes.every(Boolean)) {
+      level += 1; g.score += 200; g.sfx(880, 0.2, 'triangle', 0.06, 1320);
+      buildLanes(g);
+    } else {
+      frog.row = 11; frog.y = rowY(11); frog.x = startX; frog.riding = null;
+    }
+    return;
+  }
+  if (frog.row >= 1 && frog.row <= 4) {
+    // Must land on a log
+    const lane = lanes[frog.row];
+    const cx = frog.x + CELL / 2;
+    const log = lane.logs.find(l => cx >= l.x && cx <= l.x + l.w);
+    if (!log) { loseLife(g, 'The frog splashed into the river'); return; }
+    frog.riding = log;
+    frog.x = GameKit.clamp(frog.x, log.x + 2, log.x + log.w - CELL - 2);
+  }
+  if (frog.row === 5 || frog.row === 11) { if (frog.row === 11) g.score += 10; }
+  // Move reward for going forward
+  if (frog.row === 5 && !frog._midBonus) { frog._midBonus = true; g.score += 15; }
+}
+
+const api = GameKit.game({
+  id: 'hop-crossing', title: 'Hop Crossing', width: W, height: H,
+  hint: 'Hop across the road and river to fill all five lily pads.',
+  hints: ['<b>Hop</b> — arrow keys / WASD or the on-screen D-pad', 'Logs carry you downstream — don’t drift off the edge!', 'Avoid cars and water. You have 3 lives.'],
+  touch: 'dpad',
+
+  reset(g) {
+    lives = 3; level = 1; startX = (COLS >> 1) * CELL;
+    frog = { x: startX, row: 11, y: rowY(11), riding: null, _midBonus: false };
+    buildLanes(g);
+  },
+
+  update(dt, g) {
+    moveCool = Math.max(0, moveCool - dt);
+    if (moveCool <= 0) {
+      if (g.pressed.up) { hopVert(-1, g); moveCool = 0.11; }
+      else if (g.pressed.down) { hopVert(1, g); moveCool = 0.11; }
+      else if (g.pressed.left) { hopHoriz(-1, g); moveCool = 0.11; }
+      else if (g.pressed.right) { hopHoriz(1, g); moveCool = 0.11; }
+    }
+    if (frog.row !== 11) frog._midBonus = frog._midBonus || false;
+
+    for (let r = 1; r <= 10; r++) {
+      const lane = lanes[r];
+      if (lane.type === 'road') {
+        for (const car of lane.cars) {
+          car.x += lane.dir * lane.speed * dt;
+          if (lane.dir > 0 && car.x > W + 10) car.x = -car.w - 20;
+          if (lane.dir < 0 && car.x + car.w < -10) car.x = W + 20;
+        }
+        if (frog.row === r) {
+          for (const car of lane.cars) {
+            if (frog.x + 8 < car.x + car.w - 4 && frog.x + CELL - 8 > car.x + 4) { loseLife(g, 'Hit by a car'); return; }
+          }
+        }
+      } else if (lane.type === 'river') {
+        for (const log of lane.logs) {
+          log.x += lane.dir * lane.speed * dt;
+          if (lane.dir > 0 && log.x > W + 20) log.x = -log.w - GameKit.rand(30, 110);
+          if (lane.dir < 0 && log.x + log.w < -20) log.x = W + GameKit.rand(30, 110);
+        }
+        if (frog.row === r) {
+          const log = frog.riding && lane.logs.includes(frog.riding) ? frog.riding : null;
+          if (log) {
+            frog.x += lane.dir * lane.speed * dt;
+            if (frog.x < -CELL * 0.6 || frog.x > W - CELL * 0.4) { loseLife(g, 'Drifted off the river'); return; }
+          } else {
+            const cx = frog.x + CELL / 2;
+            const hit = lane.logs.find(l => cx >= l.x && cx <= l.x + l.w);
+            if (hit) { frog.riding = hit; frog.x = GameKit.clamp(frog.x, hit.x + 2, hit.x + hit.w - CELL - 2); }
+            else { loseLife(g, 'Splashed into the river'); return; }
+          }
+        }
+      }
+    }
+  },
+
+  draw(ctx) {
+    // Grass + banks
+    ctx.fillStyle = '#0a2a1c'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#0f3d2a'; ctx.fillRect(0, rowY(5), W, CELL);
+    ctx.fillStyle = '#0f3d2a'; ctx.fillRect(0, rowY(11), W, CELL);
+    ctx.fillStyle = '#123c2f'; ctx.fillRect(0, 0, W, CELL);
+    ctx.fillStyle = '#0b2338'; ctx.fillRect(0, rowY(4), W, rowY(1) - rowY(4) + CELL);
+
+    // Water shimmer
+    ctx.strokeStyle = 'rgba(125,211,252,.14)'; ctx.lineWidth = 2;
+    for (let i = 0; i < 12; i++) {
+      const y = rowY(4) + 12 + (i * 37) % (rowY(1) - rowY(4) + CELL - 20);
+      ctx.beginPath(); ctx.moveTo((i * 83 + api.time * 30) % W, y); ctx.lineTo(((i * 83 + api.time * 30) % W) + 26, y); ctx.stroke();
+    }
+
+    // Lanes
+    for (let r = 1; r <= 10; r++) {
+      const lane = lanes[r];
+      const y = rowY(r);
+      if (lane.type === 'road') {
+        ctx.fillStyle = '#111c2e'; ctx.fillRect(0, y, W, CELL);
+        ctx.strokeStyle = 'rgba(250,204,21,.55)'; ctx.lineWidth = 2; ctx.setLineDash([16, 14]);
+        ctx.beginPath(); ctx.moveTo(0, y + CELL / 2); ctx.lineTo(W, y + CELL / 2); ctx.stroke(); ctx.setLineDash([]);
+        for (const car of lane.cars) {
+          ctx.fillStyle = car.color; GameKit.rr(ctx, car.x, y + 7, car.w, CELL - 14, 7); ctx.fill();
+          ctx.fillStyle = 'rgba(8,15,30,.55)'; GameKit.rr(ctx, car.x + car.w * 0.28, y + 10, car.w * 0.36, CELL - 20, 4); ctx.fill();
+          ctx.fillStyle = '#fef08a'; ctx.fillRect(lane.dir > 0 ? car.x + car.w - 6 : car.x + 2, y + 9, 4, 4);
+        }
+      } else if (lane.type === 'river') {
+        for (const log of lane.logs) {
+          ctx.fillStyle = '#7c4a24'; GameKit.rr(ctx, log.x, y + 7, log.w, CELL - 14, 12); ctx.fill();
+          ctx.fillStyle = '#a1622f'; GameKit.rr(ctx, log.x + 4, y + 10, log.w - 8, 7, 4); ctx.fill();
+        }
+      }
+    }
+
+    // Lily pads
+    for (let i = 0; i < 5; i++) {
+      const cx = i * (W / 5) + W / 10, cy = rowY(0) + CELL / 2;
+      ctx.fillStyle = homes[i] ? '#34d399' : '#1f6f5c';
+      ctx.beginPath(); ctx.ellipse(cx, cy, 27, 15, 0, 0, 6.3); ctx.fill();
+      if (homes[i]) { GameKit.text(ctx, '★', cx, cy + 6, 17, '#052e1c', 'center', 800); }
+    }
+
+    // Frog
+    ctx.save(); ctx.translate(frog.x + CELL / 2, frog.y + CELL / 2);
+    ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.ellipse(0, 4, 16, 13, 0, 0, 6.3); ctx.fill();
+    ctx.beginPath(); ctx.arc(-9, -8, 6, 0, 6.3); ctx.arc(9, -8, 6, 0, 6.3); ctx.fill();
+    ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.arc(-9, -9, 2.6, 0, 6.3); ctx.arc(9, -9, 2.6, 0, 6.3); ctx.fill();
+    ctx.fillStyle = '#052e1c'; ctx.beginPath(); ctx.arc(-9, -9, 1.2, 0, 6.3); ctx.arc(9, -9, 1.2, 0, 6.3); ctx.fill();
+    ctx.restore();
+
+    GameKit.text(ctx, 'Lives ' + Math.max(0, lives), 18, H - 14, 14, '#a7f3d0', 'left', 700);
+    GameKit.text(ctx, 'Level ' + level, W - 18, H - 14, 14, '#a7f3d0', 'right', 700);
+  }
+});
+</script>
+</body>
+</html>

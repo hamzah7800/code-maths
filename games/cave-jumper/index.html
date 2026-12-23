@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jetpack Cave · Code Maths Arcade</title>
+<meta name="description" content="Fly a jetpack through a twisting crystal cave. Hold to thrust, collect crystals, don't touch the walls.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' rx='14'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Cpath d='M18 10h28l-6 18-8-6-8 6z' fill='%231e3a5f'/%3E%3Cpath d='M18 54h28l-6-18-8 6-8-6z' fill='%231e3a5f'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%2338bdf8'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 900, H = 540, PX = 230;
+let sy, vy, scroll, speed, crystals, particles, thrusting, dist, gems, shake, caveTop, caveBot;
+
+function topAt(wx) { return 150 + Math.sin(wx * 0.0042) * 62 + Math.sin(wx * 0.0113 + 1.3) * 26 + Math.sin(wx * 0.0021 + 0.5) * 34; }
+function botAt(wx) { return 398 + Math.sin(wx * 0.0036 + 2.1) * 56 + Math.sin(wx * 0.0097 + 0.4) * 22 + Math.sin(wx * 0.0017) * 24; }
+function hash(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+function crystalY(wx) {
+  const i = Math.floor(wx / 190);
+  const t = hash(i);
+  const top = topAt(wx) + 42, bot = botAt(wx) - 42;
+  return top + t * (bot - top);
+}
+function crystalAt(wx) { return wx > 700 && wx % 190 < 34; }
+
+const api = GameKit.game({
+  id: 'cave-jumper', title: 'Jetpack Cave', width: W, height: H,
+  hint: 'Hold to thrust upward, release to fall. Fly through the cave and grab crystals.',
+  hints: ['<b>Thrust</b> — hold Space, ↑ / W, mouse button or touch', 'Collect cyan crystals for bonus points', 'Touching the cave walls ends the run'],
+  touch: 'drag', accent: '#38bdf8',
+
+  reset(g) {
+    sy = 300; vy = 0; scroll = 0; speed = 250; crystals = []; particles = [];
+    thrusting = false; dist = 0; gems = 0; shake = 0;
+  },
+
+  onDown(x, y, g) { thrusting = true; },
+  onUp() { thrusting = false; },
+
+  update(dt, g) {
+    // Keyboard (Space / ↑ / W) or pointer held down (mouse button or touch).
+    const thrust = g.keys.action || g.keys.up || g.pointer.down;
+    speed = Math.min(400, speed + 5 * dt);
+    scroll += speed * dt;
+    dist = scroll;
+    if (thrust) {
+      vy -= 1450 * dt;
+      if (Math.random() < 0.8) particles.push({ x: PX - 16 + GameKit.rand(-6, 6), y: sy + 14, vx: GameKit.rand(-140, -40) - speed * 0.2, vy: GameKit.rand(30, 150), life: 0.35, color: GameKit.rand(0, 1) < 0.5 ? '#fb923c' : '#fde047' });
+    }
+    vy += 1150 * dt;
+    vy = GameKit.clamp(vy, -430, 470);
+    sy += vy * dt;
+
+    // Crystals
+    const startI = Math.floor((scroll - 100) / 190), endI = Math.floor((scroll + W + 100) / 190);
+    for (let i = Math.max(0, startI); i <= endI; i++) {
+      const wx = i * 190 + 17;
+      if (wx < 760) continue;
+      const key = 'c' + i;
+      if (crystals.some(c => c.key === key)) continue;
+      crystals.push({ key, wx, y: crystalY(wx), taken: false, phase: hash(i * 3.3) * 6.28 });
+    }
+    for (const c of crystals) c.x = c.wx - scroll;
+    crystals = crystals.filter(c => c.x > -60 && !c.taken);
+
+    // Collisions
+    const wxP = scroll + PX;
+    const hitTop = sy - 13 < topAt(wxP), hitBot = sy + 15 > botAt(wxP);
+    for (const c of crystals) {
+      if (Math.abs(c.x - PX) < 30 && Math.abs(c.y - sy) < 30) {
+        c.taken = true; gems += 1; g.score += 25 + Math.floor(scroll / 100);
+        g.sfx(880, 0.1, 'sine', 0.045, 1320);
+        for (let k = 0; k < 10; k++) particles.push({ x: c.x, y: c.y, vx: GameKit.rand(-160, 160), vy: GameKit.rand(-160, 160), life: 0.45, color: '#67e8f9' });
+      }
+    }
+    g.score = Math.floor(scroll / 10) + gems * 25;
+
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+    shake = Math.max(0, shake - dt * 4);
+
+    if (hitTop || hitBot) {
+      shake = 1;
+      g.sfx(110, 0.4, 'sawtooth', 0.06, 40);
+      for (let k = 0; k < 24; k++) particles.push({ x: PX, y: sy, vx: GameKit.rand(-240, 240), vy: GameKit.rand(-240, 240), life: 0.7, color: k % 2 ? '#fb923c' : '#fde047' });
+      g.over((hitTop ? 'Crashed into the ceiling' : 'Crashed into the floor') + ' after ' + Math.floor(scroll / 10) + ' m');
+      return;
+    }
+  },
+
+  draw(ctx) {
+    ctx.save();
+    if (shake > 0) ctx.translate(GameKit.rand(-6, 6) * shake, GameKit.rand(-6, 6) * shake);
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#071227'); grad.addColorStop(0.5, '#0a1f3a'); grad.addColorStop(1, '#050d1c');
+    ctx.fillStyle = grad; ctx.fillRect(-10, -10, W + 20, H + 20);
+
+    // Parallax cave silhouette
+    ctx.fillStyle = 'rgba(13,34,64,.75)';
+    ctx.beginPath(); ctx.moveTo(0, 0);
+    for (let x = 0; x <= W; x += 18) ctx.lineTo(x, topAt(scroll * 0.35 + x) + 80);
+    ctx.lineTo(W, 0); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, H);
+    for (let x = 0; x <= W; x += 18) ctx.lineTo(x, botAt(scroll * 0.35 + x) - 80);
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+
+    // Main cave walls
+    const topG = ctx.createLinearGradient(0, 0, 0, 230); topG.addColorStop(0, '#030a17'); topG.addColorStop(1, '#12325a');
+    ctx.fillStyle = topG; ctx.beginPath(); ctx.moveTo(-20, -20); ctx.lineTo(-20, 0);
+    for (let x = 0; x <= W + 20; x += 10) ctx.lineTo(x, topAt(scroll + x));
+    ctx.lineTo(W + 20, -20); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(96,165,250,.55)'; ctx.lineWidth = 3;
+    ctx.beginPath(); for (let x = 0; x <= W + 20; x += 10) { const y = topAt(scroll + x); x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); } ctx.stroke();
+
+    const botG = ctx.createLinearGradient(0, H - 200, 0, H); botG.addColorStop(0, '#143a60'); botG.addColorStop(1, '#030a17');
+    ctx.fillStyle = botG; ctx.beginPath(); ctx.moveTo(-20, H + 20); ctx.lineTo(-20, H);
+    for (let x = 0; x <= W + 20; x += 10) ctx.lineTo(x, botAt(scroll + x));
+    ctx.lineTo(W + 20, H + 20); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(96,165,250,.55)';
+    ctx.beginPath(); for (let x = 0; x <= W + 20; x += 10) { const y = botAt(scroll + x); x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); } ctx.stroke();
+
+    // Stalactite decorations
+    for (let i = 0; i < 16; i++) {
+      const wx = Math.floor((scroll - 100) / 120 + i) * 120 + 40, x = wx - scroll;
+      if (x < -30 || x > W + 30) continue;
+      const y = topAt(wx);
+      ctx.fillStyle = 'rgba(30,64,110,.9)';
+      ctx.beginPath(); ctx.moveTo(x - 12, y - 2); ctx.lineTo(x, y + 24 + hash(i) * 26); ctx.lineTo(x + 12, y - 2); ctx.fill();
+    }
+
+    // Crystals
+    for (const c of crystals) {
+      ctx.save(); ctx.translate(c.x, c.y + Math.sin(api.time * 3 + c.phase) * 4); ctx.rotate(Math.sin(api.time * 2 + c.phase) * 0.2);
+      ctx.shadowColor = '#22d3ee'; ctx.shadowBlur = 16;
+      ctx.fillStyle = '#22d3ee'; ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(11, 0); ctx.lineTo(0, 15); ctx.lineTo(-11, 0); ctx.closePath(); ctx.fill();
+      ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(11, 0); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / 0.5); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2.5, p.y - 2.5, 5, 5); }
+    ctx.globalAlpha = 1;
+
+    // Jetpack flyer
+    ctx.save(); ctx.translate(PX, sy); ctx.rotate(GameKit.clamp(vy / 1500, -0.35, 0.4));
+    // Jetpack
+    ctx.fillStyle = '#94a3b8'; GameKit.rr(ctx, -24, -13, 14, 28, 5); ctx.fill();
+    ctx.fillStyle = '#ef4444'; GameKit.rr(ctx, -22, -17, 10, 6, 3); ctx.fill();
+    if (api.keys.action || api.keys.up || api.pointer.down || (api.time > 0 && thrusting)) {
+      ctx.fillStyle = Math.random() < 0.5 ? '#fb923c' : '#fde047';
+      ctx.beginPath(); ctx.moveTo(-22, 15); ctx.lineTo(-17, 30 + Math.random() * 14); ctx.lineTo(-12, 15); ctx.closePath(); ctx.fill();
+    }
+    // Body
+    ctx.fillStyle = '#e0f2fe'; GameKit.rr(ctx, -12, -12, 28, 26, 10); ctx.fill();
+    // Helmet
+    ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(6, -14, 13, 0, 6.3); ctx.fill();
+    ctx.fillStyle = '#0c4a6e'; GameKit.rr(ctx, 6, -19, 12, 9, 4); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.65)'; ctx.fillRect(9, -17, 5, 2.5);
+    // Legs
+    ctx.strokeStyle = '#1e3a5f'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(2, 14); ctx.lineTo(-2, 24); ctx.moveTo(10, 14); ctx.lineTo(14, 23); ctx.stroke();
+    ctx.restore();
+    ctx.restore();
+
+    // HUD
+    GameKit.text(ctx, Math.floor(scroll / 10) + ' m', W - 24, 42, 24, '#eaf4ff', 'right', 800);
+    GameKit.text(ctx, 'Crystals ' + gems, 24, 42, 15, '#67e8f9', 'left', 700);
+    // Thrust prompt
+    const hoverY = sy;
+    if (scroll < 120) GameKit.text(ctx, 'HOLD TO THRUST', PX, hoverY - 46, 12, 'rgba(253,224,71,.85)', 'center', 800);
+    // Vertical speed meter
+    ctx.fillStyle = 'rgba(148,163,184,.18)'; GameKit.rr(ctx, W - 34, 200, 8, 140, 4); ctx.fill();
+    const sy2 = 270 + GameKit.clamp(vy / 470, -1, 1) * 66;
+    ctx.fillStyle = vy < 0 ? '#4ade80' : '#fb7185'; ctx.beginPath(); ctx.arc(W - 30, sy2, 6, 0, 6.3); ctx.fill();
+  }
+});
+</script>
+</body>
+</html>

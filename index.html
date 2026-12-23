@@ -3,1172 +3,37 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Unblocked Games Hub</title>
+<title>Code Maths Arcade — Games Hub</title>
+<meta name="description" content="Playable browser games for Chromebooks, tablets and low-end PCs, plus the Koma manga and book reader and the Anix film and TV player.">
+<meta name="theme-color" content="#07090f">
 <link rel="icon" type="image/png" href="favicon.png">
-<style>
-  :root {
-    --bg-base: #060913;
-    --bg-deep: #03050b;
-    --text-main: #ffffff;
-    --text-secondary: rgba(255, 255, 255, 0.85);
-    --text-muted: rgba(255, 255, 255, 0.62);
-    --accent-cyan: #22d3ee;
-    --accent-sky: #38bdf8;
-    --accent-lime: #caff45;
-    --anix-accent: #5eead4;
-    --error-text: #fda4af;
-    --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
-    --ease-pop: cubic-bezier(0.34, 1.44, 0.64, 1);
-    --ease-press: cubic-bezier(0.2, 0.9, 0.3, 1);
-  }
-
-  * {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  html { color-scheme: dark; }
-
-  body {
-    min-height: 100vh;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
-    background-color: var(--bg-base);
-    color: var(--text-main);
-    overflow-x: hidden;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    padding: clamp(18px, 3vw, 36px) clamp(14px, 3vw, 24px) 76px;
-    line-height: 1.45;
-  }
-
-  :focus-visible {
-    outline: 3px solid var(--accent-lime);
-    outline-offset: 3px;
-  }
-
-  .liquid-canvas {
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    overflow: hidden;
-    pointer-events: none;
-    background:
-      radial-gradient(ellipse 85% 58% at 50% -10%, rgba(56, 189, 248, 0.3), transparent 72%),
-      radial-gradient(ellipse 70% 55% at 88% 92%, rgba(129, 140, 248, 0.25), transparent 68%),
-      radial-gradient(ellipse 55% 45% at 14% 76%, rgba(45, 212, 191, 0.18), transparent 70%),
-      linear-gradient(180deg, #0b1224 0%, var(--bg-base) 50%, var(--bg-deep) 100%);
-  }
-
-  .orb {
-    position: absolute;
-    border-radius: 50%;
-    filter: blur(86px);
-    opacity: 0.54;
-    transform: translate3d(0, 0, 0);
-    will-change: transform;
-    animation: floatOrb 26s var(--ease-apple) infinite alternate;
-  }
-
-  .orb-1 {
-    width: min(480px, 78vw);
-    height: min(480px, 78vw);
-    background: radial-gradient(circle at 35% 35%, rgba(56, 189, 248, 0.8), rgba(34, 211, 238, 0.24) 58%, transparent 76%);
-    top: -120px;
-    left: -100px;
-  }
-
-  .orb-2 {
-    width: min(540px, 84vw);
-    height: min(540px, 84vw);
-    background: radial-gradient(circle at 40% 40%, rgba(129, 140, 248, 0.72), rgba(99, 102, 241, 0.22) 60%, transparent 78%);
-    bottom: -160px;
-    right: -120px;
-    animation-delay: -9s;
-    animation-duration: 32s;
-  }
-
-  .orb-3 {
-    width: min(360px, 62vw);
-    height: min(360px, 62vw);
-    background: radial-gradient(circle at 50% 50%, rgba(45, 212, 191, 0.58), rgba(202, 255, 69, 0.12) 62%, transparent 80%);
-    top: 38%;
-    left: 54%;
-    opacity: 0.32;
-    animation-delay: -16s;
-    animation-duration: 29s;
-  }
-
-  @keyframes floatOrb {
-    0% { transform: translate3d(0, 0, 0) scale(1); }
-    50% { transform: translate3d(34px, -28px, 0) scale(1.06); }
-    100% { transform: translate3d(-26px, 30px, 0) scale(0.97); }
-  }
-
-  .liquid-glass {
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    color: #ffffff;
-    background: rgba(255, 255, 255, 0.14);
-    border: 1px solid rgba(255, 255, 255, 0.68);
-    border-radius: 45px;
-    box-shadow:
-      inset 0 1px 2px #ffffff99,
-      inset 0 -1px 2px #ffffff44,
-      0 18px 50px #00000055;
-    /* Reliable frosted-glass fallback for every browser. */
-    backdrop-filter: blur(35px) saturate(1.5);
-    -webkit-backdrop-filter: blur(35px) saturate(1.5);
-    transition:
-      transform 0.36s var(--ease-pop),
-      border-color 0.28s var(--ease-apple),
-      box-shadow 0.36s var(--ease-apple),
-      background 0.28s var(--ease-apple),
-      opacity 0.38s var(--ease-apple);
-  }
-
-  .liquid-glass::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    border-radius: inherit;
-    background: linear-gradient(135deg, #ffffff44, transparent 42%, #ffffff27);
-    z-index: 0;
-  }
-
-  .liquid-glass > * { position: relative; z-index: 1; }
-
-  .glass-filter-defs {
-    position: absolute;
-    width: 0;
-    height: 0;
-    overflow: hidden;
-    pointer-events: none;
-  }
-
-  /* Chromium can apply the SVG displacement map to the backdrop for a liquid-lens look.
-     Browsers that reject this declaration keep the blur/saturation fallback above. */
-  @supports (backdrop-filter: url("#liquid-glass-refraction")) {
-    .liquid-glass {
-      backdrop-filter: blur(22px) saturate(1.65) url("#liquid-glass-refraction");
-      -webkit-backdrop-filter: blur(22px) saturate(1.65) url("#liquid-glass-refraction");
-    }
-  }
-
-  .ios-glow {
-    --gx: 50%;
-    --gy: 50%;
-    --glow-color: rgba(255, 255, 255, 0.76);
-    --glow-secondary: rgba(125, 211, 252, 0.36);
-    --glow-size: 170px;
-  }
-
-  .ios-glow::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: radial-gradient(
-      var(--glow-size) circle at var(--gx) var(--gy),
-      var(--glow-color),
-      var(--glow-secondary) 46%,
-      transparent 78%
-    );
-    opacity: 0;
-    pointer-events: none;
-    z-index: 0;
-    transition: opacity 0.45s var(--ease-apple);
-  }
-
-  .ios-glow:hover::after { opacity: 0.48; }
-
-  .ios-glow.is-pressed {
-    transform: scale(0.955) !important;
-    border-color: rgba(255, 255, 255, 0.94) !important;
-    background: rgba(255, 255, 255, 0.38) !important;
-    box-shadow:
-      inset 0 1px 2px #ffffffcc,
-      inset 0 -1px 2px #ffffff66,
-      0 12px 32px rgba(0, 0, 0, 0.65),
-      0 0 34px 3px var(--glow-color) !important;
-    transition:
-      transform 0.13s var(--ease-press),
-      border-color 0.13s var(--ease-press),
-      background 0.13s var(--ease-press),
-      box-shadow 0.13s var(--ease-press);
-  }
-
-  .ios-glow.is-pressed::after,
-  .ios-glow.glow-linger::after {
-    opacity: 1;
-    transition: opacity 0.12s var(--ease-press);
-  }
-
-  .ios-glow:not(.is-pressed).glow-linger::after {
-    opacity: 0.72;
-    transition: opacity 0.65s var(--ease-apple);
-  }
-
-  .glass-button {
-    padding: 15px 28px;
-    min-height: 54px;
-    font-weight: 800;
-    cursor: pointer;
-  }
-
-  .glass-button:focus-visible {
-    outline: 3px solid #caff45;
-    outline-offset: 3px;
-  }
-
-  .site-header {
-    max-width: 1160px;
-    margin: 0 auto 32px;
-    padding: 10px 18px;
-    border-radius: 999px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    position: sticky;
-    top: 14px;
-    z-index: 20;
-    animation: popInSoft 0.62s var(--ease-pop) both;
-  }
-
-  .brand {
-    display: inline-flex;
-    align-items: center;
-    gap: 12px;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.45);
-    border-radius: 999px;
-    padding: 8px 18px 8px 12px;
-    min-height: 44px;
-    font-family: inherit;
-    font-weight: 800;
-    cursor: pointer;
-    user-select: none;
-    --glow-color: rgba(125, 211, 252, 0.82);
-    --glow-secondary: rgba(255, 255, 255, 0.3);
-    --glow-size: 150px;
-  }
-
-  .brand:hover {
-    transform: translateY(-2px) scale(1.02);
-    border-color: rgba(255, 255, 255, 0.88);
-  }
-
-  .brand-dot {
-    width: 11px;
-    height: 11px;
-    border-radius: 50%;
-    background: #ffffff;
-    box-shadow: 0 0 14px #ffffff, 0 0 24px var(--accent-cyan);
-  }
-
-  .brand-title {
-    font-size: clamp(1.02rem, 2vw, 1.32rem);
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    color: #ffffff;
-  }
-
-  .header-actions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-shrink: 0;
-  }
-
-  .user-chip {
-    display: none;
-    align-items: center;
-    gap: 7px;
-    padding: 8px 14px;
-    border-radius: 999px;
-    background: rgba(34, 211, 238, 0.14);
-    border: 1px solid rgba(153, 246, 228, 0.55);
-    font-size: 0.78rem;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    color: #e0f2fe;
-    white-space: nowrap;
-  }
-
-  .user-chip.visible {
-    display: inline-flex;
-    animation: popInSoft 0.35s var(--ease-pop) both;
-  }
-
-  .user-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: #caff45;
-    box-shadow: 0 0 10px #caff45;
-  }
-
-  .header-btn {
-    padding: 10px 20px;
-    min-height: 42px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.68);
-    background: rgba(255, 255, 255, 0.22);
-    color: #ffffff;
-    font-family: inherit;
-    font-size: 0.84rem;
-    font-weight: 800;
-    cursor: pointer;
-    white-space: nowrap;
-    box-shadow:
-      inset 0 1px 2px #ffffff99,
-      inset 0 -1px 2px #ffffff44,
-      0 10px 28px #00000044;
-    --glow-color: rgba(255, 255, 255, 0.86);
-    --glow-secondary: rgba(125, 211, 252, 0.38);
-    --glow-size: 120px;
-  }
-
-  .header-btn:hover {
-    transform: translateY(-2px) scale(1.03);
-    background: rgba(255, 255, 255, 0.34);
-    border-color: #ffffff;
-  }
-
-  .login-wrapper {
-    min-height: calc(100vh - 165px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 12px 0;
-  }
-
-  .login-container {
-    width: 100%;
-    max-width: 420px;
-    padding: clamp(26px, 5vw, 38px) clamp(22px, 5vw, 34px);
-    border-radius: 45px;
-    text-align: center;
-    animation: popInCard 0.68s var(--ease-pop) both;
-  }
-
-  .login-badge {
-    display: inline-block;
-    padding: 5px 14px;
-    border-radius: 999px;
-    font-size: 0.72rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: #ffffff;
-    background: rgba(255, 255, 255, 0.16);
-    border: 1px solid rgba(255, 255, 255, 0.45);
-    margin-bottom: 14px;
-  }
-
-  .login-container h2 {
-    font-size: 1.7rem;
-    font-weight: 800;
-    letter-spacing: -0.025em;
-    margin-bottom: 6px;
-  }
-
-  .login-subtitle {
-    font-size: 0.9rem;
-    color: var(--text-secondary);
-    margin-bottom: 22px;
-  }
-
-  .field-group {
-    text-align: left;
-    margin-bottom: 12px;
-  }
-
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
-
-  .glass-input {
-    width: 100%;
-    padding: 14px 18px;
-    border-radius: 28px;
-    border: 1px solid rgba(255, 255, 255, 0.48);
-    background: rgba(255, 255, 255, 0.1);
-    color: #ffffff;
-    font-family: inherit;
-    font-size: 0.95rem;
-    box-shadow: inset 0 1px 2px #ffffff55, inset 0 -1px 2px #00000044;
-    transition:
-      border-color 0.24s var(--ease-apple),
-      background 0.24s var(--ease-apple),
-      box-shadow 0.24s var(--ease-apple);
-  }
-
-  .glass-input::placeholder { color: var(--text-muted); }
-
-  .glass-input:hover {
-    border-color: rgba(255, 255, 255, 0.72);
-    background: rgba(255, 255, 255, 0.14);
-  }
-
-  .glass-input:focus {
-    outline: 3px solid #caff45;
-    outline-offset: 2px;
-    border-color: #ffffff;
-    background: rgba(255, 255, 255, 0.18);
-    box-shadow: inset 0 1px 2px #ffffff88, 0 0 24px rgba(125, 211, 252, 0.35);
-  }
-
-  .primary-btn {
-    width: 100%;
-    margin-top: 8px;
-    border-radius: 45px;
-    border: 1px solid rgba(255, 255, 255, 0.78);
-    background: rgba(255, 255, 255, 0.34);
-    color: #ffffff;
-    font-family: inherit;
-    font-size: 0.98rem;
-    box-shadow:
-      inset 0 1px 2px #ffffffaa,
-      inset 0 -1px 2px #ffffff55,
-      0 18px 42px #00000066,
-      0 0 26px rgba(125, 211, 252, 0.38);
-    --glow-color: rgba(255, 255, 255, 0.92);
-    --glow-secondary: rgba(34, 211, 238, 0.45);
-    --glow-size: 220px;
-  }
-
-  .primary-btn:hover:not(:disabled) {
-    transform: translateY(-2px) scale(1.015);
-    background: rgba(255, 255, 255, 0.46);
-    border-color: #ffffff;
-  }
-
-  .primary-btn:disabled {
-    opacity: 0.72;
-    cursor: wait;
-  }
-
-  .auth-note {
-    margin-top: 16px;
-    padding: 12px 16px;
-    border-radius: 24px;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.28);
-    font-size: 0.78rem;
-    line-height: 1.45;
-    color: var(--text-secondary);
-    text-align: left;
-  }
-
-  #error-message {
-    color: var(--error-text);
-    font-size: 0.85rem;
-    font-weight: 600;
-    margin-top: 12px;
-    min-height: 20px;
-  }
-
-  #gameSection {
-    display: none;
-    max-width: 1160px;
-    margin: 0 auto;
-    opacity: 0;
-    transform: translateY(18px) scale(0.96);
-    transition:
-      opacity 0.5s var(--ease-apple),
-      transform 0.62s var(--ease-pop);
-  }
-
-  #gameSection.visible {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-
-  .controls-bar {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 16px;
-    margin-bottom: 34px;
-  }
-
-  .search-pill {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    max-width: 540px;
-    padding: 7px 8px 7px 18px;
-    border-radius: 999px;
-  }
-
-  .search-pill:focus-within {
-    border-color: #ffffff;
-    transform: translateY(-1px) scale(1.01);
-    box-shadow:
-      inset 0 1px 2px #ffffffbb,
-      inset 0 -1px 2px #ffffff55,
-      0 18px 46px #00000066,
-      0 0 24px rgba(125, 211, 252, 0.36);
-  }
-
-  .search-icon {
-    width: 18px;
-    height: 18px;
-    flex-shrink: 0;
-    color: var(--text-secondary);
-  }
-
-  .search-pill input {
-    flex: 1;
-    min-width: 0;
-    background: transparent;
-    border: none;
-    color: #ffffff;
-    font-family: inherit;
-    font-size: 0.95rem;
-    padding: 6px 2px;
-  }
-
-  .search-pill input::placeholder { color: var(--text-muted); }
-  .search-pill input:focus-visible { outline: none; }
-
-  .clear-btn {
-    width: 34px;
-    height: 34px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.55);
-    background: rgba(255, 255, 255, 0.22);
-    color: #ffffff;
-    font-family: inherit;
-    font-size: 1rem;
-    font-weight: 800;
-    line-height: 1;
-    display: none;
-    place-items: center;
-    cursor: pointer;
-    flex-shrink: 0;
-    --glow-color: rgba(255, 255, 255, 0.85);
-    --glow-size: 80px;
-  }
-
-  .clear-btn.visible {
-    display: grid;
-    animation: popInSoft 0.28s var(--ease-pop) both;
-  }
-
-  .clear-btn:hover {
-    transform: scale(1.08);
-    background: rgba(255, 255, 255, 0.36);
-  }
-
-  #searchButton {
-    padding: 11px 20px;
-    min-height: 42px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.68);
-    background: rgba(255, 255, 255, 0.28);
-    color: #ffffff;
-    font-family: inherit;
-    font-size: 0.84rem;
-    font-weight: 800;
-    cursor: pointer;
-    white-space: nowrap;
-    flex-shrink: 0;
-    box-shadow: inset 0 1px 2px #ffffff99, inset 0 -1px 2px #ffffff44;
-    --glow-color: rgba(255, 255, 255, 0.88);
-    --glow-secondary: rgba(34, 211, 238, 0.42);
-    --glow-size: 130px;
-  }
-
-  #searchButton:disabled {
-    opacity: 0.36;
-    cursor: not-allowed;
-    box-shadow: none;
-  }
-
-  #searchButton:not(:disabled):hover {
-    transform: translateY(-1.5px) scale(1.03);
-    background: rgba(255, 255, 255, 0.42);
-    border-color: #ffffff;
-  }
-
-  #categoryFilterContainer {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 10px;
-    max-width: 100%;
-  }
-
-  .category-btn {
-    padding: 10px 20px;
-    min-height: 42px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.56);
-    background: rgba(255, 255, 255, 0.16);
-    color: #ffffff;
-    font-family: inherit;
-    font-size: 0.84rem;
-    font-weight: 800;
-    cursor: pointer;
-    box-shadow:
-      inset 0 1px 2px #ffffff88,
-      inset 0 -1px 2px #ffffff33,
-      0 8px 24px #00000044;
-    --glow-color: rgba(255, 255, 255, 0.84);
-    --glow-secondary: rgba(125, 211, 252, 0.38);
-    --glow-size: 120px;
-  }
-
-  .category-btn:hover {
-    transform: translateY(-2px) scale(1.035);
-    background: rgba(255, 255, 255, 0.28);
-    border-color: #ffffff;
-  }
-
-  .category-btn.active {
-    background: rgba(255, 255, 255, 0.38);
-    border-color: #ffffff;
-    box-shadow:
-      inset 0 1px 2px #ffffffbb,
-      inset 0 -1px 2px #ffffff66,
-      0 12px 30px #00000055,
-      0 0 24px rgba(125, 211, 252, 0.48);
-  }
-
-  .catalogue-meta {
-    font-size: 0.8rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--text-muted);
-  }
-
-  #gameList {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-    gap: 22px;
-    justify-items: center;
-  }
-
-  .glass-card {
-    width: 100%;
-    max-width: 340px;
-    padding: 24px;
-    border-radius: 45px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    cursor: pointer;
-    opacity: 0;
-    transform: translateY(26px) scale(0.9);
-    --glow-color: rgba(255, 255, 255, 0.74);
-    --glow-secondary: rgba(125, 211, 252, 0.34);
-    --glow-size: 240px;
-    transition:
-      transform 0.56s var(--ease-pop),
-      opacity 0.38s var(--ease-apple),
-      border-color 0.28s var(--ease-apple),
-      box-shadow 0.38s var(--ease-apple),
-      background 0.28s var(--ease-apple);
-  }
-
-  .glass-card.in-view {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-
-  .glass-card.is-anix {
-    border-color: rgba(153, 246, 228, 0.78);
-    --glow-color: rgba(153, 246, 228, 0.86);
-    --glow-secondary: rgba(45, 212, 191, 0.42);
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .glass-card.in-view:hover {
-      transform: translateY(-6px) scale(1.022);
-      border-color: #ffffff;
-      background: rgba(255, 255, 255, 0.2);
-      box-shadow:
-        inset 0 1px 2px #ffffffbb,
-        inset 0 -1px 2px #ffffff66,
-        0 24px 56px #00000066,
-        0 0 28px rgba(255, 255, 255, 0.22);
-    }
-  }
-
-  .card-body {
-    display: flex;
-    flex-direction: column;
-    flex: 1 1 auto;
-  }
-
-  .card-poster-wrap {
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    border-radius: 26px;
-    overflow: hidden;
-    margin-bottom: 16px;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.42);
-  }
-
-  .card-poster {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-    transition: transform 0.5s var(--ease-pop);
-  }
-
-  .glass-card:hover .card-poster { transform: scale(1.05); }
-
-  .glass-card small {
-    display: inline-block;
-    font-size: 0.72rem;
-    font-weight: 800;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--text-secondary);
-  }
-
-  .glass-card.is-anix small { color: var(--anix-accent); }
-
-  .glass-card h3 {
-    font-size: 32px;
-    line-height: 1.08;
-    font-weight: 800;
-    letter-spacing: -0.025em;
-    margin: 24px 0 8px;
-    color: #ffffff;
-  }
-
-  .glass-card p {
-    font-size: 14px;
-    line-height: 1.45;
-    color: var(--text-secondary);
-    margin: 0 0 22px;
-    flex: 1 1 auto;
-  }
-
-  .card-actions {
-    display: flex;
-    gap: 10px;
-    align-items: stretch;
-  }
-
-  .card-action {
-    flex: 1 1 auto;
-    text-align: center;
-    text-decoration: none;
-    border-radius: 45px;
-    border: 1px solid rgba(255, 255, 255, 0.75);
-    background: rgba(255, 255, 255, 0.24);
-    color: #ffffff;
-    box-shadow:
-      inset 0 1px 2px #ffffff99,
-      inset 0 -1px 2px #ffffff44,
-      0 14px 36px #00000055;
-    --glow-color: rgba(255, 255, 255, 0.92);
-    --glow-secondary: rgba(125, 211, 252, 0.42);
-    --glow-size: 185px;
-  }
-
-  .card-action:hover {
-    transform: translateY(-2px) scale(1.02);
-    background: rgba(255, 255, 255, 0.38);
-    border-color: #ffffff;
-  }
-
-  .card-action.anix-btn {
-    border-color: rgba(153, 246, 228, 0.85);
-    background: rgba(45, 212, 191, 0.28);
-    --glow-color: rgba(153, 246, 228, 0.94);
-    --glow-secondary: rgba(45, 212, 191, 0.48);
-  }
-
-  .popout-link {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 54px;
-    padding: 0 16px;
-    border-radius: 45px;
-    border: 1px solid rgba(255, 255, 255, 0.58);
-    background: rgba(255, 255, 255, 0.14);
-    color: #ffffff;
-    text-decoration: none;
-    font-size: 0.88rem;
-    font-weight: 800;
-    --glow-color: rgba(255, 255, 255, 0.86);
-    --glow-size: 110px;
-  }
-
-  .popout-link:hover {
-    transform: translateY(-2px) scale(1.03);
-    background: rgba(255, 255, 255, 0.28);
-    border-color: #ffffff;
-  }
-
-  .player-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 50;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    padding: clamp(12px, 2.5vw, 24px);
-    background: rgba(3, 5, 11, 0.82);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-  }
-
-  .player-backdrop.open {
-    display: flex;
-    animation: fadeBackdrop 0.24s var(--ease-apple) both;
-  }
-
-  .player-shell {
-    width: min(1240px, 100%);
-    height: min(86vh, 860px);
-    border-radius: 36px;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    animation: popInCard 0.42s var(--ease-pop) both;
-  }
-
-  .player-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 12px 18px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.24);
-    background: rgba(255, 255, 255, 0.08);
-  }
-
-  .player-title {
-    font-size: 1rem;
-    font-weight: 800;
-    letter-spacing: -0.015em;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .player-controls {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
-  }
-
-  .player-btn {
-    padding: 8px 15px;
-    min-height: 38px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.62);
-    background: rgba(255, 255, 255, 0.2);
-    color: #ffffff;
-    text-decoration: none;
-    font-family: inherit;
-    font-size: 0.8rem;
-    font-weight: 800;
-    cursor: pointer;
-    --glow-color: rgba(255, 255, 255, 0.88);
-    --glow-size: 110px;
-  }
-
-  .player-btn:hover {
-    transform: translateY(-1px) scale(1.03);
-    background: rgba(255, 255, 255, 0.34);
-    border-color: #ffffff;
-  }
-
-  .player-frame-wrap {
-    position: relative;
-    flex: 1 1 auto;
-    background: #020409;
-  }
-
-  .player-frame {
-    width: 100%;
-    height: 100%;
-    border: none;
-    display: block;
-  }
-
-  .empty-state {
-    grid-column: 1 / -1;
-    width: 100%;
-    max-width: 480px;
-    padding: 36px 24px;
-    border-radius: 45px;
-    text-align: center;
-    color: var(--text-secondary);
-    font-size: 0.95rem;
-    animation: popInCard 0.45s var(--ease-pop) both;
-  }
-
-  footer {
-    margin-top: 56px;
-    text-align: center;
-  }
-
-  .discord-link {
-    text-decoration: none;
-    border-radius: 45px;
-    border: 1px solid rgba(255, 255, 255, 0.72);
-    background: rgba(255, 255, 255, 0.22);
-    color: #ffffff;
-    box-shadow:
-      inset 0 1px 2px #ffffff99,
-      inset 0 -1px 2px #ffffff44,
-      0 16px 40px #00000055;
-    --glow-color: rgba(255, 255, 255, 0.88);
-    --glow-secondary: rgba(129, 140, 248, 0.4);
-    --glow-size: 170px;
-  }
-
-  .discord-link:hover {
-    transform: translateY(-2px) scale(1.03);
-    background: rgba(255, 255, 255, 0.34);
-    border-color: #ffffff;
-  }
-
-  @keyframes popInCard {
-    from { opacity: 0; transform: translateY(20px) scale(0.92); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
-  }
-
-  @keyframes popInSoft {
-    from { opacity: 0; transform: scale(0.92); }
-    to { opacity: 1; transform: scale(1); }
-  }
-
-  @keyframes fadeBackdrop {
-    from { opacity: 0; }
-    to { opacity: 1; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .liquid-glass, .orb, .glass-card, .login-container, #gameSection,
-    .player-backdrop, .player-shell, .ios-glow, .ios-glow::before, .ios-glow::after {
-      animation: none !important;
-      transition: none !important;
-    }
-    .glass-card { opacity: 1; transform: none; }
-    .ios-glow::after { display: none; }
-  }
-
-  @media (max-width: 640px) {
-    .site-header { border-radius: 32px; padding: 10px 14px; margin-bottom: 24px; top: 10px; }
-    .brand { padding: 6px 12px 6px 10px; min-height: 40px; gap: 8px; }
-    .user-chip { padding: 6px 10px; font-size: 0.72rem; }
-    .header-btn { padding: 8px 15px; min-height: 40px; font-size: 0.78rem; }
-    #gameList { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
-    .glass-card { padding: 20px; border-radius: 36px; }
-    .glass-card h3 { font-size: 26px; margin: 18px 0 6px; }
-    .glass-button { padding: 12px 18px; min-height: 48px; }
-    .player-shell { height: 90vh; border-radius: 26px; }
-  }
-
-  /* ===== DARK BLUE LIQUID GLASS THEME ===== */
-  :root {
-    --bg-base: #030817;
-    --bg-deep: #01040d;
-    --text-main: #edf6ff;
-    --text-secondary: rgba(219, 234, 254, 0.78);
-    --text-muted: rgba(191, 219, 254, 0.52);
-    --accent-cyan: #38bdf8;
-    --accent-sky: #60a5fa;
-    --accent-lime: #60a5fa;
-    --anix-accent: #38bdf8;
-    --error-text: #fda4af;
-  }
-
-  body {
-    background:
-      radial-gradient(ellipse at 50% -20%, rgba(20, 76, 145, 0.18), transparent 58%),
-      linear-gradient(180deg, #030817 0%, #020612 58%, #01040d 100%);
-    color: var(--text-main);
-  }
-
-  .liquid-canvas {
-    background:
-      radial-gradient(ellipse 82% 52% at 50% -12%, rgba(37, 99, 235, 0.20), transparent 72%),
-      radial-gradient(ellipse 68% 54% at 92% 88%, rgba(14, 116, 206, 0.16), transparent 70%),
-      radial-gradient(ellipse 58% 48% at 8% 78%, rgba(30, 64, 175, 0.13), transparent 72%),
-      linear-gradient(180deg, #07142b 0%, #030817 52%, #01040d 100%);
-  }
-
-  .orb { opacity: 0.34; filter: blur(105px); }
-  .orb-1 {
-    background: radial-gradient(circle at 35% 35%, rgba(37, 99, 235, 0.72), rgba(14, 165, 233, 0.16) 58%, transparent 76%);
-  }
-  .orb-2 {
-    background: radial-gradient(circle at 40% 40%, rgba(29, 78, 216, 0.62), rgba(30, 64, 175, 0.16) 60%, transparent 78%);
-  }
-  .orb-3 {
-    background: radial-gradient(circle at 50% 50%, rgba(14, 165, 233, 0.34), rgba(37, 99, 235, 0.10) 62%, transparent 80%);
-    opacity: 0.20;
-  }
-
-  .liquid-glass {
-    background: linear-gradient(145deg, rgba(12, 29, 57, 0.76), rgba(5, 15, 34, 0.68));
-    border-color: rgba(96, 165, 250, 0.22);
-    box-shadow:
-      inset 0 1px 1px rgba(191, 219, 254, 0.17),
-      inset 0 -1px 1px rgba(37, 99, 235, 0.10),
-      0 18px 50px rgba(0, 0, 0, 0.48),
-      0 0 28px rgba(37, 99, 235, 0.045);
-    backdrop-filter: blur(35px) saturate(1.35);
-    -webkit-backdrop-filter: blur(35px) saturate(1.35);
-  }
-
-  .liquid-glass::before {
-    background: linear-gradient(135deg,
-      rgba(147, 197, 253, 0.13),
-      rgba(30, 64, 175, 0.035) 42%,
-      rgba(56, 189, 248, 0.08));
-  }
-
-  .ios-glow {
-    --glow-color: rgba(59, 130, 246, 0.72);
-    --glow-secondary: rgba(56, 189, 248, 0.20);
-  }
-  .ios-glow:hover::after { opacity: 0.30; }
-  .ios-glow.is-pressed {
-    border-color: rgba(96, 165, 250, 0.72) !important;
-    background: rgba(30, 64, 125, 0.62) !important;
-    box-shadow:
-      inset 0 1px 2px rgba(191, 219, 254, 0.22),
-      inset 0 -1px 2px rgba(37, 99, 235, 0.20),
-      0 12px 32px rgba(0, 0, 0, 0.58),
-      0 0 30px 2px rgba(59, 130, 246, 0.25) !important;
-  }
-
-  .site-header,
-  .login-container,
-  .game-card,
-  .modal-content,
-  .glass-panel {
-    border-color: rgba(96, 165, 250, 0.22);
-  }
-
-  .brand {
-    background: rgba(15, 35, 67, 0.72);
-    border-color: rgba(96, 165, 250, 0.30);
-    --glow-color: rgba(56, 189, 248, 0.72);
-    --glow-secondary: rgba(37, 99, 235, 0.22);
-  }
-  .brand-dot {
-    background: #60a5fa;
-    box-shadow: 0 0 12px rgba(96, 165, 250, 0.85), 0 0 24px rgba(56, 189, 248, 0.52);
-  }
-
-  .header-btn,
-  .glass-button {
-    background: linear-gradient(145deg, rgba(30, 64, 115, 0.62), rgba(10, 27, 55, 0.78));
-    border-color: rgba(96, 165, 250, 0.34);
-    box-shadow:
-      inset 0 1px 1px rgba(191, 219, 254, 0.20),
-      inset 0 -1px 1px rgba(37, 99, 235, 0.16),
-      0 10px 28px rgba(0, 0, 0, 0.36);
-    --glow-color: rgba(59, 130, 246, 0.78);
-    --glow-secondary: rgba(56, 189, 248, 0.20);
-  }
-  .header-btn:hover,
-  .glass-button:hover {
-    background: linear-gradient(145deg, rgba(37, 99, 180, 0.72), rgba(12, 35, 72, 0.86));
-    border-color: rgba(125, 211, 252, 0.62);
-  }
-
-  .login-badge,
-  .user-chip {
-    background: rgba(30, 64, 115, 0.38);
-    border-color: rgba(96, 165, 250, 0.30);
-    color: #bfdbfe;
-  }
-  .user-dot {
-    background: #38bdf8;
-    box-shadow: 0 0 10px rgba(56, 189, 248, 0.85);
-  }
-
-  .glass-input {
-    background: rgba(3, 12, 29, 0.72);
-    border-color: rgba(96, 165, 250, 0.30);
-    box-shadow: inset 0 1px 2px rgba(147, 197, 253, 0.08), inset 0 -1px 2px rgba(0, 0, 0, 0.38);
-  }
-  .glass-input:focus {
-    border-color: rgba(56, 189, 248, 0.78);
-    background: rgba(5, 20, 43, 0.90);
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15), inset 0 1px 2px rgba(147, 197, 253, 0.08);
-  }
-
-  :focus-visible {
-    outline-color: #60a5fa;
-  }
-  .glass-button:focus-visible {
-    outline-color: #60a5fa;
-  }
-
-  /* Keep highlights cool blue instead of bright white. */
-  .liquid-glass::after {
-    background: linear-gradient(180deg, rgba(147, 197, 253, 0.10), transparent 58%);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .orb { animation: none !important; }
-  }
-
-</style>
+<link rel="stylesheet" href="games/_shared/theme.css">
+<script src="games/catalogue.js"></script>
+<link rel="stylesheet" href="games/_shared/hub.css">
 </head>
 <body>
 
-<div class="liquid-canvas" aria-hidden="true">
-  <div class="orb orb-1"></div>
-  <div class="orb orb-2"></div>
-  <div class="orb orb-3"></div>
-</div>
-
-<!-- SVG displacement map used by Chromium-based browsers for subtle glass refraction.
-     The ordinary backdrop blur remains the fallback when SVG backdrop filters are unsupported. -->
-<svg class="glass-filter-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
-  <filter id="liquid-glass-refraction" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
-    <feTurbulence type="fractalNoise" baseFrequency="0.012 0.018" numOctaves="1" seed="8" result="glassNoise" />
-    <feGaussianBlur in="glassNoise" stdDeviation="2" result="softNoise" />
-    <feDisplacementMap in="SourceGraphic" in2="softNoise" scale="13" xChannelSelector="R" yChannelSelector="G" />
-  </filter>
-</svg>
-
 <header class="site-header liquid-glass">
-  <button id="brandReset" class="brand ios-glow" type="button" aria-label="Unblocked Games Hub home">
-    <span class="brand-dot" aria-hidden="true"></span>
-    <span class="brand-title">Unblocked Games Hub</span>
+  <button id="brandReset" class="brand" type="button" aria-label="Code Maths Arcade home">
+    <span class="brand-mark" aria-hidden="true">CM</span>
+    <span class="brand-text">
+      <span class="brand-title">Code Maths Arcade</span>
+      <span class="brand-sub">Games · Koma · Anix</span>
+    </span>
   </button>
+
+  <nav class="header-nav" aria-label="Jump to section">
+    <a class="header-link" href="#appsSection">Apps</a>
+    <a class="header-link" href="#gamesSection">Games</a>
+    <a class="header-link" href="proxy/">Web Proxy</a>
+  </nav>
 
   <div class="header-actions">
     <span id="userChip" class="user-chip" aria-live="polite">
       <span class="user-dot" aria-hidden="true"></span>
       <span id="userNameLabel"></span>
     </span>
-    <button id="lockBtn" class="header-btn ios-glow" type="button" style="display:none;">
+    <button id="lockBtn" class="header-btn" type="button" style="display:none;">
       Lock
     </button>
   </div>
@@ -1176,9 +41,9 @@
 
 <div id="loginContainer" class="login-wrapper">
   <form id="loginForm" class="login-container liquid-glass" novalidate>
-    <div class="login-badge">GLASS / AUTH</div>
+    <div class="login-badge">Member access</div>
     <h2>Welcome Back</h2>
-    <p class="login-subtitle">Sign in to open the games catalogue</p>
+    <p class="login-subtitle">Sign in to open the games catalogue, Koma reader and Anix player.</p>
 
     <div class="field-group">
       <label for="username" class="sr-only">Username</label>
@@ -1190,45 +55,125 @@
       <input id="password" class="glass-input" type="password" placeholder="Passcode" autocomplete="current-password" required />
     </div>
 
-    <button id="loginSubmit" type="submit" class="liquid-glass glass-button primary-btn ios-glow">
+    <button id="loginSubmit" type="submit" class="btn btn-primary primary-btn">
       Unlock Hub ↗
     </button>
     <p id="error-message" role="status" aria-live="polite"></p>
 
     <div class="auth-note">
-      <strong>Cloudflare Worker Auth:</strong> Verified against your Worker with PBKDF2 hashing and signed session tokens.
+      <strong>Cloudflare Worker Auth:</strong> Verified against your Worker with PBKDF2 hashing and signed session tokens. The passcode is never stored in this page.
     </div>
   </form>
 </div>
 
-<main id="gameSection" aria-label="Game catalogue">
-  <div class="controls-bar">
-    <div class="search-pill liquid-glass" role="search">
-      <svg class="search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-        <circle cx="8.75" cy="8.75" r="5.75"></circle>
-        <path d="M13.2 13.2L17 17" stroke-linecap="round"></path>
-      </svg>
-      <label for="searchBox" class="sr-only">Filter games or search the web</label>
-      <input type="search" id="searchBox" placeholder="Filter games or search web..." autocomplete="off" />
-      <button id="clearSearchBtn" class="clear-btn ios-glow" type="button" aria-label="Clear search">&times;</button>
-      <button id="searchButton" class="ios-glow" type="button" disabled>Web Search</button>
+<main id="gameSection" style="display:none;" aria-label="Game catalogue">
+  <section class="hero liquid-glass" aria-labelledby="heroTitle">
+    <span class="hero-eyebrow">Code Maths Arcade</span>
+    <h1 id="heroTitle">Play. Read. Stream. <span>All in one hub.</span></h1>
+    <p class="hero-lead">Fast, playable browser games for school Chromebooks, tablets and low-end PCs — alongside the Koma manga &amp; book reader and the Anix film &amp; TV player.</p>
+    <div class="hero-stats" aria-label="Catalogue statistics">
+      <span class="stat-pill lime"><span class="dot" aria-hidden="true"></span><b id="statGames">0</b> playable games</span>
+      <span class="stat-pill"><span class="dot" aria-hidden="true"></span><b id="statOriginals">0</b> original games (MIT)</span>
+      <span class="stat-pill"><span class="dot" aria-hidden="true"></span><b id="statCategories">0</b> categories</span>
+      <span class="stat-pill"><span class="dot" aria-hidden="true"></span><b>Koma</b> reader · <b>Anix</b> player</span>
     </div>
+    <div class="search-row" role="search">
+      <div class="search-pill">
+        <svg class="search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="8.75" cy="8.75" r="5.75"></circle>
+          <path d="M13.2 13.2L17 17" stroke-linecap="round"></path>
+        </svg>
+        <label for="searchBox" class="sr-only">Search games and apps</label>
+        <input type="search" id="searchBox" placeholder="Search games and apps…" autocomplete="off" spellcheck="false" />
+        <button id="clearSearchBtn" class="clear-btn" type="button" aria-label="Clear search">&times;</button>
+        <button id="searchButton" type="button" disabled>Web / Proxy ↗</button>
+      </div>
+      <a class="btn btn-primary proxy-launch" href="proxy/">Open Web Proxy ↗</a>
+    </div>
+  </section>
 
-    <div id="categoryFilterContainer" role="group" aria-label="Filter games by category"></div>
+  <section class="featured" id="appsSection" aria-labelledby="appsTitle">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">Read &amp; watch</span>
+        <h2 id="appsTitle">Apps &amp; readers</h2>
+      </div>
+      <p class="section-note">Kept separate from the game catalogue</p>
+    </div>
+    <div class="featured-grid" id="featuredApps"></div>
+  </section>
+
+  <section class="shelf-section" id="recentSection" aria-labelledby="recentTitle" hidden>
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">Pick up where you left off</span>
+        <h2 id="recentTitle">Recently played</h2>
+      </div>
+      <button class="section-link" id="clearRecentBtn" type="button">Clear history</button>
+    </div>
+    <div class="shelf" id="recentShelf"></div>
+  </section>
+
+  <section class="shelf-section" id="favouritesSection" aria-labelledby="favouritesTitle" hidden>
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">Saved on this device</span>
+        <h2 id="favouritesTitle">Your favourites</h2>
+      </div>
+      <span class="section-note" id="favouritesCount"></span>
+    </div>
+    <div class="shelf" id="favouritesShelf"></div>
+  </section>
+
+  <section class="shelf-section" id="popularSection" aria-labelledby="popularTitle">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">Community picks</span>
+        <h2 id="popularTitle">Popular right now</h2>
+      </div>
+      <span class="section-note">Jump straight into a favourite</span>
+    </div>
+    <div class="shelf" id="popularShelf"></div>
+  </section>
+
+  <section class="catalogue" id="gamesSection" aria-labelledby="gamesTitle">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">Full catalogue</span>
+        <h2 id="gamesTitle">All games</h2>
+      </div>
+      <div class="catalogue-head-actions">
+        <label for="sortSelect" class="sr-only">Sort games</label>
+        <select id="sortSelect" class="glass-select">
+          <option value="popular">Most popular</option>
+          <option value="az">A → Z</option>
+          <option value="newest">Newest first</option>
+        </select>
+      </div>
+    </div>
+    <div id="categoryFilterContainer" class="category-bar" role="group" aria-label="Filter games by category"></div>
     <p id="catalogueCount" class="catalogue-meta" aria-live="polite"></p>
-  </div>
-
-  <div id="gameList"></div>
+    <div id="gameList"></div>
+    <div class="load-more-wrap" id="loadMoreWrap" hidden>
+      <button id="loadMoreBtn" class="btn" type="button">Show more games</button>
+      <span class="load-more-note" id="loadMoreNote"></span>
+    </div>
+    <div id="loadMoreSentinel" aria-hidden="true" style="height:1px;"></div>
+  </section>
 
   <footer>
-    <a class="liquid-glass glass-button discord-link ios-glow" href="https://discord.gg/D9ASGfSjk4" target="_blank" rel="noopener noreferrer">
+    <p class="footer-note">
+      Code Maths Arcade originals are free, lightweight HTML5 games released under the MIT licence.
+      Legacy external links are clearly marked and open on other websites; they are not counted as in-site games.
+      Favourites and recently played are stored only in this browser.
+    </p>
+    <a class="btn discord-link" href="https://discord.gg/D9ASGfSjk4" target="_blank" rel="noopener noreferrer">
       Join Discord ↗
     </a>
   </footer>
 </main>
 
-
-<!-- Koma is served from games/koma/index.html; the hub links to that canonical page. -->
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
 let initAuth = null;
@@ -1237,42 +182,59 @@ let logoutWorker = null;
 let onAuthStateChange = null;
 let isWorkerConfigured = () => false;
 
-const GAMES = [
-  { id: 'anix', name: 'ANIX Streaming', category: 'Anix', description: 'Watch AOT, Dr. Stone & More.', url: 'games/anix/index.html', poster: 'https://image.tmdb.org/t/p/w500/8C9wYwN7G1E5Y5E4Y8v6Y9E6E8.jpg' },
-  { id: '2048', name: '2048', category: 'Puzzle', description: 'Combine tiles to reach 2048.', url: 'games/2048/index.html' },
-  { id: 'advanced-parkour', name: 'Advanced Parkour', category: 'Platformer', description: 'Jump and run through parkour.', url: 'games/advanced-parkour/index.html' },
-  { id: 'afterblast', name: 'Afterblast', category: 'Shooter', description: 'Action-packed blasting fun.', url: 'games/afterblast/index.html' },
-  { id: 'agar-io', name: 'Agar.io', category: 'Arcade', description: 'Eat cells and grow bigger.', url: 'games/agar-io/index.html' },
-  { id: 'car-racing', name: 'Car Racing', category: 'Sports', description: 'Race cars and beat your best time.', url: 'games/car-racing/index.html' },
-  { id: 'checkers', name: 'Checkers', category: 'Strategy', description: 'Classic board game.', url: 'games/checkers/index.html' },
-  { id: 'chess', name: 'Chess', category: 'Strategy', description: 'Classic strategy game.', url: 'games/chess/index.html' },
-  { id: 'crossy-road', name: 'Crossy Road', category: 'Arcade', description: 'Cross the road safely.', url: 'games/crossy-road/index.html' },
-  { id: 'doodle-jump', name: 'Doodle Jump', category: 'Arcade', description: 'Jump up and avoid falling.', url: 'games/doodle-jump/index.html' },
-  { id: 'flappybird', name: 'Flappy Bird', category: 'Arcade', description: 'Fly through the pipes.', url: 'games/flappybird/index.html' },
-  { id: 'galaga', name: 'Galaga', category: 'Shooter', description: 'Defend the galaxy.', url: 'games/galaga/index.html' },
-  { id: 'koma', name: 'Koma Manga & Manhwa', category: 'Reading', description: 'Browse sources, build your library, read chapters and download chapter ZIPs.', url: 'games/koma/index.html' },
-  { id: 'minecraft', name: 'Minecraft', category: 'Sandbox', description: 'Build and explore.', url: 'games/mine/index.html' },
-  { id: 'pacman', name: 'Pac-Man', category: 'Arcade', description: 'Classic maze chase game.', url: 'games/pacman/index.html' },
-  { id: 'pong', name: 'Pong', category: 'Sports', description: 'Classic ping-pong.', url: 'games/pong/index.html' },
-  { id: 'snake', name: 'Snake', category: 'Arcade', description: 'Eat to grow longer.', url: 'games/snake/index.html' },
-  { id: 'space-invaders', name: 'Space Invaders', category: 'Shooter', description: 'Defend against aliens.', url: 'games/space-invaders/index.html' },
-  { id: 'street-fighter', name: 'Street Fighter', category: 'Fighting', description: 'Battle arcade style.', url: 'games/street-fighter/index.html' },
-  { id: 'super-mario', name: 'Super Mario', category: 'Platformer', description: 'Classic platforming.', url: 'games/super-mario/index.html' },
-  { id: 'tetris', name: 'Tetris', category: 'Puzzle', description: 'Fit the falling blocks.', url: 'games/tetris/index.html' },
-  { id: 'tiktok', name: 'TikTok', category: 'Social', description: 'Watch trending videos.', url: 'games/tiktok/index.html' },
-  { id: 'void', name: 'Void Network v5', category: 'Puzzle', description: 'Roblox, Minecraft & More.', url: 'https://poxel.idisk.space' }
-];
-
-const CATEGORIES = ['All', 'Anix', 'Arcade', 'Puzzle', 'Sports', 'Sandbox', 'Shooter', 'Strategy', 'Platformer', 'Fighting', 'Social', 'Reading'];
+// ---------- catalogue & state ----------
+const CATALOGUE = Array.isArray(window.GAME_CATALOGUE) ? window.GAME_CATALOGUE.slice() : [];
+const CATEGORIES = Array.isArray(window.GAME_CATEGORIES) && window.GAME_CATEGORIES.length
+  ? window.GAME_CATEGORIES.slice()
+  : ['All', 'Action', 'Adventure', 'Arcade', 'Racing', 'Sports', 'Puzzle', 'Strategy', 'Multiplayer', 'Platformer', 'Simulation', 'Casual'];
+const GAMES_BY_ID = new Map(CATALOGUE.map((game) => [game.id, game]));
+const PAGE_SIZE = 24;
+const FAVOURITES_KEY = 'cmhub.favourites.v1';
+const RECENT_KEY = 'cmhub.recent.v1';
 
 let currentCategory = 'All';
+let currentSort = 'popular';
+let renderedCount = 0;
 let isUnlocked = false;
-let lastTriggerEl = null;
-const observedCards = new Set();
-const lingerTimers = new WeakMap();
+let toastTimer = null;
+let lastLaunch = { id: '', at: 0 };
+let favourites = new Set(loadStoredJSON(FAVOURITES_KEY, []).filter((id) => typeof id === 'string' && GAMES_BY_ID.has(id)));
+let recent = normalizeRecent(loadStoredJSON(RECENT_KEY, []));
+
+function loadStoredJSON(key, fallback) {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return parsed == null ? fallback : parsed;
+  } catch {
+    return fallback;
+  }
+}
+
+function saveStoredJSON(key, value) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* storage may be unavailable (private mode / blocked cookies) — ignore */
+  }
+}
+
+function normalizeRecent(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    if (!item || typeof item.id !== 'string' || !GAMES_BY_ID.has(item.id) || seen.has(item.id)) continue;
+    seen.add(item.id);
+    out.push({ id: item.id, at: Number(item.at) || 0 });
+    if (out.length >= 10) break;
+  }
+  return out.sort((a, b) => b.at - a.at);
+}
 
 function prefersReducedMotion() {
-  return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
 
 function isSafeDestinationUrl(rawUrl) {
@@ -1287,112 +249,524 @@ function isSafeDestinationUrl(rawUrl) {
   }
 }
 
-function isExternalUrl(rawUrl) {
-  try {
-    const resolved = new URL(rawUrl, window.location.href);
-    return resolved.origin !== window.location.origin;
-  } catch {
-    return true;
+function isPlayableGame(game) {
+  return Boolean(game) && game.kind === 'game' && game.status === 'available';
+}
+
+function categoryListFor(game) {
+  const list = [];
+  if (game.category) list.push(game.category);
+  if (Array.isArray(game.tags)) list.push(...game.tags);
+  return list;
+}
+
+function matchesCategory(game, category) {
+  if (!category || category === 'All') return true;
+  return categoryListFor(game).includes(category);
+}
+
+function matchesQuery(game, query) {
+  if (!query) return true;
+  const haystack = [
+    game.name,
+    game.category,
+    ...(Array.isArray(game.tags) ? game.tags : []),
+    game.description,
+    game.kind === 'app' ? 'app reader player' : '',
+    game.kind === 'external' ? 'external link' : ''
+  ].join(' ').toLowerCase();
+  return query.toLowerCase().split(/\s+/).filter(Boolean).every((token) => haystack.includes(token));
+}
+
+function getFilteredEntries() {
+  const rawQuery = document.getElementById('searchBox').value.trim();
+  const pool = CATALOGUE.filter((game) => game.kind !== 'app' || rawQuery.length > 0);
+  const filtered = pool.filter((game) => matchesCategory(game, currentCategory) && matchesQuery(game, rawQuery));
+  filtered.sort((a, b) => {
+    if (currentSort === 'az') return a.name.localeCompare(b.name);
+    if (currentSort === 'newest') {
+      const dateCmp = String(b.added || '').localeCompare(String(a.added || ''));
+      return dateCmp || (b.popularity || 0) - (a.popularity || 0);
+    }
+    return (b.popularity || 0) - (a.popularity || 0) || a.name.localeCompare(b.name);
+  });
+  return filtered;
+}
+
+// ---------- toast ----------
+function showToast(message) {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = message;
+  el.classList.add('show');
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+// ---------- favourites & recent ----------
+function isFavourite(id) { return favourites.has(id); }
+
+function toggleFavourite(id) {
+  const game = GAMES_BY_ID.get(id);
+  if (!game) return;
+  if (favourites.has(id)) {
+    favourites.delete(id);
+    showToast(`${game.name} removed from favourites`);
+  } else {
+    favourites.add(id);
+    showToast(`${game.name} added to favourites`);
   }
+  saveStoredJSON(FAVOURITES_KEY, [...favourites]);
+  syncFavouriteButtons(id);
+  renderShelves();
 }
 
-function setGlowCoords(el, clientX, clientY) {
-  if (!el) return;
-  const rect = el.getBoundingClientRect();
-  if (!rect.width || !rect.height) return;
-  const x = typeof clientX === 'number' && clientX > 0 ? clientX - rect.left : rect.width / 2;
-  const y = typeof clientY === 'number' && clientY > 0 ? clientY - rect.top : rect.height / 2;
-  el.style.setProperty('--gx', `${Math.round(x)}px`);
-  el.style.setProperty('--gy', `${Math.round(y)}px`);
-}
-
-function triggerPressGlow(el, clientX, clientY) {
-  if (!el || prefersReducedMotion()) return;
-  setGlowCoords(el, clientX, clientY);
-  const prevTimer = lingerTimers.get(el);
-  if (prevTimer) window.clearTimeout(prevTimer);
-  el.classList.remove('glow-linger');
-  el.classList.add('is-pressed');
-}
-
-function releasePressGlow(el) {
-  if (!el) return;
-  el.classList.remove('is-pressed');
-  if (prefersReducedMotion()) return;
-  el.classList.add('glow-linger');
-  const timer = window.setTimeout(() => {
-    el.classList.remove('glow-linger');
-  }, 550);
-  lingerTimers.set(el, timer);
-}
-
-function bindIosGlowInteractions() {
-  document.addEventListener('pointerdown', (e) => {
-    const target = e.target.closest('.ios-glow');
-    if (!target) return;
-    triggerPressGlow(target, e.clientX, e.clientY);
-  }, { passive: true });
-
-  document.addEventListener('pointermove', (e) => {
-    const target = e.target.closest('.ios-glow');
-    if (!target) return;
-    if (target.classList.contains('is-pressed') || e.pointerType === 'mouse') {
-      setGlowCoords(target, e.clientX, e.clientY);
-    }
-  }, { passive: true });
-
-  const endPress = (e) => {
-    const target = e.target && e.target.closest ? e.target.closest('.ios-glow') : null;
-    if (target) {
-      releasePressGlow(target);
-      return;
-    }
-    document.querySelectorAll('.ios-glow.is-pressed').forEach((el) => releasePressGlow(el));
-  };
-
-  document.addEventListener('pointerup', endPress, { passive: true });
-  document.addEventListener('pointercancel', endPress, { passive: true });
-  window.addEventListener('blur', () => {
-    document.querySelectorAll('.ios-glow.is-pressed').forEach((el) => releasePressGlow(el));
+function syncFavouriteButtons(id) {
+  document.querySelectorAll(`[data-fav-id="${cssEscape(id)}"]`).forEach((btn) => {
+    const on = favourites.has(id);
+    btn.setAttribute('aria-pressed', String(on));
+    btn.setAttribute('aria-label', `${on ? 'Remove' : 'Add'} ${GAMES_BY_ID.get(id)?.name || id} ${on ? 'from' : 'to'} favourites`);
+    btn.title = on ? 'Remove from favourites' : 'Add to favourites';
+    const label = btn.querySelector('.fav-label');
+    if (label) label.textContent = on ? 'Favourited' : 'Favourite';
   });
 }
 
-function openGamePlayer(game) {
-  if (!game || !isSafeDestinationUrl(game.url)) return;
+function cssEscape(value) {
+  if (window.CSS && typeof window.CSS.escape === 'function') return window.CSS.escape(value);
+  return String(value).replace(/["\\]/g, '\\$&');
+}
+
+function recordRecent(game) {
+  if (!game || !GAMES_BY_ID.has(game.id)) return;
+  if (game.status === 'unavailable') return;
+  recent = [{ id: game.id, at: Date.now() }, ...recent.filter((item) => item.id !== game.id)].slice(0, 10);
+  saveStoredJSON(RECENT_KEY, recent);
+  renderShelves();
+}
+
+function removeRecent(id) {
+  recent = recent.filter((item) => item.id !== id);
+  saveStoredJSON(RECENT_KEY, recent);
+  renderShelves();
+}
+
+// ---------- rendering helpers ----------
+const HEART_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.4s-7.3-4.5-9.3-8.7C1 8 3.1 4.6 6.6 4.6c2 0 3.9 1.1 5.4 3 1.5-1.9 3.4-3 5.4-3 3.5 0 5.6 3.4 3.9 7.1-2 4.2-9.3 8.7-9.3 8.7Z"/></svg>';
+const PLAY_SVG = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1.2v9.6L10.5 6 2 1.2Z"/></svg>';
+
+function createThumb(game, className) {
+  const img = document.createElement('img');
+  img.className = className || '';
+  img.src = game.thumbnail || '';
+  img.alt = '';
+  img.width = 640;
+  img.height = 360;
+  img.loading = 'lazy';
+  img.decoding = 'async';
+  img.addEventListener('error', () => {
+    img.style.visibility = 'hidden';
+  }, { once: true });
+  return img;
+}
+
+function buildGameCard(game) {
+  const card = document.createElement('article');
+  const unavailable = game.status === 'unavailable';
+  const external = game.kind === 'external' || game.status === 'external';
+  card.className = `game-card${external ? ' is-external' : ''}${unavailable ? ' is-unavailable' : ''}`;
+  card.dataset.id = game.id;
+  card.tabIndex = 0;
+  card.setAttribute('role', 'button');
+  const actionWord = game.kind === 'app' ? 'Open' : external ? 'Open external site' : 'Play';
+  card.setAttribute('aria-label', unavailable ? `${game.name} — currently unavailable` : `${actionWord} ${game.name}`);
+
+  const thumb = document.createElement('div');
+  thumb.className = 'card-thumb';
+  thumb.appendChild(createThumb(game));
+
+  const badge = document.createElement('span');
+  badge.className = 'card-badge';
+  badge.textContent = game.category || 'Game';
+  thumb.appendChild(badge);
+
+  if (external) {
+    const status = document.createElement('span');
+    status.className = `card-badge status${unavailable ? ' unavailable' : ''}`;
+    status.textContent = unavailable ? 'Unavailable' : 'External';
+    thumb.appendChild(status);
+  }
+
+  if (game.status !== 'unavailable') {
+    const fav = document.createElement('button');
+    fav.type = 'button';
+    fav.className = 'fav-btn';
+    fav.dataset.favId = game.id;
+    fav.innerHTML = HEART_SVG;
+    const on = isFavourite(game.id);
+    fav.setAttribute('aria-pressed', String(on));
+    fav.setAttribute('aria-label', `${on ? 'Remove' : 'Add'} ${game.name} ${on ? 'from' : 'to'} favourites`);
+    fav.title = on ? 'Remove from favourites' : 'Add to favourites';
+    thumb.appendChild(fav);
+  }
+  card.appendChild(thumb);
+
+  const body = document.createElement('div');
+  body.className = 'card-body';
+
+  const title = document.createElement('h3');
+  title.textContent = game.name;
+  title.title = game.name;
+  body.appendChild(title);
+
+  const desc = document.createElement('p');
+  desc.textContent = game.description || '';
+  body.appendChild(desc);
+
+  const foot = document.createElement('div');
+  foot.className = 'card-foot';
+  const tags = document.createElement('span');
+  tags.className = 'card-tags';
+  tags.textContent = categoryListFor(game).slice(0, 2).map((tag) => `#${tag}`).join(' ');
+  foot.appendChild(tags);
+  const play = document.createElement('span');
+  play.className = 'card-play';
+  if (unavailable) {
+    play.textContent = 'Offline';
+  } else if (external) {
+    play.textContent = 'Visit ↗';
+  } else {
+    play.innerHTML = `${PLAY_SVG}<span>${game.kind === 'app' ? 'Open' : 'Play'}</span>`;
+  }
+  foot.appendChild(play);
+  body.appendChild(foot);
+  card.appendChild(body);
+  return card;
+}
+
+function buildMiniCard(game, options = {}) {
+  const wrap = document.createElement(options.removable ? 'div' : 'button');
+  wrap.className = 'mini-card';
+  wrap.dataset.openId = game.id;
+  wrap.setAttribute('aria-label', `Open ${game.name}`);
+  if (options.removable) {
+    wrap.dataset.recentId = game.id;
+    wrap.setAttribute('role', 'button');
+    wrap.tabIndex = 0;
+  } else {
+    wrap.type = 'button';
+  }
+  const img = createThumb(game);
+  wrap.appendChild(img);
+  const meta = document.createElement('div');
+  meta.className = 'mini-meta';
+  const name = document.createElement('span');
+  name.className = 'mini-name';
+  name.textContent = game.name;
+  meta.appendChild(name);
+  if (options.removable) {
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'mini-recent-remove';
+    remove.dataset.removeRecent = game.id;
+    remove.setAttribute('aria-label', `Remove ${game.name} from recently played`);
+    remove.title = 'Remove from recently played';
+    remove.textContent = '×';
+    meta.appendChild(remove);
+  } else {
+    const cat = document.createElement('span');
+    cat.className = 'mini-cat';
+    cat.textContent = game.category || '';
+    meta.appendChild(cat);
+  }
+  wrap.appendChild(meta);
+  return wrap;
+}
+
+function renderStats() {
+  const playable = CATALOGUE.filter(isPlayableGame);
+  const originals = playable.filter((game) => game.licence === 'MIT');
+  document.getElementById('statGames').textContent = String(playable.length);
+  document.getElementById('statOriginals').textContent = String(originals.length);
+  document.getElementById('statCategories').textContent = String(CATEGORIES.length - 1);
+}
+
+function renderFeaturedApps() {
+  const container = document.getElementById('featuredApps');
+  if (!container) return;
+  const apps = CATALOGUE.filter((game) => game.kind === 'app');
+  const frag = document.createDocumentFragment();
+  apps.forEach((app) => {
+    const isKoma = app.id === 'koma';
+    const card = document.createElement('article');
+    card.className = `feature-card feature-${app.id}`;
+    card.dataset.appId = app.id;
+    card.dataset.openId = app.id;
+    card.tabIndex = 0;
+    card.setAttribute('role', 'button');
+    card.setAttribute('aria-label', `Open ${app.name}`);
+
+    const art = createThumb(app, 'feature-art');
+    art.loading = 'eager';
+    card.appendChild(art);
+
+    const inner = document.createElement('div');
+    inner.className = 'feature-inner';
+    const tagRow = document.createElement('div');
+    tagRow.className = 'feature-tag-row';
+    tagRow.innerHTML = `<span class="feature-tag hot">${isKoma ? 'Manga · Manhwa · Books' : 'TV series · Public-domain films'}</span><span class="feature-tag">${isKoma ? 'EPUB / PDF / CBZ / TXT' : 'Real video playback'}</span>`;
+    inner.appendChild(tagRow);
+
+    const title = document.createElement('h3');
+    title.textContent = app.name;
+    inner.appendChild(title);
+
+    const desc = document.createElement('p');
+    desc.textContent = isKoma
+      ? app.description
+      : 'Search TV series and watch public-domain films with real playback, plus watch history, favourites and continue watching.';
+    inner.appendChild(desc);
+
+    const actions = document.createElement('div');
+    actions.className = 'feature-actions';
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'btn btn-primary';
+    open.dataset.openId = app.id;
+    open.textContent = isKoma ? 'Open Koma Reader' : 'Open Anix Player';
+    actions.appendChild(open);
+    inner.appendChild(actions);
+
+    card.appendChild(inner);
+    frag.appendChild(card);
+  });
+  container.replaceChildren(frag);
+}
+
+function renderShelves() {
+  // Recent
+  const recentSection = document.getElementById('recentSection');
+  const recentShelf = document.getElementById('recentShelf');
+  const recentGames = recent.map((item) => GAMES_BY_ID.get(item.id)).filter(Boolean);
+  recentSection.hidden = recentGames.length === 0;
+  const recentFrag = document.createDocumentFragment();
+  recentGames.forEach((game) => recentFrag.appendChild(buildMiniCard(game, { removable: true })));
+  if (recentShelf) recentShelf.replaceChildren(recentFrag);
+
+  // Favourites
+  const favSection = document.getElementById('favouritesSection');
+  const favShelf = document.getElementById('favouritesShelf');
+  const favGames = [...favourites].map((id) => GAMES_BY_ID.get(id)).filter((game) => game && game.status !== 'unavailable');
+  favGames.sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
+  favSection.hidden = favGames.length === 0;
+  const favCount = document.getElementById('favouritesCount');
+  if (favCount) favCount.textContent = favGames.length ? `${favGames.length} saved` : '';
+  const favFrag = document.createDocumentFragment();
+  favGames.forEach((game) => favFrag.appendChild(buildMiniCard(game)));
+  if (favShelf) favShelf.replaceChildren(favFrag);
+
+  // Popular
+  const popularShelf = document.getElementById('popularShelf');
+  if (popularShelf) {
+    const popular = CATALOGUE
+      .filter(isPlayableGame)
+      .sort((a, b) => (b.popularity || 0) - (a.popularity || 0))
+      .slice(0, 10);
+    const popFrag = document.createDocumentFragment();
+    popular.forEach((game) => popFrag.appendChild(buildMiniCard(game)));
+    popularShelf.replaceChildren(popFrag);
+  }
+}
+
+function renderCategories() {
+  const container = document.getElementById('categoryFilterContainer');
+  if (!container) return;
+  const frag = document.createDocumentFragment();
+  CATEGORIES.forEach((cat) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `category-btn${cat === currentCategory ? ' active' : ''}`;
+    btn.dataset.cat = cat;
+    btn.setAttribute('aria-pressed', String(cat === currentCategory));
+    const count = cat === 'All'
+      ? CATALOGUE.filter(isPlayableGame).length
+      : CATALOGUE.filter((game) => isPlayableGame(game) && matchesCategory(game, cat)).length;
+    const label = document.createElement('span');
+    label.textContent = cat;
+    btn.appendChild(label);
+    if (count > 0 && cat !== 'All') {
+      const countEl = document.createElement('span');
+      countEl.className = 'count';
+      countEl.textContent = String(count);
+      btn.appendChild(countEl);
+    }
+    frag.appendChild(btn);
+  });
+  container.replaceChildren(frag);
+}
+
+function syncCategoryButtons() {
+  const container = document.getElementById('categoryFilterContainer');
+  if (!container) return;
+  container.querySelectorAll('.category-btn').forEach((btn) => {
+    const active = btn.dataset.cat === currentCategory;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+}
+
+function updateLoadMore(filtered) {
+  const wrap = document.getElementById('loadMoreWrap');
+  const btn = document.getElementById('loadMoreBtn');
+  const note = document.getElementById('loadMoreNote');
+  const remaining = filtered.length - renderedCount;
+  wrap.hidden = remaining <= 0;
+  if (remaining > 0) {
+    btn.textContent = `Show more games (${remaining} left)`;
+    note.textContent = `Showing ${renderedCount} of ${filtered.length}`;
+  }
+}
+
+function appendPage(filtered) {
+  const list = document.getElementById('gameList');
+  const slice = filtered.slice(renderedCount, renderedCount + PAGE_SIZE);
+  const frag = document.createDocumentFragment();
+  const noMotion = prefersReducedMotion();
+  slice.forEach((game, idx) => {
+    const card = buildGameCard(game);
+    if (!noMotion) {
+      card.style.animationDelay = `${Math.min(idx * 26, 240)}ms`;
+    }
+    frag.appendChild(card);
+  });
+  list.appendChild(frag);
+  renderedCount += slice.length;
+  updateLoadMore(filtered);
+}
+
+function renderEmptyState() {
+  const list = document.getElementById('gameList');
+  const query = document.getElementById('searchBox').value.trim();
+  const empty = document.createElement('div');
+  empty.className = 'empty-state liquid-glass';
+
+  const ico = document.createElement('div');
+  ico.className = 'empty-ico';
+  ico.setAttribute('aria-hidden', 'true');
+  ico.textContent = '🎮';
+  empty.appendChild(ico);
+
+  const title = document.createElement('h3');
+  title.textContent = 'No games match your search';
+  empty.appendChild(title);
+
+  const text = document.createElement('p');
+  text.textContent = query
+    ? `Nothing in the catalogue matched “${query}”. Try another word, or search the web for it.`
+    : 'Nothing matched this filter yet. Try another category.';
+  empty.appendChild(text);
+
+  const actions = document.createElement('div');
+  actions.className = 'feature-actions';
+  const clear = document.createElement('button');
+  clear.type = 'button';
+  clear.className = 'btn btn-primary';
+  clear.id = 'emptyClearBtn';
+  clear.textContent = 'Clear filters';
+  actions.appendChild(clear);
+  if (query) {
+    const web = document.createElement('button');
+    web.type = 'button';
+    web.className = 'btn';
+    web.id = 'emptyWebBtn';
+    web.textContent = 'Search the web ↗';
+    actions.appendChild(web);
+  }
+  empty.appendChild(actions);
+  list.replaceChildren(empty);
+}
+
+function renderGames() {
+  const list = document.getElementById('gameList');
+  const countEl = document.getElementById('catalogueCount');
+  const query = document.getElementById('searchBox').value.trim();
+  const filtered = getFilteredEntries();
+  renderedCount = 0;
+
+  const countText = `${filtered.length} ${filtered.length === 1 ? 'item' : 'items'}${currentCategory !== 'All' ? ` · ${currentCategory}` : ''}${query ? ` · “${query}”` : ''}`;
+  countEl.textContent = countText;
+  syncCategoryButtons();
+
+  if (!filtered.length) {
+    renderEmptyState();
+    updateLoadMore(filtered);
+    return;
+  }
+
+  list.replaceChildren();
+  appendPage(filtered);
+}
+
+function applyFilters() {
+  renderGames();
+}
+
+function looksLikeUrl(value) {
+  const v = String(value || '').trim();
+  if (!v || /\s/.test(v)) return false;
+  if (/^(javascript|data|vbscript|file):/i.test(v)) return false;
+  if (/^https?:\/\//i.test(v)) return true;
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/[^\s]*)?$/i.test(v) || /^localhost(:\d+)?(\/.*)?$/i.test(v);
+}
+
+function searchWeb() {
+  const q = document.getElementById('searchBox').value.trim();
+  if (!q) return;
+  if (/^(javascript|data|vbscript|file):/i.test(q)) {
+    showToast('That link type is not allowed.');
+    return;
+  }
+  const target = looksLikeUrl(q)
+    ? 'proxy/?url=' + encodeURIComponent(/^https?:\/\//i.test(q) ? q : 'https://' + q)
+    : 'proxy/?q=' + encodeURIComponent(q);
+  window.location.href = target;
+}
+
+// ---------- new-tab launcher ----------
+// Every game and app opens in its own new tab. A short guard ignores double-clicks
+// so one click never opens two tabs.
+const LAUNCH_GUARD_MS = 1200;
+
+function launchGame(game) {
+  if (!game || !isSafeDestinationUrl(game.url)) {
+    showToast('This link is not allowed.');
+    return;
+  }
+  if (game.status === 'unavailable') {
+    showToast(`${game.name} is currently unavailable.`);
+    return;
+  }
+  const now = Date.now();
+  if (lastLaunch.id === game.id && now - lastLaunch.at < LAUNCH_GUARD_MS) return;
+  lastLaunch = { id: game.id, at: now };
   const destination = new URL(game.url, window.location.href).href;
   const opened = window.open(destination, '_blank', 'noopener,noreferrer');
   if (!opened) {
-    console.warn('The browser blocked the new tab for:', destination);
+    showToast('Your browser blocked the new tab. Allow pop-ups for this site and try again.');
+  } else {
+    showToast(`Opening ${game.name} in a new tab…`);
   }
+  recordRecent(game);
 }
 
-const cardObserver = 'IntersectionObserver' in window
-  ? new IntersectionObserver((entries, obs) => {
-      const noMotion = prefersReducedMotion();
-      let batchIndex = 0;
+// Compatibility shim for older callers that used the in-page player name.
+window.closeGamePlayer = function () {};
 
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        const target = entry.target;
-        target.style.transitionDelay = noMotion ? '0ms' : `${Math.min(batchIndex * 36, 250)}ms`;
-        if (!noMotion) batchIndex += 1;
-        target.classList.add('in-view');
-        obs.unobserve(target);
-        observedCards.delete(target);
-      });
-    }, { threshold: 0.06, rootMargin: '0px 0px 48px 0px' })
-  : null;
-
-function clearObservedCards() {
-  if (cardObserver) {
-    observedCards.forEach((card) => cardObserver.unobserve(card));
-  }
-  observedCards.clear();
-}
-
+// ---------- auth-aware shell ----------
 function syncUserChip(user) {
   const chip = document.getElementById('userChip');
   const label = document.getElementById('userNameLabel');
+  if (!chip || !label) return;
   const username = user && typeof user === 'object'
     ? (user.username || user.user || user.sub || '')
     : (typeof user === 'string' ? user : '');
@@ -1413,27 +787,26 @@ function setHubUnlocked(unlocked, animate = true, user = null) {
   const lockBtn = document.getElementById('lockBtn');
 
   syncUserChip(user);
+  document.body.classList.toggle('unlocked', isUnlocked);
 
   if (isUnlocked) {
     loginWrapper.style.display = 'none';
     lockBtn.style.display = 'inline-flex';
     gameSection.style.display = 'block';
-
     if (animate && !prefersReducedMotion()) {
-      requestAnimationFrame(() => {
-        gameSection.classList.add('visible');
-      });
+      requestAnimationFrame(() => gameSection.classList.add('visible'));
     } else {
       gameSection.classList.add('visible');
     }
+    renderCategories();
+    renderFeaturedApps();
+    renderShelves();
     renderGames();
   } else {
-    closeGamePlayer();
     gameSection.classList.remove('visible');
     gameSection.style.display = 'none';
     lockBtn.style.display = 'none';
     loginWrapper.style.display = 'flex';
-    clearObservedCards();
   }
 }
 
@@ -1446,7 +819,6 @@ async function handleLoginSubmit(event) {
 
   const u = userInput.value.trim();
   const p = passInput.value;
-
   errEl.textContent = '';
 
   if (!u || !p) {
@@ -1481,196 +853,19 @@ function lockHub() {
   if (typeof logoutWorker === 'function') logoutWorker();
   const passInput = document.getElementById('password');
   if (passInput) passInput.value = '';
-  document.getElementById('error-message').textContent = '';
+  const errEl = document.getElementById('error-message');
+  if (errEl) errEl.textContent = '';
   setHubUnlocked(false, false, null);
-  document.getElementById('username').focus();
+  const userInput = document.getElementById('username');
+  if (userInput) userInput.focus();
 }
 
-function renderCategories() {
-  const container = document.getElementById('categoryFilterContainer');
-  const frag = document.createDocumentFragment();
-
-  CATEGORIES.forEach((cat) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = `category-btn ios-glow${cat === currentCategory ? ' active' : ''}`;
-    btn.dataset.cat = cat;
-    btn.setAttribute('aria-pressed', String(cat === currentCategory));
-    btn.textContent = cat;
-    frag.appendChild(btn);
-  });
-
-  container.replaceChildren(frag);
-}
-
-function syncCategoryButtons() {
-  const container = document.getElementById('categoryFilterContainer');
-  container.querySelectorAll('.category-btn').forEach((btn) => {
-    const active = btn.dataset.cat === currentCategory;
-    btn.classList.toggle('active', active);
-    btn.setAttribute('aria-pressed', String(active));
-  });
-}
-
-function buildGameCard(game, index) {
-  const isAnix = game.category === 'Anix';
-  const card = document.createElement('article');
-  card.className = `liquid-glass glass-card ios-glow${isAnix ? ' is-anix' : ''}`;
-  card.dataset.gameId = game.id;
-  card.tabIndex = 0;
-  card.setAttribute('role', 'link');
-  card.setAttribute('aria-label', `Open ${game.name} in a new tab`);
-
-  const body = document.createElement('div');
-  body.className = 'card-body';
-
-  if (game.poster && isSafeDestinationUrl(game.poster)) {
-    const posterWrap = document.createElement('div');
-    posterWrap.className = 'card-poster-wrap';
-
-    const img = document.createElement('img');
-    img.className = 'card-poster';
-    img.src = game.poster;
-    img.alt = `${game.name} preview artwork`;
-    img.loading = 'lazy';
-    img.decoding = 'async';
-    img.addEventListener('error', () => {
-      posterWrap.remove();
-    }, { once: true });
-
-    posterWrap.appendChild(img);
-    body.appendChild(posterWrap);
-  }
-
-  const label = document.createElement('small');
-  label.textContent = `${game.category.toUpperCase()} / ${String(index + 1).padStart(3, '0')}`;
-  body.appendChild(label);
-
-  const title = document.createElement('h3');
-  title.textContent = game.name;
-  body.appendChild(title);
-
-  const desc = document.createElement('p');
-  desc.textContent = game.description;
-  body.appendChild(desc);
-
-  const actions = document.createElement('div');
-  actions.className = 'card-actions';
-
-  const primaryAction = document.createElement('a');
-  primaryAction.className = `liquid-glass glass-button card-action ios-glow${isAnix ? ' anix-btn' : ''}`;
-  primaryAction.textContent = isAnix ? 'Watch Now ↗' : 'Play Now ↗';
-  primaryAction.setAttribute('aria-label', `${isAnix ? 'Watch' : 'Play'} ${game.name}`);
-
-  if (isSafeDestinationUrl(game.url)) {
-    primaryAction.href = new URL(game.url, document.baseURI).href;
-    primaryAction.target = '_blank';
-    primaryAction.rel = 'noopener noreferrer';
-  } else {
-    primaryAction.setAttribute('aria-disabled', 'true');
-    primaryAction.tabIndex = -1;
-  }
-
-  primaryAction.addEventListener('click', (event) => event.stopPropagation());
-  actions.appendChild(primaryAction);
-
-
-  card.addEventListener('click', (e) => {
-    if (e.target.closest('a, button')) return;
-    if (isSafeDestinationUrl(game.url)) openGamePlayer(game);
-  });
-  card.addEventListener('keydown', (e) => {
-    if ((e.key === 'Enter' || e.key === ' ') && e.target === card) {
-      e.preventDefault();
-      if (isSafeDestinationUrl(game.url)) openGamePlayer(game);
-    }
-  });
-
-  card.appendChild(body);
-  card.appendChild(actions);
-  return card;
-}
-
-function renderGames() {
-  const list = document.getElementById('gameList');
-  const searchBox = document.getElementById('searchBox');
-  const countEl = document.getElementById('catalogueCount');
-  const query = searchBox.value.trim().toLowerCase();
-
-  clearObservedCards();
-
-  const filtered = GAMES.filter((g) => {
-    const matchesCat = currentCategory === 'All' || g.category === currentCategory;
-    const matchesQuery =
-      !query ||
-      g.name.toLowerCase().includes(query) ||
-      g.description.toLowerCase().includes(query) ||
-      g.category.toLowerCase().includes(query);
-    return matchesCat && matchesQuery;
-  });
-
-  countEl.textContent = `${filtered.length} ${filtered.length === 1 ? 'item' : 'items'} • ${currentCategory}`;
-
-  if (!filtered.length) {
-    const empty = document.createElement('div');
-    empty.className = 'empty-state liquid-glass';
-
-    const prefix = document.createTextNode('No games match "');
-    const querySpan = document.createElement('strong');
-    querySpan.textContent = searchBox.value.trim();
-    const suffix = document.createTextNode('". Use Web Search to look it up online.');
-
-    empty.append(prefix, querySpan, suffix);
-    list.replaceChildren(empty);
-    return;
-  }
-
-  const frag = document.createDocumentFragment();
-  const immediateMotion = prefersReducedMotion();
-
-  filtered.forEach((game, idx) => {
-    const card = buildGameCard(game, idx);
-    if (immediateMotion || !cardObserver) {
-      card.classList.add('in-view');
-    } else if (idx < 8) {
-      requestAnimationFrame(() => {
-        card.style.transitionDelay = `${idx * 38}ms`;
-        card.classList.add('in-view');
-      });
-    } else {
-      cardObserver.observe(card);
-      observedCards.add(card);
-    }
-    frag.appendChild(card);
-  });
-
-  list.replaceChildren(frag);
-}
-
-function searchWeb() {
-  const q = document.getElementById('searchBox').value.trim();
-  if (!q) return;
-  const searchUrl = 'https://www.bing.com/search?q=' + encodeURIComponent(q);
-  if (isSafeDestinationUrl(searchUrl)) {
-    window.open(searchUrl, '_blank', 'noopener,noreferrer');
-  }
-}
-
-async function initHub() {
-  bindIosGlowInteractions();
-  renderCategories();
-
-  document.getElementById('categoryFilterContainer').addEventListener('click', (e) => {
-    const btn = e.target.closest('.category-btn');
-    if (!btn || !btn.dataset.cat) return;
-    currentCategory = btn.dataset.cat;
-    syncCategoryButtons();
-    renderGames();
-  });
-
+// ---------- event wiring ----------
+function bindHubInteractions() {
   const searchBox = document.getElementById('searchBox');
   const searchBtn = document.getElementById('searchButton');
   const clearBtn = document.getElementById('clearSearchBtn');
+  const list = document.getElementById('gameList');
 
   function syncSearchControls() {
     const hasText = searchBox.value.trim().length > 0;
@@ -1680,36 +875,151 @@ async function initHub() {
 
   searchBox.addEventListener('input', () => {
     syncSearchControls();
-    renderGames();
+    applyFilters();
   });
 
-  searchBox.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && searchBox.value.trim()) {
-      e.preventDefault();
-      searchWeb();
-    } else if (e.key === 'Escape' && searchBox.value) {
+  searchBox.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (!searchBox.value.trim()) return;
+      const filtered = getFilteredEntries();
+      if (filtered.length) launchGame(filtered[0]);
+      else searchWeb();
+    } else if (event.key === 'Escape' && searchBox.value) {
       searchBox.value = '';
       syncSearchControls();
-      renderGames();
+      applyFilters();
     }
   });
 
   clearBtn.addEventListener('click', () => {
     searchBox.value = '';
     syncSearchControls();
-    renderGames();
+    applyFilters();
     searchBox.focus();
   });
 
   searchBtn.addEventListener('click', searchWeb);
 
+  document.getElementById('sortSelect').addEventListener('change', (event) => {
+    currentSort = event.target.value || 'popular';
+    applyFilters();
+  });
+
+  document.getElementById('categoryFilterContainer').addEventListener('click', (event) => {
+    const btn = event.target.closest('.category-btn');
+    if (!btn || !btn.dataset.cat) return;
+    currentCategory = btn.dataset.cat;
+    applyFilters();
+    const catalogueSection = document.getElementById('gamesSection');
+    if (catalogueSection && catalogueSection.getBoundingClientRect().top < 0) {
+      catalogueSection.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+    }
+  });
+
+  document.getElementById('loadMoreBtn').addEventListener('click', () => {
+    if (!isUnlocked) return;
+    const filtered = getFilteredEntries();
+    if (renderedCount < filtered.length) appendPage(filtered);
+  });
+
+  if ('IntersectionObserver' in window) {
+    const sentinel = document.getElementById('loadMoreSentinel');
+    const observer = new IntersectionObserver((entries) => {
+      if (!isUnlocked) return;
+      if (entries.some((entry) => entry.isIntersecting)) {
+        const filtered = getFilteredEntries();
+        if (renderedCount < filtered.length) appendPage(filtered);
+      }
+    }, { rootMargin: '600px 0px' });
+    observer.observe(sentinel);
+  }
+
+  // Card + favourite clicks (event delegation keeps memory low with large catalogues).
+  list.addEventListener('click', (event) => {
+    const fav = event.target.closest('.fav-btn');
+    if (fav) {
+      event.stopPropagation();
+      toggleFavourite(fav.dataset.favId);
+      return;
+    }
+    if (event.target.closest('#emptyClearBtn')) {
+      searchBox.value = '';
+      currentCategory = 'All';
+      syncSearchControls();
+      applyFilters();
+      return;
+    }
+    if (event.target.closest('#emptyWebBtn')) {
+      searchWeb();
+      return;
+    }
+    const card = event.target.closest('.game-card');
+    if (card && card.dataset.id) {
+      const game = GAMES_BY_ID.get(card.dataset.id);
+      if (game) launchGame(game);
+    }
+  });
+
+  list.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    if (event.target.closest('button') || event.target.closest('a')) return;
+    const card = event.target.closest('.game-card');
+    if (card && event.target === card && card.dataset.id) {
+      event.preventDefault();
+      const game = GAMES_BY_ID.get(card.dataset.id);
+      if (game) launchGame(game);
+    }
+  });
+
+  // Mini cards (popular, favourites, recent) and featured app cards.
+  const gameSection = document.getElementById('gameSection');
+  gameSection.addEventListener('click', (event) => {
+    const removeBtn = event.target.closest('[data-remove-recent]');
+    if (removeBtn) {
+      event.stopPropagation();
+      removeRecent(removeBtn.dataset.removeRecent);
+      return;
+    }
+    if (event.target.closest('a')) return;
+    const clearRecent = event.target.closest('#clearRecentBtn');
+    if (clearRecent) {
+      recent = [];
+      saveStoredJSON(RECENT_KEY, recent);
+      renderShelves();
+      showToast('Recently played cleared');
+      return;
+    }
+    const opener = event.target.closest('[data-open-id]');
+    if (opener) {
+      const game = GAMES_BY_ID.get(opener.dataset.openId);
+      if (game) launchGame(game);
+    }
+  });
+
+  gameSection.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) return;
+    if (target.matches('button, a') || target.closest('button, a')) return;
+    const opener = target.closest('[data-open-id]');
+    if (opener && opener === target) {
+      event.preventDefault();
+      const game = GAMES_BY_ID.get(opener.dataset.openId);
+      if (game) launchGame(game);
+    }
+  });
+
   document.getElementById('brandReset').addEventListener('click', () => {
     if (isUnlocked) {
       currentCategory = 'All';
+      currentSort = 'popular';
+      const sortSelect = document.getElementById('sortSelect');
+      if (sortSelect) sortSelect.value = 'popular';
       searchBox.value = '';
       syncSearchControls();
-      syncCategoryButtons();
-      renderGames();
+      applyFilters();
+      renderCategories();
       window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     } else {
       window.location.reload();
@@ -1719,7 +1029,13 @@ async function initHub() {
   document.getElementById('lockBtn').addEventListener('click', lockHub);
   document.getElementById('loginForm').addEventListener('submit', handleLoginSubmit);
 
+  // Clicking workspace backdrop glow is intentionally absent: no distracting ripples on low-end screens.
   syncSearchControls();
+}
+
+async function initHub() {
+  bindHubInteractions();
+  renderStats();
 
   try {
     const auth = await import(new URL('./auth.js', import.meta.url).href);
@@ -1748,7 +1064,9 @@ async function initHub() {
   } catch (err) {
     console.error('Authentication initialisation failed:', err);
     const errEl = document.getElementById('error-message');
-    errEl.textContent = `Sign-in could not start: ${err.message || 'auth.js could not be loaded'}. Check that auth.js is committed at the repository root.`;
+    if (errEl) {
+      errEl.textContent = `Sign-in could not start: ${err.message || 'auth.js could not be loaded'}. Check that auth.js is committed at the repository root and the hub is served over http(s).`;
+    }
   }
 }
 

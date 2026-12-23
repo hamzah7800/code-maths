@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Koma — Manga &amp; Book Reader thumbnail">
+  <defs>
+    <linearGradient id="bg-koma" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="hsl(203 72% 34%)"/>
+      <stop offset="0.55" stop-color="hsl(241 62% 18%)"/>
+      <stop offset="1" stop-color="hsl(257 70% 8%)"/>
+    </linearGradient>
+    <radialGradient id="glow-koma" cx="0.72" cy="0.28" r="0.7">
+      <stop offset="0" stop-color="hsl(353 90% 68%)" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="hsl(353 90% 68%)" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid-koma" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="fade-koma" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
+      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg-koma)"/>
+  <rect width="640" height="360" fill="url(#grid-koma)"/>
+  <rect width="640" height="360" fill="url(#glow-koma)"/>
+  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
+  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
+  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><path d="M238 118 C280 108 320 116 350 138 C380 116 420 108 462 118 V242 C420 232 380 240 350 262 C320 240 280 232 238 242 Z" fill="#fff" opacity=".9"/><path d="M350 138 V262" stroke="#9ad8ff" stroke-width="7"/><path d="M266 150 C290 146 312 150 330 162 M266 178 C290 174 312 178 330 190 M370 162 C388 150 410 146 434 150 M370 190 C388 178 410 174 434 178" stroke="#9ad8ff" stroke-width="6" fill="none" opacity=".8"/></g>
+  <rect width="640" height="360" fill="url(#fade-koma)"/>
+  <g transform="translate(40 44)">
+    <rect width="111" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
+    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">READING</text>
+  </g>
+  
+  <text x="40" y="300" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Koma — Manga &amp;</text><text x="40" y="340" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Book Reader</text>
+</svg>

@@ -8,7 +8,7 @@ const excluded = new Set([
   '.git', '.github', '.netlify', '.vercel', '.vscode', 'node_modules', 'dist', 'netlify', 'api', 'tests', 'scripts',
   '.env', '.env.example', '.env.local', '.gitignore', 'netlify.toml', 'NETLIFY-SETUP.txt',
   'package.json', 'package-lock.json', 'package.json.example',
-  'server.mjs', 'README.md', 'start-koma.bat', 'test-koma.bat'
+  'server.mjs', 'proxy-server.mjs', 'README.md', 'knowledge.md', 'start-koma.bat', 'test-koma.bat'
 ]);
 
 await rm(out, { recursive: true, force: true });

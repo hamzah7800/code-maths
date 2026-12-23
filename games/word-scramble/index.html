@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Word Scramble · Code Maths Arcade</title>
+<meta name="description" content="Unscramble the letters and guess the word before the clock runs out. Use clues and hints to help.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle' fill='%23a78bfa' font-family='Arial' font-weight='bold'%3EA%3C/text%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 560, H = 668, ROUND_TIME = 60, MAX_HINTS = 3;
+const WORDS = [
+  ['PLANET', 'Orbits a star'], ['GUITAR', 'Six-stringed instrument'], ['CASTLE', 'Fortified medieval home'], ['ROCKET', 'Flies into space'],
+  ['JUNGLE', 'Dense tropical forest'], ['PUZZLE', 'A problem to solve for fun'], ['CAMERA', 'Captures photographs'], ['ISLAND', 'Land surrounded by water'],
+  ['DRAGON', 'Fire-breathing mythical beast'], ['ORANGE', 'Citrus fruit and a colour'], ['WINTER', 'Coldest season'], ['BRIDGE', 'Carries a road over a river'],
+  ['GARDEN', 'Where flowers grow'], ['MAGNET', 'Attracts iron'], ['SILVER', 'Shiny metal, symbol Ag'], ['DOLPHIN', 'Intelligent ocean mammal'],
+  ['PYRAMID', 'Ancient Egyptian structure'], ['LIBRARY', 'Houses books'], ['RAINBOW', 'Seven-coloured arc'], ['MACHINE', 'A device that does work'],
+  ['CIRCUIT', 'Path for electric current'], ['VOLCANO', 'Erupts molten rock'], ['DIAMOND', 'Hardest natural gem'], ['KINGDOM', 'Realm ruled by a monarch'],
+  ['PENGUIN', 'Flightless Antarctic bird'], ['TREASURE', 'Buried riches'], ['GRAVITY', 'Pulls objects together'], ['JOURNEY', 'A trip from A to B'],
+  ['PICTURE', 'A drawing or photo'], ['KITCHEN', 'Room for cooking'], ['MONSTER', 'Scary imaginary creature'], ['COMPASS', 'Finds north'],
+  ['ALGORITHM', 'Step-by-step problem solver'], ['ASTRONAUT', 'Travels to space'], ['TELEPHONE', 'Device for voice calls'], ['BUTTERFLY', 'Winged insect'],
+  ['CHOCOLATE', 'Made from cocoa beans'], ['MOUNTAIN', 'Very high landform'], ['TREASURE', 'Hidden riches'], ['UMBRELLA', 'Keeps rain off'],
+  ['KEYBOARD', 'You type on it'], ['SANDWICH', 'Filling between bread'], ['UNIVERSE', 'All of space and time'], ['ADVENTURE', 'Exciting experience'],
+  ['CALCULATE', 'Work out a number'], ['TELEVISION', 'Shows moving pictures at home']
+].filter((w, i, a) => a.findIndex(x => x[0] === w[0]) === i);
+let word, hint, scrambled, input, score, round, timeLeft, order, usedHints, feedback, feedbackLife, nextTimer, solved, boardLetters, particles, keyboard, done;
+
+function scramble(w) { const a = w.split(''); for (let k = 0; k < 20; k++) { for (let i = a.length - 1; i > 0; i--) { const j = GameKit.randInt(0, i); [a[i], a[j]] = [a[j], a[i]]; } if (a.join('') !== w) break; } return a.join(''); }
+function newWord(g) {
+  const prev = word;
+  let pick; do { pick = GameKit.pick(WORDS); } while (WORDS.length > 1 && pick[0] === prev);
+  word = pick[0]; hint = pick[1]; scrambled = scramble(word); input = ''; usedHints = 0; feedback = ''; feedbackLife = 0; nextTimer = 0; solved = false;
+  // Shuffled letter tiles although typing is primary; tiles show the scramble.
+  boardLetters = scrambled.split('').map((ch, i) => ({ ch, x: 0, y: 0, i }));
+}
+function submit(g) {
+  if (solved || timeLeft <= 0) return;
+  const guess = input.trim().toUpperCase();
+  if (!guess) return;
+  if (guess === word) {
+    solved = true; round += 1;
+    const base = 80 + word.length * 12, timeBonus = Math.round(timeLeft * 1.5), hintPenalty = usedHints * 25;
+    const pts = Math.max(20, base + timeBonus - hintPenalty);
+    score += pts;
+    feedback = '✓ ' + word + '  +' + pts + ' points!'; feedbackLife = 1.2; nextTimer = 1.15;
+    g.sfx(780, 0.16, 'triangle', 0.055, 1200);
+    for (let i = 0; i < 22; i++) particles.push({ x: W / 2 + GameKit.rand(-140, 140), y: 150 + GameKit.rand(-30, 30), vx: GameKit.rand(-130, 130), vy: GameKit.rand(-190, -20), life: 0.8, color: i % 2 ? '#4ade80' : '#fde047' });
+  } else {
+    feedback = '✗ ' + guess + ' is not the word — try again (−1s)'; feedbackLife = 1.2; timeLeft = Math.max(0, timeLeft - 1);
+    g.sfx(160, 0.15, 'sawtooth', 0.045, 90);
+  }
+  g.score = score;
+}
+function useHint(g) {
+  if (solved || usedHints >= MAX_HINTS || timeLeft <= 0) return;
+  usedHints += 1; feedback = '💡 Hint: ' + hint; feedbackLife = 2.2; timeLeft = Math.max(0, timeLeft - 4);
+  g.sfx(540, 0.08, 'sine', 0.035); g.score = score;
+}
+
+const api = GameKit.game({
+  id: 'word-scramble', title: 'Word Scramble', width: W, height: H,
+  hint: 'Unscramble each word and type the answer. Build a streak before the 60-second clock runs out!',
+  hints: ['<b>Type</b> — use your keyboard, or tap the on-screen letters (Backspace / ⌫ to delete)', '<b>Enter</b> — submit your guess. Each correct word gives a new scramble', '<b>Hint</b> — press H or tap HINT to reveal a clue (−4s, fewer points)'],
+  touch: 'tap', accent: '#a78bfa',
+
+  reset(g) {
+    score = 0; round = 0; timeLeft = ROUND_TIME; particles = []; done = false; word = ''; newWord(g);
+    keyboard = [];
+    ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].forEach((row, r) => {
+      const kw = 46, gap = 5, total = row.length * kw + (row.length - 1) * gap, x0 = (W - total) / 2;
+      for (let i = 0; i < row.length; i++) keyboard.push({ ch: row[i], x: x0 + i * (kw + gap) + kw / 2, y: 452 + r * 52, w: kw, h: 44 });
+    });
+    keyboard.push({ ch: '⌫', x: W / 2 - 140, y: 608, w: 110, h: 40, special: 'del' });
+    keyboard.push({ ch: 'ENTER', x: W / 2 + 40, y: 608, w: 130, h: 40, special: 'enter' });
+    keyboard.push({ ch: 'HINT', x: W / 2 + 190, y: 444, w: 100, h: 40, special: 'hint' });
+  },
+
+  onKey(key, down, g) {
+    if (!down || g.state !== 'playing' || done) return false;
+    if (key === 'Enter') { submit(g); return true; }
+    if (key === 'Backspace') { input = input.slice(0, -1); g.sfx(260, 0.03, 'square', 0.02); return true; }
+    if (key === 'h' || key === 'H') { useHint(g); return true; }
+    if (/^[a-zA-Z]$/.test(key)) { if (!solved && input.length < 14) { input += key.toUpperCase(); g.sfx(520, 0.025, 'triangle', 0.025, 600); } return true; }
+    if (key === ' ') return true;
+    return false;
+  },
+
+  onDown(x, y, g) {
+    if (g.state !== 'playing' || done) return;
+    for (const k of keyboard) {
+      if (x >= k.x - k.w / 2 && x <= k.x + k.w / 2 && y >= k.y - k.h / 2 && y <= k.y + k.h / 2) {
+        if (k.special === 'del') { input = input.slice(0, -1); g.sfx(260, 0.03, 'square', 0.02); }
+        else if (k.special === 'enter') submit(g);
+        else if (k.special === 'hint') useHint(g);
+        else if (!solved && input.length < 14) { input += k.ch; g.sfx(520, 0.025, 'triangle', 0.025, 600); }
+        return;
+      }
+    }
+  },
+
+  update(dt, g) {
+    if (g.state !== 'playing' || done) return;
+    timeLeft = Math.max(0, timeLeft - dt); feedbackLife = Math.max(0, feedbackLife - dt);
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+    if (nextTimer > 0) { nextTimer -= dt; if (nextTimer <= 0 && timeLeft > 0) newWord(g); }
+    if (timeLeft <= 0) {
+      done = true; g.score = score;
+      g.over('Time! You solved ' + round + ' word' + (round === 1 ? '' : 's'), 'Final score');
+    }
+    g._round = round; g._solved = solved; g._word = word; g._time = timeLeft;
+  },
+
+  draw(ctx) {
+    const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0d1b3d'); bg.addColorStop(1, '#030812');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    // HUD
+    GameKit.text(ctx, 'Word Scramble', 24, 42, 19, '#eaf4ff', 'left', 800);
+    GameKit.text(ctx, 'Score ' + Math.round(api.score), W - 24, 42, 17, '#fde047', 'right', 800);
+    GameKit.text(ctx, 'Solved ' + round, 24, 66, 13, '#93c5fd', 'left', 700);
+    const t = api._time == null ? ROUND_TIME : api._time;
+    const barX = W - 204, barY = 58;
+    ctx.fillStyle = 'rgba(148,163,184,.2)'; GameKit.rr(ctx, barX, barY, 130, 10, 5); ctx.fill();
+    ctx.fillStyle = t <= 10 ? '#fb7185' : '#a78bfa'; GameKit.rr(ctx, barX, barY, 130 * (t / ROUND_TIME), 10, 5); ctx.fill();
+    GameKit.text(ctx, Math.ceil(t) + 's', W - 24, 84, 12, t <= 10 ? '#fb7185' : '#a5b4fc', 'right', 800);
+
+    // Scrambled letters as tiles
+    const n = scrambled ? scrambled.length : 0;
+    const tw = Math.min(54, (W - 60) / Math.max(1, n) - 6), gap = 6, total = n * tw + (n - 1) * gap, x0 = (W - total) / 2;
+    for (let i = 0; i < n; i++) {
+      const x = x0 + i * (tw + gap), y = 126 + Math.sin(api.time * 2 + i * 0.5) * 3;
+      const tileG = ctx.createLinearGradient(0, y, 0, y + tw);
+      tileG.addColorStop(0, '#4c1d95'); tileG.addColorStop(1, '#2e1065');
+      ctx.fillStyle = tileG; GameKit.rr(ctx, x, y, tw, tw, 12); ctx.fill();
+      ctx.strokeStyle = 'rgba(196,181,253,.55)'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.14)'; GameKit.rr(ctx, x + 6, y + 5, tw - 12, 6, 3); ctx.fill();
+      GameKit.text(ctx, scrambled[i], x + tw / 2, y + tw / 2 + 10, Math.min(32, tw - 14), '#f5f3ff', 'center', 850);
+    }
+    // Hint card
+    if (usedHints > 0) GameKit.text(ctx, '💡 ' + hint, W / 2, 226, 15, '#fde047', 'center', 700);
+    else GameKit.text(ctx, 'Unscramble the letters and type the word', W / 2, 226, 14, '#94a3b8', 'center', 600);
+
+    // Answer slots
+    const slotW = Math.min(46, (W - 80) / Math.max(1, n)), slotGap = 4, totalS = n * (slotW + slotGap) - slotGap, sx0 = (W - totalS) / 2;
+    for (let i = 0; i < n; i++) {
+      const x = sx0 + i * (slotW + slotGap), y = 268, ch = input[i] || '';
+      ctx.fillStyle = ch ? 'rgba(37,99,235,.28)' : 'rgba(10,25,52,.75)'; GameKit.rr(ctx, x, y, slotW, 58, 9); ctx.fill();
+      ctx.strokeStyle = (api._solved) ? '#4ade80' : ch ? '#7dd3fc' : 'rgba(96,165,250,.35)'; ctx.lineWidth = 2; ctx.stroke();
+      if (ch) GameKit.text(ctx, ch, x + slotW / 2, y + 40, Math.min(30, slotW - 8), '#f0f9ff', 'center', 850);
+    }
+    // Feedback
+    if (feedbackLife > 0) { ctx.globalAlpha = Math.min(1, feedbackLife * 1.6); GameKit.text(ctx, feedback, W / 2, 366, feedback.length > 34 ? 14 : 17, feedback.startsWith('✗') ? '#fda4af' : feedback.startsWith('💡') ? '#fde047' : '#4ade80', 'center', 800); ctx.globalAlpha = 1; }
+
+    // Keyboard
+    for (const k of keyboard) {
+      const special = k.special;
+      ctx.fillStyle = special === 'enter' ? 'rgba(37,99,235,.85)' : special === 'hint' ? 'rgba(180,83,9,.8)' : special === 'del' ? 'rgba(51,65,85,.9)' : 'rgba(16,36,68,.92)';
+      GameKit.rr(ctx, k.x - k.w / 2, k.y - k.h / 2, k.w, k.h, 9); ctx.fill();
+      ctx.strokeStyle = special === 'enter' ? '#7dd3fc' : 'rgba(96,165,250,.35)'; ctx.lineWidth = 1.5; ctx.stroke();
+      GameKit.text(ctx, k.ch, k.x, k.y + (special === 'hint' ? 5 : 7), special === 'hint' ? 12 : special === 'enter' ? 13 : special === 'del' ? 18 : 18, '#eaf4ff', 'center', 800);
+    }
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / 0.8); ctx.fillStyle = p.color; ctx.fillRect(p.x - 3, p.y - 3, 6, 6); }
+    ctx.globalAlpha = 1;
+    GameKit.text(ctx, 'Type on your keyboard or tap the keys · Enter submits · H = hint', W / 2, H - 4, 11, '#64748b', 'center', 600);
+  }
+});
+</script>
+</body>
+</html>

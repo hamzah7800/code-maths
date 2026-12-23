@@ -1,0 +1,11 @@
+# Local build output (Netlify builds from source; do not commit dist)
+dist/
+
+# Temporary test screenshots and local tooling context
+.tmp-shots/
+.agents/
+AGENTS.md
+
+# Dependencies and local logs
+node_modules/
+*.log

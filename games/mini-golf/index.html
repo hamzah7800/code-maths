@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mini Golf · Code Maths Arcade</title>
+<meta name="description" content="Nine holes of top-down mini golf. Drag back from the ball to putt, avoid the water and beat par.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Cpath d='M14 50c8-14 18-14 26-6s10 4 12-4' stroke='%2322c55e' stroke-width='5' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='45' cy='40' r='6' fill='%230b1e3a'/%3E%3Ccircle cx='20' cy='47' r='4.5' fill='%23f8fafc'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 900, H = 600, BALL_R = 11, HOLE_R = 19;
+const COURSES = [
+  { name: 'Opening Drive', par: 2, tee: [150, 300], hole: [740, 300], walls: [[330, 180, 30, 150], [330, 360, 30, 150]], water: [], sand: [[500, 240, 110, 50]] },
+  { name: 'Around the Bend', par: 2, tee: [140, 450], hole: [750, 160], walls: [[380, 90, 30, 330], [560, 90, 200, 30]], water: [[140, 150, 140, 120]], sand: [] },
+  { name: 'The Gate', par: 3, tee: [120, 300], hole: [770, 300], walls: [[370, 100, 30, 170], [370, 410, 30, 170], [580, 100, 30, 120], [580, 390, 30, 120]], water: [[200, 420, 130, 90]], sand: [[660, 150, 120, 60]] },
+  { name: 'Slalom', par: 3, tee: [110, 300], hole: [790, 300], walls: [[240, 90, 28, 260], [240, 430, 28, 150], [400, 90, 28, 150], [400, 360, 28, 220], [560, 90, 28, 250], [560, 400, 28, 170], [710, 90, 28, 160], [710, 380, 28, 190]], water: [], sand: [] },
+  { name: 'Island Green', par: 3, tee: [130, 300], hole: [740, 300], walls: [], water: [[220, 70, 470, 110], [220, 430, 470, 110], [470, 180, 110, 240]], sand: [[650, 230, 50, 140]] },
+  { name: 'Twin Pillars', par: 2, tee: [130, 300], hole: [760, 300], walls: [[400, 130, 70, 130], [400, 370, 70, 130]], water: [[175, 80, 100, 90], [175, 450, 100, 90]], sand: [] },
+  { name: 'U-Turn', par: 3, tee: [140, 480], hole: [160, 140], walls: [[250, 80, 30, 300], [250, 470, 470, 30], [700, 110, 30, 380], [250, 80, 480, 30]], water: [], sand: [[440, 200, 140, 120]], holeOpen: 1 },
+  { name: 'Long Shot', par: 4, tee: [100, 300], hole: [800, 300], walls: [[300, 40, 30, 200], [300, 380, 30, 180], [490, 90, 30, 200], [490, 370, 30, 190], [660, 40, 30, 170], [660, 390, 30, 170]], water: [[120, 400, 130, 110], [760, 70, 90, 110]], sand: [] },
+  { name: 'Grand Finale', par: 4, tee: [110, 500], hole: [800, 110], walls: [[220, 80, 28, 300], [220, 460, 28, 70], [360, 230, 28, 300], [510, 60, 28, 280], [510, 420, 28, 110], [660, 230, 28, 300]], water: [[620, 60, 160, 100], [90, 200, 90, 140]], sand: [[400, 90, 60, 70]] }
+];
+let holeIndex, ball, state, aim, strokes, total, scores, particles, sunkTimer, waterFlash, ballTrail, message, messageLife, par;
+
+function loadHole(i, g) {
+  holeIndex = i; par = COURSES[i].par;
+  ball = { x: COURSES[i].tee[0], y: COURSES[i].tee[1], vx: 0, vy: 0, r: BALL_R, inWater: false, moving: false };
+  state = 'aim'; aim = null; strokes = 0; particles = []; sunkTimer = 0; waterFlash = 0; ballTrail = [];
+  message = ''; messageLife = 0;
+}
+function newRound(g) {
+  scores = []; total = 0; holeIndex = 0; loadHole(0, g);
+}
+function resetBallToTee(g) {
+  const c = COURSES[holeIndex];
+  ball.x = c.tee[0]; ball.y = c.tee[1]; ball.vx = 0; ball.vy = 0; ball.moving = false; ball.inWater = false; ballTrail = [];
+  state = 'aim'; aim = null;
+}
+function circleRect(cx, cy, r, rc) {
+  const nx = GameKit.clamp(cx, rc.x, rc.x + rc.w), ny = GameKit.clamp(cy, rc.y, rc.y + rc.h);
+  return Math.hypot(cx - nx, cy - ny) < r;
+}
+function collideRect(rc) {
+  const nx = GameKit.clamp(ball.x, rc.x, rc.x + rc.w), ny = GameKit.clamp(ball.y, rc.y, rc.y + rc.h);
+  let dx = ball.x - nx, dy = ball.y - ny, d = Math.hypot(dx, dy);
+  if (d >= ball.r) return false;
+  if (d < 0.0001) {
+    // Ball centre is inside the wall: push out along the shallowest axis
+    const left = ball.x - rc.x, right = rc.x + rc.w - ball.x, top = ball.y - rc.y, bot = rc.y + rc.h - ball.y;
+    const m = Math.min(left, right, top, bot);
+    if (m === left) { ball.x = rc.x - ball.r; ball.vx = -Math.abs(ball.vx) * 0.72; }
+    else if (m === right) { ball.x = rc.x + rc.w + ball.r; ball.vx = Math.abs(ball.vx) * 0.72; }
+    else if (m === top) { ball.y = rc.y - ball.r; ball.vy = -Math.abs(ball.vy) * 0.72; }
+    else { ball.y = rc.y + rc.h + ball.r; ball.vy = Math.abs(ball.vy) * 0.72; }
+    return true;
+  }
+  const ux = dx / d, uy = dy / d;
+  ball.x = nx + ux * ball.r; ball.y = ny + uy * ball.r;
+  const vn = ball.vx * ux + ball.vy * uy;
+  if (vn < 0) { ball.vx -= 1.7 * vn * ux; ball.vy -= 1.7 * vn * uy; ball.vx *= 0.8; ball.vy *= 0.8; }
+  return true;
+}
+
+const api = GameKit.game({
+  id: 'mini-golf', title: 'Mini Golf', width: W, height: H,
+  hint: 'Nine holes of mini golf. Drag back from the ball and release to putt — beat par!',
+  hints: ['<b>Putt</b> — press on or near the ball, drag back, release. Longer drag = more power', 'The dotted line previews your first bounce', 'Water costs a 1-stroke penalty. Score is total strokes — lower is better!'],
+  touch: 'drag', accent: '#22c55e', scoreMode: 'low', scoreLabel: 'Strokes ', scoreUnit: '', bestUnit: '',
+
+  reset(g) { newRound(g); },
+
+  onDown(x, y, g) {
+    if (state !== 'aim' || g.state !== 'playing') return;
+    if (Math.hypot(x - ball.x, y - ball.y) < 150) aim = { x, y };
+  },
+  onMove(x, y, g) { if (state === 'aim' && aim && g.pointer.down) { aim.x = x; aim.y = y; } },
+  onUp(x, y, g) {
+    if (state !== 'aim' || !aim || g.state !== 'playing') return;
+    aim.x = x; aim.y = y;
+    const dx = ball.x - x, dy = ball.y - y, len = Math.hypot(dx, dy);
+    aim = null;
+    if (len < 12) return;
+    const power = Math.min(len, 190) / 190;
+    ball.vx = (dx / len) * power * 880; ball.vy = (dy / len) * power * 880;
+    ball.moving = true; strokes += 1; g.sfx(260 + power * 200, 0.08, 'triangle', 0.045, 180);
+    g._strokes = strokes;
+  },
+
+  update(dt, g) {
+    messageLife = Math.max(0, messageLife - dt); waterFlash = Math.max(0, waterFlash - dt * 2);
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.96; p.vy *= 0.96; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+    const course = COURSES[holeIndex];
+
+    if (state === 'sunk') {
+      sunkTimer -= dt;
+      if (sunkTimer <= 0) {
+        if (holeIndex < COURSES.length - 1) loadHole(holeIndex + 1, g);
+        else { g.score = total; g.win('Round complete — ' + total + ' strokes (' + (total - totalPar()) + ')'); }
+      }
+      return;
+    }
+
+    if (ball.moving) {
+      const steps = 4, sdt = dt / steps;
+      for (let s = 0; s < steps; s++) {
+        ball.x += ball.vx * sdt; ball.y += ball.vy * sdt;
+        // Friction (stronger on sand)
+        let fr = 1.45;
+        for (const sd of course.sand) if (ball.x > sd[0] && ball.x < sd[0] + sd[2] && ball.y > sd[1] && ball.y < sd[1] + sd[3]) fr = 4.4;
+        const damp = Math.exp(-fr * sdt); ball.vx *= damp; ball.vy *= damp;
+        // Arena edge
+        if (ball.x < 30 + ball.r) { ball.x = 30 + ball.r; ball.vx = Math.abs(ball.vx) * 0.7; }
+        if (ball.x > W - 30 - ball.r) { ball.x = W - 30 - ball.r; ball.vx = -Math.abs(ball.vx) * 0.7; }
+        if (ball.y < 30 + ball.r) { ball.y = 30 + ball.r; ball.vy = Math.abs(ball.vy) * 0.7; }
+        if (ball.y > H - 30 - ball.r) { ball.y = H - 30 - ball.r; ball.vy = -Math.abs(ball.vy) * 0.7; }
+        // Walls
+        for (const w of course.walls) if (collideRect({ x: w[0], y: w[1], w: w[2], h: w[3] })) {
+          if (Math.hypot(ball.vx, ball.vy) > 90 && Math.random() < 0.35) g.sfx(220, 0.04, 'square', 0.025, 160);
+        }
+        // Water
+        for (const w of course.water) if (ball.x > w[0] && ball.x < w[0] + w[2] && ball.y > w[1] && ball.y < w[1] + w[3]) {
+          waterFlash = 1; g.sfx(140, 0.25, 'sine', 0.05, 70);
+          for (let i = 0; i < 16; i++) particles.push({ x: ball.x, y: ball.y, vx: GameKit.rand(-140, 140), vy: GameKit.rand(-140, 140), life: 0.5, color: i % 2 ? '#38bdf8' : '#e0f2fe' });
+          strokes += 1; message = 'Splash! +1 stroke penalty'; messageLife = 1.4;
+          resetBallToTee(g); return;
+        }
+        // Hole
+        const hx = course.hole[0], hy = course.hole[1], hd = Math.hypot(ball.x - hx, ball.y - hy);
+        const speed = Math.hypot(ball.vx, ball.vy);
+        if (hd < HOLE_R - 3 && speed < 520) {
+          // In the cup!
+          ball.x = hx; ball.y = hy; ball.vx = 0; ball.vy = 0; ball.moving = false; state = 'sunk'; sunkTimer = 1.25;
+          total += strokes; scores.push(strokes);
+          const diff = strokes - course.par;
+          const label = strokes === 1 ? 'HOLE IN ONE!' : diff < 0 ? 'BIRDIE!' : diff === 0 ? 'PAR' : diff === 1 ? 'BOGEY' : '+' + diff;
+          message = label + ' · ' + strokes + ' stroke' + (strokes === 1 ? '' : 's') + ' (par ' + course.par + ')'; messageLife = 1.6;
+          g.score = total;
+          g.sfx(strokes === 1 ? 900 : 700, 0.2, 'triangle', 0.055, strokes === 1 ? 1400 : 1050);
+          for (let i = 0; i < 20; i++) particles.push({ x: hx, y: hy, vx: GameKit.rand(-160, 160), vy: GameKit.rand(-160, 160), life: 0.8, color: i % 2 ? '#fde047' : '#4ade80' });
+          return;
+        } else if (hd < HOLE_R + ball.r - 2 && speed < 200) {
+          // Lip of the cup gently pulls slow balls in
+          ball.vx += (hx - ball.x) * 6 * sdt * 10; ball.vy += (hy - ball.y) * 6 * sdt * 10;
+        }
+      }
+      if (ballTrail.length === 0 || Math.hypot(ball.x - ballTrail[ballTrail.length - 1].x, ball.y - ballTrail[ballTrail.length - 1].y) > 8) {
+        ballTrail.push({ x: ball.x, y: ball.y, life: 0.5 }); if (ballTrail.length > 22) ballTrail.shift();
+      }
+      for (const t of ballTrail) t.life -= dt; ballTrail = ballTrail.filter(t => t.life > 0);
+      // Stop
+      if (Math.hypot(ball.vx, ball.vy) < 9) {
+        ball.vx = 0; ball.vy = 0; ball.moving = false; state = 'aim'; g.score = total + strokes;
+      }
+    } else { g.score = total + strokes; }
+    g._strokes = strokes; g._par = par; g._hole = holeIndex + 1; g._scores = scores.slice();
+  },
+
+  draw(ctx) {
+    const course = COURSES[holeIndex];
+    // Card background / rough grass
+    ctx.fillStyle = '#0b2a1c'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(52,211,153,.05)';
+    for (let x = 0; x < W; x += 40) for (let y = 0; y < H; y += 40) if ((x + y) / 40 % 2 === 0) ctx.fillRect(x, y, 40, 40);
+    // Course mat
+    const green = ctx.createLinearGradient(0, 30, 0, H - 30); green.addColorStop(0, '#1f7a4a'); green.addColorStop(0.5, '#249157'); green.addColorStop(1, '#1a6a41');
+    ctx.fillStyle = '#08131f'; GameKit.rr(ctx, 22, 22, W - 44, H - 44, 30); ctx.fill();
+    ctx.fillStyle = green; GameKit.rr(ctx, 30, 30, W - 60, H - 60, 24); ctx.fill();
+    ctx.strokeStyle = '#0b5a35'; ctx.lineWidth = 3; ctx.stroke();
+    // Mown patterns
+    ctx.save(); ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(30, 30, W - 60, H - 60, 24); else ctx.rect(30, 30, W - 60, H - 60); ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,.035)';
+    for (let x = 30; x < W; x += 70) ctx.fillRect(x, 30, 35, H - 60);
+
+    // Sand traps
+    for (const sd of course.sand) {
+      const cx = sd[0] + sd[2] / 2, cy = sd[1] + sd[3] / 2;
+      const sg = ctx.createRadialGradient(cx - 20, cy - 12, 6, cx, cy, Math.max(sd[2], sd[3]) * 0.75);
+      sg.addColorStop(0, '#fde68a'); sg.addColorStop(1, '#b08233');
+      ctx.fillStyle = sg; ctx.beginPath(); ctx.ellipse(cx, cy, sd[2] / 2, sd[3] / 2, 0, 0, 6.3); ctx.fill();
+      ctx.strokeStyle = 'rgba(120,83,20,.5)'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = 'rgba(120,83,20,.35)';
+      for (let k = 0; k < 14; k++) { const a = k * 2.4; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * sd[2] * 0.3, cy + Math.sin(a) * sd[3] * 0.28, 2, 0, 6.3); ctx.fill(); }
+    }
+    // Water hazards
+    for (const w of course.water) {
+      const wg = ctx.createLinearGradient(0, w[1], 0, w[1] + w[3]); wg.addColorStop(0, '#0ea5e9'); wg.addColorStop(1, '#1e3a8a');
+      ctx.fillStyle = 'rgba(3,10,25,.6)'; GameKit.rr(ctx, w[0] - 4, w[1] - 4, w[2] + 8, w[3] + 8, 18); ctx.fill();
+      ctx.fillStyle = wg; GameKit.rr(ctx, w[0], w[1], w[2], w[3], 15); ctx.fill();
+      ctx.strokeStyle = 'rgba(186,230,253,.5)'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = 'rgba(224,242,254,.35)'; ctx.lineWidth = 2;
+      for (let k = 0; k < 3; k++) {
+        const wy = w[1] + 22 + k * 24 + Math.sin(api.time * 2 + k) * 3;
+        ctx.beginPath(); ctx.moveTo(w[0] + 14, wy); ctx.quadraticCurveTo(w[0] + w[2] * 0.3, wy - 6, w[0] + w[2] * 0.5, wy); ctx.quadraticCurveTo(w[0] + w[2] * 0.7, wy + 6, w[0] + w[2] - 14, wy); ctx.stroke();
+      }
+    }
+    // Walls (bumpers)
+    for (const w of course.walls) {
+      ctx.fillStyle = 'rgba(2,6,15,.35)'; GameKit.rr(ctx, w[0] + 4, w[1] + 6, w[2], w[3], 10); ctx.fill();
+      const wg = ctx.createLinearGradient(w[0], w[1], w[0], w[1] + w[3]); wg.addColorStop(0, '#e2e8f0'); wg.addColorStop(1, '#94a3b8');
+      ctx.fillStyle = wg; GameKit.rr(ctx, w[0], w[1], w[2], w[3], 10); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = 'rgba(30,64,175,.35)'; GameKit.rr(ctx, w[0] + 5, w[1] + 5, w[2] - 10, Math.min(10, w[3] * 0.2), 5); ctx.fill();
+    }
+    ctx.restore();
+
+    // Hole (cup)
+    const hx = course.hole[0], hy = course.hole[1];
+    ctx.fillStyle = 'rgba(2,6,15,.35)'; ctx.beginPath(); ctx.ellipse(hx + 2, hy + 4, HOLE_R + 3, HOLE_R + 3, 0, 0, 6.3); ctx.fill();
+    const hg = ctx.createRadialGradient(hx - 4, hy - 5, 2, hx, hy, HOLE_R); hg.addColorStop(0, '#020617'); hg.addColorStop(0.75, '#0b1e3a'); hg.addColorStop(1, '#1e3a8a');
+    ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(hx, hy, HOLE_R, 0, 6.3); ctx.fill();
+    ctx.strokeStyle = 'rgba(240,249,255,.85)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(hx, hy, HOLE_R + 2, 0, 6.3); ctx.stroke();
+    // Flag
+    ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx, hy - 58); ctx.stroke();
+    const wave = Math.sin(api.time * 5) * 4;
+    ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.moveTo(hx, hy - 58); ctx.lineTo(hx + 34 + wave, hy - 48); ctx.lineTo(hx, hy - 38); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#0b1e3a'; ctx.font = '900 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(course.par, hx + 13 + wave * 0.4, hy - 48);
+
+    // Tee marker
+    const tee = course.tee;
+    ctx.fillStyle = 'rgba(226,232,240,.45)'; ctx.beginPath(); ctx.arc(tee[0], tee[1], 22, 0, 6.3); ctx.fill();
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(226,232,240,.5)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(tee[0], tee[1], 22, 0, 6.3); ctx.stroke(); ctx.setLineDash([]);
+
+    // Trail
+    for (const t of ballTrail) { ctx.globalAlpha = Math.max(0, t.life / 0.5) * 0.35; ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.arc(t.x, t.y, BALL_R * 0.8, 0, 6.3); ctx.fill(); }
+    ctx.globalAlpha = 1;
+
+    // Aim preview (bounce off wall)
+    if (state === 'aim' && aim) {
+      const dx = ball.x - aim.x, dy = ball.y - aim.y, len = Math.hypot(dx, dy);
+      if (len > 12) {
+        const power = Math.min(len, 190) / 190;
+        let vx = (dx / len) * power * 880, vy = (dy / len) * power * 880;
+        let sx = ball.x, sy = ball.y, bounces = 0;
+        ctx.fillStyle = '#fde047';
+        for (let i = 0; i < 54; i++) {
+          const t = 0.028; vx *= Math.exp(-1.45 * t); vy *= Math.exp(-1.45 * t); sx += vx * t; sy += vy * t;
+          let hit = false;
+          if (sx < 30 + ball.r) { sx = 30 + ball.r; vx = Math.abs(vx) * 0.7; hit = true; }
+          if (sx > W - 30 - ball.r) { sx = W - 30 - ball.r; vx = -Math.abs(vx) * 0.7; hit = true; }
+          if (sy < 30 + ball.r) { sy = 30 + ball.r; vy = Math.abs(vy) * 0.7; hit = true; }
+          if (sy > H - 30 - ball.r) { sy = H - 30 - ball.r; vy = -Math.abs(vy) * 0.7; hit = true; }
+          for (const w of course.walls) {
+            const nx = GameKit.clamp(sx, w[0], w[0] + w[2]), ny = GameKit.clamp(sy, w[1], w[1] + w[3]);
+            if (Math.hypot(sx - nx, sy - ny) < ball.r) { hit = true; if (sx === nx) vx = -vx * 0.8; else vy = -vy * 0.8; sx += Math.sign(sx - nx || 0) * 2; sy += Math.sign(sy - ny || 0) * 2; }
+          }
+          if (hit) bounces += 1;
+          if (bounces > 2) break;
+          if (i % 3 === 0) { ctx.globalAlpha = 0.85 - i * 0.012; ctx.beginPath(); ctx.arc(sx, sy, 4, 0, 6.3); ctx.fill(); }
+          if (Math.hypot(sx - hx, sy - hy) < HOLE_R) break;
+        }
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = 'rgba(253,224,71,.5)'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.moveTo(ball.x, ball.y); ctx.lineTo(aim.x, aim.y); ctx.stroke(); ctx.setLineDash([]);
+        // Power bar
+        const ang = Math.atan2(dy, dx);
+        ctx.strokeStyle = power > 0.8 ? '#fb7185' : power > 0.5 ? '#fbbf24' : '#4ade80'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(ball.x, ball.y, 26, ang + 0.38, ang - 0.38, true); ctx.stroke();
+      }
+    }
+
+    // Ball
+    ctx.fillStyle = 'rgba(2,6,15,.35)'; ctx.beginPath(); ctx.ellipse(ball.x + 3, ball.y + 4, ball.r, ball.r, 0, 0, 6.3); ctx.fill();
+    const bg = ctx.createRadialGradient(ball.x - 4, ball.y - 4, 1.5, ball.x, ball.y, ball.r); bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.7, '#e2e8f0'); bg.addColorStop(1, '#94a3b8');
+    ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, 6.3); ctx.fill();
+    ctx.strokeStyle = 'rgba(15,23,42,.35)'; ctx.lineWidth = 1.5; ctx.stroke();
+
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2)); ctx.fillStyle = p.color; ctx.fillRect(p.x - 3, p.y - 3, 6, 6); }
+    ctx.globalAlpha = 1;
+    if (waterFlash > 0) { ctx.fillStyle = `rgba(56,189,248,${waterFlash * 0.18})`; ctx.fillRect(0, 0, W, H); }
+
+    // HUD
+    ctx.fillStyle = 'rgba(4,12,28,.86)'; GameKit.rr(ctx, 16, 14, 320, 62, 16); ctx.fill();
+    ctx.strokeStyle = 'rgba(96,165,250,.35)'; ctx.lineWidth = 1.5; ctx.stroke();
+    GameKit.text(ctx, 'HOLE ' + (holeIndex + 1) + ' / ' + COURSES.length + ' · ' + COURSES[holeIndex].name, 30, 40, 15, '#eaf4ff', 'left', 800);
+    GameKit.text(ctx, 'Par ' + par + ' · Strokes ' + strokes + ' · Total ' + (total + strokes), 30, 62, 12, '#93c5fd', 'left', 700);
+    // Scorecard dots
+    for (let i = 0; i < COURSES.length; i++) {
+      const x = W - 36 - (COURSES.length - 1 - i) * 28, y = 34;
+      ctx.beginPath(); ctx.arc(x, y, 10, 0, 6.3);
+      ctx.fillStyle = i < scores.length ? (scores[i] < COURSES[i].par ? '#4ade80' : scores[i] === COURSES[i].par ? '#38bdf8' : '#fb923c') : i === holeIndex ? '#fde047' : 'rgba(148,163,184,.28)';
+      ctx.fill();
+      GameKit.text(ctx, i < scores.length ? scores[i] : (i + 1), x, y + 4, 10, i === holeIndex && i >= scores.length ? '#04101f' : '#eaf4ff', 'center', 800);
+    }
+    GameKit.text(ctx, 'Total ' + (total + strokes), W - 24, 66, 13, '#fde047', 'right', 800);
+
+    if (messageLife > 0 && message) {
+      ctx.globalAlpha = Math.min(1, messageLife * 1.8);
+      ctx.fillStyle = 'rgba(4,12,28,.85)'; GameKit.rr(ctx, W / 2 - 220, H / 2 - 34, 440, 56, 18); ctx.fill();
+      ctx.strokeStyle = 'rgba(253,224,71,.5)'; ctx.lineWidth = 2; ctx.stroke();
+      GameKit.text(ctx, message, W / 2, H / 2 + 2, 20, '#fde047', 'center', 850);
+      ctx.globalAlpha = 1;
+    }
+    GameKit.text(ctx, state === 'aim' && !aim ? 'Drag back from the ball and release to putt · Lower strokes is better' : ' ', W / 2, H - 10, 12, 'rgba(226,232,240,.65)', 'center', 600);
+  }
+});
+
+function totalPar() { let p = 0; for (const c of COURSES) p += c.par; return p; }
+</script>
+</body>
+</html>

@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hoop Shot · Code Maths Arcade</title>
+<meta name="description" content="Drag back, aim and release to sink baskets. Sixty seconds on the clock — swish for bonus points!">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Ccircle cx='32' cy='32' r='17' fill='%23fb923c'/%3E%3Cpath d='M15 32h34M32 15v34M20 20c8 6 16 6 24 0M20 44c8-6 16-6 24 0' stroke='%23071429' stroke-width='3' fill='none'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 900, H = 600, FLOOR = 520, HOOP_X = 700, HOOP_Y = 230, RIM_R = 46;
+const GRAV = 1500;
+let ball, state, aim, shots, made, score, combo, swishes, timeLeft, particles, flashText, flashLife, netWave, streak, ballTrail, wind, rimHit;
+
+function resetBall() {
+  ball = { x: 190, y: FLOOR - 46, r: 24, vx: 0, vy: 0, rot: 0, rotV: 0, scored: false, touchedRim: false, life: 0 };
+  state = 'aim'; aim = null; wind = GameKit.rand(-60, 60);
+}
+function resetGame(g) {
+  shots = 0; made = 0; score = 0; combo = 0; swishes = 0; timeLeft = 60; particles = [];
+  flashText = ''; flashLife = 0; netWave = 0; streak = 0; ballTrail = [];
+  resetBall();
+}
+function shoot(x, y, g) {
+  const dx = ball.x - x, dy = ball.y - y;
+  const len = Math.hypot(dx, dy);
+  if (len < 18) { aim = null; return; }
+  const power = Math.min(len, 280) / 280;
+  ball.vx = (dx / len) * power * 980;
+  ball.vy = Math.min(-140, (dy / len) * power * 1080);
+  ball.rotV = -ball.vx * 0.012;
+  state = 'fly'; shots += 1; aim = null;
+  g.sfx(300, 0.08, 'triangle', 0.04, 460);
+}
+function scoreBasket(swish, g) {
+  made += 1; ball.scored = true;
+  combo = swish ? combo + 1 : 1;
+  const base = swish ? 200 : 100; const mult = 1 + Math.min(3, combo - 1) * 0.25;
+  const pts = Math.round(base * mult);
+  score += pts;
+  if (swish) { swishes += 1; g.sfx(900, 0.16, 'sine', 0.055, 1400); }
+  else g.sfx(660, 0.12, 'triangle', 0.05, 900);
+  flashText = (swish ? 'SWISH! +' : 'SCORE! +') + pts + (combo > 1 ? '  ×' + mult.toFixed(2) : '');
+  flashLife = 1.1; netWave = 1;
+  for (let i = 0; i < 18; i++) particles.push({ x: HOOP_X + GameKit.rand(-30, 30), y: HOOP_Y + 10, vx: GameKit.rand(-160, 160), vy: GameKit.rand(-220, 20), life: GameKit.rand(0.4, 0.8), color: i % 2 ? '#fb923c' : '#fde047' });
+}
+
+const api = GameKit.game({
+  id: 'hoop-shot', title: 'Hoop Shot', width: W, height: H,
+  hint: 'Drag back from the ball like a slingshot and release to shoot. Score as many baskets as you can in 60 seconds!',
+  hints: ['<b>Shoot</b> — press on the ball (or anywhere), drag back, and release', 'The further you drag, the more power. Watch the dotted arc!', 'Nothing but net = SWISH (double points). Consecutive baskets add a combo multiplier.', 'A light breeze pushes the ball — check the wind arrow at the top.'],
+  touch: 'drag', accent: '#fb923c',
+
+  reset(g) { resetGame(g); },
+
+  onDown(x, y, g) {
+    if (g.state !== 'playing' || state !== 'aim') return;
+    aim = { sx: x, sy: y, x, y };
+  },
+  onMove(x, y, g) {
+    if (state === 'aim' && aim && g.pointer.down) { aim.x = x; aim.y = y; }
+  },
+  onUp(x, y, g) {
+    if (state !== 'aim' || !aim || g.state !== 'playing') return;
+    aim.x = x; aim.y = y; shoot(x, y, g);
+  },
+  onKey(key, down, g) {
+    if (!down || g.state !== 'playing') return false;
+    if (key === ' ' || key === 'Enter') {
+      if (state === 'aim') {
+        // Keyboard fallback: shoot with a sensible fixed arc toward the hoop.
+        const dx = HOOP_X - ball.x, dy = (HOOP_Y - 20) - ball.y;
+        const t = 1.05, vx = (dx + wind * 0.4 - dx * 0.0) / t, vy = (dy - 0.5 * GRAV * t * t) / t;
+        ball.vx = vx; ball.vy = Math.min(-220, vy); ball.rotV = -ball.vx * 0.012;
+        state = 'fly'; shots += 1; g.sfx(300, 0.08, 'triangle', 0.04, 460);
+        return true;
+      }
+    }
+    return false;
+  },
+
+  update(dt, g) {
+    if (g.state !== 'playing') return;
+    timeLeft = Math.max(0, timeLeft - dt);
+    flashLife = Math.max(0, flashLife - dt); netWave = Math.max(0, netWave - dt * 3);
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 600 * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+    netWave -= dt;
+
+    if (state === 'fly') {
+      // Sub-step physics for reliable rim collisions
+      const steps = 3, sdt = dt / steps;
+      for (let s = 0; s < steps; s++) {
+        ball.vy += GRAV * sdt;
+        ball.vx += wind * sdt;
+        ball.x += ball.vx * sdt; ball.y += ball.vy * sdt;
+        ball.rot += ball.rotV * sdt;
+        // Rim posts (two small circles at either side of the hoop)
+        for (const side of [-1, 1]) {
+          const px = HOOP_X + side * RIM_R, py = HOOP_Y;
+          const dx = ball.x - px, dy = ball.y - py, d = Math.hypot(dx, dy), minD = ball.r + 5;
+          if (d < minD && d > 0.001) {
+            const nx = dx / d, ny = dy / d;
+            ball.x = px + nx * minD; ball.y = py + ny * minD;
+            const vn = ball.vx * nx + ball.vy * ny;
+            ball.vx -= 1.55 * vn * nx; ball.vy -= 1.55 * vn * ny;
+            ball.vx *= 0.82; ball.vy *= 0.82;
+            if (!ball.touchedRim) { ball.touchedRim = true; g.sfx(240, 0.05, 'square', 0.03, 180); }
+            rimHit = 0.15;
+          }
+        }
+        // Score: centre of ball passes through hoop plane going down
+        if (!ball.scored && ball.vy > 0 && ball.y + ball.r > HOOP_Y && ball.y - ball.r < HOOP_Y + 30 && Math.abs(ball.x - HOOP_X) < RIM_R - 8 && !ball.touchedRim) {
+          scoreBasket(true, g);
+        } else if (!ball.scored && ball.vy > 0 && ball.y - ball.r > HOOP_Y + 10 && ball.y - ball.r < HOOP_Y + 34 && Math.abs(ball.x - HOOP_X) < RIM_R - 4) {
+          scoreBasket(false, g);
+        }
+      }
+      ballTrail.push({ x: ball.x, y: ball.y, life: 0.3 });
+      ball.life += dt;
+      if (ballTrail.length > 14) ballTrail.shift();
+      for (const t of ballTrail) t.life -= dt;
+      ballTrail = ballTrail.filter(t => t.life > 0);
+      // Backboard (right of the hoop) bounces the ball back
+      if (ball.x + ball.r > HOOP_X + RIM_R + 22 && ball.x < HOOP_X + RIM_R + 40 && ball.y > HOOP_Y - 130 && ball.y < HOOP_Y + 10) {
+        ball.x = HOOP_X + RIM_R + 22 - ball.r; ball.vx = -Math.abs(ball.vx) * 0.62; g.sfx(200, 0.05, 'square', 0.03, 150);
+      }
+      // Floor
+      if (ball.y + ball.r > FLOOR) {
+        ball.y = FLOOR - ball.r; ball.vy *= -0.55; ball.vx *= 0.82;
+        if (Math.abs(ball.vy) < 60) ball.vy = 0;
+      }
+      // End of shot
+      const settled = ball.life > 1.5 && Math.abs(ball.vy) < 40 && Math.abs(ball.vx) < 30 && ball.y + ball.r >= FLOOR - 2;
+      const gone = ball.x < -60 || ball.x > W + 80 || ball.y > H + 80 || ball.life > 8;
+      if (settled || gone) {
+        if (!ball.scored) { combo = 0; g.sfx(160, 0.1, 'triangle', 0.03, 120); }
+        if (timeLeft > 0) resetBall();
+      }
+    }
+    if (timeLeft <= 0 && g.state === 'playing') {
+      g.score = score;
+      g.over('Time! ' + made + ' of ' + shots + ' shots made', 'Final score');
+      return;
+    }
+    g.score = score;
+    g._time = timeLeft; g._made = made; g._shots = shots;
+  },
+
+  draw(ctx) {
+    // Gym backdrop
+    const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#081a35'); bg.addColorStop(0.7, '#0e2a4d'); bg.addColorStop(1, '#12345a');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    // Stands
+    ctx.fillStyle = 'rgba(12,30,60,.9)'; ctx.fillRect(0, 330, W, 150);
+    for (let row = 0; row < 4; row++) for (let i = 0; i < 40; i++) {
+      const x = (i * 23 + row * 9) % (W + 20) - 10, y = 345 + row * 32;
+      ctx.fillStyle = ['#1d4ed8', '#0ea5e9', '#6366f1', '#334155'][(i + row) % 4];
+      ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.arc(x, y, 7, 0, 6.3); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // Spotlights
+    for (const lx of [160, 450, 740]) {
+      const lg = ctx.createLinearGradient(lx, 0, lx, 420); lg.addColorStop(0, 'rgba(191,219,254,.16)'); lg.addColorStop(1, 'rgba(191,219,254,0)');
+      ctx.fillStyle = lg; ctx.beginPath(); ctx.moveTo(lx - 14, 0); ctx.lineTo(lx + 14, 0); ctx.lineTo(lx + 150, 430); ctx.lineTo(lx - 150, 430); ctx.closePath(); ctx.fill();
+    }
+    // Floor (court)
+    const fg = ctx.createLinearGradient(0, FLOOR - 20, 0, H); fg.addColorStop(0, '#c2854a'); fg.addColorStop(1, '#6b3f1d');
+    ctx.fillStyle = fg; ctx.fillRect(0, FLOOR, W, H - FLOOR);
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, FLOOR + 3); ctx.lineTo(W, FLOOR + 3); ctx.stroke();
+    ctx.strokeStyle = 'rgba(251,146,60,.5)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(300, FLOOR + 22, 140, 28, 0, Math.PI, 0); ctx.stroke();
+
+    // Hoop stanchion and backboard
+    ctx.fillStyle = '#1e3a5f'; ctx.fillRect(HOOP_X + RIM_R + 34, HOOP_Y - 130, 14, FLOOR - HOOP_Y + 130);
+    ctx.fillStyle = '#243b5e'; ctx.fillRect(HOOP_X + RIM_R + 24, FLOOR - 8, 70, 10);
+    ctx.fillStyle = 'rgba(226,242,254,.9)'; GameKit.rr(ctx, HOOP_X + RIM_R + 20, HOOP_Y - 128, 20, 118, 4); ctx.fill();
+    ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 3; ctx.strokeRect(HOOP_X + RIM_R + 6, HOOP_Y - 70, 34, 44);
+    // Backboard connector
+    ctx.strokeStyle = '#64748b'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(HOOP_X + RIM_R, HOOP_Y - 4); ctx.lineTo(HOOP_X + RIM_R + 22, HOOP_Y - 4); ctx.stroke();
+    // Net
+    ctx.strokeStyle = 'rgba(226,242,254,.8)'; ctx.lineWidth = 2;
+    const sway = netWave > 0 ? Math.sin(api.time * 40) * netWave * 6 : 0;
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8, tx = HOOP_X - RIM_R + t * RIM_R * 2, bx = HOOP_X - RIM_R * 0.55 + t * RIM_R * 1.1 + sway * (1 - Math.abs(t - 0.5) * 2);
+      ctx.beginPath(); ctx.moveTo(tx, HOOP_Y); ctx.lineTo(bx, HOOP_Y + 72 + netWave * 8); ctx.stroke();
+    }
+    for (let row = 1; row <= 4; row++) {
+      const k = row / 4, y = HOOP_Y + 72 * k;
+      ctx.beginPath();
+      for (let i = 0; i <= 8; i++) {
+        const t = i / 8, tx = HOOP_X - RIM_R + t * RIM_R * 2, cx = HOOP_X - RIM_R * 0.55 + t * RIM_R * 1.1 + sway * (1 - Math.abs(t - 0.5) * 2);
+        const x = tx + (cx - tx) * k; i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    // Rim
+    ctx.strokeStyle = rimHit > 0 ? '#fef08a' : '#fb923c'; ctx.lineWidth = 7; rimHit = Math.max(0, rimHit - 0.016);
+    ctx.beginPath(); ctx.ellipse(HOOP_X, HOOP_Y, RIM_R, 11, 0, 0, Math.PI * 2); ctx.stroke();
+
+    // Wind indicator
+    GameKit.text(ctx, 'WIND', W / 2, 34, 11, '#93c5fd', 'center', 800);
+    ctx.strokeStyle = 'rgba(125,211,252,.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(W / 2, 52); ctx.lineTo(W / 2 + wind * 0.9, 52); ctx.stroke();
+    const dir = Math.sign(wind) || 1; ctx.beginPath(); ctx.moveTo(W / 2 + wind * 0.9, 52); ctx.lineTo(W / 2 + wind * 0.9 - dir * 9, 46); ctx.lineTo(W / 2 + wind * 0.9 - dir * 9, 58); ctx.closePath(); ctx.fillStyle = 'rgba(125,211,252,.8)'; ctx.fill();
+
+    // Trail
+    for (const t of ballTrail) { ctx.globalAlpha = Math.max(0, t.life / 0.3) * 0.35; ctx.fillStyle = '#fb923c'; ctx.beginPath(); ctx.arc(t.x, t.y, ball.r * 0.8, 0, 6.3); ctx.fill(); }
+    ctx.globalAlpha = 1;
+
+    // Aim guide (predicted arc)
+    if (state === 'aim' && aim) {
+      const dx = ball.x - aim.x, dy = ball.y - aim.y, len = Math.hypot(dx, dy);
+      if (len > 18) {
+        const power = Math.min(len, 280) / 280;
+        let sx = ball.vx = (dx / len) * power * 980, sy = Math.min(-140, (dy / len) * power * 1080);
+        let px = ball.x, py = ball.y;
+        ctx.fillStyle = 'rgba(253,224,71,.85)';
+        for (let i = 0; i < 26; i++) {
+          const t = 0.05; sy += GRAV * t; sx += wind * t; px += sx * t; py += sy * t;
+          if (i % 2 === 0) { ctx.globalAlpha = 0.8 - i * 0.025; ctx.beginPath(); ctx.arc(px, py, 4, 0, 6.3); ctx.fill(); }
+        }
+        ctx.globalAlpha = 1;
+        // Power meter
+        ctx.fillStyle = 'rgba(8,20,40,.7)'; GameKit.rr(ctx, ball.x - 50, ball.y + 44, 100, 12, 6); ctx.fill();
+        const hue = power > 0.8 ? '#fb7185' : power > 0.5 ? '#fbbf24' : '#4ade80';
+        ctx.fillStyle = hue; GameKit.rr(ctx, ball.x - 50, ball.y + 44, 100 * power, 12, 6); ctx.fill();
+        // Drag line
+        ctx.strokeStyle = 'rgba(253,224,71,.5)'; ctx.setLineDash([6, 6]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ball.x, ball.y); ctx.lineTo(aim.x, aim.y); ctx.stroke(); ctx.setLineDash([]);
+      }
+    }
+
+    // Ball shadow
+    const shScale = GameKit.clamp(1 - (FLOOR - ball.y - ball.r) / 500, 0.25, 1);
+    ctx.fillStyle = `rgba(2,6,15,${0.35 * shScale})`; ctx.beginPath(); ctx.ellipse(ball.x, FLOOR + 4, ball.r * shScale, ball.r * 0.3, 0, 0, 6.3); ctx.fill();
+    // Ball
+    ctx.save(); ctx.translate(ball.x, ball.y); ctx.rotate(ball.rot);
+    const bbg = ctx.createRadialGradient(-8, -9, 4, 0, 0, ball.r); bbg.addColorStop(0, '#fed7aa'); bbg.addColorStop(0.5, '#fb923c'); bbg.addColorStop(1, '#c2410c');
+    ctx.fillStyle = bbg; ctx.beginPath(); ctx.arc(0, 0, ball.r, 0, 6.3); ctx.fill();
+    ctx.strokeStyle = 'rgba(15,23,42,.85)'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(0, 0, ball.r, 0, 6.3); ctx.moveTo(-ball.r, 0); ctx.lineTo(ball.r, 0); ctx.moveTo(0, -ball.r); ctx.lineTo(0, ball.r); ctx.stroke();
+    ctx.beginPath(); ctx.arc(-ball.r * 0.9, 0, ball.r * 0.95, -0.8, 0.8); ctx.stroke();
+    ctx.beginPath(); ctx.arc(ball.r * 0.9, 0, ball.r * 0.95, Math.PI - 0.8, Math.PI + 0.8); ctx.stroke();
+    ctx.restore();
+
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.color; ctx.fillRect(p.x - 3, p.y - 3, 6, 6); }
+    ctx.globalAlpha = 1;
+
+    // HUD
+    ctx.fillStyle = 'rgba(6,16,34,.78)'; GameKit.rr(ctx, 18, 14, 220, 66, 16); ctx.fill();
+    ctx.strokeStyle = 'rgba(96,165,250,.3)'; ctx.lineWidth = 1.5; ctx.stroke();
+    GameKit.text(ctx, 'SCORE ' + Math.round(api.score), 32, 42, 18, '#eaf4ff', 'left', 800);
+    GameKit.text(ctx, 'Made ' + (api._made || 0) + ' / ' + (api._shots || 0) + ' · Swishes ' + swishes + ' · Streak ' + combo, 32, 66, 12, '#93c5fd', 'left', 700);
+    // Timer
+    const t = api._time == null ? 60 : api._time;
+    ctx.fillStyle = 'rgba(6,16,34,.78)'; GameKit.rr(ctx, W - 190, 14, 170, 52, 16); ctx.fill();
+    ctx.strokeStyle = t <= 10 ? 'rgba(251,113,133,.7)' : 'rgba(96,165,250,.3)'; ctx.lineWidth = 2; ctx.stroke();
+    GameKit.text(ctx, '⏱ ' + Math.ceil(t) + 's', W - 105, 48, 22, t <= 10 ? '#fb7185' : '#eaf4ff', 'center', 800);
+    if (flashLife > 0) { ctx.globalAlpha = Math.min(1, flashLife * 1.6); GameKit.text(ctx, flashText, W / 2, 118, 28, '#fde047', 'center', 900); ctx.globalAlpha = 1; }
+    if (state === 'aim' && !aim) GameKit.text(ctx, 'Drag back from the ball and release to shoot', W / 2, H - 22, 14, 'rgba(226,232,240,.7)', 'center', 600);
+  }
+});
+</script>
+</body>
+</html>

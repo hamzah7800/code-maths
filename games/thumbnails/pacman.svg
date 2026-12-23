@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Maze Muncher thumbnail">
+  <defs>
+    <linearGradient id="bg-pacman" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="hsl(276 72% 34%)"/>
+      <stop offset="0.55" stop-color="hsl(316 62% 18%)"/>
+      <stop offset="1" stop-color="hsl(332 70% 8%)"/>
+    </linearGradient>
+    <radialGradient id="glow-pacman" cx="0.72" cy="0.28" r="0.7">
+      <stop offset="0" stop-color="hsl(66 90% 68%)" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="hsl(66 90% 68%)" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid-pacman" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="fade-pacman" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
+      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg-pacman)"/>
+  <rect width="640" height="360" fill="url(#grid-pacman)"/>
+  <rect width="640" height="360" fill="url(#glow-pacman)"/>
+  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
+  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
+  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><circle cx="350" cy="168" r="78" fill="none" stroke="#fff" stroke-width="22" opacity=".9"/><path d="M350 168 L350 90 A78 78 0 0 1 418 206 Z" fill="#fff" opacity=".85"/><circle cx="350" cy="168" r="10" fill="#fff"/></g>
+  <rect width="640" height="360" fill="url(#fade-pacman)"/>
+  <g transform="translate(40 44)">
+    <rect width="104" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
+    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">ARCADE</text>
+  </g>
+  
+  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Maze Muncher</text>
+</svg>

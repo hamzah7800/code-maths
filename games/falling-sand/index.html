@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Falling Sand · Code Maths Arcade</title>
+<meta name="description" content="A relaxing sandbox of falling sand, water, fire, stone and plants. Draw with your finger and watch physics unfold.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Cpath d='M8 44h48v12H8z' fill='%23fbbf24'/%3E%3Ccircle cx='24' cy='20' r='8' fill='%2338bdf8'/%3E%3Ccircle cx='42' cy='16' r='6' fill='%23fb923c'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const CELL = 3, GRID_W = 300, GRID_H = 196, W = GRID_W * CELL, H = GRID_H * CELL + 84;
+const EMPTY = 0, SAND = 1, WATER = 2, STONE = 3, WOOD = 4, FIRE = 5, SMOKE = 6, PLANT = 7, ICE = 8, OIL = 9, ACID = 10, LAVA = 11;
+const MATERIALS = [
+  { id: SAND, name: 'Sand', color: '#e8c06a' }, { id: WATER, name: 'Water', color: '#38bdf8' }, { id: STONE, name: 'Stone', color: '#94a3b8' },
+  { id: WOOD, name: 'Wood', color: '#a16207' }, { id: FIRE, name: 'Fire', color: '#fb923c' }, { id: PLANT, name: 'Plant', color: '#4ade80' },
+  { id: ICE, name: 'Ice', color: '#a5f3fc' }, { id: OIL, name: 'Oil', color: '#78350f' }, { id: ACID, name: 'Acid', color: '#a3e635' },
+  { id: LAVA, name: 'Lava', color: '#f97316' }, { id: EMPTY, name: 'Erase', color: '#1e293b' }
+];
+const COLORS = {
+  1: [[232, 192, 106], [214, 168, 82], [240, 206, 128]], 2: [[56, 189, 248], [14, 150, 220]], 3: [[148, 163, 184], [110, 126, 148]],
+  4: [[161, 98, 7], [126, 74, 5]], 5: [[251, 146, 60], [253, 224, 71], [234, 88, 12]], 6: [[100, 116, 139], [71, 85, 105]],
+  7: [[74, 222, 128], [34, 160, 90]], 8: [[165, 243, 252], [125, 211, 252]], 9: [[120, 53, 15], [80, 40, 12]], 10: [[163, 230, 53], [101, 163, 13]],
+  11: [[249, 115, 22], [234, 88, 12], [253, 224, 71]]
+};
+let cells, life, moved, canvas2d, img, brush, selected, paused, frame, counts, footerY, particleCount, toolButtons, pausedBtn, clearBtn, fps, fpsTimer, fpsFrames, hoverCell;
+
+function resetSim() {
+  cells = new Uint8Array(GRID_W * GRID_H); life = new Uint8Array(GRID_W * GRID_H);
+  moved = new Uint8Array(GRID_W * GRID_H); frame = 0; counts = {}; particleCount = 0;
+  selected = SAND; brush = 5; paused = false; fps = 60; fpsTimer = 0; fpsFrames = 0; hoverCell = null;
+  // Pre-built starter: a stone bowl with water and sand
+  for (let x = 0; x < GRID_W; x++) {
+    for (let y = GRID_H - 4; y < GRID_H; y++) setCell(x, y, STONE);
+    if (x > 40 && x < 80) for (let y = GRID_H - 22; y < GRID_H - 17; y++) setCell(x, y, STONE);
+    if (x > 220 && x < 260) for (let y = GRID_H - 22; y < GRID_H - 17; y++) setCell(x, y, STONE);
+  }
+  // Water pool in the left basin
+  for (let x = 43; x < 77; x++) for (let y = GRID_H - 44; y < GRID_H - 22; y++) if (Math.random() < 0.82) setCell(x, y, WATER);
+  // Sand pile above the right basin
+  for (let i = 0; i < 600; i++) { const x = 226 + Math.floor(Math.random() * 28), y = GRID_H - 70 - Math.floor(Math.random() * 40); if (x >= 0 && x < GRID_W && y >= 0) setCell(x, y, SAND); }
+  // A little patch of plants on the floor
+  for (let x = 110; x < 150; x += 4) for (let y = GRID_H - 8; y < GRID_H - 4; y++) setCell(x, y, PLANT);
+  if (img) { img.data.fill(255); }
+}
+
+function setCell(x, y, type) {
+  if (x < 0 || y < 0 || x >= GRID_W || y >= GRID_H) return;
+  cells[y * GRID_W + x] = type;
+  if (type === FIRE) life[y * GRID_W + x] = GameKit.randInt(25, 60);
+}
+
+function swap(a, b) { const t = cells[a]; cells[a] = cells[b]; cells[b] = t; moved[a] = moved[b]; moved[b] = 1; const tl = life[a]; life[a] = life[b]; life[b] = tl; }
+
+function stepSim() {
+  frame += 1;
+  moved.fill(0);
+  const dir = frame % 2 === 0 ? 1 : -1;
+  for (let y = GRID_H - 1; y >= 0; y--) {
+    if (dir > 0) { for (let x = 0; x < GRID_W; x++) updateCell(x, y); }
+    else { for (let x = GRID_W - 1; x >= 0; x--) updateCell(x, y); }
+  }
+}
+
+function updateCell(x, y) {
+  const i = y * GRID_W + x, t = cells[i];
+  if (t === EMPTY || moved[i] || t === STONE || t === WOOD) return;
+  const below = y + 1 < GRID_H ? i + GRID_W : -1;
+  if (t === SAND) {
+    if (below >= 0 && cells[below] === EMPTY) { swap(i, below); return; }
+    if (below >= 0 && (cells[below] === WATER || cells[below] === OIL)) { swap(i, below); return; }
+    const d = Math.random() < 0.5 ? 1 : -1;
+    for (const dx of [d, -d]) {
+      const nx = x + dx, ni = below + dx;
+      if (nx >= 0 && nx < GRID_W && below >= 0 && (cells[ni] === EMPTY || cells[ni] === WATER || cells[ni] === OIL)) { swap(i, ni); return; }
+    }
+    return;
+  }
+  if (t === WATER || t === OIL) {
+    const spread = t === WATER ? 5 : 2;
+    if (below >= 0 && cells[below] === EMPTY) { swap(i, below); return; }
+    if (below >= 0 && t === OIL && cells[below] === WATER) { swap(i, below); return; }
+    const d = Math.random() < 0.5 ? 1 : -1;
+    for (let s = 1; s <= spread; s++) {
+      for (const dx of [d * s, -d * s]) {
+        const nx = x + dx;
+        if (nx < 0 || nx >= GRID_W) continue;
+        const ni = y * GRID_W + nx;
+        if (cells[ni] === EMPTY) { swap(i, ni); return; }
+        if (t === OIL && cells[ni] === WATER) { swap(i, ni); return; }
+      }
+    }
+    // Evaporate in contact with lava? Handled by lava.
+    return;
+  }
+  if (t === FIRE) {
+    let l = life[i] - 1; life[i] = l;
+    if (l <= 0) { cells[i] = Math.random() < 0.45 ? SMOKE : EMPTY; life[i] = GameKit.randInt(30, 80); return; }
+    // Ignite neighbours
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= GRID_W || ny >= GRID_H) continue;
+      const ni = ny * GRID_W + nx, nt = cells[ni];
+      if ((nt === WOOD || nt === PLANT || nt === OIL) && Math.random() < (nt === OIL ? 0.35 : 0.12)) { cells[ni] = FIRE; life[ni] = GameKit.randInt(25, 60); }
+      else if (nt === WATER && Math.random() < 0.5) { cells[ni] = SMOKE; life[ni] = 40; cells[i] = EMPTY; return; }
+      else if (nt === ICE && Math.random() < 0.1) { cells[ni] = WATER; }
+    }
+    // Rise a little and drift
+    if (y > 0) {
+      const up = i - GRID_W;
+      if (cells[up] === EMPTY && Math.random() < 0.55) { swap(i, up); return; }
+      const dx = Math.random() < 0.5 ? 1 : -1, nx = x + dx;
+      if (nx >= 0 && nx < GRID_W && cells[up + dx] === EMPTY && Math.random() < 0.3) { swap(i, up + dx); return; }
+    }
+    return;
+  }
+  if (t === SMOKE) {
+    let l = life[i] - 1; life[i] = l;
+    if (l <= 0) { cells[i] = EMPTY; return; }
+    if (y > 0) {
+      const up = i - GRID_W;
+      const dx = Math.random() < 0.5 ? 1 : -1;
+      if (cells[up] === EMPTY) { swap(i, up); return; }
+      if (x + dx >= 0 && x + dx < GRID_W && cells[up + dx] === EMPTY) { swap(i, up + dx); return; }
+    }
+    return;
+  }
+  if (t === PLANT) {
+    // Seeds: sand adjacent to water becomes plant (slowly)
+    if (Math.random() < 0.002) {
+      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      const [dx, dy] = dirs[GameKit.randInt(0, 3)]; const nx = x + dx, ny = y + dy;
+      if (nx >= 0 && ny >= 0 && nx < GRID_W && ny < GRID_H) {
+        const ni = ny * GRID_W + nx;
+        if (cells[ni] === WATER && ny + 1 < GRID_H && cells[ni + GRID_W] !== EMPTY) { cells[ni] = PLANT; }
+      }
+    }
+    return;
+  }
+  if (t === ICE) {
+    // Melt near fire or lava
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= GRID_W || ny >= GRID_H) continue;
+      const nt = cells[ny * GRID_W + nx];
+      if ((nt === FIRE || nt === LAVA) && Math.random() < 0.3) { cells[i] = WATER; return; }
+    }
+    return;
+  }
+  if (t === ACID) {
+    if (below >= 0 && cells[below] === EMPTY) { swap(i, below); return; }
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1]]) {
+      const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= GRID_W || ny >= GRID_H) continue;
+      const ni = ny * GRID_W + nx, nt = cells[ni];
+      if ((nt === SAND || nt === STONE || nt === WOOD || nt === PLANT || nt === ICE) && Math.random() < 0.08) { cells[ni] = EMPTY; if (Math.random() < 0.35) { cells[i] = SMOKE; life[i] = 30; return; } }
+    }
+    const d = Math.random() < 0.5 ? 1 : -1;
+    for (const dx of [d, -d]) { const nx = x + dx; if (nx >= 0 && nx < GRID_W && cells[y * GRID_W + nx] === EMPTY) { swap(i, y * GRID_W + nx); return; } }
+    return;
+  }
+  if (t === LAVA) {
+    if (below >= 0 && cells[below] === EMPTY) { swap(i, below); return; }
+    const d = Math.random() < 0.5 ? 1 : -1;
+    for (const dx of [d, -d]) { const nx = x + dx; if (nx >= 0 && nx < GRID_W && cells[below + dx] === EMPTY && below >= 0) { swap(i, below + dx); return; } }
+    if (y + 1 < GRID_H) for (const dx of [d, -d]) { const nx = x + dx; if (nx < 0 || nx >= GRID_W) continue; if (cells[i + 1 + dx] === WATER) { cells[i + 1 + dx] = STONE; } }
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1]]) {
+      const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= GRID_W || ny >= GRID_H) continue;
+      const ni = ny * GRID_W + nx, nt = cells[ni];
+      if (nt === WATER) { cells[ni] = SMOKE; life[ni] = 40; return; }
+      if ((nt === WOOD || nt === PLANT || nt === OIL) && Math.random() < 0.25) { cells[ni] = FIRE; life[ni] = GameKit.randInt(30, 70); }
+    }
+    if (Math.random() < 0.01) { const sx = x + (Math.random() < 0.5 ? 1 : -1), sy = y - 1; if (sx >= 0 && sx < GRID_W && sy >= 0 && cells[sy * GRID_W + sx] === EMPTY) { cells[sy * GRID_W + sx] = FIRE; life[sy * GRID_W + sx] = 30; } }
+  }
+}
+
+function render() {
+  const d = img.data;
+  for (let i = 0; i < GRID_W * GRID_H; i++) {
+    const t = cells[i], p = i * 4;
+    if (t === EMPTY) { d[p] = 5; d[p + 1] = 12; d[p + 2] = 26; d[p + 3] = 255; continue; }
+    const pal = COLORS[t];
+    if (t === FIRE || t === LAVA) {
+      const l = life[i];
+      const c = pal[(frame >> 1) % pal.length];
+      d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2];
+    } else {
+      const c = pal[(i * 7) % pal.length];
+      const f = t === SMOKE ? 0.8 + Math.sin(frame * 0.1 + i) * 0.1 : 1;
+      d[p] = c[0] * f; d[p + 1] = c[1] * f; d[p + 2] = c[2] * f;
+    }
+    d[p + 3] = 255;
+  }
+  canvas2d.putImageData(img, 0, 0);
+}
+
+function paint(x, y, g) {
+  const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+  if (cx < 0 || cy < 0 || cx >= GRID_W || cy >= GRID_H) return;
+  if (paused) return;
+  const r = brush;
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    if (dx * dx + dy * dy > r * r) continue;
+    const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= GRID_W || ny >= GRID_H) continue;
+    if (selected === EMPTY) { cells[ny * GRID_W + nx] = EMPTY; continue; }
+    if (selected === FIRE) { if (cells[ny * GRID_W + nx] === EMPTY) { cells[ny * GRID_W + nx] = FIRE; life[ny * GRID_W + nx] = GameKit.randInt(25, 60); } continue; }
+    if (selected === WATER || selected === SAND || selected === OIL || selected === SMOKE) { if (cells[ny * GRID_W + nx] === EMPTY && Math.random() < 0.55) cells[ny * GRID_W + nx] = selected; }
+    else cells[ny * GRID_W + nx] = selected;
+  }
+}
+// Offscreen buffer for the simulation (created before the kit's synchronous reset runs).
+const off = document.createElement('canvas'); off.width = GRID_W; off.height = GRID_H;
+canvas2d = off.getContext('2d');
+img = canvas2d.createImageData(GRID_W, GRID_H);
+
+const api = GameKit.game({
+  id: 'falling-sand', title: 'Falling Sand', width: W, height: H,
+  hint: 'A physics sandbox. Draw sand, water, fire, lava and more — then watch them interact.',
+  hints: ['<b>Draw</b> — click and drag on the canvas (mouse or touch)', '<b>Pick material</b> — click a material below, or press 1–9 · [ / ] change brush size', '<b>Space</b> pause/resume · <b>C</b> clear · <b>R</b> reset starter scene'],
+  touch: 'drag', accent: '#fbbf24', scoreMode: 'none',
+
+  reset(g) {
+    footerY = GRID_H * CELL + 10;
+    toolButtons = MATERIALS.map((m, i) => {
+      const cols = 6, bw = Math.floor((W - 20 - (cols - 1) * 6) / cols), bh = 32;
+      return { ...m, x: 10 + (i % cols) * (bw + 6), y: footerY + Math.floor(i / cols) * (bh + 4), w: bw, h: bh };
+    });
+    pausedBtn = { x: W - 150, y: 8, w: 66, h: 30 };
+    clearBtn = { x: W - 78, y: 8, w: 68, h: 30 };
+    if (!img) { img = canvas2d.createImageData(GRID_W, GRID_H); }
+    resetSim();
+  },
+
+  onKey(key, down, g) {
+    if (!down || g.state !== 'playing') return false;
+    if (/^[1-9]$/.test(key)) { selected = MATERIALS[Number(key) - 1].id; g.sfx(520, 0.04, 'triangle', 0.03); return true; }
+    if (/^[\[\]]$/.test(key)) { brush = GameKit.clamp(brush + (key === ']' ? 1 : -1), 1, 14); return true; }
+    if (key === 'c' || key === 'C') { cells.fill(EMPTY); paused = false; return true; }
+    if (key === 'r' || key === 'R') { resetSim(); return true; }
+    if (key === 'p' || key === 'P') { paused = !paused; return true; }
+    return false;
+  },
+
+  onDown(x, y, g) {
+    if (g.state !== 'playing') return;
+    if (x >= pausedBtn.x && x <= pausedBtn.x + pausedBtn.w && y >= pausedBtn.y && y <= pausedBtn.y + pausedBtn.h) { paused = !paused; g.sfx(520, 0.05, 'triangle', 0.03); return; }
+    if (x >= clearBtn.x && x <= clearBtn.x + clearBtn.w && y >= clearBtn.y && y <= clearBtn.y + clearBtn.h) { cells.fill(EMPTY); paused = false; return; }
+    for (const b of toolButtons) if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) { selected = b.id; if (b.id === EMPTY) brush = Math.max(brush, 5); g.sfx(520, 0.04, 'triangle', 0.03); return; }
+    paint(x, y, g);
+  },
+  onMove(x, y, g) { if (g.pointer.down) paint(x, y, g); hoverCell = { x: Math.floor(x / CELL), y: Math.floor(y / CELL) }; },
+  onUp() { },
+
+  update(dt, g) {
+    if (g.state !== 'playing') return;
+    fpsFrames += 1; fpsTimer += dt; if (fpsTimer >= 0.5) { fps = Math.round(fpsFrames / fpsTimer); fpsFrames = 0; fpsTimer = 0; }
+    if (!paused) {
+      // Run 2 simulation steps per frame for snappier motion, regardless of frame rate
+      stepSim(); stepSim();
+      if (frame % 12 === 0) {
+        let c = 0; for (let i = 0; i < cells.length; i += 7) if (cells[i]) c++;
+        particleCount = c * 7;
+      }
+    }
+  },
+
+  draw(ctx) {
+    // Draw simulation from offscreen image
+    render();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(canvas2d.canvas, 0, 0);
+    // Brush cursor
+    if (hoverCell && hoverCell.x >= 0 && hoverCell.y >= 0 && hoverCell.x < GRID_W && hoverCell.y < GRID_H) {
+      ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(hoverCell.x * CELL + 1.5, hoverCell.y * CELL + 1.5, brush * CELL, 0, 6.3); ctx.stroke();
+    }
+    // Top HUD
+    ctx.fillStyle = 'rgba(4,10,24,.82)'; ctx.fillRect(0, 0, W, 46);
+    ctx.fillStyle = 'rgba(96,165,250,.25)'; ctx.fillRect(0, 46, W, 2);
+    const mat = MATERIALS.find(m => m.id === selected);
+    ctx.fillStyle = mat.color; ctx.beginPath(); ctx.arc(22, 23, 9, 0, 6.3); ctx.fill();
+    GameKit.text(ctx, 'Falling Sand', 40, 20, 15, '#eaf4ff', 'left', 850);
+    GameKit.text(ctx, mat.name.toUpperCase() + ' · brush ' + brush + ' · particles ' + particleCount.toLocaleString() + ' · ' + fps + ' fps' + (paused ? ' · PAUSED' : ''), 40, 37, 10, '#93c5fd', 'left', 700);
+    // Buttons
+    ctx.fillStyle = paused ? 'rgba(22,163,74,.85)' : 'rgba(12,28,54,.9)'; GameKit.rr(ctx, pausedBtn.x, pausedBtn.y, pausedBtn.w, pausedBtn.h, 9); ctx.fill();
+    ctx.strokeStyle = 'rgba(96,165,250,.4)'; ctx.lineWidth = 1.5; ctx.stroke();
+    GameKit.text(ctx, paused ? '▶ PLAY' : '❚❚ PAUSE', pausedBtn.x + pausedBtn.w / 2, pausedBtn.y + 20, 11, '#eaf4ff', 'center', 800);
+    ctx.fillStyle = 'rgba(12,28,54,.9)'; GameKit.rr(ctx, clearBtn.x, clearBtn.y, clearBtn.w, clearBtn.h, 9); ctx.fill();
+    ctx.strokeStyle = 'rgba(96,165,250,.4)'; ctx.stroke();
+    GameKit.text(ctx, 'CLEAR', clearBtn.x + clearBtn.w / 2, clearBtn.y + 20, 11, '#fecaca', 'center', 800);
+
+    // Material palette
+    ctx.fillStyle = '#050d1f'; ctx.fillRect(0, GRID_H * CELL, W, H - GRID_H * CELL);
+    for (const b of toolButtons) {
+      const active = b.id === selected;
+      ctx.fillStyle = active ? 'rgba(37,99,235,.85)' : 'rgba(14,32,62,.9)'; GameKit.rr(ctx, b.x, b.y, b.w, b.h, 8); ctx.fill();
+      ctx.strokeStyle = active ? '#7dd3fc' : 'rgba(96,165,250,.25)'; ctx.lineWidth = active ? 2 : 1.2; ctx.stroke();
+      ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x + 13, b.y + 16, 6, 0, 6.3); ctx.fill();
+      if (b.id === EMPTY) { ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(b.x + 13, b.y + 16, 6, 0, 6.3); ctx.stroke(); }
+      GameKit.text(ctx, b.name, b.x + 24, b.y + 21, 11, '#eaf4ff', 'left', 800);
+    }
+  }
+});
+</script>
+</body>
+</html>

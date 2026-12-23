@@ -2,15 +2,19 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>3D </title>
+  <title>Sky Parkour 3D</title>
+  <meta name="description" content="Hop across floating platforms in a simple first-person 3D parkour course.">
   <style>
-    body { margin: 0; overflow: hidden; }
+    body { margin: 0; overflow: hidden; background:#87ceeb; }
     canvas { display: block; }
+    #parkourHint { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: rgba(8,18,34,.82); color: #eaf4ff; font: 600 13px/1.4 system-ui, sans-serif; padding: 10px 16px; border-radius: 999px; border: 1px solid rgba(120,190,255,.4); pointer-events: none; text-align: center; max-width: 90vw; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+    #parkourHint b { color: #7fe3ff; }
   </style>
 </head>
 <body>
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/js/controls/PointerLockControls.js"></script>
+<div id="parkourHint"><b>Click</b> to look around &nbsp;·&nbsp; <b>WASD</b> move &nbsp;·&nbsp; <b>Space</b> jump &nbsp;·&nbsp; reach the far platform</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/PointerLockControls.js"></script>
 
 <script>
 let scene, camera, renderer, controls;

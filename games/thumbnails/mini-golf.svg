@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Mini Golf thumbnail">
+  <defs>
+    <linearGradient id="bg-mini-golf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="hsl(112 72% 34%)"/>
+      <stop offset="0.55" stop-color="hsl(158 62% 18%)"/>
+      <stop offset="1" stop-color="hsl(174 70% 8%)"/>
+    </linearGradient>
+    <radialGradient id="glow-mini-golf" cx="0.72" cy="0.28" r="0.7">
+      <stop offset="0" stop-color="hsl(262 90% 68%)" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="hsl(262 90% 68%)" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid-mini-golf" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="fade-mini-golf" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
+      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg-mini-golf)"/>
+  <rect width="640" height="360" fill="url(#grid-mini-golf)"/>
+  <rect width="640" height="360" fill="url(#glow-mini-golf)"/>
+  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
+  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
+  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><circle cx="350" cy="170" r="82" fill="none" stroke="#fff" stroke-width="16" opacity=".9"/><path d="M268 170 H432 M350 88 V252 M292 108 C330 140 370 140 408 108 M292 232 C330 200 370 200 408 232" stroke="#fff" stroke-width="10" fill="none" opacity=".8"/></g>
+  <rect width="640" height="360" fill="url(#fade-mini-golf)"/>
+  <g transform="translate(40 44)">
+    <rect width="104" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
+    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">SPORTS</text>
+  </g>
+  
+  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Mini Golf</text>
+</svg>

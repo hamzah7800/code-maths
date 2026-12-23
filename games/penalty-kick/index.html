@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Penalty Kick · Code Maths Arcade</title>
+<meta name="description" content="Five penalties to win the shootout. Aim with the moving target, beat the diving keeper and score!">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Ccircle cx='32' cy='32' r='19' fill='%23f8fafc'/%3E%3Cpath d='M32 22l6 5-2.5 7h-7L26 27z' fill='%230b1e3a'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 900, H = 600, GOAL_L = 250, GOAL_R = 650, GOAL_TOP = 170, GOAL_BOT = 360, BALL_X = 450, BALL_Y = 470, KICKS = 5;
+let state, aimX, aimY, aimDir, keeper, kickIndex, goals, misses, saved, phase, ball, particles, flashText, flashLife, shotTimer, keeperDive, resultText, ballPath, crowdWave;
+
+function startKick(g) {
+  state = 'aim'; aimX = W / 2; aimDir = Math.random() < 0.5 ? -1 : 1;
+  aimY = 290;
+  keeper = { x: W / 2, targetX: W / 2, lean: 0, dive: 0 };
+  ball = { x: BALL_X, y: BALL_Y, z: 0, t: 0, fromX: BALL_X, fromY: BALL_Y, toX: 0, toY: 0, toZ: 0, scale: 1 };
+  shotTimer = 0; keeperDive = 0; resultText = '';
+}
+function resetShootout(g) {
+  kickIndex = 0; goals = 0; misses = 0; saved = 0; particles = []; flashText = ''; flashLife = 0; ballPath = []; crowdWave = 0;
+  startKick(g);
+}
+function takeShot(g) {
+  if (state !== 'aim') return;
+  state = 'fly'; shotTimer = 0;
+  // Target point in goal plane
+  const toX = aimX, toY = aimY;
+  // Keeper guesses: reacts with a bias toward the shot side sometimes
+  const guess = Math.random();
+  let diveDir = Math.random() < 0.5 ? -1 : 1;
+  if (guess < 0.55) diveDir = toX < W / 2 ? -1 : 1; // reads the shot
+  keeper.dive = diveDir;
+  keeper.targetX = W / 2 + diveDir * GameKit.rand(100, 150);
+  if (Math.random() < 0.35) keeper.targetX = W / 2 + diveDir * 40;
+  // Height: keepers rarely reach top corners
+  keeper.high = Math.random() < 0.3;
+  ball.fromX = BALL_X; ball.fromY = BALL_Y; ball.toX = toX; ball.toY = toY; ball.toZ = 1;
+  g.sfx(180, 0.12, 'square', 0.05, 90);
+}
+function resolveShot(g) {
+  const inGoal = ball.toX > GOAL_L + 18 && ball.toX < GOAL_R - 18 && ball.toY > GOAL_TOP + 6 && ball.toY < GOAL_BOT - 6;
+  // Keeper covers a zone around their final X and reach height
+  const reachX = 74, keeperY = keeper.high ? 250 : 300, reachY = keeper.high ? 62 : 74;
+  const covered = inGoal && Math.abs(ball.toX - keeper.targetX) < reachX && Math.abs(ball.toY - keeperY) < reachY;
+  if (inGoal && !covered) {
+    goals += 1; crowdWave = 1;
+    const corner = (ball.toX < GOAL_L + 90 || ball.toX > GOAL_R - 90) && ball.toY < 245;
+    const pts = corner ? 150 : 100;
+    g.sfx(780, 0.22, 'triangle', 0.055, 1200);
+    resultText = corner ? 'TOP CORNER! GOAL! +' + pts : 'GOAL! +' + pts;
+    for (let i = 0; i < 28; i++) particles.push({ x: ball.toX + GameKit.rand(-50, 50), y: ball.toY + GameKit.rand(-40, 40), vx: GameKit.rand(-200, 200), vy: GameKit.rand(-260, 20), life: GameKit.rand(0.5, 1), color: ['#38bdf8', '#fde047', '#4ade80', '#f472b6'][i % 4] });
+    g.score += pts;
+  } else if (inGoal && covered) {
+    saved += 1; misses += 1;
+    g.sfx(200, 0.2, 'sawtooth', 0.05, 80);
+    resultText = 'SAVED BY THE KEEPER!';
+  } else {
+    misses += 1;
+    g.sfx(140, 0.25, 'sawtooth', 0.05, 70);
+    resultText = ball.toY <= GOAL_TOP + 6 ? 'OVER THE BAR!' : 'MISSED THE GOAL!';
+  }
+  flashText = resultText; flashLife = 1.4;
+  kickIndex += 1;
+  state = 'result'; shotTimer = 0;
+}
+
+const api = GameKit.game({
+  id: 'penalty-kick', title: 'Penalty Kick', width: W, height: H,
+  hint: 'Aim for the corners and beat the keeper. You get five penalties — every goal counts!',
+  hints: ['<b>Aim</b> — move the reticle with ← → ↑ ↓ / W A S D or drag on the pitch', '<b>Shoot</b> — press Space / Enter / ACTION, or tap the SHOOT button', 'The keeper guesses. Corners are harder to save — and top corners score 150!'],
+  touch: 'drag', accent: '#22c55e',
+
+  reset(g) { resetShootout(g); },
+
+  onDown(x, y, g) { if (state === 'result') return; aimX = x; aimY = y; },
+  onMove(x, y, g) { if (state === 'aim' && g.pointer.down) { aimX = x; aimY = y; } },
+  onUp(x, y, g) {
+    if (state === 'aim' && g.pointer.down) {
+      aimX = x; aimY = y; clampAim();
+      // Quick tap (not a drag) on the goal area also shoots.
+      takeShot(g);
+    }
+  },
+  onKey(key, down, g) {
+    if (!down || g.state !== 'playing') return false;
+    if (key === ' ' || key === 'Enter') { if (state === 'aim') takeShot(g); return true; }
+    return false;
+  },
+
+  update(dt, g) {
+    flashLife = Math.max(0, flashLife - dt); crowdWave = Math.max(0, crowdWave - dt);
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+
+    // Keyboard aiming + aim reticle drift
+    if (state === 'aim') {
+      const sp = 420;
+      if (g.keys.left) aimX -= sp * dt; if (g.keys.right) aimX += sp * dt;
+      if (g.keys.up) aimY -= sp * dt; if (g.keys.down) aimY += sp * dt;
+      aimX += aimDir * 30 * dt;
+      clampAim();
+      keeper.x += (keeper.targetX - keeper.x) * Math.min(1, dt * 2.4);
+      keeper.lean = Math.sin(api.time * 3) * 6;
+    } else if (state === 'fly') {
+      shotTimer += dt;
+      const dur = 0.62, t = Math.min(1, shotTimer / dur);
+      ball.t = t;
+      ball.x = ball.fromX + (ball.toX - ball.fromX) * t;
+      ball.y = ball.fromY + (ball.toY - ball.fromY) * t - Math.sin(t * Math.PI) * 28;
+      ball.scale = 1 - t * 0.62;
+      keeper.x += (keeper.targetX - keeper.x) * Math.min(1, dt * 10);
+      if (t >= 1) resolveShot(g);
+    } else if (state === 'result') {
+      shotTimer += dt;
+      keeper.x += (keeper.targetX - keeper.x) * Math.min(1, dt * 6);
+      if (shotTimer > 1.7) {
+        if (kickIndex >= KICKS) {
+          g.score = goals * 100;
+          if (goals >= 4) g.win('Shootout won! ' + goals + ' / ' + KICKS + ' scored');
+          else g.over(goals + ' / ' + KICKS + ' penalties scored', 'Final score');
+        } else startKick(g);
+      }
+    }
+  },
+
+  draw(ctx) {
+    // Sky + stadium
+    const sky = ctx.createLinearGradient(0, 0, 0, 300); sky.addColorStop(0, '#071a36'); sky.addColorStop(1, '#12386a');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, 300);
+    // Stands
+    ctx.fillStyle = '#0c2447'; ctx.fillRect(0, 120, W, 150);
+    for (let r = 0; r < 5; r++) for (let i = 0; i < 60; i++) {
+      const x = (i * 17 + (r % 2) * 8) % (W + 10) - 5, y = 132 + r * 26 + Math.sin((api.time * 2 + i * 0.3) * 1) * 0 + (crowdWave > 0 ? Math.sin(api.time * 20 + i) * 4 * crowdWave : 0);
+      ctx.fillStyle = ['#1d4ed8', '#0ea5e9', '#f59e0b', '#e11d48', '#a78bfa', '#e2e8f0'][(i * 7 + r * 3) % 6];
+      ctx.globalAlpha = 0.62; ctx.fillRect(x, y, 9, 12);
+    }
+    ctx.globalAlpha = 1;
+    // Floodlights
+    for (const lx of [120, 780]) {
+      ctx.fillStyle = '#1e3a5f'; ctx.fillRect(lx - 5, 30, 10, 100);
+      ctx.fillStyle = '#334155'; GameKit.rr(ctx, lx - 42, 16, 84, 30, 6); ctx.fill();
+      for (let i = 0; i < 5; i++) { ctx.fillStyle = '#fef9c3'; ctx.beginPath(); ctx.arc(lx - 28 + i * 14, 31, 5, 0, 6.3); ctx.fill(); }
+    }
+    const lg = ctx.createLinearGradient(0, 40, 0, 470); lg.addColorStop(0, 'rgba(254,249,195,.15)'); lg.addColorStop(1, 'rgba(254,249,195,0)');
+    ctx.fillStyle = lg; ctx.beginPath(); ctx.moveTo(760, 40); ctx.lineTo(880, 40); ctx.lineTo(760, 480); ctx.lineTo(180, 480); ctx.closePath(); ctx.fill();
+
+    // Pitch
+    const pitch = ctx.createLinearGradient(0, 262, 0, H); pitch.addColorStop(0, '#14653c'); pitch.addColorStop(0.4, '#1e8a52'); pitch.addColorStop(1, '#0f5132');
+    ctx.fillStyle = pitch; ctx.fillRect(0, 262, W, H - 262);
+    // Mown stripes (perspective)
+    for (let i = 0; i < 8; i++) {
+      ctx.fillStyle = i % 2 ? 'rgba(255,255,255,.045)' : 'rgba(0,0,0,.05)';
+      const y0 = 262 + i * 42, spread = 1 + (y0 - 262) / 260;
+      ctx.beginPath(); ctx.moveTo(W / 2 - 250 * spread, y0); ctx.lineTo(W / 2 + 250 * spread, y0); ctx.lineTo(W / 2 + 270 * (spread + 0.16), y0 + 42); ctx.lineTo(W / 2 - 270 * (spread + 0.16), y0 + 42); ctx.closePath(); ctx.fill();
+    }
+    // Penalty box + six yard box
+    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(110, 440); ctx.lineTo(110, 290); ctx.lineTo(790, 290); ctx.lineTo(790, 440); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(280, 390); ctx.lineTo(280, 292); ctx.lineTo(620, 292); ctx.lineTo(620, 390); ctx.stroke();
+    ctx.beginPath(); ctx.arc(450, 470, 60, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+    // Penalty spot
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(BALL_X, BALL_Y + 14, 8, 3.5, 0, 0, 6.3); ctx.fill();
+
+    // Goal frame with net
+    ctx.fillStyle = 'rgba(8,20,40,.35)'; ctx.fillRect(GOAL_L, GOAL_TOP, GOAL_R - GOAL_L, GOAL_BOT - GOAL_TOP);
+    ctx.strokeStyle = 'rgba(226,232,240,.32)'; ctx.lineWidth = 1;
+    for (let x = GOAL_L + 20; x < GOAL_R; x += 20) { ctx.beginPath(); ctx.moveTo(x, GOAL_TOP); ctx.lineTo(x + 14, GOAL_BOT); ctx.stroke(); }
+    for (let y = GOAL_TOP + 16; y < GOAL_BOT; y += 16) { ctx.beginPath(); ctx.moveTo(GOAL_L, y); ctx.lineTo(GOAL_R, y); ctx.stroke(); }
+    // Posts
+    ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(GOAL_L, GOAL_BOT); ctx.lineTo(GOAL_L, GOAL_TOP); ctx.lineTo(GOAL_R, GOAL_TOP); ctx.lineTo(GOAL_R, GOAL_BOT); ctx.stroke();
+
+    // Keeper
+    const kx = keeper.x, baseY = 352;
+    ctx.save(); ctx.translate(kx, baseY);
+    if (state === 'fly' || state === 'result') {
+      const d = keeper.x - W / 2, lean = GameKit.clamp(d / 150, -1, 1);
+      ctx.rotate(lean * -0.7); ctx.translate(0, -Math.abs(lean) * 40);
+    } else ctx.rotate(Math.sin(api.time * 2) * 0.04);
+    // Shadow
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(0, 10, 34, 9, 0, 0, 6.3); ctx.fill();
+    // Legs
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(-16, -52, 12, 58); ctx.fillRect(4, -52, 12, 58);
+    // Shorts + shirt
+    ctx.fillStyle = '#111827'; GameKit.rr(ctx, -22, -80, 44, 34, 8); ctx.fill();
+    const sg = ctx.createLinearGradient(0, -140, 0, -76); sg.addColorStop(0, '#fde047'); sg.addColorStop(1, '#eab308');
+    ctx.fillStyle = sg; GameKit.rr(ctx, -26, -138, 52, 62, 12); ctx.fill();
+    ctx.fillStyle = 'rgba(15,23,42,.6)'; ctx.fillRect(-4, -136, 8, 56);
+    // Arms out ready
+    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 13; ctx.lineCap = 'round';
+    const armY = state === 'fly' || state === 'result' ? -160 : -126;
+    ctx.beginPath(); ctx.moveTo(-24, -126); ctx.lineTo(-56, armY); ctx.moveTo(24, -126); ctx.lineTo(56, armY); ctx.stroke();
+    // Gloves
+    ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(-58, armY, 11, 0, 6.3); ctx.arc(58, armY, 11, 0, 6.3); ctx.fill();
+    // Head
+    ctx.fillStyle = '#f5c9a0'; ctx.beginPath(); ctx.arc(0, -158, 18, 0, 6.3); ctx.fill();
+    ctx.fillStyle = '#3b2a1a'; ctx.beginPath(); ctx.arc(0, -166, 18, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(-6, -156, 2.3, 0, 6.3); ctx.arc(6, -156, 2.3, 0, 6.3); ctx.fill();
+    ctx.restore();
+
+    // Aim reticle
+    if (state === 'aim') {
+      const pulse = 1 + Math.sin(api.time * 8) * 0.08;
+      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(aimX, aimY, 22 * pulse, 0, 6.3); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(aimX - 32, aimY); ctx.lineTo(aimX - 12, aimY); ctx.moveTo(aimX + 12, aimY); ctx.lineTo(aimX + 32, aimY); ctx.moveTo(aimX, aimY - 32); ctx.lineTo(aimX, aimY - 12); ctx.moveTo(aimX, aimY + 12); ctx.lineTo(aimX, aimY + 32); ctx.stroke();
+      ctx.fillStyle = 'rgba(253,224,71,.18)'; ctx.beginPath(); ctx.arc(aimX, aimY, 22 * pulse, 0, 6.3); ctx.fill();
+      const corner = (aimX < GOAL_L + 90 || aimX > GOAL_R - 90) && aimY < 245 && aimX > GOAL_L && aimX < GOAL_R && aimY > GOAL_TOP;
+      if (corner) GameKit.text(ctx, '+150 TOP CORNER', aimX, aimY - 40, 12, '#fde047', 'center', 800);
+    }
+
+    // Ball
+    const bx = ball.x, by = ball.y, r = 20 * ball.scale;
+    ctx.fillStyle = `rgba(2,6,15,.35)`; ctx.beginPath(); ctx.ellipse(bx, BALL_Y + 14 + (1 - ball.scale) * 40, r * 1.1, r * 0.35, 0, 0, 6.3); ctx.fill();
+    ctx.save(); ctx.translate(bx, by); ctx.rotate(state === 'fly' ? shotTimer * 20 : 0);
+    const bgb = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.15, 0, 0, r); bgb.addColorStop(0, '#ffffff'); bgb.addColorStop(1, '#cbd5e1');
+    ctx.fillStyle = bgb; ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.3); ctx.fill();
+    ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(0, 0, r * 0.28, 0, 6.3); ctx.fill();
+    for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5; ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.72, Math.sin(a) * r * 0.72, r * 0.2, 0, 6.3); ctx.fill(); }
+    ctx.restore();
+
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, Math.min(1, p.life)); ctx.fillStyle = p.color; ctx.fillRect(p.x - 3, p.y - 3, 6, 6); }
+    ctx.globalAlpha = 1;
+
+    // HUD
+    ctx.fillStyle = 'rgba(6,16,34,.82)'; GameKit.rr(ctx, 18, 14, 232, 62, 16); ctx.fill();
+    ctx.strokeStyle = 'rgba(96,165,250,.3)'; ctx.lineWidth = 1.5; ctx.stroke();
+    GameKit.text(ctx, 'PENALTY ' + Math.min(KICKS, kickIndex + (state === 'result' ? 0 : 1)) + ' / ' + KICKS, 32, 40, 16, '#eaf4ff', 'left', 800);
+    GameKit.text(ctx, 'Goals ' + goals + ' · Saved ' + saved + ' · Missed ' + (misses - saved), 32, 62, 12, '#93c5fd', 'left', 700);
+    GameKit.text(ctx, 'Score ' + Math.round(api.score), W - 24, 46, 20, '#fde047', 'right', 800);
+    for (let i = 0; i < KICKS; i++) {
+      const x = W - 44 - (KICKS - 1 - i) * 26, y = 76;
+      ctx.beginPath(); ctx.arc(x, y, 8, 0, 6.3);
+      ctx.fillStyle = i < kickIndex ? (i < goals ? '#4ade80' : '#fb7185') : 'rgba(148,163,184,.35)'; ctx.fill();
+    }
+
+    if (flashLife > 0) { ctx.globalAlpha = Math.min(1, flashLife * 1.4); GameKit.text(ctx, flashText, W / 2, 118, 30, flashText.includes('GOAL') || flashText.includes('CORNER') ? '#4ade80' : '#fb7185', 'center', 900); ctx.globalAlpha = 1; }
+    if (state === 'aim') {
+      ctx.fillStyle = 'rgba(6,16,34,.82)'; GameKit.rr(ctx, W / 2 - 110, H - 52, 220, 40, 14); ctx.fill();
+      ctx.strokeStyle = 'rgba(253,224,71,.6)'; ctx.lineWidth = 2; ctx.stroke();
+      GameKit.text(ctx, 'DRAG TO AIM · RELEASE / SPACE', W / 2, H - 26, 12, '#fde047', 'center', 800);
+    }
+  }
+});
+
+function clampAim() {
+  aimX = GameKit.clamp(aimX, GOAL_L - 60, GOAL_R + 60);
+  aimY = GameKit.clamp(aimY, GOAL_TOP - 50, GOAL_BOT + 30);
+}
+</script>
+</body>
+</html>

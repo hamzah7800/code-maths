@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Wall Jumper · Code Maths Arcade</title>
+<meta name="description" content="Climb a collapsing tower by wall-jumping between the sides and hopping up platforms ahead of the rising lava.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Crect x='8' y='12' width='7' height='40' rx='2' fill='%2338bdf8'/%3E%3Crect x='49' y='12' width='7' height='40' rx='2' fill='%2338bdf8'/%3E%3Crect x='24' y='30' width='16' height='20' rx='5' fill='%23fde047'/%3E%3Crect x='22' y='48' width='20' height='8' rx='3' fill='%23fb923c'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 480, H = 720, GRAV = 1800, JUMP_V = -770, WJ_X = 540, WJ_Y = -760, RUN = 290, AIR = 1700;
+let player, platforms, camY, nextPlatY, lavaY, climb, lavaSpeed, particles, started, shake, coyote;
+
+function addPlatform(y) {
+  const count = Math.random() < 0.35 ? 2 : 1;
+  const slots = count === 1 ? [GameKit.rand(40, W - 170)] : [GameKit.rand(24, W / 2 - 95), GameKit.rand(W / 2 + 20, W - 150)];
+  for (const x of slots) platforms.push({ x, y, w: GameKit.rand(90, 130) });
+}
+
+const api = GameKit.game({
+  id: 'wall-jumper', title: 'Wall Jumper', width: W, height: H,
+  hint: 'Climb! Jump off the side walls and platforms while the lava rises below.',
+  hints: ['<b>Move</b> — ← → / A D or the D-pad', '<b>Jump</b> — Space / ↑ / ACTION (and again against a side wall)', 'Land on platforms or kick off the left and right walls. Don’t let the lava catch you!'],
+  touch: 'dpad', accent: '#fb923c',
+
+  reset(g) {
+    platforms = [{ x: 0, y: 0, w: W }];
+    nextPlatY = -150;
+    player = { x: W / 2, y: -1, vx: 0, vy: 0, w: 26, h: 36, onGround: false, wall: 0, face: 1, anim: 0 };
+    camY = -H * 0.5; lavaY = 120; lavaSpeed = 19; climb = 0; particles = []; started = false; shake = 0; coyote = 0;
+  },
+
+  update(dt, g) {
+    // Generate platforms ahead of the camera
+    while (nextPlatY > camY - 260) {
+      addPlatform(nextPlatY);
+      nextPlatY -= GameKit.rand(96, 118);
+    }
+    platforms = platforms.filter(p => p.y - camY < H + 220);
+
+    // Lava creeps up faster as you climb
+    if (g.time > 1.5) {
+      lavaSpeed = 20 + climb / 380;
+      lavaY -= lavaSpeed * dt;
+    }
+
+    // Input
+    const move = (g.keys.right ? 1 : 0) - (g.keys.left ? 1 : 0);
+    if (move) { player.vx += move * AIR * dt; player.face = move; }
+    else player.vx *= Math.pow(player.onGround ? 0.0008 : 0.25, dt);
+    player.vx = GameKit.clamp(player.vx, -560, 560);
+    if (player.onGround) player.vx = GameKit.clamp(player.vx, -RUN, RUN);
+
+    if (player.onGround) coyote = 0.09; else coyote = Math.max(0, coyote - dt);
+    const wantsJump = g.pressed.action || g.pressed.up;
+    if (wantsJump) {
+      if (coyote > 0) {
+        player.vy = JUMP_V; player.onGround = false; coyote = 0;
+        g.sfx(440, 0.09, 'square', 0.035, 720);
+        kickDust('#94a3b8', 6);
+      } else if (player.wall !== 0) {
+        player.vx = -player.wall * WJ_X; player.vy = WJ_Y;
+        g.sfx(player.wall < 0 ? 560 : 660, 0.08, 'triangle', 0.04, 900);
+        kickDust('#38bdf8', 8);
+      }
+    }
+    const holding = g.keys.action || g.keys.up;
+    if (!holding && player.vy < -240 && !player.onGround) player.vy += 2000 * dt;
+
+    // Integrate with simple sub-steps for solid platform collision
+    player.vy = Math.min(1050, player.vy + GRAV * dt);
+    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(player.vx), Math.abs(player.vy)) * dt / 10));
+    for (let s = 0; s < steps; s++) {
+      const sdt = dt / steps;
+      const prevBottom = player.y;
+      player.x += player.vx * sdt;
+      player.x = GameKit.clamp(player.x, player.w / 2, W - player.w / 2);
+      player.y += player.vy * sdt;
+
+      // One-way platforms: land only when falling from above
+      if (player.vy >= 0) {
+        for (const p of platforms) {
+          if (player.vy >= 0 && prevBottom <= p.y + 4 && player.y >= p.y && player.x + player.w / 2 > p.x + 4 && player.x - player.w / 2 < p.x + p.w - 4) {
+            player.y = p.y; player.vy = 0; player.onGround = true;
+            break;
+          }
+        }
+      }
+      if (player.vy < 0) player.onGround = false;
+    }
+    // Ceiling of the starting room
+    if (player.y - player.h < camY + 8 && player.vy < 0 && camY > -1) { player.y = camY + 8 + player.h; player.vy = 0; }
+    // Walls (a small contact margin makes chained wall jumps forgiving)
+    player.wall = 0;
+    if (player.x <= player.w / 2 + 7) { player.x = player.w / 2; player.wall = -1; if (player.vx < 0) player.vx = 0; }
+    if (player.x >= W - player.w / 2 - 7) { player.x = W - player.w / 2; player.wall = 1; if (player.vx > 0) player.vx = 0; }
+    if (player.onGround) { player.wall = 0; }
+
+    // Camera follows the player upward
+    const target = player.y - H * 0.58;
+    if (target < camY) camY += (target - camY) * Math.min(1, dt * 8);
+    climb = Math.max(climb, -player.y);
+    g.score = Math.floor(climb / 10);
+
+    // Particles
+    if (Math.random() < 0.5) particles.push({ x: GameKit.rand(0, W), y: lavaY - GameKit.rand(0, 8), vx: GameKit.rand(-20, 20), vy: -GameKit.rand(40, 130), life: GameKit.rand(0.4, 0.9), color: Math.random() < 0.5 ? '#fb923c' : '#fde047' });
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 90 * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+    shake = Math.max(0, shake - dt * 4);
+
+    // Lava death
+    if (player.y + 6 > lavaY) {
+      shake = 1; g.sfx(110, 0.4, 'sawtooth', 0.06, 40);
+      for (let i = 0; i < 24; i++) particles.push({ x: player.x, y: player.y, vx: GameKit.rand(-220, 220), vy: GameKit.rand(-260, 60), life: 0.7, color: i % 2 ? '#fb923c' : '#fde047' });
+      g.over('Caught by the lava at ' + Math.floor(climb / 10) + ' m');
+      return;
+    }
+  },
+
+  draw(ctx) {
+    ctx.save();
+    if (shake > 0) ctx.translate(GameKit.rand(-6, 6) * shake, GameKit.rand(-6, 6) * shake);
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#081a36'); grad.addColorStop(0.6, '#0a2242'); grad.addColorStop(1, '#12305a');
+    ctx.fillStyle = grad; ctx.fillRect(-10, -10, W + 20, H + 20);
+
+    // Stars / parallax dust
+    for (let i = 0; i < 46; i++) {
+      const y = ((i * 173 + camY * 0.25) % (H + 40) + H + 40) % (H + 40) - 20;
+      const x = (i * 97) % W;
+      ctx.fillStyle = `rgba(191,219,254,${0.15 + (i % 4) * 0.08})`; ctx.fillRect(x, y, 2, 2);
+    }
+    // Height marks on the walls
+    ctx.fillStyle = 'rgba(125,211,252,.22)';
+    const firstMark = Math.floor(camY / 200) * 200 + 200;
+    for (let wy = firstMark; wy < camY + H + 200; wy += 200) {
+      const sy = wy - camY;
+      if (sy < -10 || sy > H + 10) continue;
+      ctx.fillRect(0, sy, 22, 3); ctx.fillRect(W - 22, sy, 22, 3);
+      if (wy < 0) { GameKit.text(ctx, Math.abs(wy) + 'm', 28, sy + 4, 10, 'rgba(147,197,253,.5)', 'left', 700); }
+    }
+    // Side walls
+    const wg = ctx.createLinearGradient(0, 0, 14, 0); wg.addColorStop(0, '#1e3a5f'); wg.addColorStop(1, '#3b82f6');
+    ctx.fillStyle = wg; ctx.fillRect(0, -10, 12, H + 20);
+    const wg2 = ctx.createLinearGradient(W - 14, 0, W, 0); wg2.addColorStop(0, '#3b82f6'); wg2.addColorStop(1, '#1e3a5f');
+    ctx.fillStyle = wg2; ctx.fillRect(W - 12, -10, 12, H + 20);
+
+    // Platforms
+    for (const p of platforms) {
+      const sy = p.y - camY;
+      if (sy < -40 || sy > H + 40) continue;
+      const pg = ctx.createLinearGradient(0, sy, 0, sy + 16); pg.addColorStop(0, '#60a5fa'); pg.addColorStop(1, '#1d4ed8');
+      ctx.fillStyle = pg; GameKit.rr(ctx, p.x, sy, p.w, 15, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(224,242,254,.65)'; GameKit.rr(ctx, p.x + 6, sy + 2, p.w - 12, 3, 1.5); ctx.fill();
+    }
+
+    // Lava
+    const lavaScreen = lavaY - camY;
+    if (lavaScreen < H + 40) {
+      const glow = ctx.createLinearGradient(0, lavaScreen - 90, 0, lavaScreen);
+      glow.addColorStop(0, 'rgba(251,146,60,0)'); glow.addColorStop(1, 'rgba(251,146,60,.35)');
+      ctx.fillStyle = glow; ctx.fillRect(0, lavaScreen - 90, W, 90);
+      const lg = ctx.createLinearGradient(0, lavaScreen, 0, H);
+      lg.addColorStop(0, '#fb923c'); lg.addColorStop(0.35, '#ea580c'); lg.addColorStop(1, '#7c2d12');
+      ctx.fillStyle = lg; ctx.beginPath(); ctx.moveTo(0, H);
+      for (let x = 0; x <= W; x += 12) ctx.lineTo(x, lavaScreen + Math.sin(x * 0.04 + api.time * 4) * 5 + Math.sin(x * 0.013 + api.time * 2) * 4);
+      ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(254,240,138,.55)';
+      for (let i = 0; i < 6; i++) { const bx = (i * 97 + Math.sin(api.time + i) * 30) % W; ctx.beginPath(); ctx.ellipse(bx, lavaScreen + 18 + (i * 13) % 30, 10 + (i % 3) * 5, 4, 0, 0, 6.3); ctx.fill(); }
+    }
+
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); }
+    ctx.globalAlpha = 1;
+
+    // Player robot
+    const py = player.y - camY;
+    ctx.save(); ctx.translate(player.x, py);
+    // body anchored at feet (0,0)
+    const onWall = player.wall !== 0, falling = player.vy > 60;
+    if (onWall && !player.onGround) { ctx.fillStyle = 'rgba(125,211,252,.3)'; ctx.fillRect(-player.w * 0.8, -player.h, player.w * 1.6, 5); }
+    ctx.fillStyle = '#1e3a5f'; ctx.fillRect(-9, -10, 7, 10); ctx.fillRect(2, -10, 7, 10);
+    const bg = ctx.createLinearGradient(0, -player.h, 0, -8); bg.addColorStop(0, '#fef08a'); bg.addColorStop(1, '#f59e0b');
+    ctx.fillStyle = bg; GameKit.rr(ctx, -player.w / 2, -player.h + 4, player.w, player.h - 12, 8); ctx.fill();
+    ctx.fillStyle = '#0b1e3a'; GameKit.rr(ctx, -9, -player.h + 10, 18, 10, 4); ctx.fill();
+    ctx.fillStyle = '#fb923c'; ctx.beginPath(); ctx.arc(-4 + player.face * 2, -player.h + 15, 2.4, 0, 6.3); ctx.arc(4 + player.face * 2, -player.h + 15, 2.4, 0, 6.3); ctx.fill();
+    // thruster flame when jumping
+    if (!player.onGround && player.vy < -120) { ctx.fillStyle = '#fb923c'; ctx.beginPath(); ctx.moveTo(-6, -6); ctx.lineTo(0, 6 + Math.random() * 8); ctx.lineTo(6, -6); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+    ctx.restore();
+
+    // HUD
+    GameKit.text(ctx, Math.floor(climb / 10) + ' m', W / 2, 38, 24, '#eaf4ff', 'center', 800);
+    GameKit.text(ctx, '↖ Jump off either wall', W / 2, 62, 12, 'rgba(147,197,253,.7)', 'center', 600);
+    const danger = GameKit.clamp(1 - (lavaY - (player.y + camY)) / 260, 0, 1);
+    if (danger > 0.5 && Math.floor(api.time * 6) % 2 === 0) GameKit.text(ctx, '⚠ LAVA CLOSE', W / 2, 92, 14, '#fb923c', 'center', 800);
+  }
+});
+
+function kickDust(color, n) {
+  for (let i = 0; i < n; i++) particles.push({ x: player.x + GameKit.rand(-8, 8), y: player.y, vx: GameKit.rand(-90, 90), vy: GameKit.rand(-50, 30), life: 0.35, color });
+}
+</script>
+</body>
+</html>

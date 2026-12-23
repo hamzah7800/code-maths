@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tower Guard · Code Maths Arcade</title>
+<meta name="description" content="Build arrow, cannon and frost towers beside the road to stop ten waves of invading bots reaching your base.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Cpath d='M22 50V26h20v24z' fill='%2338bdf8'/%3E%3Cpath d='M18 26l14-12 14 12z' fill='%23fde047'/%3E%3Crect x='28' y='36' width='8' height='14' rx='2' fill='%230b1e3a'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 900, H = 600, CELL = 50, COLS = 18, ROWS = 12, OX = 0, OY = 0;
+const TOWER_TYPES = {
+  arrow:  { name: 'Arrow', cost: 50, color: '#38bdf8', range: 130, dmg: 18, rate: 0.55, desc: 'Fast single-target' },
+  cannon: { name: 'Cannon', cost: 90, color: '#fb923c', range: 100, dmg: 40, rate: 1.25, splash: 52, desc: 'Splash damage' },
+  frost:  { name: 'Frost', cost: 70, color: '#a5f3fc', range: 110, dmg: 8, rate: 0.9, slow: 0.5, slowTime: 1.6, desc: 'Slows enemies' }
+};
+// Winding road as grid cells
+const ROAD = [];
+(function buildRoad() {
+  const pts = [[0, 2], [5, 2], [5, 8], [10, 8], [10, 3], [14, 3], [14, 9], [17, 9]];
+  for (let i = 0; i < pts.length - 1; i++) {
+    let [c, r] = pts[i]; const [tc, tr] = pts[i + 1];
+    while (c !== tc || r !== tr) { ROAD.push(c + ',' + r); if (c < tc) c++; else if (c > tc) c--; else if (r < tr) r++; else r--; }
+  }
+  ROAD.push('17,9');
+})();
+const roadSet = new Set(ROAD);
+const PATH = ROAD.map(k => { const [c, r] = k.split(',').map(Number); return { x: c * CELL + CELL / 2, y: r * CELL + CELL / 2 }; });
+
+let towers, enemies, projectiles, particles, money, lives, wave, waveActive, spawnQueue, spawnTimer, selectedType, selectedTower, gameOver, shake, waveBanner, waveBannerLife, floating, baseHit, startWaveBtn, sellBtn;
+
+function towerAt(c, r) { return towers.find(t => t.c === c && t.r === r); }
+function resetAll(g) {
+  towers = []; enemies = []; projectiles = []; particles = []; floating = [];
+  money = 160; lives = 20; wave = 0; waveActive = false; spawnQueue = []; spawnTimer = 0;
+  selectedType = 'arrow'; selectedTower = null; gameOver = false; shake = 0; waveBanner = ''; waveBannerLife = 0; baseHit = 0;
+  startWaveBtn = { x: W - 190, y: 14, w: 174, h: 46 };
+  sellBtn = { x: W - 160, y: H - 54, w: 144, h: 38 };
+}
+function startWave(g) {
+  if (waveActive || gameOver) return;
+  wave += 1; waveActive = true; spawnQueue = [];
+  const count = 5 + wave * 2 + Math.floor(wave / 3);
+  const hpBase = 34 * Math.pow(1.24, wave - 1);
+  for (let i = 0; i < count; i++) {
+    const type = wave >= 4 && i % 5 === 4 ? 'tank' : wave >= 3 && i % 4 === 3 ? 'fast' : 'bot';
+    let hp = hpBase * (type === 'tank' ? 2.6 : type === 'fast' ? 0.65 : 1);
+    const reward = Math.round((type === 'tank' ? 22 : type === 'fast' ? 10 : 12) + wave * 1.2);
+    spawnQueue.push({ type, hp: Math.round(hp), maxHp: Math.round(hp), speed: type === 'fast' ? 96 : type === 'tank' ? 46 : 62, reward, armor: type === 'tank' ? 0.25 : 0 });
+  }
+  spawnTimer = 0.4; waveBanner = 'WAVE ' + wave; waveBannerLife = 1.6;
+  g.sfx(420, 0.14, 'triangle', 0.045, 620);
+}
+function spawnEnemy(def) {
+  enemies.push({ ...def, x: PATH[0].x, y: PATH[0].y, seg: 1, progress: 0, slow: 0, slowTimer: 0, hitFlash: 0, angle: 0, wob: Math.random() * 6 });
+}
+function updateEnemy(e, dt, g) {
+  let move = e.speed * (e.slowTimer > 0 ? 1 - e.slow : 1) * dt;
+  e.slowTimer = Math.max(0, e.slowTimer - dt); e.hitFlash = Math.max(0, e.hitFlash - dt * 4);
+  while (move > 0 && e.seg < PATH.length) {
+    const target = PATH[e.seg], dx = target.x - e.x, dy = target.y - e.y, d = Math.hypot(dx, dy);
+    e.angle = Math.atan2(dy, dx);
+    if (d <= move) { e.x = target.x; e.y = target.y; move -= d; e.seg += 1; }
+    else { e.x += (dx / d) * move; e.y += (dy / d) * move; move = 0; }
+  }
+  if (e.seg >= PATH.length) {
+    // Reached the base
+    lives -= e.type === 'tank' ? 2 : 1; baseHit = 1; shake = 0.6;
+    g.sfx(110, 0.35, 'sawtooth', 0.06, 50);
+    for (let i = 0; i < 14; i++) particles.push({ x: e.x, y: e.y, vx: GameKit.rand(-160, 160), vy: GameKit.rand(-160, 160), life: 0.6, color: i % 2 ? '#fb7185' : '#fde047' });
+    e.dead = true; e.leaked = true;
+  }
+}
+function damageEnemy(e, dmg, g) {
+  const real = dmg * (1 - (e.armor || 0));
+  e.hp -= real; e.hitFlash = 1;
+  if (e.hp <= 0 && !e.dead) {
+    e.dead = true; money += e.reward; g.score += Math.round(e.reward * 5);
+    floating.push({ x: e.x, y: e.y - 16, text: '+' + e.reward, life: 0.8, color: '#fde047' });
+    g.sfx(660, 0.05, 'triangle', 0.03, 900);
+    for (let i = 0; i < 8; i++) particles.push({ x: e.x, y: e.y, vx: GameKit.rand(-120, 120), vy: GameKit.rand(-120, 60), life: 0.45, color: i % 2 ? '#38bdf8' : '#fb923c' });
+  }
+}
+function fireTower(t, dt, g) {
+  t.cool -= dt; t.angle = (t.angle || 0);
+  const stats = TOWER_TYPES[t.type];
+  const range = stats.range + (t.level - 1) * 14;
+  let target = null, best = -1;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    const d = Math.hypot(e.x - t.x, e.y - t.y);
+    if (d <= range + CELL * 0.35 && e.seg > best) { best = e.seg; target = e; }
+  }
+  if (!target) return;
+  t.angle = Math.atan2(target.y - t.y, target.x - t.x);
+  if (t.cool > 0) return;
+  t.cool = stats.rate * Math.pow(0.9, t.level - 1);
+  t.recoil = 1;
+  const dmg = stats.dmg * (1 + (t.level - 1) * 0.55);
+  if (t.type === 'frost') {
+    for (const e of enemies) {
+      if (e.dead) continue;
+      if (Math.hypot(e.x - t.x, e.y - t.y) <= range) {
+        damageEnemy(e, dmg, g);
+        if (!e.dead) { e.slow = Math.max(e.slow, stats.slow + (t.level - 1) * 0.08); e.slowTimer = stats.slowTime; }
+      }
+    }
+    for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5; particles.push({ x: t.x + Math.cos(a) * 20, y: t.y + Math.sin(a) * 20, vx: Math.cos(a) * 90, vy: Math.sin(a) * 90, life: 0.35, color: '#a5f3fc' }); }
+    g.sfx(880, 0.08, 'sine', 0.025, 660);
+  } else {
+    projectiles.push({ x: t.x, y: t.y - 12, target, speed: t.type === 'cannon' ? 430 : 640, dmg, type: t.type, splash: t.type === 'cannon' ? stats.splash + (t.level - 1) * 10 : 0, color: stats.color });
+    g.sfx(t.type === 'cannon' ? 180 : 520, 0.05, 'square', 0.03, t.type === 'cannon' ? 90 : 760);
+  }
+}
+function placeTower(c, r, g) {
+  const stats = TOWER_TYPES[selectedType];
+  if (money < stats.cost) { floating.push({ x: c * CELL + CELL / 2, y: r * CELL, text: 'Need $' + stats.cost, life: 0.9, color: '#fb7185' }); g.sfx(160, 0.08, 'square', 0.03); return; }
+  money -= stats.cost;
+  towers.push({ c, r, x: c * CELL + CELL / 2, y: r * CELL + CELL / 2 + 4, type: selectedType, level: 1, cool: 0.2, angle: 0, recoil: 0, invested: stats.cost });
+  g.sfx(560, 0.09, 'triangle', 0.04, 760);
+}
+function upgradeTower(t, g) {
+  if (t.level >= 3) return;
+  const cost = Math.round(TOWER_TYPES[t.type].cost * (0.8 + 0.5 * t.level));
+  if (money < cost) { floating.push({ x: t.x, y: t.y - 26, text: 'Need $' + cost, life: 0.9, color: '#fb7185' }); g.sfx(160, 0.08, 'square', 0.03); return; }
+  money -= cost; t.level += 1; t.invested += cost; g.sfx(740, 0.12, 'triangle', 0.045, 1050);
+  for (let i = 0; i < 10; i++) particles.push({ x: t.x, y: t.y, vx: GameKit.rand(-90, 90), vy: GameKit.rand(-120, -20), life: 0.5, color: '#fde047' });
+}
+
+const api = GameKit.game({
+  id: 'tower-guard', title: 'Tower Guard', width: W, height: H,
+  hint: 'Spend coins on towers beside the road and survive all ten waves of bots.',
+  hints: ['<b>Build</b> — pick a tower type (or press 1 / 2 / 3), then click a grass tile', '<b>Upgrade / sell</b> — click a built tower, then use the panel (U upgrades, X sells)', '<b>Start wave</b> — press Space or click START WAVE. Leaked bots cost lives!'],
+  touch: 'tap', accent: '#38bdf8',
+
+  reset(g) { resetAll(g); },
+
+  onKey(key, down, g) {
+    if (!down || g.state !== 'playing') return false;
+    if (key === '1' || key === 'a' || key === 'A') { selectedType = 'arrow'; selectedTower = null; return true; }
+    if (key === '2' || key === 's' || key === 'S') { selectedType = 'cannon'; selectedTower = null; return true; }
+    if (key === '3' || key === 'd' || key === 'D') { selectedType = 'frost'; selectedTower = null; return true; }
+    if (key === ' ' || key === 'Enter') { startWave(g); return true; }
+    if (key === 'u' || key === 'U') { if (selectedTower) upgradeTower(selectedTower, g); return true; }
+    if (key === 'x' || key === 'X') { if (selectedTower) { const refund = Math.round(selectedTower.invested * 0.7); money += refund; towers = towers.filter(t => t !== selectedTower); floating.push({ x: selectedTower.x, y: selectedTower.y - 20, text: '+$' + refund, life: 0.9, color: '#4ade80' }); selectedTower = null; g.sfx(320, 0.1, 'triangle', 0.04, 240); } return true; }
+    if (key === 'Escape') { selectedTower = null; return true; }
+    return false;
+  },
+
+  onDown(x, y, g) {
+    if (gameOver || g.state !== 'playing') return;
+    // Start wave button
+    if (x >= startWaveBtn.x && x <= startWaveBtn.x + startWaveBtn.w && y >= startWaveBtn.y && y <= startWaveBtn.y + startWaveBtn.h) { startWave(g); return; }
+    // Tower type buttons (top-left)
+    const types = Object.keys(TOWER_TYPES);
+    for (let i = 0; i < types.length; i++) {
+      const bx = 14 + i * 126, by = 14, bw = 118, bh = 50;
+      if (x >= bx && x <= bx + bw && y >= by && y <= by + bh) { selectedType = types[i]; selectedTower = null; g.sfx(480, 0.04, 'triangle', 0.03); return; }
+    }
+    // Build panel buttons
+    if (selectedTower) {
+      const px = W - 290, py = H - 132;
+      if (x >= px && x <= W - 170 && y >= py && y <= py + 40) { upgradeTower(selectedTower, g); return; }
+      if (x >= sellBtn.x && x <= sellBtn.x + sellBtn.w && y >= sellBtn.y && y <= sellBtn.y + sellBtn.h) {
+        const t = selectedTower, refund = Math.round(t.invested * 0.7); money += refund; towers = towers.filter(o => o !== t); selectedTower = null;
+        g.sfx(320, 0.1, 'triangle', 0.04, 240); return;
+      }
+      if (selectedTower && selectedTower.c === Math.floor(x / CELL) && selectedTower.r === Math.floor(y / CELL)) { selectedTower = null; return; }
+    }
+    if (x < 0 || y < 64 || x >= W || y >= H) return;
+    const c = Math.floor(x / CELL), r = Math.floor(y / CELL);
+    const existing = towerAt(c, r);
+    if (existing) { selectedTower = existing; return; }
+    if (roadSet.has(c + ',' + r)) { floating.push({ x: x, y: y - 10, text: 'No building on the road!', life: 0.8, color: '#fb7185' }); return; }
+    placeTower(c, r, g);
+  },
+
+  update(dt, g) {
+    if (gameOver || g.state !== 'playing') return;
+    waveBannerLife = Math.max(0, waveBannerLife - dt); shake = Math.max(0, shake - dt * 3); baseHit = Math.max(0, baseHit - dt * 3);
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 240 * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+    for (const f of floating) { f.y -= 34 * dt; f.life -= dt; }
+    floating = floating.filter(f => f.life > 0);
+
+    // Spawning
+    if (waveActive) {
+      if (spawnQueue.length) {
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) { spawnEnemy(spawnQueue.shift()); spawnTimer = Math.max(0.32, 0.78 - wave * 0.03); }
+      } else if (!enemies.length) {
+        waveActive = false;
+        const bonus = 20 + wave * 8; money += bonus;
+        floating.push({ x: W / 2, y: 120, text: 'Wave ' + wave + ' cleared! +$' + bonus, life: 1.6, color: '#4ade80' });
+        if (wave >= 10) { gameOver = true; g.score += 500 + money; g.win('All 10 waves defended!'); return; }
+      }
+    }
+
+    // Enemies
+    for (const e of enemies) updateEnemy(e, dt, g);
+    enemies = enemies.filter(e => !e.dead);
+    if (lives <= 0) { lives = 0; gameOver = true; g.score = (wave - 1) * 100 + Math.round(g.score * 0.2); g.over('The bots broke through on wave ' + wave, 'Final score'); return; }
+
+    // Towers
+    for (const t of towers) { fireTower(t, dt, g); t.recoil = Math.max(0, (t.recoil || 0) - dt * 5); }
+
+    // Projectiles
+    for (const pr of projectiles) {
+      const target = pr.target;
+      if (target && !target.dead) { pr.tx = target.x; pr.ty = target.y; }
+      const dx = pr.tx - pr.x, dy = pr.ty - pr.y, d = Math.hypot(dx, dy), step = pr.speed * dt;
+      if (d <= step || d < 6) {
+        pr.done = true;
+        if (pr.splash) {
+          for (const e of enemies) {
+            if (e.dead) continue;
+            const dd = Math.hypot(e.x - pr.tx, e.y - pr.ty);
+            if (dd <= pr.splash) damageEnemy(e, pr.dmg * (1 - dd / pr.splash * 0.4), g);
+          }
+          for (let i = 0; i < 14; i++) particles.push({ x: pr.tx, y: pr.ty, vx: GameKit.rand(-170, 170), vy: GameKit.rand(-170, 100), life: 0.45, color: i % 2 ? '#fb923c' : '#fde047' });
+          g.sfx(140, 0.1, 'square', 0.035, 70);
+        } else if (target && !target.dead) {
+          damageEnemy(target, pr.dmg, g);
+          for (let i = 0; i < 4; i++) particles.push({ x: pr.tx, y: pr.ty, vx: GameKit.rand(-70, 70), vy: GameKit.rand(-70, 20), life: 0.3, color: '#7dd3fc' });
+        }
+      } else { pr.x += (dx / d) * step; pr.y += (dy / d) * step; pr.angle = Math.atan2(dy, dx); }
+    }
+    projectiles = projectiles.filter(p => !p.done);
+    g._money = money; g._lives = lives; g._wave = wave;
+  },
+
+  draw(ctx) {
+    ctx.save();
+    if (shake > 0.01) ctx.translate(GameKit.rand(-5, 5) * shake, GameKit.rand(-5, 5) * shake);
+    // Grass tiles
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const x = c * CELL, y = r * CELL;
+      ctx.fillStyle = (r + c) % 2 ? '#123b2a' : '#0f3425'; ctx.fillRect(x, y, CELL, CELL);
+      if (!roadSet.has(c + ',' + r)) {
+        ctx.fillStyle = 'rgba(74,222,128,.07)'; ctx.beginPath(); ctx.arc(x + 12 + (c * 7) % 20, y + 14 + (r * 11) % 22, 3, 0, 6.3); ctx.arc(x + 34 - (r * 5) % 14, y + 36 - (c * 3) % 12, 2.5, 0, 6.3); ctx.fill();
+      }
+    }
+    // Road
+    for (let i = 0; i < ROAD.length; i++) {
+      const c = Number(ROAD[i].split(',')[0]), r = Number(ROAD[i].split(',')[1]);
+      const x = c * CELL, y = r * CELL;
+      const rg = ctx.createLinearGradient(0, y, 0, y + CELL); rg.addColorStop(0, '#3b3428'); rg.addColorStop(1, '#2a251c');
+      ctx.fillStyle = rg; ctx.fillRect(x, y, CELL, CELL);
+      ctx.strokeStyle = 'rgba(253,224,71,.18)'; ctx.lineWidth = 2; ctx.setLineDash([8, 8]);
+      // Dashed centre line through neighbouring road tiles
+      const prev = i > 0 ? ROAD[i - 1].split(',').map(Number) : null, next = i < ROAD.length - 1 ? ROAD[i + 1].split(',').map(Number) : null;
+      ctx.beginPath();
+      if (prev) { const px = prev[0] * CELL + 25, py = prev[1] * CELL + 25; ctx.moveTo(x + 25 - (prev[0] - c) * 25, y + 25 - (prev[1] - r) * 25); ctx.lineTo(x + 25, y + 25); }
+      if (next) { const nx = next[0] * CELL + 25, ny = next[1] * CELL + 25; ctx.moveTo(x + 25, y + 25); ctx.lineTo(x + 25 + (nx - x - 25), y + 25 + (ny - y - 25)); }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    // Base (right end) and entrance
+    const end = PATH[PATH.length - 1];
+    ctx.fillStyle = 'rgba(56,189,248,.16)'; ctx.beginPath(); ctx.arc(end.x, end.y, 42 + Math.sin(api.time * 3) * 3, 0, 6.3); ctx.fill();
+    ctx.fillStyle = baseHit > 0 ? '#fb7185' : '#38bdf8'; GameKit.rr(ctx, end.x - 26, end.y - 22, 40, 44, 8); ctx.fill();
+    ctx.fillStyle = '#0b1e3a'; GameKit.rr(ctx, end.x - 16, end.y - 8, 20, 12, 3); ctx.fill();
+    ctx.fillStyle = '#93c5fd'; ctx.fillRect(end.x + 2, end.y - 32, 5, 28);
+    ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.moveTo(end.x + 7, end.y - 32); ctx.lineTo(end.x + 30, end.y - 25); ctx.lineTo(end.x + 7, end.y - 18); ctx.closePath(); ctx.fill();
+    const startP = PATH[0];
+    ctx.fillStyle = 'rgba(251,113,133,.25)'; ctx.beginPath(); ctx.arc(startP.x, startP.y, 22, 0, 6.3); ctx.fill();
+
+    // Selected tower range + selected build preview
+    if (selectedTower) {
+      const range = TOWER_TYPES[selectedTower.type].range + (selectedTower.level - 1) * 14;
+      ctx.fillStyle = 'rgba(253,224,71,.08)'; ctx.strokeStyle = 'rgba(253,224,71,.55)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(selectedTower.x, selectedTower.y, range, 0, 6.3); ctx.fill(); ctx.stroke();
+    }
+
+    // Towers
+    for (const t of towers) {
+      const stats = TOWER_TYPES[t.type];
+      ctx.fillStyle = 'rgba(2,6,15,.4)'; ctx.beginPath(); ctx.ellipse(t.x + 3, t.y + 4, 21, 16, 0, 0, 6.3); ctx.fill();
+      // Base
+      const bg = ctx.createLinearGradient(t.x - 20, t.y - 20, t.x + 20, t.y + 20); bg.addColorStop(0, '#3b5f92'); bg.addColorStop(1, '#182c4a');
+      ctx.fillStyle = bg; GameKit.rr(ctx, t.x - 20, t.y - 20, 40, 40, 10); ctx.fill();
+      ctx.strokeStyle = 'rgba(191,219,254,.4)'; ctx.lineWidth = 2; ctx.stroke();
+      // Turret head rotated toward target
+      ctx.save(); ctx.translate(t.x, t.y); ctx.rotate(t.angle || 0);
+      const rec = (t.recoil || 0) * 4;
+      if (t.type === 'arrow') {
+        ctx.fillStyle = '#1d4ed8'; ctx.fillRect(-6, -7 - rec, 26, 14); ctx.fillStyle = stats.color; ctx.fillRect(12 - rec * 0.3, -5, 16, 10);
+        ctx.beginPath(); ctx.arc(0, 0, 13, 0, 6.3); ctx.fillStyle = '#2563eb'; ctx.fill(); ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 2; ctx.stroke();
+      } else if (t.type === 'cannon') {
+        ctx.fillStyle = '#7c2d12'; GameKit.rr(ctx, -4, -9 - rec, 28, 18, 6); ctx.fill(); ctx.fillStyle = '#fb923c'; ctx.fillRect(18 - rec * 0.5, -6, 9, 12);
+        ctx.beginPath(); ctx.arc(0, 0, 15, 0, 6.3); ctx.fillStyle = '#ea580c'; ctx.fill(); ctx.strokeStyle = '#fed7aa'; ctx.lineWidth = 2; ctx.stroke();
+      } else {
+        ctx.fillStyle = 'rgba(165,243,252,.35)'; for (let i = 0; i < 6; i++) { ctx.save(); ctx.rotate(i * Math.PI / 3 + api.time * 1.5); ctx.fillRect(10, -3, 14, 6); ctx.restore(); }
+        ctx.beginPath(); ctx.arc(0, 0, 15, 0, 6.3); ctx.fillStyle = '#0e7490'; ctx.fill(); ctx.strokeStyle = '#cffafe'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = '#a5f3fc'; ctx.beginPath(); ctx.arc(0, 0, 6, 0, 6.3); ctx.fill();
+      }
+      ctx.restore();
+      // Level pips
+      for (let i = 0; i < t.level; i++) { ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(t.x - 10 + i * 10, t.y + 26, 3.5, 0, 6.3); ctx.fill(); }
+      if (selectedTower === t) { ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3; GameKit.rr(ctx, t.x - 23, t.y - 23, 46, 46, 12); ctx.stroke(); }
+    }
+
+    // Enemies
+    for (const e of enemies) {
+      const col = e.type === 'tank' ? '#a78bfa' : e.type === 'fast' ? '#fb7185' : '#f87171';
+      ctx.fillStyle = 'rgba(2,6,15,.4)'; ctx.beginPath(); ctx.ellipse(e.x + 2, e.y + 13, 15, 6, 0, 0, 6.3); ctx.fill();
+      const bob = Math.sin(api.time * 9 + e.wob) * 2;
+      ctx.save(); ctx.translate(e.x, e.y + bob);
+      if (e.slowTimer > 0) { ctx.fillStyle = 'rgba(165,243,252,.28)'; ctx.beginPath(); ctx.arc(0, 0, 20, 0, 6.3); ctx.fill(); }
+      ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : col;
+      const sz = e.type === 'tank' ? 19 : e.type === 'fast' ? 13 : 16;
+      GameKit.rr(ctx, -sz, -sz, sz * 2, sz * 2, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(8,16,32,.85)'; GameKit.rr(ctx, -sz + 4, -sz + 5, sz * 2 - 8, sz * 0.6, 3); ctx.fill();
+      ctx.fillStyle = '#7dd3fc'; ctx.beginPath(); ctx.arc(-sz * 0.3, -sz + 5 + sz * 0.3, 2.4, 0, 6.3); ctx.arc(sz * 0.3, -sz + 5 + sz * 0.3, 2.4, 0, 6.3); ctx.fill();
+      ctx.restore();
+      // HP bar
+      const w = e.type === 'tank' ? 40 : 30, hpFrac = Math.max(0, e.hp / e.maxHp);
+      ctx.fillStyle = 'rgba(2,6,15,.7)'; GameKit.rr(ctx, e.x - w / 2, e.y - 28, w, 6, 3); ctx.fill();
+      ctx.fillStyle = hpFrac > 0.5 ? '#4ade80' : hpFrac > 0.25 ? '#fbbf24' : '#fb7185'; GameKit.rr(ctx, e.x - w / 2, e.y - 28, w * hpFrac, 6, 3); ctx.fill();
+    }
+
+    // Projectiles
+    for (const pr of projectiles) {
+      ctx.save(); ctx.translate(pr.x, pr.y); ctx.rotate(pr.angle || 0);
+      if (pr.splash) { ctx.fillStyle = '#fb923c'; ctx.beginPath(); ctx.arc(0, 0, 7, 0, 6.3); ctx.fill(); ctx.fillStyle = 'rgba(253,224,71,.4)'; ctx.beginPath(); ctx.arc(-8, 0, 5, 0, 6.3); ctx.fill(); }
+      else { ctx.fillStyle = pr.color; GameKit.rr(ctx, -10, -2.5, 20, 5, 2.5); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.7)'; GameKit.rr(ctx, 2, -1.5, 8, 3, 1.5); ctx.fill(); }
+      ctx.restore();
+    }
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2)); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2.5, p.y - 2.5, 5, 5); }
+    ctx.globalAlpha = 1;
+    for (const f of floating) { ctx.globalAlpha = Math.max(0, Math.min(1, f.life * 1.5)); GameKit.text(ctx, f.text, f.x, f.y, 14, f.color, 'center', 800); }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    // Top bar
+    ctx.fillStyle = 'rgba(4,12,28,.9)'; ctx.fillRect(0, 0, W, 64);
+    ctx.fillStyle = 'rgba(96,165,250,.25)'; ctx.fillRect(0, 64, W, 2);
+    const types = Object.keys(TOWER_TYPES);
+    for (let i = 0; i < types.length; i++) {
+      const t = TOWER_TYPES[types[i]], bx = 14 + i * 126, by = 8, bw = 118, bh = 48, active = selectedType === types[i] && !selectedTower, afford = money >= t.cost;
+      ctx.fillStyle = active ? 'rgba(37,99,235,.8)' : 'rgba(12,28,54,.9)'; GameKit.rr(ctx, bx, by, bw, bh, 12); ctx.fill();
+      ctx.strokeStyle = active ? '#7dd3fc' : 'rgba(96,165,250,.35)'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = t.color; ctx.beginPath(); ctx.arc(bx + 20, by + 24, 8, 0, 6.3); ctx.fill();
+      GameKit.text(ctx, (i + 1) + ' ' + t.name, bx + 36, by + 21, 13, afford ? '#eaf4ff' : '#64748b', 'left', 800);
+      GameKit.text(ctx, '$' + t.cost, bx + 36, by + 38, 11, afford ? '#fde047' : '#fb7185', 'left', 700);
+    }
+    // Stats
+    ctx.fillStyle = 'rgba(12,28,54,.9)'; GameKit.rr(ctx, W - 400, 10, 200, 44, 12); ctx.fill();
+    ctx.strokeStyle = 'rgba(96,165,250,.3)'; ctx.lineWidth = 2; ctx.stroke();
+    GameKit.text(ctx, '💰 $' + Math.round(api._money || 0), W - 386, 38, 15, '#fde047', 'left', 800);
+    GameKit.text(ctx, '♥ ' + (api._lives == null ? 20 : api._lives), W - 222, 38, 15, (api._lives || 0) <= 5 ? '#fb7185' : '#eaf4ff', 'left', 800);
+    // Wave button
+    ctx.fillStyle = waveActive ? 'rgba(71,85,105,.7)' : 'rgba(22,163,74,.85)'; GameKit.rr(ctx, startWaveBtn.x, startWaveBtn.y, startWaveBtn.w, startWaveBtn.h, 13); ctx.fill();
+    ctx.strokeStyle = waveActive ? 'rgba(148,163,184,.4)' : '#86efac'; ctx.lineWidth = 2; ctx.stroke();
+    GameKit.text(ctx, waveActive ? 'WAVE ' + (api._wave || 0) + ' IN PROGRESS' : '▶ START WAVE ' + ((api._wave || 0) + 1), startWaveBtn.x + startWaveBtn.w / 2, startWaveBtn.y + 28, 13, waveActive ? '#cbd5e1' : '#f0fdf4', 'center', 800);
+
+    // Selected tower panel
+    if (selectedTower) {
+      const t = selectedTower, stats = TOWER_TYPES[t.type], upCost = t.level < 3 ? Math.round(stats.cost * (0.8 + 0.5 * t.level)) : null;
+      const px = W - 300, py = H - 142;
+      ctx.fillStyle = 'rgba(4,12,28,.92)'; GameKit.rr(ctx, px, py, 284, 126, 16); ctx.fill();
+      ctx.strokeStyle = 'rgba(96,165,250,.45)'; ctx.lineWidth = 2; ctx.stroke();
+      GameKit.text(ctx, stats.name + ' Tower · Lv ' + t.level + ' · ' + stats.desc, px + 14, py + 24, 12, '#bfdbfe', 'left', 700);
+      GameKit.text(ctx, 'Damage ' + Math.round(stats.dmg * (1 + (t.level - 1) * 0.55)) + ' · Range ' + (stats.range + (t.level - 1) * 14), px + 14, py + 46, 12, '#93c5fd', 'left', 600);
+      ctx.fillStyle = upCost && money >= upCost ? 'rgba(37,99,235,.85)' : 'rgba(51,65,85,.85)'; GameKit.rr(ctx, px + 10, py + 62, 130, 40, 10); ctx.fill();
+      ctx.strokeStyle = upCost ? 'rgba(125,211,252,.6)' : 'transparent'; ctx.lineWidth = 2; ctx.stroke();
+      GameKit.text(ctx, upCost ? 'UPGRADE $' + upCost + ' [U]' : 'MAX LEVEL', px + 75, py + 87, 11, upCost ? '#eaf4ff' : '#94a3b8', 'center', 800);
+      ctx.fillStyle = 'rgba(127,29,29,.75)'; GameKit.rr(ctx, px + 148, py + 62, 126, 40, 10); ctx.fill();
+      ctx.strokeStyle = 'rgba(251,113,133,.5)'; ctx.stroke();
+      GameKit.text(ctx, 'SELL +$' + Math.round(t.invested * 0.7) + ' [X]', px + 211, py + 87, 11, '#fecaca', 'center', 800);
+      GameKit.text(ctx, 'Click empty grass to close', px + 14, py + 116, 10, '#64748b', 'left', 600);
+    } else if (waveActive && spawnQueue.length === 0 && enemies.length === 0) {
+      // (handled in update)
+    }
+
+    if (waveBannerLife > 0) { ctx.globalAlpha = Math.min(1, waveBannerLife); GameKit.text(ctx, waveBanner, W / 2, 170, 44, '#fde047', 'center', 900); ctx.globalAlpha = 1; }
+    GameKit.text(ctx, 'Build: click grass · 1 Arrow / 2 Cannon / 3 Frost · Space start wave · U upgrade · X sell', W / 2, H - 12, 12, 'rgba(191,219,254,.6)', 'center', 600);
+  }
+});
+</script>
+</body>
+</html>

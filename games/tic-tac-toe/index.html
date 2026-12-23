@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tic-Tac-Toe · Code Maths Arcade</title>
+<meta name="description" content="Beat the CPU at noughts and crosses. Switch between a friendly and a perfect opponent.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Cpath d='M16 16l14 14M30 16L16 30' stroke='%2338bdf8' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='45' cy='45' r='8' fill='none' stroke='%23fb7185' stroke-width='5'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 560, H = 640, CELL = 132, OX = (W - 3 * CELL) / 2, OY = 140;
+const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+let board, humanTurn, done, winLine, aiTimer, perfect, easyBtn, particles, lastMark, flashes;
+
+function winner(b) {
+  for (const l of LINES) if (b[l[0]] && b[l[0]] === b[l[1]] && b[l[1]] === b[l[2]]) return { mark: b[l[0]], line: l };
+  return b.every(v => v) ? { mark: 'draw', line: null } : null;
+}
+function minimax(b, me) {
+  const w = winner(b);
+  if (w) return w.mark === 'O' ? 10 : w.mark === 'X' ? -10 : 0;
+  const isO = me === 'O';
+  let best = isO ? -99 : 99;
+  for (let i = 0; i < 9; i++) {
+    if (b[i]) continue;
+    b[i] = me;
+    const sc = minimax(b, isO ? 'X' : 'O');
+    b[i] = '';
+    best = isO ? Math.max(best, sc) : Math.min(best, sc);
+  }
+  return best;
+}
+function aiChoose() {
+  const empties = board.map((v, i) => v ? -1 : i).filter(i => i >= 0);
+  if (perfect ? Math.random() < 0.9 : Math.random() < 0.28) {
+    let best = -99, pick = [];
+    for (const i of empties) {
+      board[i] = 'O';
+      const sc = minimax(board, 'X');
+      board[i] = '';
+      if (sc > best) { best = sc; pick = [i]; } else if (sc === best) pick.push(i);
+    }
+    return GameKit.pick(pick);
+  }
+  return GameKit.pick(empties);
+}
+function finish(w, g) {
+  done = true;
+  if (w.mark === 'X') {
+    winLine = w.line; g.score = 100 + Math.max(0, 40 - Math.floor(g.time * 2));
+    g.sfx(740, 0.18, 'triangle', 0.05, 1180);
+    for (let i = 0; i < 20; i++) particles.push({ x: W / 2 + GameKit.rand(-150, 150), y: OY + GameKit.rand(0, 396), vx: GameKit.rand(-90, 90), vy: GameKit.rand(-160, -20), life: 0.9, color: i % 2 ? '#38bdf8' : '#fde047' });
+    g.win('You beat the CPU!');
+  } else if (w.mark === 'O') {
+    winLine = w.line; g.sfx(150, 0.3, 'sawtooth', 0.05, 70);
+    g.over('The CPU got you this time');
+  } else {
+    g.score = 30; g.sfx(420, 0.14, 'sine', 0.04, 520);
+    g.over('Draw — well played', 'Draw');
+  }
+}
+function place(i, mark, g) {
+  board[i] = mark; lastMark = { i, t: 0 };
+  const cx = OX + (i % 3) * CELL + CELL / 2, cy = OY + Math.floor(i / 3) * CELL + CELL / 2;
+  for (let k = 0; k < 6; k++) particles.push({ x: cx, y: cy, vx: GameKit.rand(-90, 90), vy: GameKit.rand(-90, 90), life: 0.35, color: mark === 'X' ? '#38bdf8' : '#fb7185' });
+  g.sfx(mark === 'X' ? 560 : 380, 0.06, 'triangle', 0.04, mark === 'X' ? 760 : 300);
+  const w = winner(board);
+  if (w) { finish(w, g); return true; }
+  return false;
+}
+
+const api = GameKit.game({
+  id: 'tic-tac-toe', title: 'Tic-Tac-Toe', width: W, height: H,
+  hint: 'You are X. Line up three in a row before the CPU does.',
+  hints: ['<b>Place X</b> — click or tap an empty square', 'Win in fewer moves for a higher score · a draw still scores 30', 'Toggle SMART / PERFECT CPU in the top-right corner'],
+  touch: 'tap', accent: '#38bdf8',
+
+  reset(g) {
+    board = Array(9).fill(''); humanTurn = true; done = false; winLine = null; aiTimer = 0;
+    perfect = false; particles = []; lastMark = null; flashes = [];
+    easyBtn = { x: W - 170, y: 64, w: 150, h: 40 };
+  },
+
+  onDown(x, y, g) {
+    if (x >= easyBtn.x && x <= easyBtn.x + easyBtn.w && y >= easyBtn.y && y <= easyBtn.y + easyBtn.h) {
+      perfect = !perfect; g.sfx(perfect ? 700 : 440, 0.08, 'triangle', 0.04);
+      flashes.push({ text: perfect ? 'PERFECT CPU — unbeatable!' : 'SMART CPU — you can win!', life: 1.6 });
+      return;
+    }
+    if (!humanTurn || done || g.state !== 'playing') return;
+    const c = Math.floor((x - OX) / CELL), r = Math.floor((y - OY) / CELL);
+    if (r < 0 || r >= 3 || c < 0 || c >= 3) return;
+    const i = r * 3 + c;
+    if (board[i]) { g.sfx(180, 0.05, 'square', 0.025); return; }
+    place(i, 'X', g);
+    if (!done) { humanTurn = false; aiTimer = 0.42; }
+  },
+
+  update(dt, g) {
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+    for (const f of flashes) f.life -= dt;
+    flashes = flashes.filter(f => f.life > 0);
+    if (lastMark) lastMark.t += dt;
+    if (!humanTurn && !done && g.state === 'playing') {
+      aiTimer -= dt;
+      if (aiTimer <= 0) {
+        const move = aiChoose(); place(move, 'O', g);
+        if (!done) humanTurn = true;
+      }
+    }
+  },
+
+  draw(ctx) {
+    const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0a1c38'); bg.addColorStop(1, '#030a16');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    GameKit.text(ctx, 'Tic-Tac-Toe', 24, 42, 19, '#eaf4ff', 'left', 800);
+    GameKit.text(ctx, 'You are X · CPU is O', 24, 86, 13, '#93c5fd', 'left', 600);
+    // CPU mode button
+    ctx.fillStyle = perfect ? 'rgba(251,113,133,.18)' : 'rgba(12,28,54,.85)';
+    GameKit.rr(ctx, easyBtn.x, easyBtn.y, easyBtn.w, easyBtn.h, 12); ctx.fill();
+    ctx.strokeStyle = perfect ? '#fb7185' : 'rgba(96,165,250,.4)'; ctx.lineWidth = 2; ctx.stroke();
+    GameKit.text(ctx, perfect ? 'CPU: PERFECT' : 'CPU: SMART', easyBtn.x + easyBtn.w / 2, easyBtn.y + 25, 12, perfect ? '#fda4af' : '#cbd5e1', 'center', 800);
+    GameKit.text(ctx, 'Score ' + Math.round(api.score), W - 24, 42, 15, '#fde047', 'right', 800);
+
+    // Board
+    ctx.fillStyle = 'rgba(10,25,52,.85)'; GameKit.rr(ctx, OX - 12, OY - 12, 3 * CELL + 24, 3 * CELL + 24, 24); ctx.fill();
+    ctx.strokeStyle = 'rgba(96,165,250,.3)'; ctx.lineWidth = 2; ctx.stroke();
+    // Cells
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+      const x = OX + c * CELL + 8, y = OY + r * CELL + 8, size = CELL - 16, i = r * 3 + c;
+      ctx.fillStyle = 'rgba(18,40,76,.6)'; GameKit.rr(ctx, x, y, size, size, 16); ctx.fill();
+      ctx.strokeStyle = 'rgba(96,165,250,.16)'; ctx.lineWidth = 1.5; ctx.stroke();
+      if (winLine && winLine.includes(i)) { ctx.fillStyle = 'rgba(74,222,128,.16)'; GameKit.rr(ctx, x, y, size, size, 16); ctx.fill(); }
+      const mark = board[i], cx = x + size / 2, cy = y + size / 2;
+      const pop = lastMark && lastMark.i === i ? 1 + Math.max(0, 0.18 - lastMark.t) * 2.2 : 1;
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(pop, pop); ctx.lineWidth = 13; ctx.lineCap = 'round';
+      if (mark === 'X') {
+        ctx.strokeStyle = '#38bdf8'; ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 14;
+        const s = 32; ctx.beginPath(); ctx.moveTo(-s, -s); ctx.lineTo(s, s); ctx.moveTo(s, -s); ctx.lineTo(-s, s); ctx.stroke();
+      } else if (mark === 'O') {
+        ctx.strokeStyle = '#fb7185'; ctx.shadowColor = '#fb7185'; ctx.shadowBlur = 14;
+        ctx.beginPath(); ctx.arc(0, 0, 36, 0, 6.3); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / 0.35); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2.5, p.y - 2.5, 5, 5); }
+    ctx.globalAlpha = 1;
+    if (flashes.length) { ctx.globalAlpha = Math.min(1, flashes[flashes.length - 1].life); GameKit.text(ctx, flashes[flashes.length - 1].text, W / 2, H - 26, 14, '#fde047', 'center', 800); ctx.globalAlpha = 1; }
+    else GameKit.text(ctx, done ? 'Press Play again for a new round' : humanTurn ? 'Your turn — tap a square' : 'CPU is thinking…', W / 2, H - 26, 14, '#93c5fd', 'center', 700);
+  }
+});
+</script>
+</body>
+</html>

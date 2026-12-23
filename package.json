@@ -5,7 +5,12 @@
     "node": ">=22"
   },
   "scripts": {
+    "dev": "node proxy-server.mjs",
+    "dev:netlify": "netlify dev",
     "build": "npm run test:netlify && node scripts/build-netlify.mjs",
-    "test:netlify": "node tests/netlify-function-smoke.mjs"
+    "test": "npm run test:netlify && npm run test:hub && npm run test:proxy",
+    "test:netlify": "node tests/netlify-function-smoke.mjs",
+    "test:hub": "node tests/games-hub-smoke.mjs",
+    "test:proxy": "node tests/web-proxy-smoke.mjs"
   }
 }

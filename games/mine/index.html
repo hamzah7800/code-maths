@@ -1,120 +1,380 @@
 <!DOCTYPE html>
-<html style="width:100%;height:100%;background:black;">
+<html lang="en">
 <head>
   <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"/>
-  <title>HZ MC – 120 FPS iPad Edition</title>
-
-  <script>
-  "use strict";
-  window.eaglercraftXOpts = {
-    demoMode:false,
-    container:"game_frame",
-    assetsURI:"assets.epk",
-    localesURI:"lang/",
-    worldsDB:"worlds",
-    crashOnUncaughtExceptions:false,
-    renderScale:0.5,            // crisp but light for iPad GPU
-    maxParticles:0,             // none = best perf
-    disableInstancedRendering:false,
-    alwaysDisableTextureFiltering:true,
-    reduceTextureQuality:true,
-    textureAtlasSize:1024,
-    fastMath:true,
-    skipWorldUpdates:true,
-    servers:[{addr:"ws://localhost:8081/",name:"Local"}],
-    relays:[
-      {addr:"wss://relay.deev.is/",primary:true},
-      {addr:"wss://relay.lax1dude.net/"},
-      {addr:"wss://relay.shhnowisnottheti.me/"}
-    ]
-  };
-  </script>
-
-  <script src="classes.js"></script>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover"/>
+  <meta name="theme-color" content="#07090f"/>
+  <title>Minecraft · Block World (Eaglercraft)</title>
+  <link rel="stylesheet" href="../_shared/theme.css">
+  <style>
+    *{box-sizing:border-box}
+    html,body{width:100%;height:100%;margin:0;background:var(--cm-bg,#07090f);color:var(--cm-text,#eef6ff);font-family:var(--cm-font,system-ui,sans-serif);overflow:hidden}
+    #game_frame{position:fixed;inset:0;width:100%;height:100%;background:#04060b;z-index:1}
+    #game_frame canvas{display:block}
+    .mc-screen{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto;
+      background:
+        radial-gradient(1100px 620px at 12% -10%,rgba(56,189,248,.22),transparent 62%),
+        radial-gradient(900px 600px at 92% 8%,rgba(45,212,191,.18),transparent 60%),
+        radial-gradient(900px 700px at 50% 115%,rgba(30,90,170,.24),transparent 65%),
+        #07090f}
+    .mc-screen.hidden{display:none}
+    .mc-card{width:min(760px,100%);padding:clamp(20px,3.5vw,32px);border-radius:var(--cm-radius-lg,28px);
+      background:linear-gradient(160deg,rgba(16,34,62,.8),rgba(8,17,32,.86));border:1px solid var(--cm-line,#1f3858);
+      box-shadow:0 26px 70px rgba(0,4,14,.6);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%)}
+    .mc-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+    .mc-mark{width:54px;height:54px;border-radius:16px;display:grid;place-items:center;font-weight:900;font-size:24px;color:#04101f;
+      background:linear-gradient(135deg,#7fe3ff,#38bdf8 48%,#2dd4bf);box-shadow:0 10px 26px rgba(56,189,248,.34),inset 0 1px 0 rgba(255,255,255,.6)}
+    .mc-eyebrow{font-size:11px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase;color:#8fdcf5}
+    h1{margin:2px 0 0;font-size:clamp(24px,4vw,36px);letter-spacing:-.03em;line-height:1.05}
+    .mc-lead{margin:14px 0 0;color:var(--cm-muted,#9db2d0);font-size:13.5px;line-height:1.55;max-width:640px}
+    .mc-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px}
+    .preset{border:1px solid var(--cm-line-strong,#2f5580);background:rgba(255,255,255,.05);color:var(--cm-text,#eef6ff);
+      border-radius:16px;padding:13px;text-align:left;cursor:pointer;transition:transform .16s var(--cm-ease,ease),border-color .2s,background .2s}
+    .preset strong{display:block;font-size:14px;margin-bottom:4px}
+    .preset span{font-size:11.5px;color:var(--cm-muted,#9db2d0);line-height:1.4;display:block}
+    .preset:hover{transform:translateY(-2px);border-color:rgba(125,220,255,.7)}
+    .preset.active{border-color:var(--cm-blue,#38bdf8);background:linear-gradient(135deg,rgba(56,189,248,.2),rgba(45,212,191,.14));box-shadow:0 0 0 1px rgba(56,189,248,.4) inset}
+    .mc-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+    .mc-row label{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--cm-muted,#9db2d0);cursor:pointer}
+    .mc-row input{accent-color:var(--cm-blue,#38bdf8)}
+    .mc-note{margin-top:14px;padding:11px 13px;border-radius:14px;border:1px solid var(--cm-line,#1f3858);background:rgba(4,11,24,.45);
+      color:var(--cm-muted,#9db2d0);font-size:11.5px;line-height:1.55}
+    .mc-note b{color:var(--cm-text,#eef6ff)}
+    .mc-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+    .mc-actions .cm-btn{padding:13px 22px;font-size:14px}
+    .mc-status{margin-top:12px;font-size:12px;color:var(--cm-dim,#6f84a4);min-height:18px}
+    .mc-loading{text-align:center;max-width:420px;width:100%}
+    .mc-loading .cm-spinner{margin:0 auto 16px}
+    .mc-loading h2{margin:0 0 6px;font-size:20px}
+    .mc-loading p{margin:0;color:var(--cm-muted,#9db2d0);font-size:12.5px;line-height:1.5}
+    .mc-loading small{display:block;margin-top:10px;color:var(--cm-dim,#6f84a4);font-size:11px}
+    .mc-hud{position:fixed;top:10px;right:10px;z-index:8;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+    .mc-hud .cm-btn{padding:8px 12px;font-size:11.5px;background:rgba(7,14,26,.78);backdrop-filter:blur(12px)}
+    .mc-hud.hidden{display:none}
+    #fpsLabel{position:fixed;top:10px;left:10px;z-index:8;padding:5px 9px;border-radius:10px;background:rgba(7,14,26,.78);
+      border:1px solid var(--cm-line,#1f3858);font:700 11px/1.2 ui-monospace,Consolas,monospace;color:#8ff0c4;display:none;pointer-events:none}
+    #fpsLabel.show{display:block}
+    .mc-dialog-back{position:fixed;inset:0;z-index:12;background:rgba(2,6,12,.72);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:16px}
+    .mc-dialog-back.hidden{display:none}
+    .mc-dialog{width:min(440px,100%);max-height:86vh;overflow:auto;padding:20px;border-radius:22px;background:linear-gradient(160deg,#10213c,#0a1628);border:1px solid var(--cm-line-strong,#2f5580);box-shadow:0 26px 70px rgba(0,0,0,.6)}
+    .mc-dialog h3{margin:0 0 6px;font-size:17px}
+    .mc-dialog p{margin:0 0 12px;color:var(--cm-muted,#9db2d0);font-size:12px;line-height:1.5}
+    .mc-dialog .cm-btn{width:100%}
+    @media (max-width:560px){
+      .mc-grid{grid-template-columns:1fr}
+      .mc-top{gap:10px}.mc-mark{width:46px;height:46px;border-radius:13px;font-size:20px}
+      .mc-actions .cm-btn{flex:1 1 auto}
+    }
+    @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+  </style>
 </head>
-<body id="game_frame" style="margin:0;width:100%;height:100%;overflow:hidden;background:black;">
+<body>
+<div id="game_frame" aria-label="Minecraft game viewport"></div>
+
+<div id="launcher" class="mc-screen">
+  <div class="mc-card" role="dialog" aria-labelledby="mcTitle">
+    <div class="mc-top">
+      <div class="mc-mark" aria-hidden="true">MC</div>
+      <div>
+        <div class="mc-eyebrow">Code Maths Arcade · Block World</div>
+        <h1 id="mcTitle">Minecraft (Eaglercraft)</h1>
+      </div>
+    </div>
+    <p class="mc-lead">A lightweight browser build of Minecraft 1.8.8 with saved worlds on this device. The game files are only loaded when you press Start, so this page opens fast and uses no memory in the background.</p>
+
+    <div class="mc-grid" role="group" aria-label="Graphics preset">
+      <button class="preset" type="button" data-preset="low">
+        <strong>Low</strong>
+        <span>Best for old Chromebooks, tablets and phones. Smaller memory use.</span>
+      </button>
+      <button class="preset active" type="button" data-preset="medium">
+        <strong>Medium</strong>
+        <span>Balanced preset for most laptops and school devices.</span>
+      </button>
+      <button class="preset" type="button" data-preset="high">
+        <strong>High</strong>
+        <span>Allow extra client effects when your device has power to spare.</span>
+      </button>
+    </div>
+
+    <div class="mc-row">
+      <label><input id="optFps" type="checkbox"/> Show a small FPS counter</label>
+      <label><input id="optCache" type="checkbox" checked/> Cache game files for faster next launch</label>
+      <button id="launcherFullscreen" class="cm-btn" type="button">⛶ Fullscreen</button>
+    </div>
+
+    <div class="mc-note">
+      <b>Controls:</b> WASD to move, mouse to look, Space to jump, E for inventory, Esc for pause. Touch controls appear automatically on phones and tablets.
+      For render distance, particles and view bobbing, open <b>Options → Video Settings</b> inside the game. Your worlds and in-game settings are kept in this browser and are never reset here.
+    </div>
+
+    <div class="mc-actions">
+      <button id="startBtn" class="cm-btn cm-btn-primary" type="button">▶ Start Minecraft</button>
+      <a class="cm-btn" href="../index.html">← Back to hub</a>
+    </div>
+    <div id="status" class="mc-status" role="status" aria-live="polite"></div>
+  </div>
+</div>
+
+<div id="loading" class="mc-screen hidden" aria-live="polite">
+  <div class="mc-loading">
+    <div class="cm-spinner" aria-hidden="true"></div>
+    <h2>Loading Minecraft…</h2>
+    <p id="loadingPhase">Fetching the game engine (about 15 MB on the first visit)…</p>
+    <small>After the first load the files are cached by your browser. Saved worlds stay on this device.</small>
+  </div>
+</div>
+
+<div id="hud" class="mc-hud hidden">
+  <button id="hudSettings" class="cm-btn" type="button">⚙ Settings</button>
+  <button id="hudFullscreen" class="cm-btn" type="button">⛶ Fullscreen</button>
+</div>
+<div id="fpsLabel" aria-hidden="true"></div>
+
+<div id="settingsDialog" class="mc-dialog-back hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <div class="mc-dialog">
+    <h3 id="settingsTitle">Graphics preset</h3>
+    <p>The client reads launch options when it starts. Pick a preset, then apply to restart the game. Saved worlds and in-game settings are not touched.</p>
+    <div class="mc-grid" style="grid-template-columns:1fr;margin-top:0" role="group" aria-label="Graphics preset">
+      <button class="preset" type="button" data-preset="low"><strong>Low</strong><span>Smallest memory and effect load.</span></button>
+      <button class="preset" type="button" data-preset="medium"><strong>Medium</strong><span>Balanced default.</span></button>
+      <button class="preset" type="button" data-preset="high"><strong>High</strong><span>Extra client effects.</span></button>
+    </div>
+    <div class="mc-row">
+      <label><input id="dialogFps" type="checkbox"/> Show FPS counter</label>
+    </div>
+    <div class="mc-actions">
+      <button id="applySettings" class="cm-btn cm-btn-primary" type="button">Apply &amp; Restart</button>
+      <button id="closeSettings" class="cm-btn" type="button">Close</button>
+    </div>
+  </div>
+</div>
+
 <script>
-"use strict";
-window.addEventListener("load",()=>{
-  if(typeof main==="function"){main();applyIpad120Hz();}else alert("main() missing");
-});
+(function () {
+  'use strict';
 
-function applyIpad120Hz(){
-  if(!window.EaglercraftX){requestAnimationFrame(applyIpad120Hz);return;}
-  const L=(...a)=>console.log("[HZMC-iPad]",...a);
-
-  try{
-    const s=window.EaglercraftX.settings||(window.EaglercraftX.settings={});
-    s.graphics="fast";
-    s.renderDistance=4;           // sweet spot for iPad 10th Gen
-    s.entityRenderDistance=2;
-    s.limitFramerate=0;           // uncapped internally
-    s.smoothLighting=false;
-    s.clouds=false;
-    s.fog=false;
-    s.particles="minimal";
-    s.entityShadows=false;
-    s.fancyLeaves=false;
-    s.shaders=false;
-    s.dynamicLights=false;
-    s.useFXAA=false;
-    s.mipmapLevels=0;
-    s.anisotropicFiltering=false;
-    s.showFPS=true;
-  }catch(e){L("settings failed",e);}
-
-  // ---------- Smooth frame pacing for 120 Hz ----------
-  try{
-    const eng=window.EaglercraftX;
-    if(eng.__hzPacer) return; eng.__hzPacer=true;
-    const STEP=1000/60;  // logic fixed at 60 Hz
-    const FILTER=6;
-    let last=performance.now(),acc=0,dtList=[];
-    const tick=eng.tick||(()=>{}),render=eng.render||(()=>{});
-    const call=(f,t)=>{try{f.call(eng,t);}catch(e){console.error(e);}};
-
-    function loop(now){
-      let d=now-last;if(d>1000)d=1000;last=now;acc+=d;
-      while(acc>=STEP){call(tick,STEP/1000);acc-=STEP;}
-      call(render,d/1000);
-      dtList.push(d);if(dtList.length>FILTER)dtList.shift();
-      requestAnimationFrame(loop);
+  var SETTINGS_KEY = 'cm.minecraft.settings.v1';
+  var PRESETS = {
+    low: {
+      label: 'Low',
+      // Real EaglercraftX launch options (verified in this client build).
+      allowFNAWSkins: false,
+      useDelayOnSwap: true,
+      useWebGLExt: true,
+      forceWebGL2: false,
+      forceWebGL1: false
+    },
+    medium: {
+      label: 'Medium',
+      allowFNAWSkins: true,
+      useDelayOnSwap: false,
+      useWebGLExt: true,
+      forceWebGL2: false,
+      forceWebGL1: false
+    },
+    high: {
+      label: 'High',
+      allowFNAWSkins: true,
+      useDelayOnSwap: false,
+      useWebGLExt: true,
+      forceWebGL2: true,
+      forceWebGL1: false
     }
-    requestAnimationFrame(loop);
-    L("120 Hz pacer active");
-  }catch(e){L("pacer fail",e);}
+  };
 
-  // ---------- Smooth chunk streaming ----------
-  try{
-    const cb=EaglercraftX.chunkBuilder;
-    if(cb){
-      cb.batchSize=1;             // build one per frame = smooth
-      cb.maxAsyncTasks=1;
-      cb.delay=0;                 // no idle gap
-      L("chunkBuilder tuned");
+  var state = { preset: 'medium', fps: false, cache: true, started: false, fpsLoop: 0 };
+  var $ = function (id) { return document.getElementById(id); };
+
+  function loadSettings() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
+      if (raw && PRESETS[raw.preset]) {
+        state.preset = raw.preset;
+        state.fps = Boolean(raw.fps);
+        state.cache = raw.cache !== false;
+      }
+    } catch (e) {}
+    if (new URLSearchParams(location.search).get('preset')) {
+      var q = new URLSearchParams(location.search).get('preset');
+      if (PRESETS[q]) state.preset = q;
     }
-  }catch(e){L("chunk tune fail",e);}
+  }
 
-  // ---------- Gentle async prefetch ----------
-  try{
-    const warm=()=>{if(window.EaglercraftX?.warmup)window.EaglercraftX.warmup();};
-    for(let i=0;i<8;i++)requestAnimationFrame(warm);
-  }catch{}
+  function saveSettings() {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ preset: state.preset, fps: state.fps, cache: state.cache })); } catch (e) {}
+  }
 
-  // ---------- Adaptive FPS monitor (optional) ----------
-  try{
-    let last=performance.now(),frames=0,fps=0;
-    const label=document.createElement("div");
-    label.style="position:fixed;top:5px;right:8px;color:#0f0;font:12px monospace;z-index:9999;pointer-events:none;";
-    document.body.append(label);
-    function fpsLoop(t){
-      frames++;if(t-last>=1000){fps=frames;frames=0;last=t;label.textContent=fps+" fps";}
-      requestAnimationFrame(fpsLoop);
+  function syncPresetUI() {
+    document.querySelectorAll('.preset[data-preset]').forEach(function (btn) {
+      var active = btn.dataset.preset === state.preset;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+    if ($('dialogFps')) $('dialogFps').checked = state.fps;
+    if ($('optFps')) $('optFps').checked = state.fps;
+    if ($('optCache')) $('optCache').checked = state.cache;
+  }
+
+  function buildClientOpts() {
+    var preset = PRESETS[state.preset] || PRESETS.medium;
+    return {
+      demoMode: false,
+      container: 'game_frame',
+      assetsURI: 'assets.epk',
+      localesURI: 'lang/',
+      worldsDB: 'worlds',
+      localStorageNamespace: '_eaglymc',
+      crashOnUncaughtExceptions: false,
+      enableMinceraft: true,
+      allowBootMenu: true,
+      servers: [{ addr: 'ws://localhost:8081/', name: 'Local' }],
+      relays: [
+        { addr: 'wss://relay.deev.is/', primary: true },
+        { addr: 'wss://relay.lax1dude.net/' },
+        { addr: 'wss://relay.shhnowisnottheti.me/' }
+      ],
+      // Preset launch options that this EaglercraftX build reads.
+      allowFNAWSkins: preset.allowFNAWSkins,
+      useDelayOnSwap: preset.useDelayOnSwap,
+      useWebGLExt: preset.useWebGLExt,
+      forceWebGL2: preset.forceWebGL2,
+      forceWebGL1: preset.forceWebGL1
+    };
+  }
+
+  function registerCacheWorker() {
+    if (!('serviceWorker' in navigator) || !state.cache) return;
+    if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
+  }
+
+  function startFpsLoop() {
+    var label = $('fpsLabel');
+    if (!state.fps) { label.classList.remove('show'); return; }
+    label.classList.add('show');
+    if (state.fpsLoop) return;
+    var last = performance.now(), frames = 0;
+    function tick(now) {
+      if (!state.fps) { state.fpsLoop = 0; label.classList.remove('show'); return; }
+      frames++;
+      if (now - last >= 1000) {
+        label.textContent = frames + ' fps';
+        frames = 0; last = now;
+      }
+      state.fpsLoop = requestAnimationFrame(tick);
     }
-    requestAnimationFrame(fpsLoop);
-  }catch{}
-}
+    state.fpsLoop = requestAnimationFrame(tick);
+  }
+
+  function hideLauncherAndLoadClient() {
+    $('launcher').classList.add('hidden');
+    $('loading').classList.remove('hidden');
+    $('status').textContent = '';
+    $('loadingPhase').textContent = 'Fetching the game engine (about 15 MB on the first visit)…';
+
+    window.eaglercraftXOpts = buildClientOpts();
+
+    // Wait one frame so the loading screen paints before the large script parses.
+    requestAnimationFrame(function () {
+      setTimeout(function () {
+        var script = document.createElement('script');
+        script.src = 'classes.js';
+        script.async = true;
+        script.onerror = function () {
+          $('loadingPhase').textContent = 'The game engine could not be loaded. Check your connection and try again.';
+          $('loading').classList.add('hidden');
+          $('launcher').classList.remove('hidden');
+          $('status').textContent = 'classes.js failed to load.';
+        };
+        script.onload = function () {
+          $('loadingPhase').textContent = 'Starting the game…';
+          if (typeof window.main !== 'function') {
+            $('loadingPhase').textContent = 'The game engine did not start correctly.';
+            return;
+          }
+          try {
+            window.main();
+          } catch (err) {
+            $('loadingPhase').textContent = 'Minecraft could not start: ' + (err && err.message ? err.message : 'unknown error');
+            return;
+          }
+          state.started = true;
+          registerCacheWorker();
+          watchForCanvas();
+        };
+        document.head.appendChild(script);
+      }, 30);
+    });
+  }
+
+  function watchForCanvas() {
+    var frame = $('game_frame');
+    var done = false;
+    function finish() {
+      if (done) return;
+      done = true;
+      $('loading').classList.add('hidden');
+      $('hud').classList.remove('hidden');
+      startFpsLoop();
+      if (observer) observer.disconnect();
+    }
+    var observer = null;
+    if ('MutationObserver' in window) {
+      observer = new MutationObserver(function () {
+        if (frame.querySelector('canvas') || frame.querySelector('._eaglercraftX_wrapper_element')) finish();
+      });
+      observer.observe(frame, { childList: true, subtree: true });
+    }
+    // Eaglercraft shows its own boot screen after main(); fade the page loader
+    // as soon as its wrapper exists, with a safety timeout.
+    setTimeout(finish, 2200);
+  }
+
+  function toggleFullscreen() {
+    var el = document.documentElement;
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      if (document.exitFullscreen) document.exitFullscreen().catch(function () {});
+      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    } else if (el.requestFullscreen) {
+      el.requestFullscreen().catch(function () {});
+    } else if (el.webkitRequestFullscreen) {
+      el.webkitRequestFullscreen();
+    }
+  }
+
+  function openSettings() { syncPresetUI(); $('settingsDialog').classList.remove('hidden'); }
+  function closeSettings() { $('settingsDialog').classList.add('hidden'); }
+
+  // Wiring
+  document.querySelectorAll('.preset[data-preset]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      state.preset = btn.dataset.preset;
+      syncPresetUI();
+    });
+  });
+  $('optFps').addEventListener('change', function (e) { state.fps = e.target.checked; saveSettings(); if (state.started) startFpsLoop(); });
+  $('optCache').addEventListener('change', function (e) { state.cache = e.target.checked; saveSettings(); if (state.cache) registerCacheWorker(); });
+  $('dialogFps').addEventListener('change', function (e) { state.fps = e.target.checked; syncPresetUI(); });
+  $('startBtn').addEventListener('click', function () {
+    saveSettings();
+    hideLauncherAndLoadClient();
+  });
+  $('launcherFullscreen').addEventListener('click', toggleFullscreen);
+  $('hudFullscreen').addEventListener('click', toggleFullscreen);
+  $('hudSettings').addEventListener('click', openSettings);
+  $('closeSettings').addEventListener('click', closeSettings);
+  $('applySettings').addEventListener('click', function () {
+    state.fps = $('dialogFps').checked;
+    saveSettings();
+    location.reload();
+  });
+  $('settingsDialog').addEventListener('click', function (e) { if (e.target === $('settingsDialog')) closeSettings(); });
+
+  loadSettings();
+  syncPresetUI();
+  registerCacheWorker();
+})();
 </script>
 </body>
 </html>

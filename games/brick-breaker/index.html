@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Brick Breaker · Code Maths Arcade</title>
+<meta name="description" content="Smash every brick with a bouncing ball in this lightweight arcade classic.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1e3a'/%3E%3Crect x='10' y='14' width='14' height='8' rx='2' fill='%2338bdf8'/%3E%3Crect x='28' y='14' width='14' height='8' rx='2' fill='%2360a5fa'/%3E%3Crect x='10' y='26' width='14' height='8' rx='2' fill='%23a78bfa'/%3E%3Crect x='42' y='44' width='14' height='5' rx='2.5' fill='%23e2e8f0'/%3E%3Ccircle cx='34' cy='38' r='4' fill='%23fde047'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 800, H = 600;
+const COLS = 9, ROWS = 6, BW = 74, BH = 24, GAP = 8;
+const COLORS = ['#f472b6', '#fb923c', '#facc15', '#4ade80', '#38bdf8', '#a78bfa'];
+let paddle, ball, bricks, lives, level, stuck, speed, particles;
+
+function buildBricks() {
+  bricks = [];
+  const totalW = COLS * BW + (COLS - 1) * GAP;
+  const x0 = (W - totalW) / 2;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      bricks.push({
+        x: x0 + c * (BW + GAP), y: 92 + r * (BH + GAP), w: BW, h: BH,
+        hp: (level >= 3 && r < 1) ? 2 : 1, color: COLORS[r % COLORS.length], alive: true
+      });
+    }
+  }
+}
+
+function resetBall() {
+  stuck = true;
+  paddle.x = W / 2 - paddle.w / 2;
+  ball.x = paddle.x + paddle.w / 2;
+  ball.y = paddle.y - ball.r - 2;
+  ball.vx = 0; ball.vy = 0;
+}
+
+function launch() {
+  if (!stuck) return;
+  stuck = false;
+  const angle = (Math.random() - 0.5) * 0.9;
+  ball.vx = Math.sin(angle) * speed * (Math.random() < 0.5 ? -1 : 1);
+  ball.vy = -Math.cos(angle) * speed;
+  api.sfx(520, 0.06, 'sine', 0.05, 760);
+}
+
+const api = GameKit.game({
+  id: 'brick-breaker',
+  title: 'Brick Breaker',
+  width: W, height: H,
+  hint: 'Keep the ball alive and clear every brick.',
+  hints: ['<b>Move</b> — drag, mouse or ← → / A D', '<b>Launch</b> — click, tap or Space'],
+  accent: '#38bdf8',
+  touch: 'drag',
+
+  reset(g) {
+    paddle = { x: W / 2 - 60, y: H - 44, w: 120, h: 14, speed: 620 };
+    ball = { x: 0, y: 0, r: 9, vx: 0, vy: 0 };
+    lives = 3; level = 1; speed = 400; particles = [];
+    buildBricks();
+    resetBall();
+  },
+
+  onDown(x, y, g) {
+    if (stuck) launch();
+    paddle.x = GameKit.clamp(x - paddle.w / 2, 0, W - paddle.w);
+  },
+  onMove(x, y, g) {
+    if (g.pointer.down) paddle.x = GameKit.clamp(x - paddle.w / 2, 0, W - paddle.w);
+  },
+
+  update(dt, g) {
+    if (g.keys.left) paddle.x -= paddle.speed * dt;
+    if (g.keys.right) paddle.x += paddle.speed * dt;
+    paddle.x = GameKit.clamp(paddle.x, 0, W - paddle.w);
+    if (g.pressed.action) { if (stuck) launch(); }
+
+    if (stuck) {
+      ball.x = paddle.x + paddle.w / 2;
+      ball.y = paddle.y - ball.r - 2;
+    } else {
+      // Sub-step to avoid tunnelling through bricks at high speed.
+      const steps = Math.max(1, Math.ceil(Math.hypot(ball.vx, ball.vy) * dt / 6));
+      for (let s = 0; s < steps; s++) {
+        ball.x += ball.vx * dt / steps;
+        ball.y += ball.vy * dt / steps;
+
+        if (ball.x - ball.r < 0) { ball.x = ball.r; ball.vx = Math.abs(ball.vx); g.sfx(300, 0.04, 'square', 0.03); }
+        if (ball.x + ball.r > W) { ball.x = W - ball.r; ball.vx = -Math.abs(ball.vx); g.sfx(300, 0.04, 'square', 0.03); }
+        if (ball.y - ball.r < 0) { ball.y = ball.r; ball.vy = Math.abs(ball.vy); g.sfx(300, 0.04, 'square', 0.03); }
+
+        // Paddle collision
+        if (ball.vy > 0 && ball.y + ball.r >= paddle.y && ball.y - ball.r <= paddle.y + paddle.h &&
+            ball.x + ball.r > paddle.x && ball.x - ball.r < paddle.x + paddle.w) {
+          ball.y = paddle.y - ball.r;
+          const rel = GameKit.clamp((ball.x - (paddle.x + paddle.w / 2)) / (paddle.w / 2), -1, 1);
+          const ang = rel * 1.05;
+          const sp = Math.hypot(ball.vx, ball.vy);
+          ball.vx = Math.sin(ang) * sp;
+          ball.vy = -Math.cos(ang) * sp;
+          g.sfx(420, 0.05, 'triangle', 0.05, 520);
+        }
+
+        // Brick collision (only one brick per sub-step for clean bounces)
+        for (const b of bricks) {
+          if (!b.alive) continue;
+          if (ball.x + ball.r > b.x && ball.x - ball.r < b.x + b.w && ball.y + ball.r > b.y && ball.y - ball.r < b.y + b.h) {
+            const overlapX = Math.min(ball.x + ball.r - b.x, b.x + b.w - (ball.x - ball.r));
+            const overlapY = Math.min(ball.y + ball.r - b.y, b.y + b.h - (ball.y - ball.r));
+            if (overlapX < overlapY) ball.vx = -ball.vx; else ball.vy = -ball.vy;
+            b.hp -= 1;
+            g.sfx(b.hp > 0 ? 260 : 620 + (ROWS - Math.floor((b.y - 92) / (BH + GAP))) * 30, 0.045, 'square', 0.04);
+            if (b.hp <= 0) {
+              b.alive = false;
+              g.score += 10 * level;
+              for (let i = 0; i < 6; i++) {
+                particles.push({ x: b.x + b.w / 2, y: b.y + b.h / 2, vx: GameKit.rand(-140, 140), vy: GameKit.rand(-160, 60), life: 0.45, color: b.color });
+              }
+            }
+            break;
+          }
+        }
+
+        // Ball lost
+        if (ball.y - ball.r > H) {
+          lives -= 1;
+          g.sfx(180, 0.25, 'sawtooth', 0.05, 70);
+          if (lives <= 0) { g.over('Out of lives'); return; }
+          resetBall();
+          break;
+        }
+      }
+
+      // Keep the ball from getting too horizontal.
+      const sp = Math.hypot(ball.vx, ball.vy);
+      if (Math.abs(ball.vy) < sp * 0.28) {
+        ball.vy = Math.sign(ball.vy || -1) * sp * 0.28;
+        const rest = Math.sqrt(Math.max(0, sp * sp - ball.vy * ball.vy));
+        ball.vx = Math.sign(ball.vx || 1) * rest;
+      }
+      speed = Math.min(680, speed + dt * 4);
+    }
+
+    // Particles
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 420 * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+
+    // Level clear
+    if (!stuck && bricks.every(b => !b.alive)) {
+      level += 1;
+      speed = Math.min(640, speed + 38);
+      g.score += 100;
+      g.sfx(660, 0.12, 'triangle', 0.05, 990);
+      buildBricks();
+      resetBall();
+    }
+  },
+
+  draw(ctx) {
+    // Playfield backdrop
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#0a1c38'); grad.addColorStop(1, '#040b18');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(96,165,250,.08)'; ctx.lineWidth = 1;
+    for (let x = 0; x <= W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y <= H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+    for (const b of bricks) {
+      if (!b.alive) continue;
+      ctx.fillStyle = b.hp > 1 ? '#e2e8f0' : b.color;
+      GameKit.rr(ctx, b.x, b.y, b.w, b.h, 6); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.25)';
+      GameKit.rr(ctx, b.x + 3, b.y + 3, b.w - 6, 5, 3); ctx.fill();
+      if (b.hp > 1) { ctx.fillStyle = b.color; GameKit.rr(ctx, b.x + 6, b.y + 10, b.w - 12, 6, 3); ctx.fill(); }
+    }
+
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / 0.45);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x - 3, p.y - 3, 6, 6);
+    }
+    ctx.globalAlpha = 1;
+
+    // Paddle
+    const pg = ctx.createLinearGradient(0, paddle.y, 0, paddle.y + paddle.h);
+    pg.addColorStop(0, '#bae6fd'); pg.addColorStop(1, '#3b82f6');
+    ctx.fillStyle = pg;
+    GameKit.rr(ctx, paddle.x, paddle.y, paddle.w, paddle.h, 7); ctx.fill();
+
+    // Ball
+    ctx.save();
+    ctx.shadowColor = '#fde047'; ctx.shadowBlur = 16;
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // In-canvas HUD
+    GameKit.text(ctx, 'Lives ' + Math.max(0, lives), 22, H - 18, 15, '#93c5fd', 'left', 700);
+    GameKit.text(ctx, 'Level ' + level, W - 22, H - 18, 15, '#93c5fd', 'right', 700);
+    if (stuck) GameKit.text(ctx, 'Click, tap or press Space to launch', W / 2, H - 80, 15, '#cbd5e1', 'center', 600);
+  }
+});
+</script>
+</body>
+</html>

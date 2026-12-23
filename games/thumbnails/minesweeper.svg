@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Minesweeper thumbnail">
+  <defs>
+    <linearGradient id="bg-minesweeper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="hsl(211 72% 34%)"/>
+      <stop offset="0.55" stop-color="hsl(251 62% 18%)"/>
+      <stop offset="1" stop-color="hsl(267 70% 8%)"/>
+    </linearGradient>
+    <radialGradient id="glow-minesweeper" cx="0.72" cy="0.28" r="0.7">
+      <stop offset="0" stop-color="hsl(1 90% 68%)" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="hsl(1 90% 68%)" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid-minesweeper" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="fade-minesweeper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
+      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg-minesweeper)"/>
+  <rect width="640" height="360" fill="url(#grid-minesweeper)"/>
+  <rect width="640" height="360" fill="url(#glow-minesweeper)"/>
+  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
+  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
+  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><rect x="238" y="110" width="68" height="68" rx="8" fill="#fff" opacity=".9"/><rect x="314" y="110" width="68" height="68" rx="8" fill="#fff" opacity=".7"/><rect x="238" y="186" width="68" height="68" rx="8" fill="#fff" opacity=".7"/><rect x="314" y="186" width="68" height="68" rx="8" fill="#fff" opacity=".3"/><rect x="392" y="186" width="68" height="68" rx="8" fill="#fff" opacity=".9"/></g>
+  <rect width="640" height="360" fill="url(#fade-minesweeper)"/>
+  <g transform="translate(40 44)">
+    <rect width="104" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
+    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">PUZZLE</text>
+  </g>
+  
+  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Minesweeper</text>
+</svg>

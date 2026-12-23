@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Light Cycle Duel · Code Maths Arcade</title>
+<meta name="description" content="Two light cycles leave glowing trails on a grid. Cut off your rival or be the last one riding! Play versus CPU or a friend.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Cpath d='M12 20h20v10H22v14' stroke='%2338bdf8' stroke-width='6' fill='none' stroke-linecap='round'/%3E%3Cpath d='M52 44H32V34h10V20' stroke='%23fb7185' stroke-width='6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const COLS = 44, ROWS = 30, CELL = 18, W = COLS * CELL, H = ROWS * CELL, START_LEN = 4;
+let grid, players, particles, roundState, roundTimer, roundNum, winsP1, winsP2, cpuOn, cpuBtn, roundWinner, flash, speedTimer;
+const held = {};
+
+function key(code, p) {
+  // Raw held keys recorded from onKey events
+  return !!held[code];
+}
+function resetRound(g) {
+  grid = new Uint8Array(COLS * ROWS);
+  players = [
+    { id: 1, x: 8, y: ROWS >> 1, dx: 1, dy: 0, alive: true, color: '#38bdf8', glow: 'rgba(56,189,248,', body: [], queued: [] },
+    { id: 2, x: COLS - 9, y: ROWS >> 1, dx: -1, dy: 0, alive: true, color: '#fb7185', glow: 'rgba(251,113,133,', body: [], queued: [] }
+  ];
+  for (const p of players) for (let i = 0; i < START_LEN; i++) { const bx = p.x - p.dx * i, by = p.y - p.dy * i; p.body.push({ x: bx, y: by }); grid[by * COLS + bx] = p.id; }
+  particles = []; roundState = 'countdown'; roundTimer = 2.2; roundWinner = null; flash = ''; speedTimer = 0;
+  // Nudge CPU direction slightly random at start
+  if (cpuOn && Math.random() < 0.5) { players[1].dy = Math.random() < 0.5 ? -1 : 1; players[1].dx = 0; players[1].body = []; players[1].x = COLS - 9; players[1].y = ROWS >> 1; for (let i = 0; i < START_LEN; i++) { const bx = players[1].x - players[1].dx * i, by = players[1].y - players[1].dy * i; players[1].body.push({ x: bx, y: by }); grid[by * COLS + bx] = 2; } }
+}
+function fullReset(g) {
+  roundNum = 1; winsP1 = 0; winsP2 = 0; cpuOn = true;
+  cpuBtn = { x: W - 206, y: 10, w: 188, h: 36 };
+  resetRound(g);
+}
+function freeAhead(p, dx, dy) {
+  const nx = p.x + dx, ny = p.y + dy;
+  if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) return false;
+  return grid[ny * COLS + nx] === 0;
+}
+function cpuThink(p1, p2) {
+  // 1. Avoid immediate death
+  const options = [[p2.dx, p2.dy], ...(p2.dx !== 0 ? [[0, -1], [0, 1]] : [[-1, 0], [1, 0]])];
+  const safe = options.filter(([dx, dy]) => freeAhead(p2, dx, dy));
+  if (!safe.length) return;
+  // 2. Prefer the move that keeps the most open space (flood fill limited)
+  let best = safe[0], bestScore = -1;
+  for (const [dx, dy] of safe) {
+    const nx = p2.x + dx, ny = p2.y + dy;
+    // simulate wall: cell ahead is blocked
+    grid[ny * COLS + nx] = 2;
+    let open = 0;
+    for (let r = Math.max(0, ny - 4); r <= Math.min(ROWS - 1, ny + 4); r++) for (let c = Math.max(0, nx - 4); c <= Math.min(COLS - 1, nx + 4); c++) if (!grid[r * COLS + c]) open++;
+    grid[ny * COLS + nx] = 0;
+    // Slight preference toward the opponent's position vertically to cut them off
+    let score = open * 1 + (dy === Math.sign(p1.y - p2.y) && Math.abs(p1.y - p2.y) > 1 ? 3 : 0) - (Math.random() * 4);
+    if (dx === p2.dx && dy === p2.dy) score += 2;
+    if (score > bestScore) { bestScore = score; best = [dx, dy]; }
+  }
+  p2.queued.push(best);
+}
+function step(g) {
+  // Apply queued turns (ignoring reversals)
+  for (const p of players) {
+    while (p.queued.length) {
+      const [dx, dy] = p.queued.shift();
+      if (dx === -p.dx && dy === -p.dy) continue;
+      if (dx || dy) { p.dx = dx; p.dy = dy; break; }
+    }
+  }
+  // Move both players simultaneously
+  for (const p of players) {
+    if (!p.alive) continue;
+    p.x += p.dx; p.y += p.dy;
+    if (p.x < 0 || p.x >= COLS || p.y < 0 || p.y >= ROWS || grid[p.y * COLS + p.x] !== 0) p.alive = false;
+  }
+  // Head-on swap/overlap counts as both dead
+  const [a, b] = players;
+  if (a.alive && b.alive && a.x === b.x && a.y === b.y) { a.alive = false; b.alive = false; }
+  for (const p of players) {
+    if (!p.alive) {
+      const cx = GameKit.clamp(p.x, 0, COLS - 1) * CELL + CELL / 2, cy = GameKit.clamp(p.y, 0, ROWS - 1) * CELL + CELL / 2;
+      for (let i = 0; i < 20; i++) particles.push({ x: cx, y: cy, vx: GameKit.rand(-180, 180), vy: GameKit.rand(-180, 180), life: GameKit.rand(0.3, 0.8), color: i % 2 ? p.color : '#ffffff' });
+      g.sfx(120, 0.25, 'sawtooth', 0.05, 55);
+    } else {
+      grid[p.y * COLS + p.x] = p.id; p.body.push({ x: p.x, y: p.y });
+    }
+  }
+  if (!a.alive || !b.alive) {
+    roundState = 'finished'; roundTimer = 2.4;
+    if (a.alive && !b.alive) { winsP1 += 1; roundWinner = 'p1'; flash = cpuOn ? 'YOU WIN THE ROUND!' : 'BLUE WINS THE ROUND!'; g.score += 100; g.sfx(760, 0.2, 'triangle', 0.05, 1180); }
+    else if (b.alive && !a.alive) { winsP2 += 1; roundWinner = 'p2'; flash = cpuOn ? 'CPU WINS THE ROUND!' : 'RED WINS THE ROUND!'; g.sfx(220, 0.22, 'sawtooth', 0.045, 140); }
+    else { roundWinner = 'draw'; flash = 'DRAW — HEAD-ON COLLISION!'; g.sfx(300, 0.2, 'sine', 0.04, 200); }
+    if (winsP1 >= 3 || winsP2 >= 3) {
+      roundState = 'matchover';
+      if (winsP1 >= 3) { g.score = 300 + Math.max(0, 120 - roundNum * 5); g.win((cpuOn ? 'You won the match ' : 'Blue won the match ') + winsP1 + ' – ' + winsP2 + '!'); }
+      else { g.over((cpuOn ? 'CPU won the match ' : 'Red won the match ') + winsP2 + ' – ' + winsP1, 'Final score'); }
+    }
+  }
+}
+function tick(g) {
+  for (const p of players) {
+    if (p.alive && p.x >= 0 && p.x < COLS) {
+      particles.push({ x: p.x * CELL + CELL / 2, y: p.y * CELL + CELL / 2, vx: GameKit.rand(-14, 14), vy: GameKit.rand(-14, 14), life: 0.4, color: p.color });
+    }
+  }
+}
+
+const api = GameKit.game({
+  id: 'tron-duel', title: 'Light Cycle Duel', width: W, height: H,
+  hint: 'Ride your light cycle, leave a wall of light and force your rival to crash. First to 3 round wins takes the match!',
+  hints: ['<b>Blue (P1)</b> — ← → ↑ ↓ arrows · <b>Red (P2)</b> — W A S D (or CPU by default)', 'You cannot reverse — walls, trails and the arena edge are deadly', 'Toggle CPU / 2 PLAYER in the top-right. First to 3 round wins!'],
+  touch: 'dpad', accent: '#38bdf8', scoreMode: 'high', scoreLabel: 'Score ',
+
+  reset(g) { fullReset(g); },
+
+  onKey(key, down, g) {
+    if (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'ArrowUp' || key === 'ArrowDown' || key === 'w' || key === 'a' || key === 's' || key === 'd' || key === 'W' || key === 'A' || key === 'S' || key === 'D') {
+      if (down && !held[key]) {
+        held[key] = true;
+        if (g.state === 'playing' && roundState === 'play') {
+          const k = key.length === 1 ? key.toLowerCase() : key;
+          let dir = null;
+          if (k === 'ArrowLeft' || k === 'a') dir = [-1, 0];
+          else if (k === 'ArrowRight' || k === 'd') dir = [1, 0];
+          else if (k === 'ArrowUp' || k === 'w') dir = [0, -1];
+          else if (k === 'ArrowDown' || k === 's') dir = [0, 1];
+          if (dir) {
+            if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') players[0].queued.push(dir);
+            else if (!cpuOn) players[1].queued.push(dir);
+          }
+        }
+        return true;
+      }
+      if (!down) { held[key] = false; return true; }
+      return true;
+    }
+    return false;
+  },
+
+  onDown(x, y, g) {
+    if (g.state !== 'playing') return;
+    if (x >= cpuBtn.x && x <= cpuBtn.x + cpuBtn.w && y >= cpuBtn.y && y <= cpuBtn.y + cpuBtn.h) {
+      if (roundState === 'play' || roundState === 'countdown') return;
+      cpuOn = !cpuOn; g.score = 0; winsP1 = 0; winsP2 = 0; roundNum = 1; resetRound(g);
+      g.sfx(600, 0.08, 'triangle', 0.04); return;
+    }
+    // Touch / click D-pad for Blue in the bottom corners
+    if (!cpuOn) return;
+    const p = players[0];
+    if (roundState === 'play') {
+      if (y > H - 130) {
+        const dir = x < W / 2 ? [0, 1] : [0, -1];
+        if (x < 130 && y > H - 130 && x < 130) p.queued.push(x < 65 ? [-1, 0] : [0, 1]);
+        if (x > W - 130) p.queued.push(x > W - 65 ? [1, 0] : [0, -1]);
+      }
+    }
+  },
+
+  update(dt, g) {
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+    if (g.state !== 'playing' || roundState === 'matchover') return;
+    if (roundState === 'countdown') {
+      roundTimer -= dt;
+      if (roundTimer <= 0) { roundState = 'play'; roundTimer = 0; speedTimer = 0; g.sfx(440, 0.15, 'triangle', 0.045, 660); }
+      return;
+    }
+    if (roundState === 'finished') {
+      roundTimer -= dt;
+      if (roundTimer <= 0) { roundNum += 1; resetRound(g); }
+      return;
+    }
+    // Play: fixed tick rate that speeds up over time
+    const speed = Math.min(22, 12 + roundNum * 0.6 + (winsP1 + winsP2) * 0.5);
+    g._tickAcc = (g._tickAcc || 0) + dt;
+    const stepTime = 1 / speed;
+    let steps = 0;
+    while (g._tickAcc >= stepTime && roundState === 'play' && steps < 4) {
+      g._tickAcc -= stepTime; steps += 1;
+      if (cpuOn) {
+        const p2 = players[1];
+        // CPU decides every tick
+        cpuThink(players[0], p2);
+      }
+      step(g); tick(g);
+    }
+    if (g._tickAcc > 0.2) g._tickAcc = 0;
+    g._w1 = winsP1; g._w2 = winsP2; g._round = roundNum; g._cpu = cpuOn;
+  },
+
+  draw(ctx) {
+    // Arena
+    ctx.fillStyle = '#030812'; ctx.fillRect(0, 0, W, H);
+    // Subtle grid
+    ctx.strokeStyle = 'rgba(56,189,248,.07)'; ctx.lineWidth = 1;
+    for (let c = 0; c <= COLS; c++) { ctx.beginPath(); ctx.moveTo(c * CELL + 0.5, 0); ctx.lineTo(c * CELL + 0.5, H); ctx.stroke(); }
+    for (let r = 0; r <= ROWS; r++) { ctx.beginPath(); ctx.moveTo(0, r * CELL + 0.5); ctx.lineTo(W, r * CELL + 0.5); ctx.stroke(); }
+    // Arena border
+    ctx.strokeStyle = 'rgba(96,165,250,.5)'; ctx.lineWidth = 3; ctx.strokeRect(2, 2, W - 4, H - 4);
+
+    // Trails
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const v = grid[r * COLS + c];
+      if (!v) continue;
+      const p = players[v - 1];
+      const x = c * CELL, y = r * CELL;
+      ctx.fillStyle = p.glow + '0.22)'; ctx.fillRect(x - 2, y - 2, CELL + 4, CELL + 4);
+      ctx.fillStyle = p.color; GameKit.rr(ctx, x + 2, y + 2, CELL - 4, CELL - 4, 4); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fillRect(x + 4, y + 4, CELL - 8, 3);
+    }
+
+    // Players / cycle heads
+    for (const p of players) {
+      if (p.x < 0 || p.x >= COLS || p.y < 0 || p.y >= ROWS) continue;
+      const cx = p.x * CELL + CELL / 2, cy = p.y * CELL + CELL / 2;
+      const rad = ctx.createRadialGradient(cx, cy, 2, cx, cy, CELL * 1.9);
+      rad.addColorStop(0, p.glow + (p.alive ? '0.55)' : '0.15)')); rad.addColorStop(1, p.glow + '0)');
+      ctx.fillStyle = rad; ctx.beginPath(); ctx.arc(cx, cy, CELL * 1.9, 0, 6.3); ctx.fill();
+      if (!p.alive) continue;
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.atan2(p.dy, p.dx));
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-6, -6); ctx.lineTo(-3, 0); ctx.lineTo(-6, 6); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(-1, 0, 4, 0, 6.3); ctx.fill();
+      ctx.restore();
+    }
+    // Particles
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2)); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); }
+    ctx.globalAlpha = 1;
+
+    // HUD strip
+    ctx.fillStyle = 'rgba(4,12,28,.88)'; GameKit.rr(ctx, 12, 8, 250, 40, 12); ctx.fill();
+    ctx.strokeStyle = 'rgba(96,165,250,.35)'; ctx.lineWidth = 2; ctx.stroke();
+    GameKit.text(ctx, 'BLUE ' + (api._w1 || 0), 30, 34, 15, '#38bdf8', 'left', 800);
+    GameKit.text(ctx, 'FIRST TO 3', 131, 33, 11, '#cbd5e1', 'center', 800);
+    GameKit.text(ctx, (api._w2 || 0) + ' RED', 232, 34, 15, '#fb7185', 'right', 800);
+    // CPU toggle
+    const isCpu = api._cpu !== false;
+    ctx.fillStyle = isCpu ? 'rgba(37,99,235,.35)' : 'rgba(12,28,54,.9)'; GameKit.rr(ctx, cpuBtn.x, cpuBtn.y, cpuBtn.w, cpuBtn.h, 11); ctx.fill();
+    ctx.strokeStyle = isCpu ? '#7dd3fc' : 'rgba(96,165,250,.4)'; ctx.stroke();
+    GameKit.text(ctx, isCpu ? 'MODE: VS CPU ⇄' : 'MODE: 2 PLAYER ⇄', cpuBtn.x + cpuBtn.w / 2, cpuBtn.y + 24, 12, '#eaf4ff', 'center', 800);
+
+    if (roundState === 'countdown') {
+      ctx.fillStyle = 'rgba(2,8,20,.55)'; ctx.fillRect(0, 0, W, H);
+      const n = Math.ceil(roundTimer);
+      GameKit.text(ctx, roundTimer > 0.7 ? String(Math.max(1, n - 1)) : 'GO!', W / 2, H / 2 + 24, 64, '#fde047', 'center', 900);
+      GameKit.text(ctx, 'ROUND ' + (api._round || 1), W / 2, H / 2 - 70, 20, '#bfdbfe', 'center', 800);
+      GameKit.text(ctx, isCpu ? 'Arrows = Blue · CPU = Red' : 'Blue: arrows · Red: W A S D', W / 2, H / 2 + 80, 15, '#93c5fd', 'center', 700);
+    } else if (roundState === 'finished' && flash) {
+      ctx.fillStyle = 'rgba(2,8,20,.45)'; ctx.fillRect(0, H / 2 - 70, W, 110);
+      GameKit.text(ctx, flash, W / 2, H / 2 - 6, 28, roundWinner === 'p1' ? '#7dd3fc' : roundWinner === 'p2' ? '#fda4af' : '#fde047', 'center', 900);
+      GameKit.text(ctx, 'Next round starting…', W / 2, H / 2 + 26, 14, '#cbd5e1', 'center', 600);
+    }
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hangman · Code Maths Arcade</title>
+<meta name="description" content="Guess the hidden word letter by letter before the drawing is complete. Each round gives a hint.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Cpath d='M18 52h28M26 52V12h16M42 12v8' stroke='%2338bdf8' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='42' cy='26' r='6' fill='none' stroke='%23fde047' stroke-width='4'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 560, H = 668, MAX_WRONG = 6;
+const WORDS = [
+  ['JAVASCRIPT', 'Language of the web'], ['PYTHON', 'Friendly programming language'], ['GRAVITY', 'Force that pulls things down'],
+  ['GALAXY', 'Huge collection of stars'], ['PENGUIN', 'Bird that cannot fly but swims'], ['BICYCLE', 'Two-wheeled transport'],
+  ['VOLCANO', 'Mountain that erupts lava'], ['DIAMOND', 'Hardest natural gemstone'], ['OCTOPUS', 'Eight-armed sea creature'],
+  ['LIBRARY', 'Place full of books'], ['KEYBOARD', 'You type on it'], ['ELEPHANT', 'Largest land animal'],
+  ['CHOCOLATE', 'Sweet treat made from cocoa'], ['MOUNTAIN', 'Very tall landform'], ['TELESCOPE', 'Lets you see distant stars'],
+  ['BUTTERFLY', 'Insect with colourful wings'], ['SYMPHONY', 'Long piece of orchestral music'], ['TREASURE', 'Hidden riches'],
+  ['ADVENTURE', 'Exciting journey'], ['COMPUTER', 'Machine that runs code'], ['RAINBOW', 'Coloured arc after rain'],
+  ['ROBOTICS', 'Building and programming robots'], ['MAGNET', 'Attracts iron'], ['ALGORITHM', 'Step-by-step recipe for solving a problem']
+];
+let entry, word, hint, guessed, wrong, solved, keys, flashKey, particles;
+
+function resetWord(g) {
+  entry = GameKit.pick(WORDS); word = entry[0]; hint = entry[1];
+  guessed = new Set(); wrong = 0; solved = false; flashKey = ''; particles = [];
+  keys = [];
+  const rows = ['ABCDEFGHI', 'JKLMNOPQR', 'STUVWXYZ'];
+  rows.forEach((row, r) => {
+    const kw = 50, gap = 6, total = row.length * kw + (row.length - 1) * gap;
+    const x0 = (W - total) / 2;
+    for (let i = 0; i < row.length; i++) keys.push({ ch: row[i], x: x0 + i * (kw + gap) + kw / 2, y: 452 + r * 58, w: kw, h: 48 });
+  });
+}
+function guess(ch, g) {
+  if (solved || guessed.has(ch) || g.state !== 'playing') return;
+  guessed.add(ch);
+  const hit = word.includes(ch);
+  if (hit) {
+    g.sfx(620, 0.07, 'triangle', 0.04, 880);
+    const remaining = word.split('').filter(c => !guessed.has(c)).length;
+    for (let i = 0; i < 5; i++) particles.push({ x: GameKit.rand(120, 440), y: 300, vx: GameKit.rand(-70, 70), vy: GameKit.rand(-140, -30), life: 0.5, color: '#4ade80' });
+    if (remaining === 0) {
+      solved = true;
+      g.score = 100 - wrong * 10 + Math.max(0, 30 - Math.floor(g.time));
+      g.win('You saved it! The word was ' + word);
+    }
+  } else {
+    wrong += 1;
+    g.sfx(180, 0.18, 'sawtooth', 0.045, 80);
+    for (let i = 0; i < 5; i++) particles.push({ x: 360, y: 150, vx: GameKit.rand(-90, 90), vy: GameKit.rand(-90, 90), life: 0.4, color: '#fb7185' });
+    if (wrong >= MAX_WRONG) { solved = true; g.over('Out of guesses — the word was ' + word); }
+    else g.score = Math.max(0, g.score);
+  }
+  g.score = Math.max(g.score, guessed.size * 2 - wrong * 5);
+}
+
+const api = GameKit.game({
+  id: 'hangman', title: 'Hangman', width: W, height: H,
+  hint: 'Guess the word one letter at a time. Six wrong guesses and it’s over.',
+  hints: ['<b>Guess</b> — click or tap a letter, or use your keyboard', 'Use the clue under the drawing to help', 'Fewer wrong guesses and a faster solve earn a bigger score'],
+  touch: 'tap', accent: '#fb7185',
+
+  reset(g) { resetWord(g); },
+
+  onDown(x, y, g) {
+    for (const k of keys) {
+      if (x >= k.x - k.w / 2 && x <= k.x + k.w / 2 && y >= k.y - k.h / 2 && y <= k.y + k.h / 2) { guess(k.ch, g); return; }
+    }
+  },
+  onKey(key, down, g) {
+    if (!down || g.state !== 'playing') return false;
+    if (/^[a-zA-Z]$/.test(key)) { guess(key.toUpperCase(), g); return true; }
+    return false;
+  },
+
+  update(dt) {
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+  },
+
+  draw(ctx) {
+    const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0a1c38'); bg.addColorStop(1, '#030a16');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    GameKit.text(ctx, 'Hangman', 24, 42, 19, '#eaf4ff', 'left', 800);
+    GameKit.text(ctx, 'Wrong ' + wrong + ' / ' + MAX_WRONG, W - 24, 42, 14, wrong >= 4 ? '#fb7185' : '#93c5fd', 'right', 700);
+    GameKit.text(ctx, 'Score ' + Math.max(0, Math.round(api.score)), 24, 66, 13, '#fde047', 'left', 700);
+
+    // Gallows + drawing
+    ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(90, 330); ctx.lineTo(330, 330); ctx.moveTo(150, 330); ctx.lineTo(150, 86); ctx.moveTo(150, 86); ctx.lineTo(292, 86); ctx.moveTo(292, 86); ctx.lineTo(292, 108); ctx.stroke();
+    const ink = '#7dd3fc'; ctx.strokeStyle = ink; ctx.lineWidth = 5;
+    if (wrong >= 1) { ctx.beginPath(); ctx.arc(292, 128, 20, 0, 6.3); ctx.stroke(); }
+    if (wrong >= 2) { ctx.beginPath(); ctx.moveTo(292, 148); ctx.lineTo(292, 226); ctx.stroke(); }
+    if (wrong >= 3) { ctx.beginPath(); ctx.moveTo(292, 164); ctx.lineTo(262, 194); ctx.stroke(); }
+    if (wrong >= 4) { ctx.beginPath(); ctx.moveTo(292, 164); ctx.lineTo(322, 194); ctx.stroke(); }
+    if (wrong >= 5) { ctx.beginPath(); ctx.moveTo(292, 226); ctx.lineTo(264, 274); ctx.stroke(); }
+    if (wrong >= 6) { ctx.beginPath(); ctx.moveTo(292, 226); ctx.lineTo(320, 274); ctx.stroke(); ctx.strokeStyle = '#fb7185'; ctx.beginPath(); ctx.moveTo(282, 120); ctx.lineTo(290, 128); ctx.moveTo(290, 120); ctx.lineTo(282, 128); ctx.moveTo(294, 120); ctx.lineTo(302, 128); ctx.moveTo(302, 120); ctx.lineTo(294, 128); ctx.stroke(); }
+
+    // Clue
+    const clueX = 400, clueY = 150;
+    ctx.fillStyle = 'rgba(12,28,56,.85)'; GameKit.rr(ctx, clueX - 10, clueY - 34, 148, 96, 14); ctx.fill();
+    ctx.strokeStyle = 'rgba(96,165,250,.35)'; ctx.lineWidth = 2; ctx.stroke();
+    GameKit.text(ctx, 'CLUE', clueX + 64, clueY - 12, 11, '#7dd3fc', 'center', 800);
+    // Wrap hint into two lines
+    const words = hint.split(' '); let line = '', lines = [];
+    for (const w of words) { if ((line + ' ' + w).trim().length > 17) { lines.push(line.trim()); line = w; } else line += ' ' + w; }
+    if (line.trim()) lines.push(line.trim());
+    lines.slice(0, 3).forEach((ln, i) => GameKit.text(ctx, ln, clueX + 64, clueY + 14 + i * 18, 13, '#e2e8f0', 'center', 600));
+
+    // Word slots
+    const n = word.length, slotW = Math.min(46, (W - 80) / n), startX = (W - n * slotW) / 2;
+    for (let i = 0; i < n; i++) {
+      const ch = word[i], show = guessed.has(ch) || (solved && wrong >= MAX_WRONG);
+      const x = startX + i * slotW + slotW / 2;
+      ctx.strokeStyle = show ? 'rgba(125,211,252,.5)' : 'rgba(147,197,253,.45)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x - slotW / 2 + 5, 356); ctx.lineTo(x + slotW / 2 - 5, 356); ctx.stroke();
+      if (show) GameKit.text(ctx, ch, x, 344, Math.min(34, slotW - 6), wrong >= MAX_WRONG && !guessed.has(ch) ? '#fb7185' : '#eaf4ff', 'center', 850);
+    }
+
+    // Keyboard
+    for (const k of keys) {
+      const used = guessed.has(k.ch), good = used && word.includes(k.ch);
+      ctx.fillStyle = used ? (good ? 'rgba(52,211,153,.85)' : 'rgba(127,29,29,.8)') : 'rgba(16,36,68,.9)';
+      GameKit.rr(ctx, k.x - k.w / 2, k.y - k.h / 2, k.w, k.h, 10); ctx.fill();
+      ctx.strokeStyle = used ? 'transparent' : 'rgba(96,165,250,.35)'; ctx.lineWidth = 1.5; ctx.stroke();
+      GameKit.text(ctx, k.ch, k.x, k.y + 7, 20, used ? '#04101f' : '#eaf4ff', 'center', 800);
+    }
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / 0.5); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2.5, p.y - 2.5, 5, 5); }
+    ctx.globalAlpha = 1;
+    GameKit.text(ctx, 'Letters guessed: ' + guessed.size + ' · Keyboard works too', W / 2, H - 14, 12, '#64748b', 'center', 600);
+  }
+});
+</script>
+</body>
+</html>

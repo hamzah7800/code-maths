@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tower Drop · Code Maths Arcade</title>
+<meta name="description" content="Drop the ball through rotating rings. Avoid the red platforms and find the gaps.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Crect x='29' y='8' width='6' height='48' rx='3' fill='%231e3a5f'/%3E%3Cpath d='M8 22a24 24 0 0 1 48 0' fill='none' stroke='%2338bdf8' stroke-width='7'/%3E%3Ccircle cx='52' cy='48' r='7' fill='%23fde047'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 480, H = 720, CX = W / 2, ORBIT = 82, BALL_R = 15, RING_Y0 = 200, RING_GAP = 96, POLE_HALF = 24;
+
+let rings, ball, angle, rotSpeed, level, bounceFx, shake;
+
+function makeRings(lvl) {
+  const count = Math.min(9, 5 + lvl);
+  const list = [];
+  for (let i = 0; i < count; i++) {
+    const dangerChance = i === 0 ? 0 : Math.min(0.55, 0.16 + lvl * 0.045);
+    const danger = Math.random() < dangerChance;
+    const gapW = Math.max(0.7, 1.32 - lvl * 0.035 - (danger ? 0.1 : 0));
+    list.push({
+      y: RING_Y0 + i * RING_GAP, baseGap: GameKit.rand(0, Math.PI * 2), gapW, danger,
+      hue: danger ? 355 : 200 + (i % 3) * 12, passed: false, flash: 0
+    });
+  }
+  return list;
+}
+
+function resetBall(lvl) {
+  rings = makeRings(lvl);
+  ball = { y: 108, vy: 0, dropping: false };
+  bounceFx = 0; shake = 0;
+}
+
+function gapAtBall(ring) {
+  const start = ring.baseGap + angle;
+  const delta = ((-start) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+  return delta < ring.gapW;
+}
+
+const api = GameKit.game({
+  id: 'tower-drop', title: 'Tower Drop', width: W, height: H,
+  hint: 'Drop the ball through the gaps in the rotating rings. Never touch red.',
+  hints: ['<b>Drop</b> — tap, click or Space', 'Blue rings bounce the ball until a gap lines up', 'Red rings are lethal — drop only when the gap is under the ball'],
+  touch: 'tap',
+  accent: '#38bdf8',
+
+  reset(g) {
+    level = 1; angle = 0; rotSpeed = 0.72;
+    resetBall(level);
+  },
+
+  onDown(x, y, g) { dropBall(g); },
+  update(dt, g) {
+    if (g.pressed.action) dropBall(g);
+    angle += rotSpeed * dt;
+    shake = Math.max(0, shake - dt * 4);
+    for (const r of rings) r.flash = Math.max(0, r.flash - dt * 3);
+    bounceFx = Math.max(0, bounceFx - dt * 3);
+
+    if (!ball.dropping) return;
+    const prevBottom = ball.y + BALL_R;
+    ball.vy = Math.min(1250, ball.vy + 1500 * dt);
+    ball.y += ball.vy * dt;
+    const bottom = ball.y + BALL_R;
+
+    if (ball.vy > 0) {
+      for (const ring of rings) {
+        if (ring.passed) continue;
+        // Ball bottom crosses this ring plane from above
+        if (prevBottom <= ring.y + 4 && bottom >= ring.y) {
+          if (gapAtBall(ring)) {
+            ring.passed = true;
+            ring.flash = 1;
+            g.score += 10;
+            g.sfx(640, 0.04, 'sine', 0.025, 900);
+          } else if (ring.danger) {
+            g.sfx(120, 0.4, 'sawtooth', 0.07, 40);
+            shake = 1;
+            ball.y = ring.y - BALL_R;
+            ball.vy = 0; ball.dropping = false;
+            g.over('Zapped by a red platform');
+            return;
+          } else {
+            ball.y = ring.y - BALL_R;
+            ball.vy = -270;
+            bounceFx = 1;
+            ring.flash = 1;
+            g.sfx(300, 0.05, 'triangle', 0.04, 220);
+            break;
+          }
+        }
+      }
+    }
+
+    const lastRing = rings[rings.length - 1];
+    if (ball.y > lastRing.y + 50) {
+      level += 1;
+      g.score += 40 + level * 15;
+      g.sfx(700, 0.14, 'triangle', 0.05, 1100);
+      rotSpeed = Math.min(1.5, 0.72 + level * 0.09);
+      resetBall(level);
+    }
+  },
+
+  draw(ctx) {
+    ctx.save();
+    if (shake > 0) ctx.translate(GameKit.rand(-6, 6) * shake, GameKit.rand(-6, 6) * shake);
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#0a1e3c'); grad.addColorStop(0.6, '#051226'); grad.addColorStop(1, '#020812');
+    ctx.fillStyle = grad; ctx.fillRect(-10, -10, W + 20, H + 20);
+
+    // Atmosphere rings in the background
+    ctx.strokeStyle = 'rgba(56,189,248,.06)'; ctx.lineWidth = 1;
+    for (let y = 120; y < H; y += 60) { ctx.beginPath(); ctx.ellipse(CX, y, 190, 40, 0, 0, Math.PI); ctx.stroke(); }
+
+    // Pole
+    const pg = ctx.createLinearGradient(CX - POLE_HALF, 0, CX + POLE_HALF, 0);
+    pg.addColorStop(0, '#16345c'); pg.addColorStop(0.5, '#3b6ea8'); pg.addColorStop(1, '#16345c');
+    ctx.fillStyle = pg; GameKit.rr(ctx, CX - POLE_HALF, 60, POLE_HALF * 2, H - 40, 10); ctx.fill();
+    ctx.fillStyle = 'rgba(191,219,254,.25)'; GameKit.rr(ctx, CX - 5, 70, 6, H - 60, 3); ctx.fill();
+
+    // Rotating rings
+    for (const ring of rings) {
+      const start = ring.baseGap + angle + ring.gapW;
+      const end = ring.baseGap + angle + Math.PI * 2;
+      ctx.lineCap = 'butt';
+      ctx.lineWidth = 54;
+      ctx.strokeStyle = ring.danger ? (ring.flash > 0 ? '#fecaca' : '#e11d48') : (ring.flash > 0 ? '#bae6fd' : (ring.hue < 220 ? '#38bdf8' : '#60a5fa'));
+      ctx.beginPath(); ctx.arc(CX, ring.y, ORBIT, start, end); ctx.stroke();
+      ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(255,255,255,.22)';
+      ctx.beginPath(); ctx.arc(CX, ring.y, ORBIT + 18, start + 0.08, end - 0.08); ctx.stroke();
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(2,8,20,.4)';
+      ctx.beginPath(); ctx.arc(CX, ring.y, ORBIT - 18, start + 0.05, end - 0.05); ctx.stroke();
+      if (ring.danger) {
+        // Hazard ticks on red rings
+        ctx.strokeStyle = 'rgba(255,228,230,.75)'; ctx.lineWidth = 3;
+        for (let a = start + 0.18; a < end - 0.08; a += 0.34) {
+          ctx.beginPath(); ctx.moveTo(CX + Math.cos(a) * (ORBIT - 19), ring.y + Math.sin(a) * (ORBIT - 19));
+          ctx.lineTo(CX + Math.cos(a) * (ORBIT + 19), ring.y + Math.sin(a) * (ORBIT + 19)); ctx.stroke();
+        }
+      }
+      if (ring.passed) {
+        ctx.fillStyle = 'rgba(74,222,128,.5)'; ctx.beginPath(); ctx.arc(CX, ring.y, 4, 0, 6.3); ctx.fill();
+      }
+    }
+
+    // The ball always sits at the east side of the tower axis (angle 0)
+    const bx = CX + ORBIT, by = ball.y;
+    ctx.save();
+    ctx.shadowColor = '#fde047'; ctx.shadowBlur = 18;
+    const bg = ctx.createRadialGradient(bx - 5, by - 6, 2, bx, by, BALL_R + 2);
+    bg.addColorStop(0, '#fef9c3'); bg.addColorStop(0.6, '#fde047'); bg.addColorStop(1, '#eab308');
+    ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(bx, by, BALL_R, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    if (bounceFx > 0) {
+      ctx.strokeStyle = `rgba(125,211,252,${bounceFx * 0.8})`; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(bx, by + 6, 20 + (1 - bounceFx) * 14, 0.2, Math.PI - 0.2); ctx.stroke();
+    }
+    if (!ball.dropping) {
+      // Guide line showing the drop path
+      ctx.strokeStyle = 'rgba(253,224,71,.35)'; ctx.lineWidth = 2; ctx.setLineDash([6, 8]);
+      ctx.beginPath(); ctx.moveTo(bx, by + 22); ctx.lineTo(bx, H - 30); ctx.stroke(); ctx.setLineDash([]);
+      GameKit.text(ctx, 'TAP TO DROP', W / 2, H - 24, 13, '#fde047', 'center', 800);
+    }
+    ctx.restore();
+
+    GameKit.text(ctx, 'Level ' + level, 18, H - 18, 14, '#93c5fd', 'left', 700);
+    GameKit.text(ctx, rings.filter(r => r.passed).length + ' / ' + rings.length + ' rings', W - 18, H - 18, 13, '#93c5fd', 'right', 700);
+  }
+});
+
+function dropBall(g) {
+  if (g.state !== 'playing' || ball.dropping) return;
+  ball.dropping = true; ball.vy = 60;
+  g.sfx(520, 0.05, 'sine', 0.035, 300);
+}
+</script>
+</body>
+</html>

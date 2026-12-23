@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Whack-a-Mole · Code Maths Arcade</title>
+<meta name="description" content="Whack the moles, grab golden moles and avoid the bombs before the 45 second timer runs out.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Ccircle cx='32' cy='34' r='17' fill='%23b45309'/%3E%3Ccircle cx='24' cy='28' r='4' fill='%23000'/%3E%3Ccircle cx='40' cy='28' r='4' fill='%23000'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 800, H = 600, DURATION = 45;
+const HOLE_X = [200, 400, 600], HOLE_Y = [235, 365, 495];
+let holes, spawnTimer, combo, flashes;
+
+function makeHoles() {
+  holes = [];
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+    holes.push({ x: HOLE_X[c], y: HOLE_Y[r], state: 'empty', type: 'mole', t: 0, upTime: 1, hit: 0, r, c });
+  }
+}
+
+function spawnMole(g) {
+  const empty = holes.filter(h => h.state === 'empty');
+  if (!empty.length) return;
+  const hole = GameKit.pick(empty);
+  const roll = Math.random();
+  const type = roll < 0.14 ? 'gold' : roll < 0.3 ? 'bomb' : 'mole';
+  hole.state = 'up'; hole.type = type; hole.t = 0;
+  hole.upTime = type === 'gold' ? 0.85 : Math.max(0.5, 1.05 - g.time * 0.011) * (type === 'bomb' ? 1.15 : 1);
+  hole.hit = 0;
+}
+
+function whackAt(x, y, g) {
+  let best = null, bestD = 1e9;
+  for (const h of holes) {
+    const d = Math.hypot(x - h.x, y - (h.y - 30));
+    if (d < 76 && d < bestD) { best = h; bestD = d; }
+  }
+  if (!best) return;
+  if (best.state !== 'up') {
+    if (bestD < 60) { combo = 0; flashes.push({ x, y, text: 'miss', color: '#94a3b8', life: 0.4 }); }
+    return;
+  }
+  best.state = 'empty'; best.hit = 1;
+  if (best.type === 'bomb') {
+    combo = 0; g.score = Math.max(0, g.score - 25);
+    g.sfx(110, 0.3, 'sawtooth', 0.06, 45);
+    flashes.push({ x: best.x, y: best.y - 50, text: '-25', color: '#fb7185', life: 0.7 });
+  } else {
+    combo += 1;
+    const base = best.type === 'gold' ? 40 : 10;
+    const bonus = Math.min(20, (combo - 1) * 2);
+    g.score += base + bonus;
+    g.sfx(best.type === 'gold' ? 1040 : 520 + combo * 30, 0.07, 'triangle', 0.045, best.type === 'gold' ? 1560 : 240);
+    flashes.push({ x: best.x, y: best.y - 50, text: '+' + (base + bonus), color: best.type === 'gold' ? '#fde047' : '#7dd3fc', life: 0.7 });
+  }
+}
+
+const api = GameKit.game({
+  id: 'whack-mole', title: 'Whack-a-Mole', width: W, height: H,
+  hint: 'Whack moles before they duck away. Bombs are a trap!',
+  hints: ['<b>Whack</b> — click or tap a mole', 'Mole +10 (+combo) · Golden mole +40', 'Bomb −25 and resets your combo'],
+  touch: 'tap',
+  accent: '#f59e0b',
+  endHint: 'Play again for a higher score!',
+
+  reset(g) {
+    makeHoles(); spawnTimer = 0.3; combo = 0; flashes = [];
+  },
+
+  onDown(x, y, g) { if (g.state === 'playing') whackAt(x, y, g); },
+
+  update(dt, g) {
+    const left = DURATION - g.time;
+    if (left <= 0) { g.over('Time! Great whacking'); return; }
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnMole(g);
+      spawnTimer = Math.max(0.34, 0.78 - g.time * 0.009);
+    }
+    for (const h of holes) {
+      if (h.state === 'up') {
+        h.t += dt;
+        if (h.t >= h.upTime) { h.state = 'empty'; if (h.type !== 'bomb') combo = 0; }
+      }
+    }
+    for (const f of flashes) { f.life -= dt; f.y -= 55 * dt; }
+    flashes = flashes.filter(f => f.life > 0);
+  },
+
+  draw(ctx) {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#0b2a3d'); grad.addColorStop(0.55, '#0a2233'); grad.addColorStop(1, '#071826');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+    // Grass stripes
+    for (let i = 0; i < 12; i++) { ctx.fillStyle = i % 2 ? 'rgba(34,197,94,.05)' : 'rgba(34,197,94,.02)'; ctx.fillRect(0, i * 50, W, 50); }
+
+    // Timer bar
+    const left = Math.max(0, DURATION - api.time);
+    ctx.fillStyle = 'rgba(148,163,184,.16)'; GameKit.rr(ctx, 210, 70, W - 420, 12, 6); ctx.fill();
+    ctx.fillStyle = left < 8 ? '#fb7185' : '#34d399'; GameKit.rr(ctx, 210, 70, (W - 420) * (left / DURATION), 12, 6); ctx.fill();
+
+    for (const h of holes) {
+      // Dirt mound
+      ctx.fillStyle = '#3f2a18'; ctx.beginPath(); ctx.ellipse(h.x, h.y + 8, 78, 30, 0, 0, 6.3); ctx.fill();
+      ctx.fillStyle = '#1a0f08'; ctx.beginPath(); ctx.ellipse(h.x, h.y + 2, 62, 21, 0, 0, 6.3); ctx.fill();
+
+      if (h.state === 'up') {
+        const rise = Math.min(1, h.t * 7);
+        const duck = h.hit ? Math.max(0, 1 - h.t * 3) : Math.min(1, (h.upTime - h.t) * 7);
+        const k = Math.min(rise, duck, 1);
+        const bodyY = h.y - 12 - k * 40;
+        ctx.save(); ctx.translate(h.x, bodyY); ctx.scale(1, 0.55 + 0.45 * k);
+        if (h.type === 'bomb') {
+          ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(0, 0, 30, 0, 6.3); ctx.fill();
+          ctx.fillStyle = '#475569'; ctx.beginPath(); ctx.arc(-10, -10, 8, 0, 6.3); ctx.fill();
+          ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(8, -28); ctx.quadraticCurveTo(24, -44, 16, -50); ctx.stroke();
+          ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(16, -53, 5 + Math.sin(h.t * 30) * 1.5, 0, 6.3); ctx.fill();
+          GameKit.text(ctx, '!', 0, 10, 28, '#f87171', 'center', 900);
+        } else {
+          const gold = h.type === 'gold';
+          ctx.fillStyle = gold ? '#facc15' : '#b45309';
+          ctx.beginPath(); ctx.ellipse(0, 0, 32, 34, 0, 0, 6.3); ctx.fill();
+          ctx.fillStyle = gold ? '#fde68a' : '#d97706';
+          ctx.beginPath(); ctx.ellipse(0, 8, 20, 20, 0, 0, 6.3); ctx.fill();
+          // Ears
+          ctx.fillStyle = gold ? '#facc15' : '#92400e';
+          ctx.beginPath(); ctx.arc(-26, -20, 9, 0, 6.3); ctx.arc(26, -20, 9, 0, 6.3); ctx.fill();
+          // Eyes
+          ctx.fillStyle = '#0b1220'; ctx.beginPath(); ctx.arc(-11, -6, 4.5, 0, 6.3); ctx.arc(11, -6, 4.5, 0, 6.3); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-9.5, -7.5, 1.5, 0, 6.3); ctx.arc(12.5, -7.5, 1.5, 0, 6.3); ctx.fill();
+          // Nose + smile
+          ctx.fillStyle = '#fb7185'; ctx.beginPath(); ctx.ellipse(0, 6, 7, 5.5, 0, 0, 6.3); ctx.fill();
+          ctx.strokeStyle = '#451a03'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 12, 8, 0.15, Math.PI - 0.15); ctx.stroke();
+          if (gold) { ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.arc(-20, -14, 3, 0, 6.3); ctx.fill(); }
+        }
+        ctx.restore();
+      }
+    }
+
+    for (const f of flashes) {
+      ctx.globalAlpha = Math.max(0, f.life / 0.7);
+      GameKit.text(ctx, f.text, f.x, f.y, 22, f.color, 'center', 800);
+    }
+    ctx.globalAlpha = 1;
+
+    GameKit.text(ctx, left.toFixed(0) + 's', W - 24, 96, 16, left < 8 ? '#fb7185' : '#a7f3d0', 'right', 800);
+    GameKit.text(ctx, 'Combo ' + combo, 24, 96, 15, '#93c5fd', 'left', 700);
+  }
+});
+</script>
+</body>
+</html>

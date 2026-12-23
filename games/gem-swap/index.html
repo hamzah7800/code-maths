@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gem Swap · Code Maths Arcade</title>
+<meta name="description" content="Swap neighbouring gems to line up three or more of a kind. Cascades multiply your score!">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Cpath d='M32 10 50 26 32 54 14 26z' fill='%2338bdf8'/%3E%3Cpath d='M32 10 50 26 32 26z' fill='%23bae6fd'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const N = 8, CELL = 56, OX = 56, OY = 86, W = 560, H = 646, START_MOVES = 28;
+const COLORS = ['#f472b6', '#fb923c', '#facc15', '#4ade80', '#38bdf8', '#a78bfa'];
+let board, selected, movesLeft, particles, pops, shuffleMsg, shuffleFlash, resolveLock, busy;
+
+const idx = (r, c) => r * N + c;
+function cellAt(x, y) {
+  const c = Math.floor((x - OX) / CELL), r = Math.floor((y - OY) / CELL);
+  if (r < 0 || r >= N || c < 0 || c >= N) return null;
+  return { r, c };
+}
+function randType() { return GameKit.randInt(0, COLORS.length - 1); }
+
+function findMatches() {
+  const marked = new Set();
+  for (let r = 0; r < N; r++) {
+    let run = 1;
+    for (let c = 1; c <= N; c++) {
+      if (c < N && board[idx(r, c)] === board[idx(r, c - 1)] && board[idx(r, c)] >= 0) run++;
+      else { if (run >= 3) for (let k = c - run; k < c; k++) marked.add(idx(r, k)); run = 1; }
+    }
+  }
+  for (let c = 0; c < N; c++) {
+    let run = 1;
+    for (let r = 1; r <= N; r++) {
+      if (r < N && board[idx(r, c)] === board[idx(r - 1, c)] && board[idx(r, c)] >= 0) run++;
+      else { if (run >= 3) for (let k = r - run; k < r; k++) marked.add(idx(k, c)); run = 1; }
+    }
+  }
+  return marked;
+}
+function hasMatchAt(r, c) {
+  const t = board[idx(r, c)];
+  if (t < 0) return false;
+  let h = 1, v = 1;
+  for (let k = c - 1; k >= 0 && board[idx(r, k)] === t; k--) h++;
+  for (let k = c + 1; k < N && board[idx(r, k)] === t; k++) h++;
+  for (let k = r - 1; k >= 0 && board[idx(k, c)] === t; k--) v++;
+  for (let k = r + 1; k < N && board[idx(k, c)] === t; k++) v++;
+  return h >= 3 || v >= 3;
+}
+function findMove() {
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    for (const [dr, dc] of [[0, 1], [1, 0]]) {
+      const r2 = r + dr, c2 = c + dc;
+      if (r2 >= N || c2 >= N) continue;
+      const a = idx(r, c), b = idx(r2, c2);
+      [board[a], board[b]] = [board[b], board[a]];
+      const ok = hasMatchAt(r, c) || hasMatchAt(r2, c2);
+      [board[a], board[b]] = [board[b], board[a]];
+      if (ok) return true;
+    }
+  }
+  return false;
+}
+function freshBoard() {
+  board = new Array(N * N).fill(-1);
+  do {
+    for (let i = 0; i < N * N; i++) board[i] = randType();
+    let guard = 0;
+    while (findMatches().size && guard++ < 400) { for (const i of findMatches()) board[i] = randType(); }
+  } while (!findMove());
+}
+function reshuffle(g) {
+  freshBoard(); shuffleMsg = 'No moves left — board reshuffled!'; shuffleFlash = 1.6;
+  g.sfx(400, 0.2, 'triangle', 0.04, 700);
+}
+function collapse(g) {
+  for (let c = 0; c < N; c++) {
+    let write = N - 1;
+    for (let r = N - 1; r >= 0; r--) {
+      if (board[idx(r, c)] >= 0) { board[idx(write, c)] = board[idx(r, c)]; write--; }
+    }
+    for (let r = write; r >= 0; r--) board[idx(r, c)] = randType();
+  }
+}
+function resolve(g) {
+  let cascade = 0;
+  while (true) {
+    const matches = findMatches();
+    if (!matches.size) break;
+    cascade += 1;
+    const mult = 1 + (cascade - 1) * 0.5;
+    g.score += Math.round(matches.size * 10 * mult);
+    for (const i of matches) {
+      const r = Math.floor(i / N), c = i % N;
+      pops.push({ x: OX + c * CELL + CELL / 2, y: OY + r * CELL + CELL / 2, color: COLORS[board[i]], life: 0.4, text: cascade > 1 ? '×' + mult.toFixed(1) : '' });
+      for (let k = 0; k < 4; k++) particles.push({ x: OX + c * CELL + CELL / 2, y: OY + r * CELL + CELL / 2, vx: GameKit.rand(-110, 110), vy: GameKit.rand(-130, 30), life: GameKit.rand(0.3, 0.55), color: COLORS[board[i]] });
+      board[i] = -1;
+    }
+    g.sfx(440 + cascade * 110, 0.09, 'triangle', 0.045, 700 + cascade * 130);
+    collapse(g);
+  }
+  if (cascade > 0) g.sfx(880, 0.08, 'sine', 0.03, 1180);
+  return cascade;
+}
+function trySwap(a, b, g) {
+  if (busy) return;
+  [board[a], board[b]] = [board[b], board[a]];
+  if (findMatches().size) {
+    busy = true;
+    const cascades = resolve(g);
+    movesLeft -= 1;
+    if (cascades > 1) g.score += 30 * (cascades - 1);
+    selected = null;
+    if (movesLeft <= 0) { busy = false; g.over('Out of moves!'); return; }
+    if (!findMove()) reshuffle(g);
+  } else {
+    [board[a], board[b]] = [board[b], board[a]];
+    g.sfx(180, 0.08, 'square', 0.03, 120);
+  }
+  busy = false;
+}
+function adjacent(a, b) { return Math.abs(a.r - b.r) + Math.abs(a.c - b.c) === 1; }
+
+function drawGem(ctx, x, y, type, size, alpha) {
+  ctx.save(); ctx.globalAlpha = alpha == null ? 1 : alpha; ctx.translate(x, y);
+  const s = size * 0.36, col = COLORS[type];
+  ctx.shadowColor = col; ctx.shadowBlur = 10;
+  ctx.fillStyle = col; ctx.beginPath();
+  if (type === 0) { for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? s * 0.48 : s; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } ctx.closePath(); }
+  else if (type === 1) { ctx.moveTo(0, -s); ctx.lineTo(s, s * 0.75); ctx.lineTo(-s, s * 0.75); ctx.closePath(); }
+  else if (type === 2) { ctx.moveTo(0, -s); ctx.lineTo(s, 0); ctx.lineTo(0, s); ctx.lineTo(-s, 0); ctx.closePath(); }
+  else if (type === 3) { GameKit.rr(ctx, -s * 0.85, -s * 0.85, s * 1.7, s * 1.7, s * 0.35); }
+  else if (type === 4) { for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 6; ctx.lineTo(Math.cos(a) * s, Math.sin(a) * s); } ctx.closePath(); }
+  else { ctx.moveTo(-s, -s * 0.35); ctx.quadraticCurveTo(-s, -s, 0, -s); ctx.lineTo(s * 0.4, -s); ctx.quadraticCurveTo(s, -s, s, -s * 0.4); ctx.lineTo(s, s * 0.4); ctx.quadraticCurveTo(s, s, 0, s); ctx.lineTo(-s * 0.4, s); ctx.quadraticCurveTo(-s, s, -s, s * 0.35); ctx.closePath(); }
+  ctx.fill(); ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.beginPath(); ctx.ellipse(-s * 0.28, -s * 0.32, s * 0.26, s * 0.15, -0.6, 0, 6.3); ctx.fill();
+  ctx.restore();
+}
+
+const api = GameKit.game({
+  id: 'gem-swap', title: 'Gem Swap', width: W, height: H,
+  hint: 'Swap neighbouring gems to match three or more. Chain cascades for big scores.',
+  hints: ['<b>Select</b> — tap a gem, then tap a neighbour (or drag onto it)', 'Cascades multiply your score', 'You have ' + START_MOVES + ' moves — plan ahead!'],
+  touch: 'drag', accent: '#f472b6',
+
+  reset(g) {
+    freshBoard(); selected = null; movesLeft = START_MOVES; particles = []; pops = [];
+    shuffleMsg = ''; shuffleFlash = 0; busy = false;
+  },
+
+  onDown(x, y, g) {
+    const cell = cellAt(x, y);
+    if (!cell || busy) { selected = null; return; }
+    if (selected && adjacent(selected, cell)) { trySwap(idx(selected.r, selected.c), idx(cell.r, cell.c), g); return; }
+    if (selected && selected.r === cell.r && selected.c === cell.c) { selected = null; return; }
+    if (selected) {
+      // Second tap not adjacent: if it is a different gem, select it instead.
+      selected = cell; g.sfx(520, 0.03, 'sine', 0.025);
+      return;
+    }
+    selected = cell; g.sfx(520, 0.03, 'sine', 0.025);
+  },
+  onUp(x, y, g) {
+    if (!selected || busy || g.state !== 'playing') return;
+    const cell = cellAt(x, y);
+    if (cell && adjacent(selected, cell)) trySwap(idx(selected.r, selected.c), idx(cell.r, cell.c), g);
+  },
+
+  update(dt, g) {
+    shuffleFlash = Math.max(0, shuffleFlash - dt);
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 320 * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+    for (const p of pops) p.life -= dt;
+    pops = pops.filter(p => p.life > 0);
+  },
+
+  draw(ctx) {
+    const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#081a35'); bg.addColorStop(1, '#030a16');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    // Board panel
+    ctx.fillStyle = 'rgba(10,25,52,.8)'; GameKit.rr(ctx, OX - 10, OY - 10, N * CELL + 20, N * CELL + 20, 18); ctx.fill();
+    ctx.strokeStyle = 'rgba(96,165,250,.3)'; ctx.lineWidth = 2; ctx.stroke();
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const x = OX + c * CELL, y = OY + r * CELL;
+      ctx.fillStyle = (r + c) % 2 ? 'rgba(30,58,95,.35)' : 'rgba(15,32,60,.35)';
+      GameKit.rr(ctx, x + 3, y + 3, CELL - 6, CELL - 6, 10); ctx.fill();
+      const t = board[idx(r, c)];
+      if (t >= 0) drawGem(ctx, x + CELL / 2, y + CELL / 2, t, CELL);
+      if (selected && selected.r === r && selected.c === c) {
+        ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3; GameKit.rr(ctx, x + 4, y + 4, CELL - 8, CELL - 8, 10); ctx.stroke();
+        ctx.strokeStyle = 'rgba(253,224,71,.35)'; ctx.lineWidth = 6; ctx.stroke();
+      }
+    }
+    for (const p of pops) {
+      ctx.globalAlpha = Math.max(0, p.life / 0.4);
+      ctx.strokeStyle = p.color; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(p.x, p.y, 10 + (0.4 - p.life) * 70, 0, 6.3); ctx.stroke();
+      if (p.text) GameKit.text(ctx, p.text, p.x, p.y - 18 - (0.4 - p.life) * 30, 14, '#fde047', 'center', 800);
+    }
+    ctx.globalAlpha = 1;
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / 0.55); ctx.fillStyle = p.color; ctx.fillRect(p.x - 3, p.y - 3, 6, 6); }
+    ctx.globalAlpha = 1;
+
+    // HUD
+    GameKit.text(ctx, 'Moves ' + Math.max(0, movesLeft), 24, 54, 17, movesLeft <= 5 ? '#fb7185' : '#eaf4ff', 'left', 800);
+    GameKit.text(ctx, 'Swap adjacent gems to match 3+', W / 2, 54, 12, '#93c5fd', 'center', 600);
+    GameKit.text(ctx, 'Score ' + Math.round(api.score), W - 24, 54, 17, '#fde047', 'right', 800);
+    // Hint bar
+    if (shuffleFlash > 0) { ctx.globalAlpha = Math.min(1, shuffleFlash); GameKit.text(ctx, shuffleMsg, W / 2, H - 22, 14, '#fde047', 'center', 800); ctx.globalAlpha = 1; }
+    else GameKit.text(ctx, 'No moves left? The board reshuffles automatically.', W / 2, H - 22, 12, '#64748b', 'center', 600);
+  }
+});
+</script>
+</body>
+</html>

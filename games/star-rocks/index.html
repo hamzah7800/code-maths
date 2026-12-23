@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Star Rocks · Code Maths Arcade</title>
+<meta name="description" content="Pilot a tiny ship, blast drifting rocks and survive the asteroid field.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Cpolygon points='32,12 42,44 32,38 22,44' fill='%2338bdf8'/%3E%3Ccircle cx='48' cy='20' r='3' fill='%23fde047'/%3E%3Ccircle cx='14' cy='42' r='4' fill='%2394a3b8'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 800, H = 600;
+let ship, bullets, rocks, stars, lives, invuln, wave, spawnTimer;
+
+function makeRock(x, y, size) {
+  const r = size === 3 ? 46 : size === 2 ? 28 : 16;
+  const verts = [];
+  const n = 9 + Math.floor(Math.random() * 4);
+  for (let i = 0; i < n; i++) verts.push({ a: i / n * Math.PI * 2, d: r * GameKit.rand(0.72, 1.12) });
+  const ang = GameKit.rand(0, Math.PI * 2), sp = GameKit.rand(28, 70) + (3 - size) * 10 + wave * 6;
+  return { x, y, r, size, verts, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, rot: GameKit.rand(0, 6.28), vr: GameKit.rand(-1.4, 1.4) };
+}
+
+function spawnWave() {
+  const count = 3 + Math.min(4, wave);
+  for (let i = 0; i < count; i++) {
+    let x, y;
+    do { x = GameKit.rand(0, W); y = GameKit.rand(0, H); } while (GameKit.dist(x, y, ship.x, ship.y) < 170);
+    rocks.push(makeRock(x, y, 3));
+  }
+}
+
+function resetShip(g) {
+  ship = { x: W / 2, y: H / 2 + 40, vx: 0, vy: 0, a: -Math.PI / 2, r: 14 };
+  invuln = 2;
+}
+
+function wrap(o) { if (o.x < 0) o.x += W; if (o.x > W) o.x -= W; if (o.y < 0) o.y += H; if (o.y > H) o.y -= H; }
+
+const api = GameKit.game({
+  id: 'star-rocks', title: 'Star Rocks', width: W, height: H,
+  hint: 'Blast every rock. Big rocks split into smaller ones.',
+  hints: ['<b>Rotate</b> — ← → / A D', '<b>Thrust</b> — ↑ / W', '<b>Fire</b> — Space (or D-pad ACTION on touch)'],
+  touch: 'dpad',
+
+  reset(g) {
+    resetShip(g);
+    bullets = []; rocks = []; stars = []; lives = 3; wave = 1; spawnTimer = 0;
+    for (let i = 0; i < 70; i++) stars.push({ x: GameKit.rand(0, W), y: GameKit.rand(0, H), s: GameKit.rand(0.6, 2) });
+    spawnWave();
+  },
+
+  update(dt, g) {
+    invuln = Math.max(0, invuln - dt);
+    // Stars twinkle/drift
+    for (const s of stars) { s.y += s.s * 8 * dt; if (s.y > H) { s.y = 0; s.x = GameKit.rand(0, W); } }
+
+    // Ship controls
+    if (g.keys.left) ship.a -= 3.6 * dt;
+    if (g.keys.right) ship.a += 3.6 * dt;
+    if (g.keys.up) {
+      ship.vx += Math.cos(ship.a) * 250 * dt;
+      ship.vy += Math.sin(ship.a) * 250 * dt;
+      if (Math.random() < 0.5) bullets.push({ x: ship.x - Math.cos(ship.a) * 15, y: ship.y - Math.sin(ship.a) * 15, vx: Math.cos(ship.a + Math.PI) * 40 + GameKit.rand(-25, 25), vy: Math.sin(ship.a + Math.PI) * 40 + GameKit.rand(-25, 25), life: 0.35 });
+    }
+    ship.vx *= Math.pow(0.985, dt * 60); ship.vy *= Math.pow(0.985, dt * 60);
+    const sp = Math.hypot(ship.vx, ship.vy), MAX = 330;
+    if (sp > MAX) { ship.vx = ship.vx / sp * MAX; ship.vy = ship.vy / sp * MAX; }
+    ship.x += ship.vx * dt; ship.y += ship.vy * dt; wrap(ship);
+
+    // Fire with cooldown
+    if (g.keys.action && (g.time - (api._lastShot || 0)) > 0.2) {
+      api._lastShot = g.time;
+      bullets.push({ x: ship.x + Math.cos(ship.a) * 18, y: ship.y + Math.sin(ship.a) * 18, vx: Math.cos(ship.a) * 560 + ship.vx * 0.4, vy: Math.sin(ship.a) * 560 + ship.vy * 0.4, life: 1.1 });
+      g.sfx(720, 0.05, 'square', 0.035, 320);
+    }
+
+    // Bullets
+    for (const b of bullets) { b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; wrap(b); }
+    bullets = bullets.filter(b => b.life > 0);
+
+    // Rocks
+    for (const r of rocks) { r.x += r.vx * dt; r.y += r.vy * dt; r.rot += r.vr * dt; wrap(r); }
+
+    // Bullet vs rock
+    for (const b of bullets) {
+      for (let i = rocks.length - 1; i >= 0; i--) {
+        const r = rocks[i];
+        if (b.life > 0 && GameKit.circleHit(b.x, b.y, 2, r.x, r.y, r.r * 0.9)) {
+          b.life = 0;
+          rocks.splice(i, 1);
+          const base = r.size === 3 ? 20 : r.size === 2 ? 50 : 100;
+          g.score += base;
+          g.sfx(base > 20 ? 220 : 420, 0.08, 'sawtooth', 0.04, 80);
+          if (r.size > 1) {
+            for (let k = 0; k < 2; k++) {
+              const child = makeRock(r.x, r.y, r.size - 1);
+              child.vx += r.vx * 0.5; child.vy += r.vy * 0.5;
+              child.x += GameKit.rand(-10, 10); child.y += GameKit.rand(-10, 10);
+              rocks.push(child);
+            }
+          }
+          break;
+        }
+      }
+    }
+
+    // Ship vs rock
+    if (invuln <= 0) {
+      for (const r of rocks) {
+        if (GameKit.circleHit(ship.x, ship.y, ship.r * 0.7, r.x, r.y, r.r * 0.8)) {
+          lives -= 1;
+          g.sfx(140, 0.35, 'sawtooth', 0.06, 50);
+          if (lives <= 0) { g.over('Ship destroyed'); return; }
+          resetShip(g);
+          break;
+        }
+      }
+    }
+
+    // Next wave
+    if (!rocks.length) {
+      wave += 1;
+      g.score += 50;
+      spawnWave();
+    }
+  },
+
+  draw(ctx) {
+    const grad = ctx.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, 520);
+    grad.addColorStop(0, '#0a1d3c'); grad.addColorStop(1, '#02060f');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+    for (const s of stars) { ctx.fillStyle = `rgba(191,219,254,${0.25 + s.s * 0.22})`; ctx.fillRect(s.x, s.y, s.s, s.s); }
+
+    // Rocks
+    for (const r of rocks) {
+      ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.rot);
+      ctx.beginPath();
+      r.verts.forEach((v, i) => { const px = Math.cos(v.a) * v.d, py = Math.sin(v.a) * v.d; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+      ctx.closePath();
+      ctx.fillStyle = r.size === 3 ? '#334155' : r.size === 2 ? '#475569' : '#64748b'; ctx.fill();
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.restore();
+    }
+    // Bullets
+    ctx.fillStyle = '#fde047';
+    for (const b of bullets) { ctx.beginPath(); ctx.arc(b.x, b.y, 3, 0, 6.3); ctx.fill(); }
+
+    // Ship (blink while invulnerable)
+    if (lives > 0 && !(invuln > 0 && Math.floor(invuln * 10) % 2 === 0)) {
+      ctx.save(); ctx.translate(ship.x, ship.y); ctx.rotate(ship.a);
+      ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-12, -11); ctx.lineTo(-6, 0); ctx.lineTo(-12, 11); ctx.closePath();
+      ctx.fillStyle = 'rgba(56,189,248,.18)'; ctx.fill(); ctx.stroke();
+      if (api.keys.up) {
+        ctx.fillStyle = '#fb923c';
+        ctx.beginPath(); ctx.moveTo(-8, -5); ctx.lineTo(-20 - Math.random() * 9, 0); ctx.lineTo(-8, 5); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // HUD
+    GameKit.text(ctx, 'Wave ' + wave, 22, H - 18, 15, '#93c5fd', 'left', 700);
+    GameKit.text(ctx, 'Lives ' + Math.max(0, lives), W - 22, H - 18, 15, '#93c5fd', 'right', 700);
+  }
+});
+</script>
+</body>
+</html>

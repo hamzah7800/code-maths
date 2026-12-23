@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Air Hockey · Code Maths Arcade</title>
+<meta name="description" content="Fast arcade air hockey against a CPU opponent. First to seven goals wins the match.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Ccircle cx='20' cy='32' r='9' fill='%2338bdf8'/%3E%3Ccircle cx='44' cy='32' r='9' fill='%23fb7185'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23fde047'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 600, H = 820, TOP = 60, BOT = H - 60, GOAL_W = 200, PUCK_R = 18, MALLET_R = 38, WIN_GOALS = 7;
+const WALL_L = 14, WALL_R = W - 14;
+let puck, player, cpu, playerGoals, cpuGoals, particles, trails, cpuPaddle, matchOver, flashText, flashLife, goalPause, puckSpin, rally, playerVel, cpuVel, difficulty;
+
+function resetPuck(dir) {
+  puck = { x: W / 2, y: H / 2, vx: GameKit.rand(-90, 90), vy: dir * 260 };
+  trails = []; rally = 0;
+  player = player || { x: W / 2, y: BOT - 70 };
+  cpu = cpu || { x: W / 2, y: TOP + 70 };
+  goalPause = 0.7; flashText = '';
+}
+function newMatch(g) {
+  playerGoals = 0; cpuGoals = 0; particles = []; flashText = ''; flashLife = 0; matchOver = false;
+  player = { x: W / 2, y: BOT - 70 }; cpu = { x: W / 2, y: TOP + 70 };
+  playerVel = { x: 0, y: 0 }; cpuVel = { x: 0, y: 0 };
+  cpuPaddle = { targetX: W / 2, think: 0, skill: 0.62 };
+  resetPuck(Math.random() < 0.5 ? -1 : 1);
+}
+function clampMallet(m, yMin, yMax) { m.x = GameKit.clamp(m.x, WALL_L + MALLET_R, WALL_R - MALLET_R); m.y = GameKit.clamp(m.y, yMin, yMax); }
+
+function collideMallet(m, isPlayer, g) {
+  const dx = puck.x - m.x, dy = puck.y - m.y, d = Math.hypot(dx, dy), minD = PUCK_R + MALLET_R;
+  if (d >= minD || d < 0.0001) return;
+  const nx = dx / d, ny = dy / d;
+  puck.x = m.x + nx * minD; puck.y = m.y + ny * minD;
+  const rvx = isPlayer ? playerVel.x : cpuVel.x, rvy = isPlayer ? playerVel.y : cpuVel.y;
+  const rel = (puck.vx - rvx) * nx + (puck.vy - rvy) * ny;
+  if (rel < 0) { puck.vx -= 1.9 * rel * nx; puck.vy -= 1.9 * rel * ny; }
+  const boost = isPlayer ? 420 : 360;
+  puck.vx += rvx * 0.45; puck.vy += rvy * 0.45;
+  if (isPlayer && puck.vy > -boost) puck.vy = Math.min(puck.vy, -boost);
+  if (!isPlayer && puck.vy < boost) puck.vy = Math.max(puck.vy, boost);
+  // Cap speed
+  const sp = Math.hypot(puck.vx, puck.vy), maxSp = 1050;
+  if (sp > maxSp) { puck.vx *= maxSp / sp; puck.vy *= maxSp / sp; }
+  rally += 1;
+  g.sfx(isPlayer ? 520 + Math.min(400, rally * 20) : 360, 0.04, 'triangle', 0.035, isPlayer ? 760 : 480);
+  for (let i = 0; i < 4; i++) particles.push({ x: puck.x, y: puck.y, vx: GameKit.rand(-120, 120), vy: GameKit.rand(-120, 120), life: 0.25, color: isPlayer ? '#7dd3fc' : '#fda4af' });
+}
+function scoreGoal(forPlayer, g) {
+  if (forPlayer) { playerGoals += 1; g.sfx(820, 0.22, 'triangle', 0.055, 1200); flashText = 'GOAL! ' + playerGoals + ' – ' + cpuGoals; g.score = playerGoals * 100 + (WIN_GOALS - cpuGoals) * 20; }
+  else { cpuGoals += 1; g.sfx(180, 0.25, 'sawtooth', 0.05, 80); flashText = 'CPU SCORES  ' + playerGoals + ' – ' + cpuGoals; }
+  flashLife = 1.2;
+  const gy = forPlayer ? TOP : BOT, col = forPlayer ? '#38bdf8' : '#fb7185';
+  for (let i = 0; i < 24; i++) particles.push({ x: W / 2 + GameKit.rand(-80, 80), y: gy, vx: GameKit.rand(-260, 260), vy: (forPlayer ? 1 : -1) * GameKit.rand(40, 260), life: GameKit.rand(0.4, 0.9), color: i % 2 ? col : '#fde047' });
+  if (playerGoals >= WIN_GOALS) { matchOver = true; g.score = playerGoals * 100 + (WIN_GOALS - cpuGoals) * 20; g.win('You won the match ' + playerGoals + ' – ' + cpuGoals + '!'); return; }
+  if (cpuGoals >= WIN_GOALS) { matchOver = true; g.over('CPU won the match ' + playerGoals + ' – ' + cpuGoals, 'Final score'); return; }
+  resetPuck(forPlayer ? 1 : -1);
+}
+function pointToGoal(x, y, g) {
+  if (puck.y - PUCK_R < TOP && Math.abs(puck.x - W / 2) < GOAL_W / 2 - 8 && puck.vy < 0) { scoreGoal(false, g); return true; }
+  if (puck.y + PUCK_R > BOT && Math.abs(puck.x - W / 2) < GOAL_W / 2 - 8 && puck.vy > 0) { scoreGoal(true, g); return true; }
+  return false;
+}
+
+const api = GameKit.game({
+  id: 'air-hockey', title: 'Air Hockey', width: W, height: H,
+  hint: 'Drag your mallet to hit the puck into the CPU’s goal. First to 7 wins!',
+  hints: ['<b>Move mallet</b> — drag with mouse or finger in your half, or use ← → ↑ ↓ / WASD', 'Hit the puck with a moving mallet for a powerful shot', 'First to ' + WIN_GOALS + ' goals wins the match'],
+  touch: 'drag', accent: '#38bdf8',
+
+  reset(g) { newMatch(g); },
+
+  onDown(x, y, g) { if (matchOver) return; player.x = x; player.y = GameKit.clamp(y, H / 2 + MALLET_R, BOT - MALLET_R); clampMallet(player, H / 2 + MALLET_R, BOT - MALLET_R); },
+  onMove(x, y, g) { if (matchOver || !g.pointer.down) return; player.x = x; player.y = GameKit.clamp(y, H / 2 + MALLET_R, BOT - MALLET_R); clampMallet(player, H / 2 + MALLET_R, BOT - MALLET_R); },
+
+  update(dt, g) {
+    flashLife = Math.max(0, flashLife - dt);
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.97; p.vy *= 0.97; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+    if (matchOver || g.state !== 'playing') return;
+
+    // Keyboard mallet movement
+    const prevPX = player.x, prevPY = player.y, kp = 620;
+    if (g.keys.left) player.x -= kp * dt; if (g.keys.right) player.x += kp * dt;
+    if (g.keys.up) player.y -= kp * dt; if (g.keys.down) player.y += kp * dt;
+    clampMallet(player, H / 2 + MALLET_R, BOT - MALLET_R);
+    playerVel.x += ((player.x - prevPX) / Math.max(dt, 1 / 120) - playerVel.x) * 0.5;
+    playerVel.y += ((player.y - prevPY) / Math.max(dt, 1 / 120) - playerVel.y) * 0.5;
+
+    // Pause after goal: mallet tracks the puck, puck is frozen.
+    if (goalPause > 0) {
+      goalPause -= dt;
+      puck.vx = 0; puck.vy = 0;
+    } else {
+      // CPU AI: moves toward an intercept point, tracks the puck when defending
+      const cp = cpu;
+      const skill = 0.52 + Math.min(0.18, (cpuGoals + 1) * 0.03);
+      let targetX;
+      if (puck.vy < -30) {
+        // Puck heading toward CPU goal: predict where it crosses the CPU's y line
+        const t = Math.max(0, (cp.y - puck.y) / puck.vy);
+        targetX = puck.x + puck.vx * t * (0.55 + skill * 0.35);
+      } else {
+        targetX = puck.x + Math.sin(g.time * 1.3) * 40;
+      }
+      targetX = GameKit.clamp(targetX, WALL_L + MALLET_R, WALL_R - MALLET_R);
+      const targetY = puck.vy < -30 && puck.y < H / 2 + 40 ? GameKit.clamp(puck.y - 30, TOP + MALLET_R, H / 2 - MALLET_R) : TOP + 78;
+      const cpuSpeed = 430 + skill * 260;
+      const dx = targetX - cp.x, dy = targetY - cp.y, dd = Math.hypot(dx, dy);
+      const prevCX = cp.x, prevCY = cp.y;
+      if (dd > 4) { cp.x += (dx / dd) * Math.min(dd, cpuSpeed * dt); cp.y += (dy / dd) * Math.min(dd, cpuSpeed * dt); }
+      clampMallet(cp, TOP + MALLET_R, H / 2 - MALLET_R);
+      cpuVel.x += ((cp.x - prevCX) / Math.max(dt, 1 / 120) - cpuVel.x) * 0.5;
+      cpuVel.y += ((cp.y - prevCY) / Math.max(dt, 1 / 120) - cpuVel.y) * 0.5;
+
+      // Puck physics sub-steps
+      const steps = 4, sdt = dt / steps;
+      for (let s = 0; s < steps; s++) {
+        puck.x += puck.vx * sdt; puck.y += puck.vy * sdt;
+        // Friction
+        const fr = Math.exp(-0.32 * sdt); puck.vx *= fr; puck.vy *= fr;
+        // Side walls
+        if (puck.x - PUCK_R < WALL_L) { puck.x = WALL_L + PUCK_R; puck.vx = Math.abs(puck.vx) * 0.92; g.sfx(320, 0.03, 'square', 0.025, 260); }
+        if (puck.x + PUCK_R > WALL_R) { puck.x = WALL_R - PUCK_R; puck.vx = -Math.abs(puck.vx) * 0.92; g.sfx(320, 0.03, 'square', 0.025, 260); }
+        // Top wall (outside goal mouth)
+        if (puck.y - PUCK_R < TOP) {
+          if (Math.abs(puck.x - W / 2) < GOAL_W / 2 - 10) {
+            if (puck.y < TOP - 10) { if (pointToGoal(puck.x, puck.y, g)) return; }
+          } else { puck.y = TOP + PUCK_R; puck.vy = Math.abs(puck.vy) * 0.92; g.sfx(320, 0.03, 'square', 0.025, 260); }
+        }
+        if (puck.y + PUCK_R > BOT) {
+          if (Math.abs(puck.x - W / 2) < GOAL_W / 2 - 10) {
+            if (puck.y > BOT + 10) { if (pointToGoal(puck.x, puck.y, g)) return; }
+          } else { puck.y = BOT - PUCK_R; puck.vy = -Math.abs(puck.vy) * 0.92; g.sfx(320, 0.03, 'square', 0.025, 260); }
+        }
+        collideMallet(player, true, g);
+        collideMallet(cpu, false, g);
+      }
+      trails.push({ x: puck.x, y: puck.y, life: 0.25 }); if (trails.length > 12) trails.shift();
+      for (const t of trails) t.life -= dt;
+      trails = trails.filter(t => t.life > 0);
+      puckSpin += Math.hypot(puck.vx, puck.vy) * dt * 0.02;
+    }
+    g._playerGoals = playerGoals; g._cpuGoals = cpuGoals;
+  },
+
+  draw(ctx) {
+    // Rink
+    const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0a2144'); bg.addColorStop(0.5, '#0f2f5e'); bg.addColorStop(1, '#0a2144');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    // Playing surface with rounded corners
+    ctx.save(); ctx.beginPath(); ctx.roundRect ? ctx.roundRect(WALL_L, TOP, WALL_R - WALL_L, BOT - TOP, 26) : ctx.rect(WALL_L, TOP, WALL_R - WALL_L, BOT - TOP); ctx.clip();
+    // Glow gradient centre
+    const cg = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 520); cg.addColorStop(0, 'rgba(56,189,248,.12)'); cg.addColorStop(1, 'rgba(56,189,248,0)');
+    ctx.fillStyle = cg; ctx.fillRect(0, 0, W, H);
+    // Markings
+    ctx.strokeStyle = 'rgba(147,197,253,.45)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(WALL_L, H / 2); ctx.lineTo(WALL_R, H / 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, 78, 0, 6.3); ctx.stroke();
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, 12, 0, 6.3); ctx.fillStyle = 'rgba(147,197,253,.5)'; ctx.fill();
+    // Goal creases
+    ctx.strokeStyle = 'rgba(56,189,248,.5)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(W / 2, TOP, 130, 0, Math.PI); ctx.stroke();
+    ctx.strokeStyle = 'rgba(251,113,133,.5)'; ctx.beginPath(); ctx.arc(W / 2, BOT, 130, Math.PI, Math.PI * 2); ctx.stroke();
+    // Goal mouths
+    const drawGoal = (y, col, up) => {
+      ctx.fillStyle = 'rgba(3,8,20,.9)'; ctx.fillRect(W / 2 - GOAL_W / 2, up ? TOP - 26 : BOT, GOAL_W, 26);
+      ctx.strokeStyle = col; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(W / 2 - GOAL_W / 2, y); ctx.lineTo(W / 2 + GOAL_W / 2, y); ctx.stroke();
+    };
+    drawGoal(TOP, '#38bdf8', true); drawGoal(BOT, '#fb7185', false);
+    // Trails
+    for (const t of trails) { ctx.globalAlpha = Math.max(0, t.life / 0.25) * 0.5; ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(t.x, t.y, PUCK_R * 0.9, 0, 6.3); ctx.fill(); }
+    ctx.globalAlpha = 1;
+    // Particles
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2)); ctx.fillStyle = p.color; ctx.fillRect(p.x - 3, p.y - 3, 6, 6); }
+    ctx.globalAlpha = 1;
+
+    // Puck
+    const psh = 1 + Math.min(0.15, Math.hypot(puck.vx, puck.vy) / 6000);
+    ctx.fillStyle = 'rgba(2,6,15,.4)'; ctx.beginPath(); ctx.ellipse(puck.x + 4, puck.y + 6, PUCK_R * psh, PUCK_R * psh, 0, 0, 6.3); ctx.fill();
+    ctx.save(); ctx.translate(puck.x, puck.y); ctx.rotate(puckSpin);
+    const pg = ctx.createRadialGradient(-6, -6, 2, 0, 0, PUCK_R); pg.addColorStop(0, '#fef9c3'); pg.addColorStop(0.6, '#facc15'); pg.addColorStop(1, '#a16207');
+    ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(0, 0, PUCK_R * psh, 0, 6.3); ctx.fill();
+    ctx.strokeStyle = 'rgba(15,23,42,.55)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, PUCK_R * 0.5, 0, 6.3); ctx.stroke();
+    ctx.restore();
+
+    // CPU mallet (top, pink)
+    ctx.fillStyle = 'rgba(2,6,15,.4)'; ctx.beginPath(); ctx.ellipse(cpu.x + 4, cpu.y + 7, MALLET_R, MALLET_R, 0, 0, 6.3); ctx.fill();
+    let mg = ctx.createRadialGradient(cpu.x - 12, cpu.y - 12, 4, cpu.x, cpu.y, MALLET_R);
+    mg.addColorStop(0, '#fecdd3'); mg.addColorStop(0.5, '#fb7185'); mg.addColorStop(1, '#9f1239');
+    ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(cpu.x, cpu.y, MALLET_R, 0, 6.3); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cpu.x, cpu.y, MALLET_R - 9, 0, 6.3); ctx.stroke();
+    ctx.fillStyle = '#7f1d1d'; ctx.beginPath(); ctx.arc(cpu.x, cpu.y, MALLET_R * 0.36, 0, 6.3); ctx.fill();
+
+    // Player mallet (bottom, blue)
+    ctx.fillStyle = 'rgba(2,6,15,.4)'; ctx.beginPath(); ctx.ellipse(player.x + 4, player.y + 7, MALLET_R, MALLET_R, 0, 0, 6.3); ctx.fill();
+    mg = ctx.createRadialGradient(player.x - 12, player.y - 12, 4, player.x, player.y, MALLET_R);
+    mg.addColorStop(0, '#e0f2fe'); mg.addColorStop(0.5, '#38bdf8'); mg.addColorStop(1, '#1d4ed8');
+    ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(player.x, player.y, MALLET_R, 0, 6.3); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(player.x, player.y, MALLET_R - 9, 0, 6.3); ctx.stroke();
+    ctx.fillStyle = '#1e3a8a'; ctx.beginPath(); ctx.arc(player.x, player.y, MALLET_R * 0.36, 0, 6.3); ctx.fill();
+    ctx.restore();
+
+    // Rink border
+    ctx.strokeStyle = 'rgba(147,197,253,.55)'; ctx.lineWidth = 8; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(WALL_L, TOP, WALL_R - WALL_L, BOT - TOP, 26) : ctx.rect(WALL_L, TOP, WALL_R - WALL_L, BOT - TOP); ctx.stroke();
+
+    // Scoreboard
+    ctx.fillStyle = 'rgba(4,12,28,.92)'; GameKit.rr(ctx, W / 2 - 150, 10, 300, 42, 14); ctx.fill();
+    ctx.strokeStyle = 'rgba(96,165,250,.4)'; ctx.lineWidth = 2; ctx.stroke();
+    GameKit.text(ctx, 'CPU ' + (api._cpuGoals || 0), W / 2 - 86, 38, 17, '#fb7185', 'center', 800);
+    GameKit.text(ctx, (api._playerGoals || 0) + ' YOU', W / 2 + 86, 38, 17, '#38bdf8', 'center', 800);
+    GameKit.text(ctx, 'FIRST TO ' + WIN_GOALS, W / 2, 37, 12, '#cbd5e1', 'center', 800);
+    // Bottom bar
+    ctx.fillStyle = 'rgba(4,12,28,.92)'; ctx.fillRect(0, H - 50, W, 50);
+    GameKit.text(ctx, 'Drag in your half or use arrow keys / WASD', W / 2, H - 20, 13, '#93c5fd', 'center', 700);
+    if (flashLife > 0) { ctx.globalAlpha = Math.min(1, flashLife * 1.8); GameKit.text(ctx, flashText, W / 2, H / 2 - 120, 30, '#fde047', 'center', 900); ctx.globalAlpha = 1; }
+  }
+});
+</script>
+</body>
+</html>

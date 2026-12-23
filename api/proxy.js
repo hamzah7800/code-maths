@@ -244,8 +244,8 @@ function safeFilename(value) {
 }
 function normaliseCountry(value) {
   const v = String(value || '').trim().toLowerCase();
-  if (['jp', 'ja', 'japan'].includes(v)) return 'JP';
-  if (['kr', 'ko', 'korea', 'south korea'].includes(v)) return 'KR';
+  if (['jp', 'ja', 'japan', 'manga'].includes(v)) return 'JP';
+  if (['kr', 'ko', 'korea', 'south korea', 'manhwa'].includes(v)) return 'KR';
   return '';
 }
 const BLOCKED_TERMS = ['doujinshi','doujin','fan made','fan-made','fan comic','fancomic','fan fiction','fanfiction','hentai','erotica','ecchi','smut','adult','porn','pornographic','nsfw','explicit','suggestive','sexual content','nudity'];
@@ -385,9 +385,9 @@ async function handleMangaDexPage(q, res) {
 }
 
 // -------------------- AniList / Kitsu catalogue --------------------
-const ANILIST_QUERY = `query KomaManga($search: String, $country: CountryCode, $sort: [MediaSort], $blockedTags: [String]) {
+const ANILIST_QUERY = `query KomaManga($search: String, $country: CountryCode, $sort: [MediaSort], $genres: [String], $blockedTags: [String]) {
   Page(page: 1, perPage: 30) {
-    media(type: MANGA, isAdult: false, isLicensed: true, countryOfOrigin: $country, search: $search, sort: $sort, tag_not_in: $blockedTags) {
+    media(type: MANGA, isAdult: false, isLicensed: true, countryOfOrigin: $country, search: $search, sort: $sort, genre_in: $genres, tag_not_in: $blockedTags) {
       id
       title { romaji english native }
       synonyms
@@ -406,16 +406,26 @@ async function handleAniListSearch(q) {
   if (!country) return sendJsonDummy();
   const mode = String(q.mode || 'popular');
   const search = String(q.q || '').trim().slice(0, 100);
-  const cacheKey = `catalogue:anilist:${country}:${mode}:${search.toLowerCase()}`;
+  const allowedGenres = ['Action', 'Adventure', 'Comedy', 'Drama', 'Ecchi', 'Fantasy', 'Horror', 'Mahou Shoujo', 'Mecha', 'Music', 'Mystery', 'Psychological', 'Romance', 'Sci-Fi', 'Slice of Life', 'Sports', 'Supernatural', 'Thriller', 'Historical'];
+  const genre = allowedGenres.includes(String(q.genre || '')) ? String(q.genre) : '';
+  const sortOptions = {
+    popular: ['TRENDING_DESC', 'POPULARITY_DESC'],
+    score: ['SCORE_DESC'],
+    new: ['START_DATE_DESC'],
+    title: ['TITLE_ROMAJI']
+  };
+  const sortKey = sortOptions[String(q.sort || '')] ? String(q.sort) : (mode === 'new' ? 'new' : 'popular');
+  const cacheKey = `catalogue:anilist:${country}:${mode}:${genre}:${sortKey}:${search.toLowerCase()}`;
 
   return cacheLoad(cacheKey, 3 * 60_000, async () => {
-    const sort = mode === 'new' ? ['START_DATE_DESC'] : mode === 'search' && search ? ['SEARCH_MATCH'] : ['TRENDING_DESC', 'POPULARITY_DESC'];
+    const sort = mode === 'search' && search && !q.sort ? ['SEARCH_MATCH'] : sortOptions[sortKey];
     const body = {
       query: ANILIST_QUERY,
       variables: {
         search: search || null,
         country,
         sort,
+        genres: genre ? [genre] : null,
         blockedTags: ['Doujinshi', 'Fan Made', 'Fan Fiction', 'Indie', 'Anthology']
       }
     };
@@ -444,38 +454,26 @@ async function handleKitsuSearch(q) {
   const cacheKey = `catalogue:kitsu:${mode}:${query.toLowerCase()}`;
 
   return cacheLoad(cacheKey, 3 * 60_000, async () => {
-    // Fetch the two safe age-rating buckets concurrently; a failed bucket
-    // should not discard the successful one.
-    const buckets = await Promise.all(['G', 'PG'].map(async ageRating => {
-      const p = new URLSearchParams();
-      if (query) p.set('filter[text]', query);
-      p.set('filter[nsfw]', 'false');
-      p.set('filter[ageRating]', ageRating);
-      p.set('page[limit]', '20');
-      p.set('sort', mode === 'new' ? '-startDate' : '-userCount');
-      try {
-        return await fetchJson(`${KITSU}/manga?${p.toString()}`, {
-          headers: { Accept: 'application/vnd.api+json' }
-        }, 15_000);
-      } catch {
-        return null;
-      }
-    }));
-
+    // Kitsu removed its nsfw and ageRating filters; sending them returns HTTP 400.
+    // Fetch the safe catalogue feed once, then filter age rating and titles here.
+    const p = new URLSearchParams();
+    if (query) p.set('filter[text]', query);
+    p.set('page[limit]', '20');
+    p.set('sort', mode === 'new' ? '-startDate' : '-userCount');
+    const data = await fetchJson(`${KITSU}/manga?${p.toString()}`, {
+      headers: { Accept: 'application/vnd.api+json' }
+    }, 15_000);
     const results = [];
-    for (const data of buckets) {
-      for (const item of Array.isArray(data?.data) ? data.data : []) {
-        const attributes = item.attributes || {};
-        if (attributes.nsfw !== false ||
-            !['G', 'PG'].includes(String(attributes.ageRating || '').toUpperCase()) ||
-            containsBlockedTerms([attributes.canonicalTitle, attributes.synopsis])) continue;
-        const origin = normaliseCountry(attributes.countryOfOrigin || attributes.origin || attributes.originalLanguage);
-        if (!origin) continue;
-        results.push(item);
-      }
+    for (const item of Array.isArray(data?.data) ? data.data : []) {
+      const attributes = item.attributes || {};
+      if (attributes.nsfw === true ||
+          ['R', 'R18', 'RX', 'MA', 'M', 'NC-17'].includes(String(attributes.ageRating || '').toUpperCase()) ||
+          containsBlockedTerms([attributes.canonicalTitle, attributes.synopsis])) continue;
+      const origin = normaliseCountry(attributes.countryOfOrigin || attributes.origin || attributes.originalLanguage || attributes.mangaType || attributes.subtype);
+      if (!origin) continue;
+      results.push(item);
     }
-    const deduped = [...new Map(results.map(item => [String(item.id), item])).values()];
-    return { data: deduped };
+    return { data: [...new Map(results.map(item => [String(item.id), item])).values()] };
   });
 }
 

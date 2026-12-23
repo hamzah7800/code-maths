@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Coin Catcher · Code Maths Arcade</title>
+<meta name="description" content="Catch falling coins and gems, dodge the bombs, and keep your three hearts.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Ccircle cx='32' cy='26' r='13' fill='%23facc15'/%3E%3Cpath d='M12 44h40l-6 12H18z' fill='%2338bdf8'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 480, H = 640;
+let basket, items, particles, hearts, spawnTimer, fallSpeed, combo;
+
+function spawnItem() {
+  const r = Math.random();
+  const type = r < 0.6 ? 'coin' : r < 0.72 ? 'gem' : 'bomb';
+  items.push({ x: GameKit.rand(28, W - 28), y: -24, r: type === 'gem' ? 13 : 15, vy: fallSpeed + GameKit.rand(-25, 55), type, wob: GameKit.rand(0, 6.28), spin: GameKit.rand(-3, 3) });
+}
+
+const api = GameKit.game({
+  id: 'coin-catcher', title: 'Coin Catcher', width: W, height: H,
+  hint: 'Catch coins and gems in your basket. Bombs cost a heart.',
+  hints: ['<b>Move</b> — drag, mouse or ← → / A D', 'Coin +10 · Gem +50 · Combo multiplies your score', 'Bomb — lose a heart! You have 3.'],
+  touch: 'drag',
+  accent: '#facc15',
+
+  reset(g) {
+    basket = { x: W / 2 - 46, y: H - 84, w: 92, h: 26, speed: 520 };
+    items = []; particles = []; hearts = 3; spawnTimer = 0.5; fallSpeed = 165; combo = 0;
+  },
+
+  onDown(x, y, g) { basket.x = x - basket.w / 2; },
+  onMove(x, y, g) { if (g.pointer.down) basket.x = x - basket.w / 2; },
+
+  update(dt, g) {
+    if (g.keys.left) basket.x -= basket.speed * dt;
+    if (g.keys.right) basket.x += basket.speed * dt;
+    basket.x = GameKit.clamp(basket.x, 0, W - basket.w);
+
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnItem();
+      spawnTimer = Math.max(0.24, 0.62 - g.time * 0.012);
+      fallSpeed = Math.min(400, 165 + g.time * 5.2);
+    }
+
+    for (const it of items) {
+      it.y += it.vy * dt; it.wob += dt * 2.4;
+      if (it.type === 'gem') it.x += Math.sin(it.wob) * 30 * dt;
+      it.x = GameKit.clamp(it.x, 18, W - 18);
+      if (it.y > basket.y && it.y < basket.y + basket.h + 10 && it.x > basket.x - 4 && it.x < basket.x + basket.w + 4) {
+        it.dead = true;
+        if (it.type === 'bomb') {
+          hearts -= 1; combo = 0;
+          g.sfx(120, 0.3, 'sawtooth', 0.06, 50);
+          for (let i = 0; i < 12; i++) particles.push({ x: it.x, y: it.y, vx: GameKit.rand(-160, 160), vy: GameKit.rand(-200, 40), life: 0.5, color: i % 2 ? '#fb7185' : '#fbbf24' });
+          if (hearts <= 0) { g.over('Boom! The basket is toast'); return; }
+        } else {
+          combo += 1;
+          const base = it.type === 'gem' ? 50 : 10;
+          g.score += base * (1 + Math.min(4, Math.floor(combo / 5)) * 0.5);
+          g.sfx(it.type === 'gem' ? 980 : 660, 0.06, 'sine', 0.045, it.type === 'gem' ? 1480 : 880);
+          for (let i = 0; i < 5; i++) particles.push({ x: it.x, y: basket.y, vx: GameKit.rand(-90, 90), vy: GameKit.rand(-160, -40), life: 0.4, color: it.type === 'gem' ? '#67e8f9' : '#fde047' });
+        }
+      } else if (it.y > H + 30) { it.dead = true; if (it.type !== 'bomb') combo = 0; }
+    }
+    items = items.filter(it => !it.dead);
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+  },
+
+  draw(ctx) {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#0a2140'); grad.addColorStop(0.7, '#061226'); grad.addColorStop(1, '#030a16');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 34; i++) {
+      const x = (i * 83 + 17) % W, y = ((i * 131 + api.time * (14 + (i % 5) * 8)) % H);
+      ctx.fillStyle = 'rgba(147,197,253,.22)'; ctx.fillRect(x, y, 2, 2);
+    }
+    // Ground glow
+    ctx.fillStyle = 'rgba(37,99,235,.12)'; ctx.fillRect(0, H - 56, W, 56);
+
+    for (const it of items) {
+      ctx.save(); ctx.translate(it.x, it.y);
+      if (it.type === 'coin') {
+        const sx = Math.max(0.25, Math.abs(Math.cos(it.wob * 1.6)));
+        ctx.scale(sx, 1);
+        ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(0, 0, 15, 0, 6.3); ctx.fill();
+        ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(0, 0, 10, 0, 6.3); ctx.fill();
+        ctx.fillStyle = '#a16207'; ctx.font = '900 15px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('$', 0, 1); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      } else if (it.type === 'gem') {
+        ctx.rotate(it.wob * 0.6);
+        ctx.fillStyle = '#22d3ee'; ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(13, 0); ctx.lineTo(0, 16); ctx.lineTo(-13, 0); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(13, 0); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
+      } else {
+        ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(0, 2, 14, 0, 6.3); ctx.fill();
+        ctx.fillStyle = '#475569'; ctx.beginPath(); ctx.arc(-4, -3, 4, 0, 6.3); ctx.fill();
+        ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(4, -12); ctx.quadraticCurveTo(12, -20, 8, -24); ctx.stroke();
+        ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(8, -25, 2.6, 0, 6.3); ctx.fill();
+      }
+      ctx.restore();
+    }
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / 0.5); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); }
+    ctx.globalAlpha = 1;
+
+    // Basket
+    const bg = ctx.createLinearGradient(0, basket.y, 0, basket.y + basket.h);
+    bg.addColorStop(0, '#7dd3fc'); bg.addColorStop(1, '#2563eb');
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.moveTo(basket.x, basket.y); ctx.lineTo(basket.x + basket.w, basket.y);
+    ctx.lineTo(basket.x + basket.w - 14, basket.y + basket.h); ctx.lineTo(basket.x + 14, basket.y + basket.h); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(224,242,254,.7)'; ctx.lineWidth = 2;
+    for (let i = 1; i < 5; i++) { ctx.beginPath(); ctx.moveTo(basket.x + i * basket.w / 5, basket.y + 3); ctx.lineTo(basket.x + 14 + i * (basket.w - 28) / 5, basket.y + basket.h - 3); ctx.stroke(); }
+    ctx.fillStyle = '#e0f2fe'; GameKit.rr(ctx, basket.x - 4, basket.y - 5, basket.w + 8, 8, 4); ctx.fill();
+
+    GameKit.text(ctx, '♥'.repeat(hearts) + '♡'.repeat(Math.max(0, 3 - hearts)), 18, H - 18, 20, '#fb7185', 'left', 700);
+    if (combo >= 5) GameKit.text(ctx, 'Combo ×' + (1 + Math.min(4, Math.floor(combo / 5)) * 0.5), W - 18, H - 18, 15, '#fde047', 'right', 800);
+  }
+});
+</script>
+</body>
+</html>

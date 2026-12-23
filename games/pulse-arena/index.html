@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pulse Arena · Code Maths Arcade</title>
+<meta name="description" content="Survive endless waves of drones in a neon arena. Your blaster fires automatically — keep moving.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Ccircle cx='32' cy='32' r='14' fill='none' stroke='%2338bdf8' stroke-width='6'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23fde047'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 900, H = 620;
+let player, enemies, bullets, ebullets, particles, pickups, queue, wave, waveDelay, spawnTimer, kills, shake, flash;
+
+function startWave(g) {
+  wave += 1;
+  const count = 4 + wave * 2;
+  const shooters = wave >= 2 ? Math.floor(count * 0.22) : 0;
+  const tanks = wave >= 3 ? Math.floor(count / 7) : 0;
+  queue = [];
+  for (let i = 0; i < count; i++) {
+    queue.push({ type: i < tanks ? 'tank' : i < tanks + shooters ? 'shooter' : 'chaser', t: i * Math.max(0.22, 0.62 - wave * 0.025) });
+  }
+  spawnTimer = 0.3; waveDelay = 0;
+  flash = 1;
+}
+function spawnEnemy(type, g) {
+  const side = GameKit.randInt(0, 3);
+  let x, y;
+  if (side === 0) { x = GameKit.rand(0, W); y = -30; }
+  else if (side === 1) { x = W + 30; y = GameKit.rand(0, H); }
+  else if (side === 2) { x = GameKit.rand(0, W); y = H + 30; }
+  else { x = -30; y = GameKit.rand(0, H); }
+  if (type === 'tank') enemies.push({ x, y, r: 26, hp: 12 + wave * 2, maxHp: 12 + wave * 2, speed: 52 + wave * 2, type, hit: 0 });
+  else if (type === 'shooter') enemies.push({ x, y, r: 17, hp: 3 + Math.floor(wave / 3), maxHp: 3 + Math.floor(wave / 3), speed: 95 + wave * 4, type, fire: GameKit.rand(0.8, 2), hit: 0 });
+  else enemies.push({ x, y, r: 15, hp: 2 + Math.floor(wave / 4), maxHp: 2 + Math.floor(wave / 4), speed: 105 + wave * 6 + GameKit.rand(-15, 25), type, hit: 0 });
+}
+
+const api = GameKit.game({
+  id: 'pulse-arena', title: 'Pulse Arena', width: W, height: H,
+  hint: 'Survive the waves. Your blaster targets the nearest drone automatically.',
+  hints: ['<b>Move</b> — WASD / arrow keys, or drag anywhere', '<b>Auto-fire</b> — locks onto the nearest enemy', 'Grab green med-kits to heal. Shooter drones fire purple bolts!'],
+  touch: 'drag', accent: '#38bdf8',
+
+  reset(g) {
+    player = { x: W / 2, y: H / 2, r: 16, hp: 100, maxHp: 100, cool: 0, inv: 0, speed: 300 };
+    enemies = []; bullets = []; ebullets = []; particles = []; pickups = []; queue = [];
+    wave = 0; kills = 0; shake = 0; flash = 0;
+    startWave(g);
+  },
+
+  onDown(x, y, g) { moveToPointer(x, y, g, 1); },
+  onMove(x, y, g) { if (g.pointer.down) moveToPointer(x, y, g, 0.45); },
+
+  update(dt, g) {
+    shake = Math.max(0, shake - dt * 4); flash = Math.max(0, flash - dt * 2);
+    // Movement
+    let mx = 0, my = 0;
+    if (g.keys.left) mx -= 1; if (g.keys.right) mx += 1;
+    if (g.keys.up) my -= 1; if (g.keys.down) my += 1;
+    if (mx || my) { const m = Math.hypot(mx, my); player.x += mx / m * player.speed * dt; player.y += my / m * player.speed * dt; }
+    player.x = GameKit.clamp(player.x, player.r, W - player.r); player.y = GameKit.clamp(player.y, player.r, H - player.r);
+    player.inv = Math.max(0, player.inv - dt);
+    player.cool -= dt;
+
+    // Spawn queue
+    for (const q of queue) q.t -= dt;
+    while (queue.length && queue[0].t <= 0) { spawnEnemy(queue.shift().type, g); }
+    if (!queue.length && !enemies.length) {
+      waveDelay += dt;
+      if (waveDelay > 1.1) {
+        player.hp = Math.min(player.maxHp, player.hp + 18);
+        g.score += 40 * wave;
+        g.sfx(520, 0.16, 'triangle', 0.05, 880);
+        startWave(g);
+      }
+    }
+
+    // Auto fire at nearest enemy
+    let target = null, td = 1e9;
+    for (const e of enemies) { const d = Math.hypot(e.x - player.x, e.y - player.y); if (d < td) { td = d; target = e; } }
+    if (target && player.cool <= 0) {
+      player.cool = 0.2;
+      const a = Math.atan2(target.y - player.y, target.x - player.x);
+      bullets.push({ x: player.x + Math.cos(a) * 20, y: player.y + Math.sin(a) * 20, vx: Math.cos(a) * 680, vy: Math.sin(a) * 680, life: 1.6, r: 4 });
+      g.sfx(840, 0.028, 'square', 0.018, 520);
+    }
+
+    // Enemies
+    for (const e of enemies) {
+      e.hit = Math.max(0, e.hit - dt);
+      const dx = player.x - e.x, dy = player.y - e.y, d = Math.hypot(dx, dy) || 1;
+      if (e.type === 'shooter') {
+        const want = 240;
+        const dir = d > want + 30 ? 1 : d < want - 40 ? -1 : 0;
+        e.x += dx / d * e.speed * dir * dt; e.y += dy / d * e.speed * dir * dt;
+        // Strafe slowly
+        e.x += -dy / d * e.speed * 0.4 * dt;
+        e.fire -= dt;
+        if (e.fire <= 0) {
+          e.fire = Math.max(1.1, 2.4 - wave * 0.06) + GameKit.rand(-0.3, 0.3);
+          const a = Math.atan2(dy, dx);
+          ebullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 250, vy: Math.sin(a) * 250, r: 6, life: 5 });
+          g.sfx(220, 0.08, 'sawtooth', 0.025, 140);
+        }
+      } else {
+        e.x += dx / d * e.speed * dt; e.y += dy / d * e.speed * dt;
+      }
+      // Separation
+      for (const o of enemies) {
+        if (o === e) continue;
+        const ox = e.x - o.x, oy = e.y - o.y, od = Math.hypot(ox, oy);
+        if (od > 0 && od < e.r + o.r) { e.x += ox / od * (e.r + o.r - od) * 4 * dt; e.y += oy / od * (e.r + o.r - od) * 4 * dt; }
+      }
+    }
+
+    // Player bullets
+    for (const b of bullets) {
+      b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+      if (b.x < -10 || b.x > W + 10 || b.y < -10 || b.y > H + 10) b.life = 0;
+      for (const e of enemies) {
+        if (e.hp > 0 && GameKit.circleHit(b.x, b.y, b.r, e.x, e.y, e.r)) {
+          b.life = 0; e.hp -= 1; e.hit = 0.12;
+          for (let i = 0; i < 3; i++) particles.push({ x: b.x, y: b.y, vx: GameKit.rand(-90, 90), vy: GameKit.rand(-90, 90), life: 0.25, color: '#7dd3fc' });
+          if (e.hp <= 0) {
+            kills += 1;
+            const base = e.type === 'tank' ? 90 : e.type === 'shooter' ? 40 : 20;
+            g.score += base;
+            shake = Math.min(1, shake + (e.type === 'tank' ? 0.7 : 0.2));
+            g.sfx(e.type === 'tank' ? 150 : 280, e.type === 'tank' ? 0.25 : 0.08, 'sawtooth', 0.035, 70);
+            for (let i = 0; i < (e.type === 'tank' ? 20 : 8); i++) particles.push({ x: e.x, y: e.y, vx: GameKit.rand(-180, 180), vy: GameKit.rand(-180, 180), life: GameKit.rand(0.3, 0.6), color: i % 2 ? '#fb7185' : '#fbbf24' });
+            if (Math.random() < (player.hp < 55 ? 0.22 : 0.09)) pickups.push({ x: e.x, y: e.y, r: 12, age: 0 });
+          }
+          break;
+        }
+      }
+    }
+    bullets = bullets.filter(b => b.life > 0);
+    const hadEnemies = enemies.length;
+    enemies = enemies.filter(e => e.hp > 0);
+    if (enemies.length < hadEnemies) g.score += 0; // kills already scored
+
+    // Enemy bullets
+    for (const b of ebullets) {
+      b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+      if (b.x < -20 || b.x > W + 20 || b.y < -20 || b.y > H + 20) b.life = 0;
+      if (b.life > 0 && player.inv <= 0 && GameKit.circleHit(b.x, b.y, b.r, player.x, player.y, player.r * 0.8)) {
+        b.life = 0; hurt(16, g);
+        if (g.state !== 'playing') return;
+      }
+    }
+    ebullets = ebullets.filter(b => b.life > 0);
+
+    // Contact damage
+    if (player.inv <= 0) {
+      for (const e of enemies) {
+        if (GameKit.circleHit(e.x, e.y, e.r * 0.85, player.x, player.y, player.r * 0.8)) {
+          const dx = player.x - e.x, dy = player.y - e.y, d = Math.hypot(dx, dy) || 1;
+          player.x += dx / d * 34; player.y += dy / d * 34;
+          e.x -= dx / d * 18; e.y -= dy / d * 18;
+          hurt(e.type === 'tank' ? 24 : 13, g);
+          if (g.state !== 'playing') return;
+          break;
+        }
+      }
+    }
+
+    // Pickups
+    for (const p of pickups) {
+      p.age += dt;
+      const dx = player.x - p.x, dy = player.y - p.y, d = Math.hypot(dx, dy);
+      if (d < 120) { p.x += dx / d * 150 * dt; p.y += dy / d * 150 * dt; }
+      if (d < player.r + p.r) {
+        p.dead = true; player.hp = Math.min(player.maxHp, player.hp + 22);
+        g.sfx(720, 0.14, 'sine', 0.05, 1080);
+        for (let i = 0; i < 8; i++) particles.push({ x: p.x, y: p.y, vx: GameKit.rand(-100, 100), vy: GameKit.rand(-100, 100), life: 0.5, color: '#4ade80' });
+      } else if (p.age > 14) p.dead = true;
+    }
+    pickups = pickups.filter(p => !p.dead);
+
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.94; p.vy *= 0.94; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+  },
+
+  draw(ctx) {
+    ctx.save();
+    if (shake > 0) ctx.translate(GameKit.rand(-7, 7) * shake, GameKit.rand(-7, 7) * shake);
+    const grad = ctx.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, 620);
+    grad.addColorStop(0, '#0b2140'); grad.addColorStop(1, '#030a16');
+    ctx.fillStyle = grad; ctx.fillRect(-12, -12, W + 24, H + 24);
+    // Arena grid + boundary
+    ctx.strokeStyle = 'rgba(96,165,250,.08)'; ctx.lineWidth = 1;
+    for (let x = 0; x <= W; x += 45) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y <= H; y += 45) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(56,189,248,.35)'; ctx.lineWidth = 3; GameKit.rr(ctx, 8, 8, W - 16, H - 16, 20); ctx.stroke();
+
+    if (flash > 0) { ctx.fillStyle = `rgba(56,189,248,${flash * 0.06})`; ctx.fillRect(0, 0, W, H); }
+
+    // Pickups
+    for (const p of pickups) {
+      const s = 1 + Math.sin(p.age * 8) * 0.1;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.scale(s, s);
+      ctx.fillStyle = '#22c55e'; GameKit.rr(ctx, -12, -12, 24, 24, 6); ctx.fill();
+      ctx.fillStyle = '#eafff1'; ctx.fillRect(-7, -2.5, 14, 5); ctx.fillRect(-2.5, -7, 5, 14);
+      ctx.restore();
+    }
+    // Enemy bullets
+    for (const b of ebullets) {
+      ctx.save(); ctx.shadowColor = '#c084fc'; ctx.shadowBlur = 12;
+      ctx.fillStyle = '#d8b4fe'; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.3); ctx.fill(); ctx.restore();
+    }
+    // Player bullets
+    ctx.save(); ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 10; ctx.fillStyle = '#bae6fd';
+    for (const b of bullets) { ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.3); ctx.fill(); }
+    ctx.restore();
+
+    // Enemies
+    for (const e of enemies) {
+      ctx.save(); ctx.translate(e.x, e.y);
+      const col = e.hit > 0 ? '#ffffff' : e.type === 'tank' ? '#fb923c' : e.type === 'shooter' ? '#c084fc' : '#fb7185';
+      if (e.type === 'tank') {
+        ctx.rotate(api.time * 0.5);
+        ctx.fillStyle = col; GameKit.rr(ctx, -e.r, -e.r, e.r * 2, e.r * 2, 8); ctx.fill();
+        ctx.fillStyle = 'rgba(8,15,30,.5)'; GameKit.rr(ctx, -e.r * 0.45, -e.r * 0.45, e.r * 0.9, e.r * 0.9, 4); ctx.fill();
+      } else if (e.type === 'shooter') {
+        const a = Math.atan2(player.y - e.y, player.x - e.x);
+        ctx.rotate(a); ctx.fillStyle = col;
+        ctx.beginPath(); ctx.moveTo(e.r + 4, 0); ctx.lineTo(-e.r * 0.7, -e.r); ctx.lineTo(-e.r * 0.3, 0); ctx.lineTo(-e.r * 0.7, e.r); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#f5d0fe'; ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, 6.3); ctx.fill();
+      } else {
+        const a = Math.atan2(player.y - e.y, player.x - e.x);
+        ctx.rotate(a); ctx.fillStyle = col;
+        ctx.beginPath(); ctx.moveTo(e.r + 3, 0); ctx.lineTo(-e.r, -e.r * 0.85); ctx.lineTo(-e.r * 0.5, 0); ctx.lineTo(-e.r, e.r * 0.85); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+      if (e.hp < e.maxHp) {
+        ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(e.x - e.r, e.y - e.r - 10, e.r * 2, 4);
+        ctx.fillStyle = '#fb7185'; ctx.fillRect(e.x - e.r, e.y - e.r - 10, e.r * 2 * (e.hp / e.maxHp), 4);
+      }
+    }
+
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / 0.6); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); }
+    ctx.globalAlpha = 1;
+
+    // Player
+    ctx.save(); ctx.translate(player.x, player.y);
+    ctx.strokeStyle = `rgba(56,189,248,${0.35 + Math.sin(api.time * 5) * 0.15})`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, player.r + 9, 0, 6.3); ctx.stroke();
+    ctx.fillStyle = player.inv > 0 && Math.floor(player.inv * 14) % 2 ? 'rgba(226,232,240,.4)' : '#e0f2fe';
+    ctx.beginPath(); ctx.arc(0, 0, player.r, 0, 6.3); ctx.fill();
+    const pa = Math.atan2((function () { let t = null, bd = 1e9; for (const e of enemies) { const d = Math.hypot(e.x - player.x, e.y - player.y); if (d < bd) { bd = d; t = e; } } return t ? t.y - player.y : 0; })(), (function () { let t = null, bd = 1e9; for (const e of enemies) { const d = Math.hypot(e.x - player.x, e.y - player.y); if (d < bd) { bd = d; t = e; } } return t ? t.x - player.x : 1; })());
+    ctx.rotate(pa); ctx.fillStyle = '#0ea5e9'; GameKit.rr(ctx, 6, -5, 20, 10, 5); ctx.fill();
+    ctx.restore();
+    ctx.restore();
+
+    // HUD
+    const pct = Math.max(0, player.hp / player.maxHp);
+    ctx.fillStyle = 'rgba(8,20,40,.7)'; GameKit.rr(ctx, 22, H - 34, 240, 16, 8); ctx.fill();
+    ctx.fillStyle = pct > 0.5 ? '#34d399' : pct > 0.25 ? '#fbbf24' : '#fb7185'; GameKit.rr(ctx, 22, H - 34, 240 * pct, 16, 8); ctx.fill();
+    GameKit.text(ctx, 'HP ' + Math.max(0, Math.ceil(player.hp)), 28, H - 22, 11, '#eaf4ff', 'left', 800);
+    GameKit.text(ctx, 'Wave ' + wave + '  ·  Kills ' + kills, W - 24, H - 22, 15, '#93c5fd', 'right', 700);
+    if (!queue.length && !enemies.length) GameKit.text(ctx, 'WAVE CLEAR!', W / 2, 120, 26, '#7dd3fc', 'center', 800);
+  }
+});
+
+function moveToPointer(x, y, g, strength) {
+  const dx = x - player.x, dy = y - player.y, d = Math.hypot(dx, dy);
+  if (d < 3) return;
+  const step = Math.min(d, 380 * strength);
+  player.x = GameKit.clamp(player.x + dx / d * step, player.r, W - player.r);
+  player.y = GameKit.clamp(player.y + dy / d * step, player.r, H - player.r);
+}
+function hurt(amount, g) {
+  player.hp -= amount; player.inv = 0.65; shake = 1;
+  g.sfx(140, 0.22, 'sawtooth', 0.05, 60);
+  for (let i = 0; i < 10; i++) particles.push({ x: player.x, y: player.y, vx: GameKit.rand(-160, 160), vy: GameKit.rand(-160, 160), life: 0.45, color: '#f87171' });
+  if (player.hp <= 0) { player.hp = 0; g.over('Overrun in wave ' + wave); }
+}
+</script>
+</body>
+</html>

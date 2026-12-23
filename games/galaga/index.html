@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>WinWing Clone (Vanilla JS)</title>
+<title>Star Wing</title>
+<meta name="description" content="Classic vertical space shooter: dodge, blast waves of enemies and grab power-ups.">
 <style>
   body { margin:0; background:#000; overflow:hidden; }
   canvas { display:block; margin:0 auto; background:#111; }
@@ -18,18 +19,72 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const ui = document.getElementById('ui');
 
-// === Sprites (base64 PNGs) ===
-const playerImg = new Image();
-playerImg.src = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAwklEQVRYhe3XQQqDMBSF4Q8QhZDhMcbIL6ZAjIhsS0kUJOosLJfU8wpjHyBhA+ZscmNkbPKsRy2FRrRz2Ug9xK4AcdgDgOhQpgVslRzAefoBaUYN1Cmvxbyphuzl6hsjw7L0HS39BLChNFWQWJ+2FxwsHRhrM8G8MftUBlzNRQAtZfFgb+N4xVlzAph0iHhXe2m0gzLdsBZ5Qx2u/HLjq1J6nADQAgYiCObVZC0QAAAABJRU5ErkJggg==";
-
-const enemyImg = new Image();
-enemyImg.src = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAdCAYAAABo6y7bAAAA9klEQVRIie3WwQ3CMBBA0R+N0LEkRgtHh4niG4nSEjSTjVhJSSsmVdkGFbwkMJKXjoYZprzvfszMTM6EdBrZ2gB9GbiEpjH0nExDZQV5K5JpRz5Sk28pux7pCLiZkBxyQH6KgQkG6pOglkwdyNHmMJY8rtRfnVJDwZobpQ1Fxq8RJWbBk5muvshYcQ7c3cnsFmBAmQk2Vg2gSOBGblJkPAZ6AQ0Za7sx9zGD/ID1L6+up/n0C0ZekNsZBBbErQ5kw4vGnbMMNafBMKRUJKuQQ3gG5GItUNOVLpcAAAAASUVORK5CYII=";
-
-const bulletImg = new Image();
-bulletImg.src = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAoCAYAAADPTXJXAAAAmUlEQVQ4je2UsQ3CMBBFJ6KAhJkHIi3hJSZRAjKYyCBBgTqZJlEAP1q7mVW3Xssz+tk+7EqewW+o1egO1io2qQaMZyAAsoMCiZosDbBbO6cc8oAF2h4FjAflCis5aE5EbkS5nRld4A7MxPMkfw1L74+Y3J7CMZnY1QHhUPrdUuK3aIPU1rjAJjAf7CXqKjY9pEN7SCL9P0H3DYONnoauUAAAAAElFTkSuQmCC";
-
-const powerImg = new Image();
-powerImg.src = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAAsklEQVQ4je3UsQ2CQBAG4E9KG6BhA0lBRByQ/3MKQssTqEDZCEMZDFNHdZTMCiPYQQZJhtmfR0epYWJmkLRcZ9iGAQQQo3G+cwt5F5WySgrXkoL6gGXMQ7akX3URka0NfaERzNkAkG5iV40bnMCY3mJoZ8FF2exWrAIMpUKMdwd1qfZ/0AwkbkHcUMQPOXGgtTuM9uYl/Omp5hFs0pR1RTGhJErkcoAAAAASUVORK5CYII=";
+// === Ship drawing helpers (canvas shapes, no external sprites) ===
+function drawPlayerShip(x, y, w, h) {
+  ctx.save();
+  ctx.translate(x + w / 2, y + h / 2);
+  ctx.fillStyle = '#38d6ff';
+  ctx.beginPath();
+  ctx.moveTo(0, -h / 2);
+  ctx.lineTo(w * 0.22, h * 0.12);
+  ctx.lineTo(w / 2, h * 0.34);
+  ctx.lineTo(w * 0.16, h / 2);
+  ctx.lineTo(-w * 0.16, h / 2);
+  ctx.lineTo(-w / 2, h * 0.34);
+  ctx.lineTo(-w * 0.22, h * 0.12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#e9fbff';
+  ctx.beginPath();
+  ctx.ellipse(0, -h * 0.08, w * 0.11, h * 0.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffb347';
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.1, h / 2);
+  ctx.lineTo(0, h * 0.72 + Math.random() * h * 0.12);
+  ctx.lineTo(w * 0.1, h / 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+function drawEnemyShip(x, y, w, h, zig) {
+  ctx.save();
+  ctx.translate(x + w / 2, y + h / 2);
+  ctx.fillStyle = zig ? '#ff5f8f' : '#b388ff';
+  ctx.beginPath();
+  ctx.moveTo(0, h / 2);
+  ctx.lineTo(w / 2, -h * 0.1);
+  ctx.lineTo(w * 0.3, -h / 2);
+  ctx.lineTo(-w * 0.3, -h / 2);
+  ctx.lineTo(-w / 2, -h * 0.1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#1a1030';
+  ctx.beginPath();
+  ctx.arc(0, -h * 0.08, w * 0.14, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+function drawBullet(x, y, w, h, big) {
+  ctx.fillStyle = big ? '#ffd166' : '#7dfcff';
+  ctx.shadowColor = big ? '#ffd166' : '#7dfcff';
+  ctx.shadowBlur = 8;
+  ctx.fillRect(x, y, Math.max(w, 3), h);
+  ctx.shadowBlur = 0;
+}
+function drawPowerup(x, y, w, h) {
+  ctx.save();
+  ctx.translate(x + w / 2, y + h / 2);
+  ctx.rotate(Math.PI / 4);
+  ctx.fillStyle = '#3ddc84';
+  ctx.fillRect(-w * 0.36, -h * 0.36, w * 0.72, h * 0.72);
+  ctx.fillStyle = '#0b2a17';
+  ctx.font = 'bold 12px Arial';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('P', 0, 1);
+  ctx.restore();
+}
 
 // === Player ===
 const player = {
@@ -139,12 +194,12 @@ function update() {
 // === Draw ===
 function draw() {
   ctx.clearRect(0,0,canvas.width,canvas.height);
-  ctx.drawImage(playerImg,player.x,player.y,player.w,player.h);
-  bullets.forEach(b=>ctx.drawImage(bulletImg,b.x,b.y,b.w,b.h));
+  drawPlayerShip(player.x,player.y,player.w,player.h);
+  bullets.forEach(b=>drawBullet(b.x,b.y,b.w,b.h,b.big));
   ctx.fillStyle='yellow';
   enemyBullets.forEach(b=>ctx.fillRect(b.x,b.y,b.w,b.h));
-  enemies.forEach(e=>{if(e.alive)ctx.drawImage(enemyImg,e.x,e.y,e.w,e.h);});
-  powerups.forEach(p=>ctx.drawImage(powerImg,p.x,p.y,p.w,p.h));
+  enemies.forEach(e=>{if(e.alive)drawEnemyShip(e.x,e.y,e.w,e.h,e.type==='zig');});
+  powerups.forEach(p=>drawPowerup(p.x,p.y,p.w,p.h));
 }
 
 // === Game Loop ===

@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bubble Burst · Code Maths Arcade</title>
+<meta name="description" content="Aim, shoot and match three or more bubbles to pop them before they reach the bottom.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Ccircle cx='24' cy='26' r='11' fill='%23f472b6'/%3E%3Ccircle cx='42' cy='26' r='11' fill='%2338bdf8'/%3E%3Ccircle cx='33' cy='42' r='11' fill='%234ade80'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 520, H = 720, R = 20, ROW_H = R * 1.732, TOP = 66, MAX_ROWS = 14;
+const DANGER_Y = H - 156, SHOOT_Y = H - 44, XL = 40, XR = W - 40;
+const COLORS = ['#f472b6', '#fb923c', '#facc15', '#4ade80', '#38bdf8', '#a78bfa'];
+let rows, shooter, shot, nextColor, dropCountdown, particles, aim, floating;
+
+function widthAt(r) { return r % 2 ? 11 : 12; }
+function cellX(r, c) { return XL + (r % 2 ? R : 0) + c * 2 * R; }
+function cellY(r) { return TOP + R + r * ROW_H; }
+function getCell(r, c) {
+  if (r < 0 || r >= rows.length || c < 0 || c >= widthAt(r)) return null;
+  return rows[r][c];
+}
+function neighbors(r, c) {
+  const odd = r % 2 === 1, out = [[r, c - 1], [r, c + 1]];
+  out.push([r - 1, c + (odd ? 0 : -1)], [r - 1, c + (odd ? 1 : 0)]);
+  out.push([r + 1, c + (odd ? 0 : -1)], [r + 1, c + (odd ? 1 : 0)]);
+  return out;
+}
+function randomRow(width) {
+  const palette = activeColors();
+  return Array.from({ length: width }, () => palette[GameKit.randInt(0, palette.length - 1)]);
+}
+function activeColors() {
+  const set = [];
+  for (const row of rows) for (const c of row) if (c && !set.includes(c)) set.push(c);
+  return set.length ? set : COLORS.slice(0, 4);
+}
+function freshBoard() {
+  rows = [];
+  for (let r = 0; r < 5; r++) rows.push(randomRow(widthAt(r)));
+  dropCountdown = 6; particles = []; floating = [];
+  shot = null; aim = -Math.PI / 2;
+  shooter = { x: W / 2, y: SHOOT_Y };
+  nextColor = GameKit.pick(activeColors());
+}
+function groupAt(r, c) {
+  const color = getCell(r, c);
+  if (!color) return [];
+  const seen = new Set([r + ',' + c]), queue = [[r, c]], out = [];
+  while (queue.length) {
+    const [cr, cc] = queue.pop(); out.push([cr, cc]);
+    for (const [nr, nc] of neighbors(cr, cc)) {
+      const key = nr + ',' + nc;
+      if (seen.has(key)) continue;
+      if (getCell(nr, nc) === color) { seen.add(key); queue.push([nr, nc]); }
+    }
+  }
+  return out;
+}
+function removeCell(r, c) {
+  if (r >= 0 && r < rows.length) rows[r][c] = null;
+}
+function burst(x, y, color, n) {
+  for (let i = 0; i < n; i++) {
+    const a = GameKit.rand(0, Math.PI * 2), sp = GameKit.rand(40, 190);
+    particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: GameKit.rand(0.3, 0.7), color, r: GameKit.rand(2, 5) });
+  }
+}
+function dropFloating(g) {
+  const reachable = new Set(), queue = [];
+  if (rows.length) for (let c = 0; c < widthAt(0); c++) if (rows[0][c]) { reachable.add('0,' + c); queue.push([0, c]); }
+  while (queue.length) {
+    const [r, c] = queue.pop();
+    for (const [nr, nc] of neighbors(r, c)) {
+      const key = nr + ',' + nc;
+      if (!reachable.has(key) && getCell(nr, nc)) { reachable.add(key); queue.push([nr, nc]); }
+    }
+  }
+  for (let r = 0; r < rows.length; r++) for (let c = 0; c < widthAt(r); c++) {
+    if (rows[r][c] && !reachable.has(r + ',' + c)) {
+      floating.push({ x: cellX(r, c), y: cellY(r), color: rows[r][c], vy: 20, vx: GameKit.rand(-30, 30) });
+      rows[r][c] = null; g.score += 20;
+    }
+  }
+}
+function addRow(g) {
+  const newRows = [randomRow(12)];
+  for (let r = 0; r < rows.length; r++) {
+    const src = rows[r], width = widthAt(r + 1), target = [];
+    for (let c = 0; c < width; c++) target.push(src[c] || null);
+    newRows.push(target);
+  }
+  rows = newRows;
+  if (rows.length > MAX_ROWS) { g.over('The bubbles overflowed!'); return true; }
+  return false;
+}
+function attachShot(g) {
+  let best = null, bestD = 1e9;
+  const maxR = Math.min(rows.length + 1, MAX_ROWS - 1);
+  for (let r = 0; r <= maxR; r++) {
+    const width = widthAt(r);
+    for (let c = 0; c < width; c++) {
+      if (getCell(r, c)) continue;
+      const anchored = r === 0 || neighbors(r, c).some(([nr, nc]) => getCell(nr, nc));
+      if (!anchored) continue;
+      const d = Math.hypot(cellX(r, c) - shot.x, cellY(r) - shot.y);
+      if (d < bestD) { bestD = d; best = [r, c]; }
+    }
+  }
+  if (!best) { shot = null; return; }
+  const [r, c] = best;
+  while (rows.length <= r) rows.push(Array.from({ length: widthAt(rows.length) }, () => null));
+  rows[r][c] = shot.color;
+  burst(shot.x, shot.y, shot.color, 5);
+  const color = shot.color;
+  shot = null; g.sfx(430, 0.04, 'sine', 0.035, 560);
+  const group = groupAt(r, c);
+  if (group.length >= 3) {
+    for (const [gr, gc] of group) { burst(cellX(gr, gc), cellY(gr), color, 6); removeCell(gr, gc); }
+    g.score += group.length * 10 + (group.length > 3 ? (group.length - 3) * 10 : 0);
+    g.sfx(660, 0.12, 'triangle', 0.05, 990);
+    dropFloating(g);
+  }
+  // Danger line check
+  for (let rr = 0; rr < rows.length; rr++) for (let cc = 0; cc < widthAt(rr); cc++) {
+    if (rows[rr][cc] && cellY(rr) + R >= DANGER_Y) { g.over('The bubbles reached the bottom!'); return; }
+  }
+  dropCountdown -= 1;
+  if (dropCountdown <= 0) { dropCountdown = 6; if (addRow(g)) return; }
+  aim = -Math.PI / 2;
+}
+function shoot(g) {
+  if (shot || g.state !== 'playing') return;
+  shot = { x: shooter.x + Math.cos(aim) * 22, y: shooter.y + Math.sin(aim) * 22, vx: Math.cos(aim) * 780, vy: Math.sin(aim) * 780, color: nextColor };
+  nextColor = GameKit.pick(activeColors());
+  g.sfx(620, 0.05, 'square', 0.03, 300);
+}
+function aimAt(x, y) {
+  let a = Math.atan2(y - shooter.y, x - shooter.x);
+  const MIN = -Math.PI + 0.16, MAX = -0.16;
+  if (a > 0) a = y > shooter.y ? (x < shooter.x ? MIN : MAX) : a;
+  aim = GameKit.clamp(a, MIN, MAX);
+}
+
+const api = GameKit.game({
+  id: 'bubble-burst', title: 'Bubble Burst', width: W, height: H,
+  hint: 'Match three or more bubbles of the same colour to pop them.',
+  hints: ['<b>Aim</b> — move the mouse or ← →', '<b>Shoot</b> — click, tap or Space', 'Every 6 shots a new row drops. Clear floating bubbles for bonus points!'],
+  touch: 'tap', accent: '#f472b6',
+
+  reset(g) { freshBoard(); },
+
+  onMove(x, y, g) { if (g.pointer.down || g.pointer.moved) aimAt(x, y); },
+  onDown(x, y, g) { aimAt(x, y); shoot(g); },
+  update(dt, g) {
+    if (g.keys.left) aim = Math.max(-Math.PI + 0.16, aim - 2.2 * dt);
+    if (g.keys.right) aim = Math.min(-0.16, aim + 2.2 * dt);
+    if (g.pressed.action) shoot(g);
+
+    if (shot) {
+      const steps = Math.max(1, Math.ceil(Math.hypot(shot.vx, shot.vy) * dt / 8));
+      for (let s = 0; s < steps && shot; s++) {
+        shot.x += shot.vx * dt / steps; shot.y += shot.vy * dt / steps;
+        if (shot.x < XL - R + 2) { shot.x = XL - R + 2; shot.vx = Math.abs(shot.vx); g.sfx(300, 0.03, 'sine', 0.02); }
+        if (shot.x > XR + R - 2) { shot.x = XR + R - 2; shot.vx = -Math.abs(shot.vx); g.sfx(300, 0.03, 'sine', 0.02); }
+        if (shot.y <= TOP + 2) { shot.y = TOP + 2; attachShot(g); break; }
+        let hit = false;
+        for (let r = 0; r < rows.length && !hit; r++) for (let c = 0; c < widthAt(r); c++) {
+          if (rows[r][c] && GameKit.circleHit(shot.x, shot.y, R * 0.55, cellX(r, c), cellY(r), R)) { hit = true; break; }
+        }
+        if (hit) { attachShot(g); break; }
+      }
+    }
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 380 * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+    for (const f of floating) { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 900 * dt; }
+    floating = floating.filter(f => f.y < H + 40);
+  },
+
+  draw(ctx) {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#081a35'); grad.addColorStop(1, '#030a16');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+    // Frame walls
+    ctx.fillStyle = 'rgba(96,165,250,.16)'; ctx.fillRect(10, TOP - 10, 8, H - TOP - 10); ctx.fillRect(W - 18, TOP - 10, 8, H - TOP - 10);
+    ctx.fillStyle = 'rgba(96,165,250,.10)'; ctx.fillRect(10, TOP - 16, W - 20, 8);
+
+    // Danger line
+    ctx.strokeStyle = 'rgba(251,113,133,.55)'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]);
+    ctx.beginPath(); ctx.moveTo(12, DANGER_Y); ctx.lineTo(W - 12, DANGER_Y); ctx.stroke(); ctx.setLineDash([]);
+    GameKit.text(ctx, 'DANGER', W - 22, DANGER_Y - 8, 10, 'rgba(251,113,133,.8)', 'right', 800);
+
+    // Bubbles
+    function bubble(x, y, color, radius) {
+      const bg = ctx.createRadialGradient(x - radius * 0.35, y - radius * 0.4, 2, x, y, radius);
+      bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.18, color); bg.addColorStop(1, 'rgba(4,10,24,.9)');
+      ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(x - radius * 0.35, y - radius * 0.42, radius * 0.22, radius * 0.14, -0.6, 0, 6.3); ctx.fill();
+    }
+    for (let r = 0; r < rows.length; r++) for (let c = 0; c < widthAt(r); c++) {
+      if (rows[r][c]) bubble(cellX(r, c), cellY(r), rows[r][c], R - 1);
+    }
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / 0.7); ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.3); ctx.fill(); }
+    ctx.globalAlpha = 1;
+    for (const f of floating) bubble(f.x, f.y, f.color, R - 1);
+
+    // Aim guide
+    if (!shot) {
+      let x = shooter.x + Math.cos(aim) * 26, y = shooter.y + Math.sin(aim) * 26, dx = Math.cos(aim), dy = Math.sin(aim);
+      ctx.fillStyle = 'rgba(224,242,254,.5)';
+      for (let i = 0; i < 44; i++) {
+        const nx = x + dx * 14, ny = y + dy * 14;
+        if (ny < TOP + 4 || nx < XL - R + 4 || nx > XR + R - 4) break;
+        let blocked = false;
+        for (let r = 0; r < rows.length && !blocked; r++) for (let c = 0; c < widthAt(r); c++) {
+          if (rows[r][c] && Math.hypot(nx - cellX(r, c), ny - cellY(r)) < R) blocked = true;
+        }
+        if (blocked) break;
+        if (i % 2 === 0) { ctx.beginPath(); ctx.arc(nx, ny, 2.4, 0, 6.3); ctx.fill(); }
+        x = nx; y = ny;
+      }
+    }
+    // Shooter base
+    ctx.fillStyle = 'rgba(15,35,65,.95)'; GameKit.rr(ctx, W / 2 - 46, SHOOT_Y + 6, 92, 30, 15); ctx.fill();
+    ctx.strokeStyle = 'rgba(125,211,252,.5)'; ctx.lineWidth = 2; ctx.stroke();
+    // Next bubble
+    bubble(shooter.x, shooter.y + 14, nextColor, 12);
+    // Aimed loaded bubble at the barrel
+    if (shot) bubble(shot.x, shot.y, shot.color, R - 1);
+    // Barrel
+    ctx.save(); ctx.translate(shooter.x, shooter.y); ctx.rotate(aim + Math.PI / 2);
+    const bg = ctx.createLinearGradient(-10, 0, 10, 0); bg.addColorStop(0, '#1e3a5f'); bg.addColorStop(0.5, '#7dd3fc'); bg.addColorStop(1, '#1e3a5f');
+    ctx.fillStyle = bg; GameKit.rr(ctx, -12, -36, 24, 44, 8); ctx.fill();
+    ctx.restore();
+
+    GameKit.text(ctx, 'Next drop in ' + dropCountdown, 20, H - 14, 12, '#93c5fd', 'left', 700);
+    GameKit.text(ctx, 'Aim with mouse · click to shoot', W - 20, H - 14, 12, '#64748b', 'right', 600);
+  }
+});
+</script>
+</body>
+</html>

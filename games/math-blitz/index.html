@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Math Blitz · Code Maths Arcade</title>
+<meta name="description" content="Solve quick arithmetic questions against a 60-second clock. Choose your difficulty and build a streak.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%2338bdf8' font-family='Arial' font-weight='bold'%3E÷%3C/text%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 560, H = 660, ROUND_TIME = 60;
+let question, answer, options, picked, feedback, feedbackLife, score, streak, bestStreak, correct, wrong, timeLeft, difficulty, diffBtns, particles, qAnim, nextTimer, done;
+
+function genQuestion() {
+  const d = difficulty;
+  let a, b, op, ans, text;
+  const r = GameKit.randInt(0, 3);
+  if (d === 0) {
+    if (r === 0) { a = GameKit.randInt(2, 20); b = GameKit.randInt(2, 20); op = '+'; ans = a + b; }
+    else if (r === 1) { a = GameKit.randInt(5, 20); b = GameKit.randInt(1, a - 1); op = '−'; ans = a - b; }
+    else if (r === 2) { a = GameKit.randInt(2, 9); b = GameKit.randInt(2, 9); op = '×'; ans = a * b; }
+    else { b = GameKit.randInt(2, 9); ans = GameKit.randInt(2, 9); a = b * ans; op = '÷'; }
+  } else if (d === 1) {
+    if (r === 0) { a = GameKit.randInt(12, 80); b = GameKit.randInt(12, 60); op = '+'; ans = a + b; }
+    else if (r === 1) { a = GameKit.randInt(30, 99); b = GameKit.randInt(10, a - 1); op = '−'; ans = a - b; }
+    else if (r === 2) { a = GameKit.randInt(3, 12); b = GameKit.randInt(3, 12); op = '×'; ans = a * b; }
+    else { b = GameKit.randInt(3, 12); ans = GameKit.randInt(3, 12); a = b * ans; op = '÷'; }
+  } else {
+    if (r === 0) { a = GameKit.randInt(45, 199); b = GameKit.randInt(25, 150); op = '+'; ans = a + b; }
+    else if (r === 1) { a = GameKit.randInt(80, 250); b = GameKit.randInt(20, a - 10); op = '−'; ans = a - b; }
+    else if (r === 2) { a = GameKit.randInt(6, 15); b = GameKit.randInt(6, 15); op = '×'; ans = a * b; }
+    else { b = GameKit.randInt(4, 15); ans = GameKit.randInt(4, 15); a = b * ans; op = '÷'; }
+  }
+  text = a + ' ' + op + ' ' + b;
+  // Build options
+  const set = new Set([ans]);
+  while (set.size < 4) {
+    let delta = GameKit.randInt(1, Math.max(3, Math.round(Math.abs(ans) * 0.25) + 3)) * (Math.random() < 0.5 ? -1 : 1);
+    let cand = ans + delta;
+    if (cand < 0 || cand === ans) cand = ans + GameKit.randInt(1, 12);
+    set.add(cand);
+  }
+  const opts = [...set];
+  for (let i = opts.length - 1; i > 0; i--) { const j = GameKit.randInt(0, i); [opts[i], opts[j]] = [opts[j], opts[i]]; }
+  question = { text, ans, opts, idx: opts.indexOf(ans) };
+  options = opts.map((v, i) => ({ v, i, x: 36 + (i % 2) * 250, y: 330 + Math.floor(i / 2) * 112, w: 238, h: 92, flash: 0 }));
+  picked = null; feedback = ''; feedbackLife = 0; qAnim = 0;
+}
+function startRound(g) {
+  score = 0; streak = 0; bestStreak = 0; correct = 0; wrong = 0; timeLeft = ROUND_TIME; difficulty = 0; done = false; particles = []; nextTimer = 0;
+  diffBtns = [0, 1, 2].map(i => ({ i, x: 20 + i * 176, y: 84, w: 168, h: 40, label: ['EASY', 'MEDIUM', 'HARD'][i], desc: ['+ − up to 20', '× ÷ up to 12', 'Big numbers'][i] }));
+  genQuestion();
+}
+function pickOption(o, g) {
+  if (picked != null || timeLeft <= 0 || done) return;
+  picked = o.v; o.flash = 0.6;
+  if (o.v === question.ans) {
+    correct += 1; streak += 1; bestStreak = Math.max(bestStreak, streak);
+    const pts = (10 + difficulty * 5) * (1 + Math.min(4, Math.floor(streak / 3)) * 0.25);
+    score += Math.round(pts);
+    feedback = '+' + Math.round(pts) + (streak >= 3 ? '  🔥 Streak ×' + (1 + Math.min(4, Math.floor(streak / 3)) * 0.25).toFixed(2) : '');
+    feedbackLife = 0.9;
+    g.sfx(700 + Math.min(500, streak * 30), 0.08, 'triangle', 0.045, 1040);
+    for (let i = 0; i < 12; i++) particles.push({ x: o.x + o.w / 2, y: o.y + o.h / 2, vx: GameKit.rand(-170, 170), vy: GameKit.rand(-170, 60), life: 0.5, color: i % 2 ? '#4ade80' : '#fde047' });
+    nextTimer = 0.22;
+  } else {
+    wrong += 1; streak = 0;
+    timeLeft = Math.max(0, timeLeft - 2);
+    feedback = 'Not quite — answer was ' + question.ans + '  (−2s)'; feedbackLife = 1.1;
+    g.sfx(160, 0.2, 'sawtooth', 0.05, 80);
+    for (let i = 0; i < 8; i++) particles.push({ x: o.x + o.w / 2, y: o.y + o.h / 2, vx: GameKit.rand(-120, 120), vy: GameKit.rand(-120, 60), life: 0.45, color: '#fb7185' });
+    nextTimer = 0.75;
+  }
+  g.score = score;
+}
+
+const api = GameKit.game({
+  id: 'math-blitz', title: 'Math Blitz', width: W, height: H,
+  hint: 'Answer as many arithmetic questions as you can in 60 seconds. Pick a difficulty to begin!',
+  hints: ['<b>Answer</b> — click or tap an option, or press 1–4', 'Click Easy / Medium / Hard (or press F1 / F2 / F3) to change difficulty', 'A wrong answer costs 2 seconds. Every 3-answer streak boosts your multiplier!'],
+  touch: 'tap', accent: '#38bdf8',
+
+  reset(g) { startRound(g); },
+
+  onDown(x, y, g) {
+    if (g.state !== 'playing' || done) return;
+    for (const b of diffBtns) {
+      if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
+        if (difficulty !== b.i) { difficulty = b.i; streak = 0; feedback = 'Difficulty: ' + b.label; feedbackLife = 0.9; genQuestion(); g.sfx(520, 0.06, 'triangle', 0.035, 720); }
+        return;
+      }
+    }
+    if (timeLeft <= 0) return;
+    for (const o of options) {
+      if (x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h) { if (picked == null) pickOption(o, g); return; }
+    }
+  },
+
+  onKey(key, down, g) {
+    if (!down || g.state !== 'playing' || done) return false;
+    if (key === 'F1' || key === 'F2' || key === 'F3') {
+      const i = Number(key[1]) - 1;
+      if (difficulty !== i) { difficulty = i; streak = 0; feedback = 'Difficulty: ' + diffBtns[i].label; feedbackLife = 0.9; genQuestion(); g.sfx(520, 0.06, 'triangle', 0.035, 720); }
+      return true;
+    }
+    if (/^[1-4]$/.test(key)) {
+      if (picked == null && nextTimer <= 0 && options[Number(key) - 1]) pickOption(options[Number(key) - 1], g);
+      return true;
+    }
+    return false;
+  },
+
+  update(dt, g) {
+    if (g.state !== 'playing' || done) return;
+    timeLeft = Math.max(0, timeLeft - dt);
+    qAnim += dt; feedbackLife = Math.max(0, feedbackLife - dt);
+    for (const o of options) o.flash = Math.max(0, o.flash - dt);
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 320 * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+    if (nextTimer > 0) {
+      nextTimer -= dt;
+      if (nextTimer <= 0) { if (timeLeft > 0) genQuestion(); }
+    }
+    if (timeLeft <= 0) {
+      done = true; g.score = score;
+      const acc = correct + wrong ? Math.round(correct / (correct + wrong) * 100) : 0;
+      g.win('Time! ' + correct + ' correct · ' + acc + '% accuracy · Best streak ' + bestStreak, 'Time!');
+    }
+    g._streak = streak; g._correct = correct; g._wrong = wrong; g._time = timeLeft;
+  },
+
+  draw(ctx) {
+    const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0a1c38'); bg.addColorStop(1, '#030a16');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    // Header
+    GameKit.text(ctx, 'Math Blitz', 24, 44, 20, '#eaf4ff', 'left', 800);
+    GameKit.text(ctx, 'Score ' + Math.round(api.score), W - 24, 44, 18, '#fde047', 'right', 800);
+    // Timer bar
+    const t = api._time == null ? ROUND_TIME : api._time;
+    ctx.fillStyle = 'rgba(148,163,184,.2)'; GameKit.rr(ctx, 24, 58, W - 48, 10, 5); ctx.fill();
+    ctx.fillStyle = t <= 10 ? '#fb7185' : '#38bdf8'; GameKit.rr(ctx, 24, 58, (W - 48) * (t / ROUND_TIME), 10, 5); ctx.fill();
+    GameKit.text(ctx, Math.ceil(t) + 's', W - 24, 76, 11, t <= 10 ? '#fb7185' : '#93c5fd', 'right', 700);
+
+    // Difficulty buttons
+    for (const b of diffBtns) {
+      const active = difficulty === b.i;
+      ctx.fillStyle = active ? 'rgba(37,99,235,.8)' : 'rgba(12,28,54,.85)'; GameKit.rr(ctx, b.x, b.y, b.w, b.h, 12); ctx.fill();
+      ctx.strokeStyle = active ? '#7dd3fc' : 'rgba(96,165,250,.28)'; ctx.lineWidth = 2; ctx.stroke();
+      GameKit.text(ctx, b.label + '  ' + b.desc, b.x + b.w / 2, b.y + 26, 12, active ? '#f0f9ff' : '#93c5fd', 'center', 800);
+    }
+
+    // Streak / accuracy line
+    GameKit.text(ctx, '✓ ' + (api._correct || 0) + '   ✗ ' + (api._wrong || 0) + '   🔥 Streak ' + (api._streak || 0), W / 2, 152, 14, '#bfdbfe', 'center', 700);
+
+    // Question card
+    const pop = 1 + Math.max(0, 0.12 - qAnim) * 1.6;
+    ctx.save(); ctx.translate(W / 2, 236); ctx.scale(pop, pop);
+    const cg = ctx.createLinearGradient(0, -84, 0, 84); cg.addColorStop(0, 'rgba(30,64,120,.9)'); cg.addColorStop(1, 'rgba(14,34,70,.9)');
+    ctx.fillStyle = cg; GameKit.rr(ctx, -222, -82, 444, 164, 26); ctx.fill();
+    ctx.strokeStyle = 'rgba(125,211,252,.45)'; ctx.lineWidth = 2.5; ctx.stroke();
+    // Question text (shrink for long strings)
+    const qText = question ? question.text + ' = ?' : '';
+    const fs = qText.length > 13 ? 44 : 58;
+    ctx.font = '900 ' + fs + 'px system-ui,Segoe UI,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(56,189,248,.6)'; ctx.shadowBlur = 22; ctx.fillStyle = '#f0f9ff'; ctx.fillText(qText, 0, 4);
+    ctx.restore();
+
+    // Options
+    if (options) for (const o of options) {
+      const isPicked = picked === o.v, isCorrect = o.v === question.ans;
+      let fill = 'rgba(14,34,68,.9)', stroke = 'rgba(96,165,250,.4)';
+      if (picked != null) {
+        if (isCorrect) { fill = 'rgba(22,163,74,.85)'; stroke = '#86efac'; }
+        else if (isPicked) { fill = 'rgba(159,18,57,.85)'; stroke = '#fda4af'; }
+        else { fill = 'rgba(14,34,68,.55)'; stroke = 'rgba(96,165,250,.15)'; }
+      } else if (o.flash > 0) { fill = 'rgba(37,99,235,.8)'; }
+      ctx.fillStyle = fill; GameKit.rr(ctx, o.x, o.y, o.w, o.h, 20); ctx.fill();
+      ctx.strokeStyle = stroke; ctx.lineWidth = isPicked || (picked != null && isCorrect) ? 3 : 2; ctx.stroke();
+      GameKit.text(ctx, o.v, o.x + o.w / 2, o.y + o.h / 2 + 12, 36, picked != null && !isCorrect && !isPicked ? '#64748b' : '#f4f9ff', 'center', 850);
+    }
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2)); ctx.fillStyle = p.color; ctx.fillRect(p.x - 3, p.y - 3, 6, 6); }
+    ctx.globalAlpha = 1;
+
+    if (feedbackLife > 0) { ctx.globalAlpha = Math.min(1, feedbackLife * 1.8); GameKit.text(ctx, feedback, W / 2, 604, 20, feedback.includes('−2s') || feedback.includes('Not quite') ? '#fda4af' : '#4ade80', 'center', 850); ctx.globalAlpha = 1; }
+    else GameKit.text(ctx, 'Tap an answer — or press 1–4 · F1/F2/F3 switch difficulty', W / 2, 604, 12, '#64748b', 'center', 600);
+    GameKit.text(ctx, '60 second sprint · Wrong answer −2s · Streaks multiply your score', W / 2, H - 14, 12, '#64748b', 'center', 600);
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Slide Puzzle · Code Maths Arcade</title>
+<meta name="description" content="Slide the numbered tiles into order with as few moves as possible.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Crect x='10' y='10' width='20' height='20' rx='5' fill='%2338bdf8'/%3E%3Crect x='34' y='10' width='20' height='20' rx='5' fill='%2360a5fa'/%3E%3Crect x='10' y='34' width='20' height='20' rx='5' fill='%23a78bfa'/%3E%3Crect x='34' y='34' width='20' height='20' rx='5' fill='%231e3a5f'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const N = 4, TILE = 100, GAP = 8, W = 560, H = 640, OX = (W - (N * TILE + (N - 1) * GAP)) / 2, OY = 118;
+let tiles, blank, moves, solved, particles, flash;
+
+function posOf(i) { const r = Math.floor(i / N), c = i % N; return { x: OX + c * (TILE + GAP) + TILE / 2, y: OY + r * (TILE + GAP) + TILE / 2 }; }
+function canMove(i) {
+  const r = Math.floor(i / N), c = i % N, br = Math.floor(blank / N), bc = blank % N;
+  return Math.abs(r - br) + Math.abs(c - bc) === 1;
+}
+function slide(i, g) {
+  if (solved || !canMove(i)) return;
+  const p = posOf(i);
+  tiles[blank] = tiles[i]; tiles[i] = 0; blank = i; moves += 1;
+  g.score = moves;
+  g.sfx(360 + (tiles[blank] % 8) * 30, 0.04, 'triangle', 0.03);
+  if (moves % 2 === 0) for (let k = 0; k < 3; k++) particles.push({ x: p.x, y: p.y, vx: GameKit.rand(-40, 40), vy: GameKit.rand(-40, 40), life: 0.3, color: '#7dd3fc' });
+  checkSolved(g);
+}
+function checkSolved(g) {
+  for (let i = 0; i < N * N - 1; i++) if (tiles[i] !== i + 1) return;
+  solved = true;
+  flash = 1;
+  g.score = moves;
+  g.sfx(700, 0.2, 'triangle', 0.055, 1200);
+  for (let i = 0; i < N * N; i++) { const p = posOf(i); for (let k = 0; k < 6; k++) particles.push({ x: p.x, y: p.y, vx: GameKit.rand(-160, 160), vy: GameKit.rand(-180, 40), life: 0.8, color: k % 2 ? '#4ade80' : '#fde047' }); }
+  g.win('Solved in ' + moves + ' moves!');
+}
+function shuffle(g) {
+  tiles = Array.from({ length: N * N }, (_, i) => (i + 1) % (N * N));
+  blank = N * N - 1; moves = 0; solved = false; particles = []; flash = 0;
+  let last = -1;
+  for (let s = 0; s < 260; s++) {
+    const options = [];
+    for (let i = 0; i < N * N; i++) if (canMove(i) && i !== last) options.push(i);
+    const pick = GameKit.pick(options);
+    tiles[blank] = tiles[pick]; tiles[pick] = 0; last = blank; blank = pick;
+  }
+  // Extremely unlikely, but never start solved.
+  if (tiles.every((t, i) => t === (i + 1) % (N * N))) shuffle(g);
+}
+
+const api = GameKit.game({
+  id: 'slide-puzzle', title: 'Slide Puzzle', width: W, height: H,
+  hint: 'Slide the tiles into numerical order, with the empty space in the bottom-right corner.',
+  hints: ['<b>Slide</b> — click or tap a tile next to the empty space', 'Arrow keys slide a neighbouring tile into the gap', 'Fewer moves is better — your best score is your lowest move count!'],
+  touch: 'tap', accent: '#38bdf8', scoreMode: 'low', scoreLabel: 'Moves ',
+  scoreUnit: ' moves', bestUnit: ' moves',
+
+  reset(g) { shuffle(g); },
+
+  onDown(x, y, g) {
+    const c = Math.floor((x - OX) / (TILE + GAP)), r = Math.floor((y - OY) / (TILE + GAP));
+    if (r < 0 || r >= N || c < 0 || c >= N) return;
+    const lx = x - OX - c * (TILE + GAP), ly = y - OY - r * (TILE + GAP);
+    if (lx > TILE || ly > TILE) return;
+    slide(r * N + c, g);
+  },
+
+  onKey(key, down, g) {
+    if (!down || solved || g.state !== 'playing') return false;
+    const br = Math.floor(blank / N), bc = blank % N;
+    let r = br, c = bc;
+    if (key === 'ArrowUp') r = br + 1; else if (key === 'ArrowDown') r = br - 1;
+    else if (key === 'ArrowLeft') c = bc + 1; else if (key === 'ArrowRight') c = bc - 1;
+    else return false;
+    if (r < 0 || r >= N || c < 0 || c >= N) return true;
+    slide(r * N + c, g);
+    return true;
+  },
+
+  update(dt) {
+    flash = Math.max(0, flash - dt * 1.5);
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 420 * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+  },
+
+  draw(ctx) {
+    const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0a1c38'); bg.addColorStop(1, '#030a16');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    GameKit.text(ctx, 'Slide Puzzle', 24, 44, 20, '#eaf4ff', 'left', 800);
+    GameKit.text(ctx, 'Moves ' + moves, 24, 72, 14, '#93c5fd', 'left', 700);
+    GameKit.text(ctx, 'Goal: 1 → 15, gap bottom-right', W - 24, 72, 13, '#93c5fd', 'right', 700);
+    if (solved) GameKit.text(ctx, 'SOLVED!', W / 2, 104, 18, '#4ade80', 'center', 800);
+
+    ctx.fillStyle = 'rgba(10,25,52,.8)'; GameKit.rr(ctx, OX - 10, OY - 10, N * TILE + (N - 1) * GAP + 20, N * TILE + (N - 1) * GAP + 20, 20); ctx.fill();
+    ctx.strokeStyle = 'rgba(96,165,250,.3)'; ctx.lineWidth = 2; ctx.stroke();
+
+    // Gap slot highlight
+    const bp = posOf(blank);
+    ctx.fillStyle = 'rgba(2,8,20,.55)'; GameKit.rr(ctx, bp.x - TILE / 2, bp.y - TILE / 2, TILE, TILE, 14); ctx.fill();
+    ctx.strokeStyle = 'rgba(96,165,250,.25)'; ctx.lineWidth = 2; ctx.setLineDash([8, 8]); GameKit.rr(ctx, bp.x - TILE / 2 + 4, bp.y - TILE / 2 + 4, TILE - 8, TILE - 8, 11); ctx.stroke(); ctx.setLineDash([]);
+
+    for (let i = 0; i < N * N; i++) {
+      const v = tiles[i];
+      if (!v) continue;
+      const p = posOf(i);
+      const correct = v === i + 1;
+      const x = p.x - TILE / 2, y = p.y - TILE / 2;
+      const tg = ctx.createLinearGradient(x, y, x, y + TILE);
+      if (correct) { tg.addColorStop(0, '#34d399'); tg.addColorStop(1, '#0f766e'); }
+      else { tg.addColorStop(0, '#3b82f6'); tg.addColorStop(1, '#1e3a8a'); }
+      ctx.fillStyle = 'rgba(2,6,15,.35)'; GameKit.rr(ctx, x + 3, y + 5, TILE, TILE, 14); ctx.fill();
+      ctx.fillStyle = tg; GameKit.rr(ctx, x, y, TILE, TILE, 14); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.2)'; GameKit.rr(ctx, x + 6, y + 6, TILE - 12, 8, 4); ctx.fill();
+      ctx.strokeStyle = correct ? 'rgba(167,243,208,.7)' : 'rgba(147,197,253,.55)'; ctx.lineWidth = 2; GameKit.rr(ctx, x, y, TILE, TILE, 14); ctx.stroke();
+      GameKit.text(ctx, v, p.x, p.y + 14, 42, '#f4f9ff', 'center', 850);
+      if (canMove(i)) { ctx.fillStyle = 'rgba(253,224,71,.85)'; ctx.beginPath(); ctx.arc(x + TILE - 14, y + 14, 3.5, 0, 6.3); ctx.fill(); }
+    }
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / 0.8); ctx.fillStyle = p.color; ctx.fillRect(p.x - 3, p.y - 3, 6, 6); }
+    ctx.globalAlpha = 1;
+    if (flash > 0) { ctx.fillStyle = `rgba(52,211,153,${flash * 0.12})`; ctx.fillRect(0, 0, W, H); }
+    GameKit.text(ctx, 'Yellow dot = tile can slide into the gap', W / 2, H - 22, 12, '#64748b', 'center', 600);
+  }
+});
+</script>
+</body>
+</html>

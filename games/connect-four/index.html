@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Connect Four · Code Maths Arcade</title>
+<meta name="description" content="Drop discs into a 7×6 grid and be the first to connect four in a row against the CPU.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Ccircle cx='20' cy='22' r='8' fill='%23fb7185'/%3E%3Ccircle cx='44' cy='22' r='8' fill='%23facc15'/%3E%3Ccircle cx='32' cy='44' r='8' fill='%23fb7185'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const COLS = 7, ROWS = 6, CELL = 68, W = 560, H = 660, OX = (W - COLS * CELL) / 2, OY = 128;
+const WIN_SCORE = 1000000;
+let board, humanTurn, done, winCells, aiTimer, drops, particles, hoverCol, dropsAnim;
+
+function emptyBoard() { return Array.from({ length: ROWS }, () => Array(COLS).fill(0)); }
+function landingRow(b, c) { for (let r = ROWS - 1; r >= 0; r--) if (!b[r][c]) return r; return -1; }
+function winningCells(b, mark) {
+  const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    if (b[r][c] !== mark) continue;
+    for (const [dr, dc] of dirs) {
+      const cells = [];
+      for (let k = 0; k < 4; k++) {
+        const rr = r + dr * k, cc = c + dc * k;
+        if (rr < 0 || rr >= ROWS || cc < 0 || cc >= COLS || b[rr][cc] !== mark) break;
+        cells.push([rr, cc]);
+      }
+      if (cells.length === 4) return cells;
+    }
+  }
+  return null;
+}
+function isFull(b) { for (let c = 0; c < COLS; c++) if (!b[0][c]) return false; return true; }
+
+function scoreWindow(w, mark, opp) {
+  let m = 0, o = 0;
+  for (const v of w) { if (v === mark) m++; else if (v === opp) o++; }
+  if (m && o) return 0;
+  if (m === 4) return 100000;
+  if (m === 3) return 120; if (m === 2) return 20; if (m === 1) return 2;
+  if (o === 3) return -160; if (o === 2) return -25; if (o === 1) return -2;
+  return 0;
+}
+function evaluate(b, mark, opp) {
+  let total = 0;
+  // Centre control
+  for (let r = 0; r < ROWS; r++) if (b[r][3] === mark) total += 6; else if (b[r][3] === opp) total -= 6;
+  // Horizontal windows
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c <= COLS - 4; c++) total += scoreWindow([b[r][c], b[r][c + 1], b[r][c + 2], b[r][c + 3]], mark, opp);
+  for (let c = 0; c < COLS; c++) for (let r = 0; r <= ROWS - 4; r++) total += scoreWindow([b[r][c], b[r + 1][c], b[r + 2][c], b[r + 3][c]], mark, opp);
+  for (let r = 0; r <= ROWS - 4; r++) for (let c = 0; c <= COLS - 4; c++) {
+    total += scoreWindow([b[r][c], b[r + 1][c + 1], b[r + 2][c + 2], b[r + 3][c + 3]], mark, opp);
+    total += scoreWindow([b[r + 3][c], b[r + 2][c + 1], b[r + 1][c + 2], b[r][c + 3]], mark, opp);
+  }
+  return total;
+}
+function minimax(b, depth, alpha, beta, maxing, ai, human) {
+  if (winningCells(b, ai)) return [WIN_SCORE + depth, -1];
+  if (winningCells(b, human)) return [-WIN_SCORE - depth, -1];
+  if (isFull(b) || depth === 0) return [evaluate(b, ai, human), -1];
+  const cols = [3, 2, 4, 1, 5, 0, 6];
+  let bestCol = cols.find(c => !b[0][c]);
+  if (maxing) {
+    let value = -Infinity;
+    for (const c of cols) {
+      const r = landingRow(b, c); if (r < 0) continue;
+      b[r][c] = ai; const [v] = minimax(b, depth - 1, alpha, beta, false, ai, human); b[r][c] = 0;
+      if (v > value) { value = v; bestCol = c; }
+      alpha = Math.max(alpha, value); if (alpha >= beta) break;
+    }
+    return [value, bestCol];
+  }
+  let value = Infinity;
+  for (const c of cols) {
+    const r = landingRow(b, c); if (r < 0) continue;
+    b[r][c] = human; const [v] = minimax(b, depth - 1, alpha, beta, true, ai, human); b[r][c] = 0;
+    if (v < value) { value = v; bestCol = c; }
+    beta = Math.min(beta, value); if (alpha >= beta) break;
+  }
+  return [value, bestCol];
+}
+function aiPick() {
+  // Sometimes take an immediate win, otherwise think ahead a few plies.
+  for (let c = 0; c < COLS; c++) { const r = landingRow(board, c); if (r < 0) continue; board[r][c] = 2; const w = winningCells(board, 2); board[r][c] = 0; if (w) return c; }
+  const [, col] = minimax(board, 4, -Infinity, Infinity, true, 2, 1);
+  return col;
+}
+function dropDisc(col, mark, g) {
+  const r = landingRow(board, col);
+  if (r < 0) return false;
+  board[r][col] = mark;
+  dropsAnim.push({ c: col, r, mark, y: OY + 8, targetY: OY + r * CELL + CELL / 2 });
+  g.sfx(mark === 1 ? 420 : 300, 0.07, 'triangle', 0.04, mark === 1 ? 560 : 220);
+  const win = winningCells(board, mark);
+  if (win) {
+    winCells = win; done = true;
+    if (mark === 1) {
+      g.score = 100 + Math.max(0, 40 - Math.floor(g.time * 2));
+      g.sfx(760, 0.2, 'triangle', 0.05, 1180);
+      for (let i = 0; i < 26; i++) particles.push({ x: W / 2 + GameKit.rand(-160, 160), y: OY + 100 + GameKit.rand(-40, 200), vx: GameKit.rand(-100, 100), vy: GameKit.rand(-180, -30), life: 0.9, color: i % 2 ? '#facc15' : '#fb7185' });
+      g.win('Four in a row — you win!');
+    } else {
+      g.sfx(150, 0.3, 'sawtooth', 0.05, 70);
+      g.over('The CPU connected four first');
+    }
+    return true;
+  }
+  if (isFull(board)) {
+    done = true; g.score = 20; g.sfx(420, 0.14, 'sine', 0.04, 520);
+    g.over('Draw — the board is full', 'Draw');
+    return true;
+  }
+  return false;
+}
+
+const api = GameKit.game({
+  id: 'connect-four', title: 'Connect Four', width: W, height: H,
+  hint: 'You are red, the CPU is yellow. Click a column to drop a disc — first to four in a row wins.',
+  hints: ['<b>Drop</b> — click or tap any column', 'Discs stack up — build threats on several columns at once', 'The CPU looks four plies ahead'],
+  touch: 'tap', accent: '#fb7185',
+
+  reset(g) {
+    board = emptyBoard(); humanTurn = true; done = false; winCells = null; aiTimer = 0;
+    dropsAnim = []; particles = []; hoverCol = -1;
+  },
+
+  onMove(x, y) { if (x >= OX && x < OX + COLS * CELL) hoverCol = Math.floor((x - OX) / CELL); else hoverCol = -1; },
+
+  onDown(x, y, g) {
+    if (!humanTurn || done || g.state !== 'playing') return;
+    const c = Math.floor((x - OX) / CELL);
+    if (x < OX || x >= OX + COLS * CELL || c < 0 || c >= COLS) return;
+    if (!landingRow(board, c)) { g.sfx(180, 0.05, 'square', 0.025); return; }
+    const ended = dropDisc(c, 1, g);
+    if (!ended) { humanTurn = false; aiTimer = 0.5; }
+  },
+
+  update(dt, g) {
+    for (const d of dropsAnim) d.y += 1400 * dt;
+    for (const d of dropsAnim) if (d.y > d.targetY) { d.y = d.targetY; d.landed = true; }
+    dropsAnim = dropsAnim.filter(d => !d.landed || (d.landed = true, d.y = d.targetY, d.landFade = (d.landFade || 0.35) - dt, d.landFade > 0));
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 280 * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+    if (!humanTurn && !done && g.state === 'playing') {
+      aiTimer -= dt;
+      if (aiTimer <= 0) {
+        const col = Math.max(0, Math.min(COLS - 1, Number(aiPick())));
+        const ended = dropDisc(col, 2, g);
+        if (!ended) humanTurn = true;
+      }
+    }
+  },
+
+  draw(ctx) {
+    const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0a1c38'); bg.addColorStop(1, '#030a16');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    GameKit.text(ctx, 'Connect Four', 24, 42, 19, '#eaf4ff', 'left', 800);
+    GameKit.text(ctx, 'You: red · CPU: yellow', 24, 82, 13, '#93c5fd', 'left', 600);
+    GameKit.text(ctx, 'Score ' + Math.round(api.score), W - 24, 42, 15, '#fde047', 'right', 800);
+
+    // Board frame
+    ctx.fillStyle = '#1d4ed8'; GameKit.rr(ctx, OX - 12, OY - 14, COLS * CELL + 24, ROWS * CELL + 28, 24); ctx.fill();
+    const frameG = ctx.createLinearGradient(0, OY - 14, 0, OY + ROWS * CELL + 14);
+    frameG.addColorStop(0, 'rgba(125,211,252,.35)'); frameG.addColorStop(1, 'rgba(30,58,138,.1)');
+    ctx.fillStyle = frameG; GameKit.rr(ctx, OX - 12, OY - 14, COLS * CELL + 24, ROWS * CELL + 28, 24); ctx.fill();
+    ctx.strokeStyle = 'rgba(125,211,252,.5)'; ctx.lineWidth = 2; ctx.stroke();
+
+    // Holes and discs
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const cx = OX + c * CELL + CELL / 2, cy = OY + r * CELL + CELL / 2, rad = CELL * 0.39;
+      // Hole
+      ctx.fillStyle = '#050d1f'; ctx.beginPath(); ctx.arc(cx, cy, rad, 0, 6.3); ctx.fill();
+      ctx.strokeStyle = 'rgba(37,99,235,.65)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, rad + 2, 0, 6.3); ctx.stroke();
+      const v = board[r][c];
+      const inWin = winCells && winCells.some(([wr, wc]) => wr === r && wc === c);
+      if (v) {
+        const col = v === 1 ? '#fb7185' : '#facc15', col2 = v === 1 ? '#9f1239' : '#a16207';
+        const dg = ctx.createRadialGradient(cx - rad * 0.3, cy - rad * 0.35, 2, cx, cy, rad);
+        dg.addColorStop(0, v === 1 ? '#fecdd3' : '#fef9c3'); dg.addColorStop(0.5, col); dg.addColorStop(1, col2);
+        ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(cx, cy, rad - 3, 0, 6.3); ctx.fill();
+        ctx.fillStyle = 'rgba(2,6,15,.35)'; ctx.beginPath(); ctx.arc(cx, cy, rad * 0.42, 0, 6.3); ctx.fill();
+        if (inWin) { ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, cy, rad - 1, 0, 6.3); ctx.stroke(); }
+      }
+      if (humanTurn && !done && hoverCol === c && !board[0][c]) {
+        ctx.fillStyle = 'rgba(251,113,133,.3)'; ctx.beginPath(); ctx.arc(cx, cy, rad - 5, 0, 6.3); ctx.fill();
+      }
+    }
+    // Dropping discs animation
+    for (const d of dropsAnim) {
+      const cx = OX + d.c * CELL + CELL / 2, cy = Math.min(d.y, d.targetY), rad = CELL * 0.36;
+      ctx.globalAlpha = d.landed ? Math.max(0, (d.landFade || 0) / 0.35) : 1;
+      ctx.fillStyle = d.mark === 1 ? '#fb7185' : '#facc15'; ctx.beginPath(); ctx.arc(cx, cy, rad, 0, 6.3); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.arc(cx - rad * 0.3, cy - rad * 0.3, rad * 0.25, 0, 6.3); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / 0.9); ctx.fillStyle = p.color; ctx.fillRect(p.x - 3, p.y - 3, 6, 6); }
+    ctx.globalAlpha = 1;
+    GameKit.text(ctx, done ? 'Press Play again for a rematch' : humanTurn ? 'Your turn — drop a disc' : 'CPU is thinking…', W / 2, H - 24, 14, '#93c5fd', 'center', 700);
+  }
+});
+</script>
+</body>
+</html>

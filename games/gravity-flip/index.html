@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gravity Flip · Code Maths Arcade</title>
+<meta name="description" content="Flip gravity to dodge spikes and thread the neon corridor.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Crect x='12' y='14' width='40' height='10' rx='3' fill='%2338bdf8'/%3E%3Crect x='12' y='40' width='40' height='10' rx='3' fill='%23a78bfa'/%3E%3Crect x='27' y='26' width='10' height='12' rx='3' fill='%23fde047'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 900, H = 520, CEIL = 46, FLOOR = H - 46, SPEED = 280;
+let player, grav, spd, obstacles, spawnTimer, nextGap, dist, particles, trail, shake;
+
+function emitTrail() {
+  trail.push({ x: player.x, y: player.y, life: 0.35 });
+}
+
+function generate(g) {
+  const x = W + 60;
+  const roll = Math.random();
+  if (roll < 0.4) {
+    // Floor spike group
+    const n = GameKit.randInt(1, 3), seg = 34;
+    for (let i = 0; i < n; i++) obstacles.push({ side: 'floor', x: x + i * seg, w: seg, h: 26 });
+  } else if (roll < 0.8) {
+    const n = GameKit.randInt(1, 3), seg = 34;
+    for (let i = 0; i < n; i++) obstacles.push({ side: 'ceil', x: x + i * seg, w: seg, h: 26 });
+  } else {
+    // Staggered gate: floor spikes then ceiling spikes with a real gap between
+    obstacles.push({ side: 'floor', x, w: 34, h: 26 });
+    obstacles.push({ side: 'floor', x: x + 34, w: 34, h: 26 });
+    obstacles.push({ side: 'ceil', x: x + 240, w: 34, h: 26 });
+    obstacles.push({ side: 'ceil', x: x + 274, w: 34, h: 26 });
+  }
+  nextGap = GameKit.clamp(250 - (spd - SPEED) * 0.22, 170, 250) + GameKit.rand(20, 90);
+}
+
+const api = GameKit.game({
+  id: 'gravity-flip', title: 'Gravity Flip', width: W, height: H,
+  hint: 'One button flips gravity. Dodge the spikes and survive as long as you can.',
+  hints: ['<b>Flip gravity</b> — Space, ↑, tap or click', 'Cyan spikes hang from the ceiling, violet spikes rise from the floor', 'Speed increases the longer you survive!'],
+  touch: 'tap', accent: '#a78bfa',
+
+  reset(g) {
+    player = { x: 180, y: FLOOR - 22, w: 32, h: 44 };
+    grav = 1; spd = SPEED; obstacles = []; spawnTimer = 1.3; nextGap = 260;
+    dist = 0; particles = []; trail = []; shake = 0;
+  },
+
+  onDown(x, y, g) { flip(g); },
+  update(dt, g) {
+    if (g.pressed.action || g.pressed.up) flip(g);
+    spd = Math.min(520, spd + 7 * dt);
+    dist += spd * dt;
+    g.score = Math.floor(dist / 10);
+
+    // Vertical physics: ease toward the floor or ceiling on the current gravity side
+    const targetY = grav > 0 ? FLOOR - player.h / 2 : CEIL + player.h / 2;
+    player.y += (targetY - player.y) * Math.min(1, dt * 11);
+    emitTrail();
+
+    for (const o of obstacles) o.x -= spd * dt;
+    obstacles = obstacles.filter(o => o.x + o.w > -30);
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) { generate(g); spawnTimer = 0; }
+    // Spawn when the previous group has cleared enough space
+    const rightMost = obstacles.reduce((m, o) => Math.max(m, o.x + o.w), -999);
+    if (!obstacles.length || rightMost < W - nextGap) generate(g);
+
+    // Collision (slightly forgiving hitbox)
+    const hx = player.x - player.w / 2 + 5, hw = player.w - 10, hy = player.y - player.h / 2 + 5, hh = player.h - 10;
+    for (const o of obstacles) {
+      const oy = o.side === 'floor' ? FLOOR - o.h : CEIL;
+      if (hx < o.x + o.w - 4 && hx + hw > o.x + 4 && hy < oy + o.h - 3 && hy + hh > oy + 3) {
+        shake = 1;
+        g.sfx(120, 0.35, 'sawtooth', 0.06, 40);
+        for (let i = 0; i < 20; i++) particles.push({ x: player.x, y: player.y, vx: GameKit.rand(-200, 200), vy: GameKit.rand(-200, 200), life: 0.6, color: i % 2 ? '#fde047' : '#a78bfa' });
+        g.over('Spiked at ' + Math.floor(dist / 10) + ' m');
+        return;
+      }
+    }
+    for (const p of particles) { p.x += p.vx * dt - spd * dt * 0.5; p.y += p.vy * dt; p.vy += 400 * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+    for (const t of trail) { t.x -= spd * dt * 0.02; t.life -= dt; }
+    trail = trail.filter(t => t.life > 0);
+    shake = Math.max(0, shake - dt * 4);
+  },
+
+  draw(ctx) {
+    ctx.save();
+    if (shake > 0) ctx.translate(GameKit.rand(-6, 6) * shake, GameKit.rand(-6, 6) * shake);
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#0a1633'); grad.addColorStop(0.5, '#060f24'); grad.addColorStop(1, '#0a1633');
+    ctx.fillStyle = grad; ctx.fillRect(-10, -10, W + 20, H + 20);
+
+    // Corridor boundary walls
+    const topG = ctx.createLinearGradient(0, 0, 0, CEIL); topG.addColorStop(0, '#1e1b4b'); topG.addColorStop(1, '#4c1d95');
+    ctx.fillStyle = topG; ctx.fillRect(0, 0, W, CEIL);
+    const botG = ctx.createLinearGradient(0, FLOOR, 0, H); botG.addColorStop(0, '#0c4a6e'); botG.addColorStop(1, '#082f49');
+    ctx.fillStyle = botG; ctx.fillRect(0, FLOOR, W, H - FLOOR);
+    ctx.strokeStyle = '#a78bfa'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, CEIL); ctx.lineTo(W, CEIL); ctx.stroke();
+    ctx.strokeStyle = '#38bdf8'; ctx.beginPath(); ctx.moveTo(0, FLOOR); ctx.lineTo(W, FLOOR); ctx.stroke();
+    // Wall circuit marks
+    ctx.fillStyle = 'rgba(196,181,253,.35)';
+    for (let x = -(dist * 1.1 % 60); x < W; x += 60) { ctx.fillRect(x, CEIL - 14, 22, 4); }
+    ctx.fillStyle = 'rgba(125,211,252,.35)';
+    for (let x = -(dist * 1.1 % 60); x < W; x += 60) { ctx.fillRect(x + 12, FLOOR + 10, 22, 4); }
+
+    // Background grid lines
+    ctx.strokeStyle = 'rgba(148,163,184,.05)'; ctx.lineWidth = 1;
+    for (let x = -(dist * 0.6 % 80); x < W; x += 80) { ctx.beginPath(); ctx.moveTo(x, CEIL); ctx.lineTo(x, FLOOR); ctx.stroke(); }
+    const midY = (CEIL + FLOOR) / 2;
+    ctx.strokeStyle = 'rgba(148,163,184,.12)'; ctx.setLineDash([6, 12]); ctx.beginPath(); ctx.moveTo(0, midY); ctx.lineTo(W, midY); ctx.stroke(); ctx.setLineDash([]);
+
+    // Obstacles (spikes)
+    for (const o of obstacles) {
+      if (o.side === 'floor') {
+        ctx.fillStyle = '#38bdf8'; ctx.beginPath();
+        const n = Math.max(1, Math.round(o.w / 17));
+        for (let i = 0; i < n; i++) { const sx = o.x + i * o.w / n; ctx.moveTo(sx, FLOOR); ctx.lineTo(sx + o.w / n / 2, FLOOR - o.h); ctx.lineTo(sx + o.w / n, FLOOR); }
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#c084fc'; ctx.beginPath();
+        const n = Math.max(1, Math.round(o.w / 17));
+        for (let i = 0; i < n; i++) { const sx = o.x + i * o.w / n; ctx.moveTo(sx, CEIL); ctx.lineTo(sx + o.w / n / 2, CEIL + o.h); ctx.lineTo(sx + o.w / n, CEIL); }
+        ctx.fill();
+      }
+    }
+
+    for (const t of trail) { ctx.globalAlpha = t.life * 1.4; ctx.fillStyle = '#fde047'; GameKit.rr(ctx, t.x - 12, t.y - 14, 24, 28, 8); ctx.fill(); }
+    ctx.globalAlpha = 1;
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / 0.6); ctx.fillStyle = p.color; ctx.fillRect(p.x - 3, p.y - 3, 6, 6); }
+    ctx.globalAlpha = 1;
+
+    // Player cube with glow
+    const bob = Math.sin(api.time * 8) * 1.2;
+    ctx.save(); ctx.translate(player.x, player.y + bob);
+    ctx.shadowColor = '#fde047'; ctx.shadowBlur = 18;
+    const pg = ctx.createLinearGradient(-16, -22, 16, 22); pg.addColorStop(0, '#fef9c3'); pg.addColorStop(1, '#eab308');
+    ctx.fillStyle = pg; GameKit.rr(ctx, -player.w / 2, -player.h / 2, player.w, player.h, 9); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#1e293b'; GameKit.rr(ctx, 2, -8, 6, 9, 3); ctx.fill(); GameKit.rr(ctx, -8, -8, 6, 9, 3); ctx.fill();
+    ctx.strokeStyle = 'rgba(30,41,59,.75)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(-1, 6, 6, grav > 0 ? 0.15 : Math.PI + 0.15, grav > 0 ? Math.PI - 0.15 : Math.PI * 2 - 0.15); ctx.stroke();
+    ctx.restore();
+    // Gravity indicator arrow near player
+    ctx.fillStyle = 'rgba(253,224,71,.7)';
+    const ay = player.y + (grav > 0 ? 34 : -34);
+    ctx.beginPath(); ctx.moveTo(player.x, ay + grav * 8); ctx.lineTo(player.x - 6, ay); ctx.lineTo(player.x + 6, ay); ctx.closePath(); ctx.fill();
+    ctx.restore();
+
+    GameKit.text(ctx, Math.floor(dist / 10) + ' m', W - 24, 30, 18, '#eaf4ff', 'right', 800);
+    GameKit.text(ctx, Math.round(spd / 10) + ' km/h', 24, 30, 13, '#a5b4fc', 'left', 700);
+    GameKit.text(ctx, 'SPACE / TAP TO FLIP', W / 2, 30, 11, 'rgba(165,180,252,.6)', 'center', 700);
+  }
+});
+
+function flip(g) {
+  if (g.state !== 'playing') return;
+  grav = -grav;
+  g.sfx(grav < 0 ? 620 : 420, 0.08, 'triangle', 0.045, grav < 0 ? 980 : 260);
+  for (let i = 0; i < 8; i++) particles.push({ x: player.x, y: player.y, vx: GameKit.rand(-120, 120), vy: GameKit.rand(-120, 120), life: 0.3, color: '#a78bfa' });
+}
+</script>
+</body>
+</html>

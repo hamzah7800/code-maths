@@ -1,0 +1,110 @@
+/* Code Maths shared theme — dark blue liquid glass.
+   Used by the hub, proxy, Minecraft launcher, and overridden in Koma/Anix. */
+:root {
+  --cm-bg: #07090f;
+  --cm-bg-2: #0b1220;
+  --cm-bg-3: #0f1c30;
+  --cm-blue: #38bdf8;
+  --cm-teal: #2dd4bf;
+  --cm-indigo: #818cf8;
+  --cm-text: #eef6ff;
+  --cm-muted: #9db2d0;
+  --cm-dim: #6f84a4;
+  --cm-line: rgba(125, 190, 255, 0.2);
+  --cm-line-strong: rgba(140, 210, 255, 0.4);
+  --cm-glass: rgba(11, 22, 40, 0.66);
+  --cm-glass-soft: rgba(255, 255, 255, 0.055);
+  --cm-panel: rgba(13, 25, 45, 0.78);
+  --cm-radius-lg: 28px;
+  --cm-radius-md: 18px;
+  --cm-radius-sm: 12px;
+  --cm-shadow: 0 18px 50px rgba(0, 4, 14, 0.55);
+  --cm-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --cm-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, Roboto, Arial, sans-serif;
+}
+
+.cm-glass {
+  background: linear-gradient(180deg, rgba(16, 34, 62, 0.72), rgba(8, 18, 36, 0.68));
+  border: 1px solid var(--cm-line);
+  border-radius: var(--cm-radius-md);
+  box-shadow: var(--cm-shadow);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+}
+
+.cm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--cm-line-strong);
+  background: var(--cm-glass-soft);
+  color: var(--cm-text);
+  font: 800 13px/1.2 var(--cm-font);
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.16s var(--cm-ease), background 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+.cm-btn:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(190, 230, 255, 0.7); }
+.cm-btn:active { transform: scale(0.97); }
+.cm-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.cm-btn-primary {
+  border: 0;
+  color: #04101f;
+  background: linear-gradient(135deg, #7fe3ff 0%, var(--cm-blue) 48%, var(--cm-teal) 100%);
+  box-shadow: 0 10px 26px rgba(56, 189, 248, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.cm-btn-primary:hover {
+  background: linear-gradient(135deg, #a5edff 0%, #56c7fb 48%, #5fe6d4 100%);
+  box-shadow: 0 12px 32px rgba(56, 189, 248, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.cm-input {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--cm-line-strong);
+  background: rgba(4, 11, 24, 0.62);
+  color: var(--cm-text);
+  font: 500 14px/1.3 var(--cm-font);
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.cm-input:focus {
+  border-color: rgba(125, 225, 255, 0.85);
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.16);
+}
+
+.cm-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--cm-line);
+  background: rgba(4, 12, 26, 0.45);
+  color: var(--cm-muted);
+  font: 700 11px/1.2 var(--cm-font);
+}
+
+.cm-spinner {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 4px solid rgba(125, 211, 252, 0.22);
+  border-top-color: var(--cm-blue);
+  animation: cm-spin 0.85s linear infinite;
+}
+@keyframes cm-spin { to { transform: rotate(360deg); } }
+
+.cm-scroll::-webkit-scrollbar { width: 9px; height: 9px; }
+.cm-scroll::-webkit-scrollbar-thumb { background: rgba(125, 190, 255, 0.25); border-radius: 99px; }
+.cm-scroll::-webkit-scrollbar-track { background: transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cm-spinner { animation-duration: 2.4s; }
+}

@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Drift Circuit · Code Maths Arcade</title>
+<meta name="description" content="Slide through three laps of a neon circuit. Hold Space to drift, beat your best lap time.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Crect x='12' y='18' width='40' height='28' rx='12' fill='none' stroke='%2338bdf8' stroke-width='7'/%3E%3Crect x='27' y='12' width='10' height='8' rx='3' fill='%23fde047'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 900, H = 620, CX = 450, CY = 310;
+const OUT = { x: 50, y: 70, w: 800, h: 480, r: 150 };
+const INN = { x: 210, y: 190, w: 480, h: 240, r: 90 };
+let car, skids, particles, lap, lastSector, lapStart, bestLap, lapsDone, lapFlash, offTrack, started;
+
+function sdRoundBox(px, py, b) {
+  const qx = Math.abs(px - (b.x + b.w / 2)) - (b.w / 2 - b.r);
+  const qy = Math.abs(py - (b.y + b.h / 2)) - (b.h / 2 - b.r);
+  const ox = Math.max(qx, 0), oy = Math.max(qy, 0);
+  return Math.hypot(ox, oy) + Math.min(Math.max(qx, qy), 0) - b.r;
+}
+function insideRR(px, py, b) { return sdRoundBox(px, py, b) <= 0; }
+function onTrack(px, py) { return insideRR(px, py, OUT) && !insideRR(px, py, INN); }
+function sectorOf(px, py) {
+  let a = Math.atan2(py - CY, px - CX) + Math.PI / 2;
+  a = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+  return Math.floor(a / (Math.PI / 2)) % 4;
+}
+
+function resetRace(g) {
+  car = { x: CX, y: 130, angle: 0, vx: 0, vy: 0 };
+  skids = []; particles = [];
+  lap = 1; lapsDone = 0; lastSector = 0; lapStart = 0; bestLap = 0; lapFlash = 0; offTrack = false; started = false;
+}
+
+const api = GameKit.game({
+  id: 'drift-circuit', title: 'Drift Circuit', width: W, height: H,
+  hint: 'Complete three laps and set your fastest lap. Hold drift to slide around corners.',
+  hints: ['<b>Accelerate</b> — ↑ / W    <b>Brake / reverse</b> — ↓ / S', '<b>Steer</b> — ← → / A D    <b>Drift</b> — hold Space', 'Touch: hold above the car to go, below to brake (or use a keyboard)'],
+  touch: 'drag', accent: '#38bdf8', scoreMode: 'low', scoreLabel: 'Best lap ', scoreUnit: 's', bestUnit: 's',
+
+  reset(g) { resetRace(g); },
+
+  update(dt, g) {
+    lapFlash = Math.max(0, lapFlash - dt);
+    const up = g.keys.up, down = g.keys.down;
+    // Touch: hold the upper part of the screen for gas, lower part for brakes;
+    // drag left/right of the car to steer, and far to one side to kick the tail out.
+    const touchGas = g.pointer.down && g.pointer.y < H * 0.62;
+    const touchBrake = g.pointer.down && g.pointer.y >= H * 0.62;
+    const touchSteer = g.pointer.down ? GameKit.clamp((g.pointer.x - car.x) / 70, -1, 1) : 0;
+    const steerInput = g.pointer.down ? touchSteer : (g.keys.right ? 1 : 0) - (g.keys.left ? 1 : 0);
+    const handbrake = g.keys.action || (g.pointer.down && Math.abs(g.pointer.x - car.x) > 120);
+    offTrack = !onTrack(car.x, car.y);
+
+    const fx = Math.cos(car.angle), fy = Math.sin(car.angle);
+    const rx = -fy, ry = fx;
+    let vf = car.vx * fx + car.vy * fy;
+    let vr = car.vx * rx + car.vy * ry;
+
+    // Steering scales with forward speed
+    const speedFactor = GameKit.clamp(vf / 150, -1, 1);
+    car.angle += steerInput * 2.7 * speedFactor * dt * (handbrake ? 1.35 : 1);
+
+    // Throttle / brake
+    if (up || touchGas) vf += 330 * dt;
+    if (down || touchBrake) vf -= (vf > 20 ? 560 : 240) * dt;
+    // Drag
+    vf *= Math.exp(-(offTrack ? 1.9 : 0.5) * dt);
+    // Lateral grip (drifting when handbrake is held)
+    const grip = handbrake ? 1.5 : 6.8;
+    vr *= Math.exp(-grip * dt);
+    const maxF = offTrack ? 210 : 470;
+    if (vf > maxF) vf = maxF; if (vf < -180) vf = -180;
+
+    // Recompose velocity along the new heading
+    const nfx = Math.cos(car.angle), nfy = Math.sin(car.angle);
+    const nrx = -nfy, nry = nfx;
+    car.vx = nfx * vf + nrx * vr;
+    car.vy = nfy * vf + nry * vr;
+
+    const prevX = car.x, prevY = car.y;
+    car.x += car.vx * dt; car.y += car.vy * dt;
+    // Hard inner wall
+    if (insideRR(car.x, car.y, INN)) { car.x = prevX; car.y = prevY; car.vx *= -0.25; car.vy *= -0.25; g.sfx(160, 0.1, 'sawtooth', 0.04, 80); }
+    // Outer safety wall
+    if (car.x < 24 || car.x > W - 24 || car.y < 24 || car.y > H - 24) {
+      car.x = GameKit.clamp(car.x, 24, W - 24); car.y = GameKit.clamp(car.y, 24, H - 24); car.vx *= -0.2; car.vy *= -0.2;
+    }
+
+    const speed = Math.hypot(car.vx, car.vy);
+    // Skid marks and smoke while drifting
+    if (Math.abs(vr) > 55 && speed > 90) {
+      skids.push({ x: car.x - rx * 14, y: car.y - ry * 14, a: car.angle, life: 3.2 });
+      if (Math.random() < 0.5) particles.push({ x: car.x - rx * 18 + GameKit.rand(-6, 6), y: car.y - ry * 18 + GameKit.rand(-6, 6), vx: GameKit.rand(-40, 40), vy: GameKit.rand(-40, 40), life: 0.6, color: 'rgba(203,213,225,.55)' });
+      if (Math.random() < 0.08) g.sfx(520, 0.1, 'triangle', 0.02, 380);
+    }
+    for (const s of skids) s.life -= dt;
+    skids = skids.filter(s => s.life > 0);
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 30 * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+
+    // Lap / sector progress
+    if (speed > 20) {
+      const q = sectorOf(car.x, car.y);
+      if (q !== lastSector) {
+        const next = (lastSector + 1) % 4;
+        if (q === next) {
+          lastSector = q;
+          if (q === 0) {
+            const lapTime = g.time - lapStart;
+            lapStart = g.time; lapsDone += 1;
+            if (!bestLap || lapTime < bestLap) { bestLap = lapTime; lapFlash = 1; g.sfx(760, 0.2, 'triangle', 0.05, 1140); g.score = bestLap; }
+            else g.sfx(520, 0.15, 'triangle', 0.04, 700);
+            if (lapsDone >= 3) {
+              g.score = bestLap;
+              g.win('Race complete! Best lap ' + bestLap.toFixed(2) + 's');
+              return;
+            }
+            lap += 1;
+          }
+        }
+      }
+    }
+    g._lapTime = g.time - lapStart;
+  },
+
+  draw(ctx) {
+    // Grass infield
+    const gg = ctx.createLinearGradient(0, 0, 0, H); gg.addColorStop(0, '#07301f'); gg.addColorStop(1, '#041a12');
+    ctx.fillStyle = gg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(52,211,153,.05)';
+    for (let x = 0; x < W; x += 60) for (let y = 0; y < H; y += 60) if ((x + y) / 60 % 2 === 0) ctx.fillRect(x, y, 60, 60);
+
+    // Rounded-rectangle sub-path helper (no ctx.roundRect dependency)
+    function rrPath(x, y, w, h, r) {
+      const p = Math.PI;
+      ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.arc(x + w - r, y + r, r, -p / 2, 0);
+      ctx.lineTo(x + w, y + h - r); ctx.arc(x + w - r, y + h - r, r, 0, p / 2);
+      ctx.lineTo(x + r, y + h); ctx.arc(x + r, y + h - r, r, p / 2, p);
+      ctx.lineTo(x, y + r); ctx.arc(x + r, y + r, r, p, p * 1.5); ctx.closePath();
+    }
+    // Outer glow curb
+    ctx.lineWidth = 14; ctx.strokeStyle = 'rgba(56,189,248,.28)'; ctx.beginPath(); rrPath(OUT.x, OUT.y, OUT.w, OUT.h, OUT.r); ctx.stroke();
+
+    // Track asphalt ring (even-odd)
+    ctx.save();
+    ctx.beginPath(); rrPath(OUT.x, OUT.y, OUT.w, OUT.h, OUT.r); rrPath(INN.x, INN.y, INN.w, INN.h, INN.r);
+    const tg = ctx.createLinearGradient(0, 0, W, H); tg.addColorStop(0, '#1c2c48'); tg.addColorStop(0.5, '#233a5e'); tg.addColorStop(1, '#182742');
+    ctx.fillStyle = tg; ctx.fill('evenodd');
+    ctx.restore();
+
+    // Curb stripes along outer and inner boundary
+    ctx.save();
+    ctx.lineWidth = 6; ctx.setLineDash([22, 22]); ctx.lineDashOffset = 0;
+    ctx.strokeStyle = 'rgba(224,242,254,.9)'; ctx.beginPath(); rrPath(OUT.x + 3, OUT.y + 3, OUT.w - 6, OUT.h - 6, OUT.r - 3); ctx.stroke();
+    ctx.strokeStyle = '#38bdf8'; ctx.beginPath(); rrPath(OUT.x + 3, OUT.y + 3, OUT.w - 6, OUT.h - 6, OUT.r - 3); ctx.lineDashOffset = 22; ctx.stroke();
+    ctx.strokeStyle = 'rgba(224,242,254,.9)'; ctx.beginPath(); rrPath(INN.x - 3, INN.y - 3, INN.w + 6, INN.h + 6, INN.r + 3); ctx.stroke();
+    ctx.strokeStyle = '#fb7185'; ctx.beginPath(); rrPath(INN.x - 3, INN.y - 3, INN.w + 6, INN.h + 6, INN.r + 3); ctx.lineDashOffset = 22; ctx.stroke();
+    ctx.restore();
+
+    // Start / finish checker line at top centre
+    const sq = 10;
+    for (let row = 0; row < 12; row++) for (let col = 0; col < 2; col++) {
+      ctx.fillStyle = (row + col) % 2 ? '#f8fafc' : '#0f172a';
+      ctx.fillRect(CX - 10 + col * sq, OUT.y + row * sq, sq, sq);
+    }
+    GameKit.text(ctx, 'START', CX + 22, OUT.y + 18, 10, '#bfdbfe', 'left', 800);
+    // Direction arrows on the track
+    ctx.fillStyle = 'rgba(125,211,252,.28)';
+    [[CX + 260, 130, 0], [800, CY + 30, Math.PI / 2], [CX - 60, 490, Math.PI], [100, CY - 30, -Math.PI / 2]].forEach(([ax, ay, a]) => {
+      ctx.save(); ctx.translate(ax, ay); ctx.rotate(a);
+      ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-10, -11); ctx.lineTo(-4, 0); ctx.lineTo(-10, 11); ctx.closePath(); ctx.fill(); ctx.restore();
+    });
+
+    // Inner field emblem
+    GameKit.text(ctx, 'DRIFT CIRCUIT', CX, CY - 8, 26, 'rgba(147,197,253,.22)', 'center', 900);
+    GameKit.text(ctx, '3 LAPS · HOLD SPACE TO DRIFT', CX, CY + 22, 13, 'rgba(147,197,253,.3)', 'center', 800);
+
+    // Skid marks
+    for (const s of skids) {
+      ctx.save(); ctx.globalAlpha = Math.min(0.55, s.life / 3.2 * 0.8); ctx.translate(s.x, s.y); ctx.rotate(s.a);
+      ctx.fillStyle = '#050a14'; GameKit.rr(ctx, -7, -2.5, 14, 5, 2.5); ctx.fill(); ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+    for (const p of particles) { ctx.globalAlpha = Math.min(0.6, p.life); ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, 6.3); ctx.fill(); }
+    ctx.globalAlpha = 1;
+
+    // Car
+    const speed = Math.hypot(car.vx, car.vy);
+    ctx.save(); ctx.translate(car.x, car.y); ctx.rotate(car.angle);
+    ctx.fillStyle = 'rgba(2,6,15,.4)'; GameKit.rr(ctx, -20, -10, 44, 24, 8); ctx.fill();
+    // Wheels
+    ctx.fillStyle = '#0b1220'; GameKit.rr(ctx, -16, -15, 12, 6, 2); ctx.fill(); GameKit.rr(ctx, -16, 9, 12, 6, 2); ctx.fill();
+    GameKit.rr(ctx, 8, -15, 12, 6, 2); ctx.fill(); GameKit.rr(ctx, 8, 9, 12, 6, 2); ctx.fill();
+    // Body
+    const cg = ctx.createLinearGradient(0, -11, 0, 11); cg.addColorStop(0, '#7dd3fc'); cg.addColorStop(0.5, '#2563eb'); cg.addColorStop(1, '#1e3a8a');
+    ctx.fillStyle = cg; GameKit.rr(ctx, -21, -11, 42, 22, 7); ctx.fill();
+    // Cockpit
+    ctx.fillStyle = '#0b1e3a'; GameKit.rr(ctx, -6, -8, 14, 16, 5); ctx.fill();
+    ctx.fillStyle = 'rgba(226,242,254,.5)'; GameKit.rr(ctx, 0, -6, 6, 12, 3); ctx.fill();
+    // Racing stripe
+    ctx.fillStyle = '#fde047'; ctx.fillRect(-21, -2, 8, 4);
+    // Headlights
+    ctx.fillStyle = '#fef9c3'; ctx.fillRect(19, -8, 3, 4); ctx.fillRect(19, 4, 3, 4);
+    ctx.restore();
+
+    // HUD card
+    ctx.fillStyle = 'rgba(6,16,34,.78)'; GameKit.rr(ctx, 16, 14, 236, 74, 16); ctx.fill();
+    ctx.strokeStyle = 'rgba(96,165,250,.3)'; ctx.lineWidth = 1.5; ctx.stroke();
+    GameKit.text(ctx, 'LAP ' + Math.min(3, lap) + ' / 3', 30, 40, 15, '#7dd3fc', 'left', 800);
+    GameKit.text(ctx, 'TIME ' + (api._lapTime || 0).toFixed(2) + 's', 30, 62, 13, '#eaf4ff', 'left', 700);
+    GameKit.text(ctx, 'BEST ' + (bestLap ? bestLap.toFixed(2) + 's' : '—'), 30, 79, 12, '#fde047', 'left', 700);
+    GameKit.text(ctx, Math.round(speed * 0.62) + ' km/h', W - 24, 42, 20, '#eaf4ff', 'right', 800);
+    if (offTrack) GameKit.text(ctx, 'OFF TRACK — SLOW', W - 24, 66, 12, '#fb7185', 'right', 800);
+    if (lapFlash > 0) { ctx.globalAlpha = lapFlash; GameKit.text(ctx, 'LAP ' + Math.max(0, lapsDone) + ' · ' + (bestLap ? bestLap.toFixed(2) + 's' : ''), CX, 150, 24, '#fde047', 'center', 800); ctx.globalAlpha = 1; }
+  }
+});
+</script>
+</body>
+</html>

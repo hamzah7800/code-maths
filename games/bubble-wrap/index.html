@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bubble Wrap · Code Maths Arcade</title>
+<meta name="description" content="A satisfying sheet of bubble wrap to pop. Pop every bubble as fast as you can — or just relax and pop!">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Ccircle cx='20' cy='22' r='8' fill='%2338bdf8'/%3E%3Ccircle cx='43' cy='22' r='8' fill='%2360a5fa'/%3E%3Ccircle cx='20' cy='44' r='8' fill='%2338bdf8'/%3E%3Ccircle cx='43' cy='44' r='8' fill='none' stroke='%2338bdf8' stroke-width='2.5'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 640, H = 680, COLS = 6, ROWS = 5, PAD = 26, TOP = 96, CELL = Math.min((W - PAD * 2) / COLS, (H - TOP - 30) / ROWS), R = CELL * 0.38;
+const OX = (W - COLS * CELL) / 2, OY = TOP;
+let bubbles, popped, total, timer, running, done, particles, combo, comboTimer, lastPopTime, ring, started, bestFlash, sheetShake, lastX, lastY;
+
+function newSheet(g) {
+  bubbles = []; popped = 0; total = COLS * ROWS; running = false; done = false; timer = 0; particles = []; combo = 0; comboTimer = 0; lastPopTime = 0; ring = []; started = false; sheetShake = 0;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) bubbles.push({ c, r, x: OX + c * CELL + CELL / 2, y: OY + r * CELL + CELL / 2, popped: false, popT: 0, wob: Math.random() * 6 });
+}
+function popBubble(b, g) {
+  if (b.popped || done) return;
+  if (!started) { started = true; running = true; g.sfx(600, 0.03, 'triangle', 0.025); }
+  b.popped = true; b.popT = 0; popped += 1;
+  // Combo: pops within 0.45s of each other
+  if (g.time - lastPopTime < 0.45 || !lastPopTime) combo += 1; else combo = 1;
+  comboTimer = 1.3; lastPopTime = g.time;
+  const mult = Math.min(5, 1 + Math.floor((combo - 1) / 4) * 0.5);
+  g.score += Math.round(10 * mult);
+  g.sfx(520 + Math.min(700, combo * 22) + GameKit.rand(-20, 20), 0.035, 'sine', 0.045, 1300);
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.random(); particles.push({ x: b.x + Math.cos(a) * R * 0.7, y: b.y + Math.sin(a) * R * 0.7, vx: Math.cos(a) * GameKit.rand(70, 160), vy: Math.sin(a) * GameKit.rand(70, 160), life: 0.4, color: i % 2 ? '#bae6fd' : '#e0f2fe' }); }
+  ring.push({ x: b.x, y: b.y, life: 0.3 });
+  if (combo >= 8 && combo % 4 === 0) g.sfx(1040, 0.08, 'triangle', 0.04, 1420);
+  if (popped >= total) {
+    done = true; running = false;
+    const bonus = Math.max(0, Math.round((60 - timer) * 8));
+    g.score += bonus;
+    g.save('bubbleWrapBest', String(Math.min(Number(g.load('bubbleWrapBest', '9999')), timer)));
+    g.win('All ' + total + ' bubbles popped in ' + timer.toFixed(1) + 's! +' + bonus + ' bonus');
+  }
+}
+function bubblesIn(x0, y0, x1, y1, g) {
+  for (const b of bubbles) {
+    if (b.popped) continue;
+    const d = Math.hypot((b.x - x0) * 0.75, b.y - y0);
+    const d2 = Math.hypot((b.x - x1) * 0.75, b.y - y1);
+    if (d < R * 1.25 || d2 < R * 1.25) popBubble(b, g);
+  }
+}
+
+const api = GameKit.game({
+  id: 'bubble-wrap', title: 'Bubble Wrap', width: W, height: H,
+  hint: 'Pop every bubble on the sheet. Drag across bubbles for super-fast popping!',
+  hints: ['<b>Pop</b> — click or tap a bubble, or drag across several', 'Rapid pops build a combo — up to ×3 points per bubble', 'The timer starts with your first pop. Beat your best time!'],
+  touch: 'drag', accent: '#38bdf8',
+
+  reset(g) { newSheet(g); },
+
+  onDown(x, y, g) {
+    if (done || g.state !== 'playing') return;
+    lastX = x; lastY = y;
+    bubblesIn(x, y, x, y, g);
+  },
+  onMove(x, y, g) {
+    if (done || g.state !== 'playing' || !g.pointer.down) return;
+    bubblesIn(lastX == null ? x : lastX, lastY == null ? y : lastY, x, y, g);
+    lastX = x; lastY = y;
+  },
+
+  update(dt, g) {
+    if (running && !done) timer += dt;
+    comboTimer = Math.max(0, comboTimer - dt); if (comboTimer === 0) combo = 0;
+    sheetShake = Math.max(0, sheetShake - dt * 3);
+    for (const b of bubbles) if (b.popped) b.popT += dt;
+    for (const r of ring) r.life -= dt; ring = ring.filter(r => r.life > 0);
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.93; p.vy *= 0.93; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+    g._combo = combo; g._timer = timer; g._popped = popped; g._total = total; g._started = started;
+  },
+
+  draw(ctx) {
+    // Soft background
+    const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0c2144'); bg.addColorStop(1, '#040a17');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    // Glow blobs
+    const bl = ctx.createRadialGradient(W * 0.2, H * 0.3, 20, W * 0.2, H * 0.3, 360); bl.addColorStop(0, 'rgba(56,189,248,.12)'); bl.addColorStop(1, 'rgba(56,189,248,0)');
+    ctx.fillStyle = bl; ctx.fillRect(0, 0, W, H);
+    const br = ctx.createRadialGradient(W * 0.85, H * 0.75, 20, W * 0.85, H * 0.75, 320); br.addColorStop(0, 'rgba(167,139,250,.12)'); br.addColorStop(1, 'rgba(167,139,250,0)');
+    ctx.fillStyle = br; ctx.fillRect(0, 0, W, H);
+
+    // Header
+    GameKit.text(ctx, 'Bubble Wrap', 26, 44, 21, '#eaf4ff', 'left', 850);
+    GameKit.text(ctx, 'Score ' + Math.round(api.score), W - 26, 44, 17, '#fde047', 'right', 800);
+    // Timer / progress
+    const popped = api._popped || 0, totalN = api._total || total;
+    ctx.fillStyle = 'rgba(148,163,184,.2)'; GameKit.rr(ctx, 26, 60, W - 180, 10, 5); ctx.fill();
+    ctx.fillStyle = '#38bdf8'; GameKit.rr(ctx, 26, 60, (W - 180) * (popped / totalN), 10, 5); ctx.fill();
+    const t = api._timer || 0;
+    GameKit.text(ctx, '⏱ ' + (t < 10 ? t.toFixed(1) : t.toFixed(0)) + 's', W - 26, 70, 17, '#93c5fd', 'right', 800);
+    if ((api._combo || 0) >= 4) {
+      const mult = Math.min(5, 1 + Math.floor((api._combo - 1) / 4) * 0.5);
+      GameKit.text(ctx, '🔥 ' + api._combo + ' combo · ×' + mult.toFixed(1), 30, 88, 11, '#fde047', 'left', 800);
+    }
+    // Sheet plate
+    ctx.fillStyle = 'rgba(8,22,48,.7)'; GameKit.rr(ctx, OX - 10, OY - 10, COLS * CELL + 20, ROWS * CELL + 20, 24); ctx.fill();
+    ctx.strokeStyle = 'rgba(125,211,252,.25)'; ctx.lineWidth = 2; ctx.stroke();
+
+    // Bubbles
+    for (const b of bubbles) {
+      const x = b.x, y = b.y;
+      if (!b.popped) {
+        const wob = Math.sin(api.time * 1.5 + b.wob) * 0.6;
+        // Shadow ring
+        ctx.fillStyle = 'rgba(2,8,22,.55)'; ctx.beginPath(); ctx.arc(x, y + 2, R + 1, 0, 6.3); ctx.fill();
+        // Bubble dome
+        const bg2 = ctx.createRadialGradient(x - R * 0.35, y - R * 0.4, R * 0.1, x, y, R);
+        bg2.addColorStop(0, 'rgba(224,242,254,.95)'); bg2.addColorStop(0.35, 'rgba(125,211,252,.55)'); bg2.addColorStop(0.8, 'rgba(37,99,235,.35)'); bg2.addColorStop(1, 'rgba(15,40,90,.35)');
+        ctx.fillStyle = bg2; ctx.beginPath(); ctx.arc(x, y + wob, R, 0, 6.3); ctx.fill();
+        ctx.strokeStyle = 'rgba(186,230,253,.65)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y + wob, R, 0, 6.3); ctx.stroke();
+        // Specular highlight
+        ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.ellipse(x - R * 0.34, y - R * 0.38 + wob, R * 0.24, R * 0.13, -0.7, 0, 6.3); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(x + R * 0.35, y + R * 0.38, R * 0.09, 0, 6.3); ctx.fill();
+      } else {
+        // Popped: flat wrinkled crater
+        const fade = Math.min(1, b.popT * 6);
+        ctx.fillStyle = 'rgba(6,16,36,.75)'; ctx.beginPath(); ctx.arc(x, y, R * (0.9 - fade * 0.08), 0, 6.3); ctx.fill();
+        ctx.strokeStyle = `rgba(125,211,252,${0.35 * (1 - fade * 0.5)})`; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.arc(x, y, R * 0.82, 0, 6.3); ctx.stroke(); ctx.setLineDash([]);
+        // Little popped flaps
+        ctx.strokeStyle = `rgba(186,230,253,${0.4 * (1 - fade * 0.6)})`; ctx.lineWidth = 2; ctx.lineCap = 'round';
+        for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.4; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * R * 0.25, y + Math.sin(a) * R * 0.25); ctx.lineTo(x + Math.cos(a) * R * 0.62, y + Math.sin(a) * R * 0.62); ctx.stroke(); }
+      }
+    }
+    // Pop rings
+    for (const r of ring) { ctx.globalAlpha = r.life / 0.3; ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(r.x, r.y, R + (0.3 - r.life) * 90, 0, 6.3); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / 0.4); ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, 2.6, 0, 6.3); ctx.fill(); }
+    ctx.globalAlpha = 1;
+
+    if (!api._started) GameKit.text(ctx, 'Tap or drag across the bubbles to start popping!', W / 2, H - 22, 14, '#93c5fd', 'center', 700);
+    else GameKit.text(ctx, popped + ' / ' + totalN + ' popped · Drag to pop faster · Combos boost your score', W / 2, H - 22, 12, '#64748b', 'center', 600);
+  }
+});
+</script>
+</body>
+</html>

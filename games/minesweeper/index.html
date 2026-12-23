@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minesweeper · Code Maths Arcade</title>
+<meta name="description" content="The classic logic puzzle: reveal every safe square without detonating a mine.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Ccircle cx='32' cy='34' r='14' fill='%231e293b'/%3E%3Cpath d='M32 14v10M20 20l7 7M44 20l-7 7' stroke='%23fbbf24' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const N = 9, MINES = 10, CELL = 52, OX = (560 - N * CELL) / 2, OY = 100, W = 560, H = 646;
+const NUM_COLORS = ['', '#7dd3fc', '#4ade80', '#fbbf24', '#fb923c', '#fb7185', '#e879f9', '#e2e8f0', '#94a3b8'];
+let cells, firstClick, flags, revealedCount, exploded, flagMode, elapsed, won, boomCell, flagBtn;
+
+function neighbors(r, c) {
+  const out = [];
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+    if (!dr && !dc) continue;
+    const nr = r + dr, nc = c + dc;
+    if (nr >= 0 && nr < N && nc >= 0 && nc < N) out.push(cells[nr * N + nc]);
+  }
+  return out;
+}
+function plantMines(sr, sc) {
+  const safe = new Set([sr + ',' + sc]);
+  for (const nb of neighbors(sr, sc)) safe.add(nb.r + ',' + nb.c);
+  let placed = 0;
+  while (placed < MINES) {
+    const r = GameKit.randInt(0, N - 1), c = GameKit.randInt(0, N - 1);
+    if (safe.has(r + ',' + c) || cells[r * N + c].mine) continue;
+    cells[r * N + c].mine = true; placed++;
+  }
+  for (const cell of cells) cell.adj = cell.mine ? 0 : neighbors(cell.r, cell.c).filter(n => n.mine).length;
+}
+function reveal(cell, g) {
+  if (cell.revealed || cell.flagged) return;
+  cell.revealed = true; revealedCount++;
+  if (cell.mine) {
+    exploded = true; boomCell = cell; g.sfx(90, 0.6, 'sawtooth', 0.07, 35);
+    g.over('Boom! You hit a mine after ' + revealedCount + ' safe squares');
+    return;
+  }
+  g.sfx(cell.adj === 0 ? 520 : 600, 0.03, 'sine', 0.025);
+  if (cell.adj === 0) for (const nb of neighbors(cell.r, cell.c)) reveal(nb, g);
+}
+function checkWin(g) {
+  if (exploded || won) return;
+  if (revealedCount === N * N - MINES) {
+    won = true;
+    for (const cell of cells) if (cell.mine) cell.flagged = true;
+    const timeBonus = Math.max(0, 300 - Math.floor(elapsed * 2));
+    g.score = 400 + timeBonus;
+    g.win('Board cleared in ' + Math.floor(elapsed) + 's!');
+  }
+}
+function toggleFlag(cell, g) {
+  if (cell.revealed) return;
+  if (!cell.flagged && flags >= MINES) { g.sfx(180, 0.06, 'square', 0.03); return; }
+  cell.flagged = !cell.flagged; flags += cell.flagged ? 1 : -1;
+  g.score = revealedCount * 10;
+  g.sfx(cell.flagged ? 660 : 420, 0.04, 'triangle', 0.03);
+}
+function cellAt(x, y) {
+  const c = Math.floor((x - OX) / CELL), r = Math.floor((y - OY) / CELL);
+  if (r < 0 || r >= N || c < 0 || c >= N) return null;
+  return cells[r * N + c];
+}
+
+function drawFlag(ctx, x, y, s) {
+  ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - s * 0.25, y + s * 0.55); ctx.lineTo(x - s * 0.25, y - s * 0.55); ctx.stroke();
+  ctx.fillStyle = '#fb7185'; ctx.beginPath(); ctx.moveTo(x - s * 0.25, y - s * 0.55); ctx.lineTo(x + s * 0.45, y - s * 0.3); ctx.lineTo(x - s * 0.25, y - s * 0.02); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - s * 0.5, y + s * 0.58); ctx.lineTo(x + s * 0.15, y + s * 0.58); ctx.stroke();
+}
+function drawMine(ctx, x, y, s) {
+  ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(x, y, s * 0.34, 0, 6.3); ctx.fill();
+  ctx.strokeStyle = '#334155'; ctx.lineWidth = 2.5;
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4; ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * s * 0.48, y - Math.sin(a) * s * 0.48); ctx.lineTo(x + Math.cos(a) * s * 0.48, y + Math.sin(a) * s * 0.48); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.beginPath(); ctx.arc(x - s * 0.12, y - s * 0.14, s * 0.09, 0, 6.3); ctx.fill();
+}
+
+const api = GameKit.game({
+  id: 'minesweeper', title: 'Minesweeper', width: W, height: H,
+  hint: 'Reveal every safe square without clicking a mine. Numbers show adjacent mines.',
+  hints: ['<b>Reveal</b> — click or tap a covered square', '<b>Flag a mine</b> — press F (or tap the FLAG button), then tap a square', 'Your first click is always safe. 9×9 board with ' + MINES + ' mines.'],
+  touch: 'tap', accent: '#60a5fa', scoreMode: 'high', scoreLabel: 'Safe squares ',
+
+  reset(g) {
+    cells = [];
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) cells.push({ r, c, mine: false, adj: 0, revealed: false, flagged: false });
+    firstClick = true; flags = 0; revealedCount = 0; exploded = false; flagMode = false; elapsed = 0; won = false; boomCell = null;
+    flagBtn = { x: W - 154, y: 16, w: 134, h: 40 };
+  },
+
+  onKey(key, down, g) {
+    if (down && (key === 'f' || key === 'F')) { flagMode = !flagMode; g.sfx(560, 0.05, 'triangle', 0.035); return true; }
+    if (down && (key === 'r' || key === 'R') && g.state === 'playing') { g.restart(); return true; }
+    return false;
+  },
+
+  onDown(x, y, g) {
+    if (exploded || won) return;
+    if (x >= flagBtn.x && x <= flagBtn.x + flagBtn.w && y >= flagBtn.y && y <= flagBtn.y + flagBtn.h) {
+      flagMode = !flagMode; g.sfx(560, 0.05, 'triangle', 0.035); return;
+    }
+    const cell = cellAt(x, y);
+    if (!cell || cell.revealed) return;
+    if (flagMode) { toggleFlag(cell, g); return; }
+    if (cell.flagged) { toggleFlag(cell, g); return; }
+    if (firstClick) { firstClick = false; plantMines(cell.r, cell.c); }
+    reveal(cell, g);
+    if (!exploded) { g.score = revealedCount; checkWin(g); }
+  },
+
+  update(dt, g) {
+    if (!firstClick && !exploded && !won) elapsed += dt;
+    if (exploded) g.score = revealedCount * 10;
+  },
+
+  draw(ctx) {
+    const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0a1c38'); bg.addColorStop(1, '#040b18');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+    // HUD: mines left, status, timer, flag toggle
+    GameKit.text(ctx, '💣 ' + Math.max(0, MINES - flags), 88, 42, 20, '#eaf4ff', 'left', 800);
+    GameKit.text(ctx, won ? 'CLEARED' : exploded ? 'BOOM!' : flagMode ? 'FLAG MODE' : 'MINE FIELD', W / 2 - 20, 42, 15, flagMode ? '#fde047' : '#93c5fd', 'center', 800);
+    GameKit.text(ctx, Math.floor(elapsed) + 's', 262, 42, 18, '#eaf4ff', 'right', 800);
+    ctx.fillStyle = flagMode ? 'rgba(253,224,71,.22)' : 'rgba(12,28,54,.85)';
+    GameKit.rr(ctx, flagBtn.x, flagBtn.y, flagBtn.w, flagBtn.h, 12); ctx.fill();
+    ctx.strokeStyle = flagMode ? '#fde047' : 'rgba(96,165,250,.4)'; ctx.lineWidth = 2; ctx.stroke();
+    drawFlag(ctx, flagBtn.x + 26, flagBtn.y + 20, 20);
+    GameKit.text(ctx, 'FLAG [F]', flagBtn.x + 80, flagBtn.y + 26, 12, flagMode ? '#fde047' : '#cbd5e1', 'center', 800);
+
+    // Board frame
+    ctx.fillStyle = 'rgba(10,25,52,.85)'; GameKit.rr(ctx, OX - 8, OY - 8, N * CELL + 16, N * CELL + 16, 14); ctx.fill();
+    ctx.strokeStyle = 'rgba(96,165,250,.3)'; ctx.lineWidth = 2; ctx.stroke();
+
+    for (const cell of cells) {
+      const x = OX + cell.c * CELL, y = OY + cell.r * CELL;
+      if (!cell.revealed) {
+        const g2 = ctx.createLinearGradient(0, y, 0, y + CELL); g2.addColorStop(0, '#2d5288'); g2.addColorStop(1, '#1a3359');
+        ctx.fillStyle = g2; GameKit.rr(ctx, x + 2, y + 2, CELL - 4, CELL - 4, 7); ctx.fill();
+        ctx.fillStyle = 'rgba(191,219,254,.22)'; GameKit.rr(ctx, x + 5, y + 5, CELL - 10, 5, 2.5); ctx.fill();
+        if (cell.flagged) drawFlag(ctx, x + CELL / 2, y + CELL / 2, CELL * 0.9);
+        if (exploded && cell.mine && !cell.flagged) { ctx.fillStyle = 'rgba(251,113,133,.25)'; GameKit.rr(ctx, x + 2, y + 2, CELL - 4, CELL - 4, 7); ctx.fill(); drawMine(ctx, x + CELL / 2, y + CELL / 2, CELL); }
+      } else {
+        ctx.fillStyle = cell === boomCell ? '#7f1d1d' : 'rgba(12,28,54,.9)';
+        GameKit.rr(ctx, x + 2, y + 2, CELL - 4, CELL - 4, 7); ctx.fill();
+        ctx.strokeStyle = 'rgba(96,165,250,.12)'; ctx.lineWidth = 1; ctx.stroke();
+        if (cell.mine) drawMine(ctx, x + CELL / 2, y + CELL / 2, CELL);
+        else if (cell.adj > 0) GameKit.text(ctx, cell.adj, x + CELL / 2, y + CELL / 2 + 8, 24, NUM_COLORS[cell.adj], 'center', 800);
+        else { ctx.fillStyle = 'rgba(96,165,250,.18)'; ctx.beginPath(); ctx.arc(x + CELL / 2, y + CELL / 2, 3, 0, 6.3); ctx.fill(); }
+      }
+    }
+    // Win overlay sparkle
+    if (won) {
+      ctx.fillStyle = 'rgba(52,211,153,.1)'; GameKit.rr(ctx, OX - 8, OY - 8, N * CELL + 16, N * CELL + 16, 14); ctx.fill();
+    }
+    GameKit.text(ctx, 'Flags: ' + flags + ' / ' + MINES + ' · First click is always safe', W / 2, H - 18, 12, '#93c5fd', 'center', 600);
+  }
+});
+</script>
+</body>
+</html>

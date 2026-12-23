@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Stack Tower · Code Maths Arcade</title>
+<meta name="description" content="Time your taps to stack blocks as high as possible in this one-button arcade game.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Crect x='16' y='44' width='32' height='8' rx='2' fill='%2338bdf8'/%3E%3Crect x='20' y='34' width='24' height='8' rx='2' fill='%2360a5fa'/%3E%3Crect x='24' y='24' width='16' height='8' rx='2' fill='%23a78bfa'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 480, H = 720, BLOCK_H = 28, BASE_W = 220, BASE_Y = H - 110, TOP_VIEW_Y = 170;
+let stack, moving, dir, speed, camera, perfectStreak, particles, baseColorIdx;
+
+function nextMoving(first) {
+  const top = stack[stack.length - 1];
+  const w = first ? BASE_W : top.w;
+  const fromLeft = Math.random() < 0.5;
+  moving = {
+    x: first ? W / 2 - w / 2 : (fromLeft ? 0 : W - w),
+    w, y: top.y - BLOCK_H,
+    hue: (stack.length * 33 + 200) % 360
+  };
+  dir = fromLeft ? 1 : -1;
+}
+
+function layout() {
+  // Shift the stack down when it reaches the top viewing line.
+  const top = stack[stack.length - 1];
+  const currentTopY = top.y - (moving ? BLOCK_H : 0);
+  if (currentTopY < TOP_VIEW_Y) {
+    const shift = TOP_VIEW_Y - currentTopY;
+    const oldCamera = camera;
+    camera -= shift;
+    for (const b of stack) b.y -= shift;
+    if (moving) moving.y -= shift;
+    for (const p of particles) if (p.fixed) p.y -= shift;
+    document.dispatchEvent(new CustomEvent('tower-shift', { detail: shift }));
+  }
+}
+
+const api = GameKit.game({
+  id: 'stack-tower', title: 'Stack Tower', width: W, height: H,
+  hint: 'Drop each sliding block on top of the tower. Precision beats speed.',
+  hints: ['<b>Drop</b> — tap, click or Space', 'Any overhang is trimmed — keep the overlap wide!', 'Perfect drops keep the full width and build a combo.'],
+  touch: 'tap',
+
+  reset(g) {
+    stack = [{ x: W / 2 - BASE_W / 2, y: BASE_Y, w: BASE_W, hue: 205 }];
+    camera = 0; particles = []; perfectStreak = 0; baseColorIdx = 0;
+    nextMoving(true);
+    speed = 210;
+  },
+
+  onDown(x, y, g) { drop(g); },
+
+  update(dt, g) {
+    if (g.pressed.action) drop(g);
+    if (!moving) return;
+    moving.x += dir * speed * dt;
+    if (moving.x <= 0) { moving.x = 0; dir = 1; }
+    if (moving.x + moving.w >= W) { moving.x = W - moving.w; dir = -1; }
+    // Particles
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 700 * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+  },
+
+  draw(ctx) {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#0a1c38'); grad.addColorStop(0.65, '#061226'); grad.addColorStop(1, '#030a16');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+    // Distant stars
+    for (let i = 0; i < 40; i++) {
+      const x = (i * 97 + 31) % W, y = ((i * 53 + camera * 0.15) % H + H) % H;
+      ctx.fillStyle = 'rgba(147,197,253,.28)'; ctx.fillRect(x, y, 2, 2);
+    }
+
+    // Stack
+    for (const b of stack) {
+      if (b.y > H + 40 || b.y + BLOCK_H < -40) continue;
+      const g2 = ctx.createLinearGradient(b.x, 0, b.x + b.w, 0);
+      g2.addColorStop(0, `hsl(${b.hue},75%,58%)`); g2.addColorStop(1, `hsl(${b.hue},70%,44%)`);
+      ctx.fillStyle = g2; GameKit.rr(ctx, b.x, b.y, b.w, BLOCK_H - 3, 6); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.22)'; GameKit.rr(ctx, b.x + 4, b.y + 3, Math.max(0, b.w - 8), 4, 2); ctx.fill();
+    }
+    if (moving) {
+      const g2 = ctx.createLinearGradient(moving.x, 0, moving.x + moving.w, 0);
+      g2.addColorStop(0, `hsl(${moving.hue},80%,62%)`); g2.addColorStop(1, `hsl(${moving.hue},75%,48%)`);
+      ctx.fillStyle = g2; GameKit.rr(ctx, moving.x, moving.y, moving.w, BLOCK_H - 3, 6); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.25)'; GameKit.rr(ctx, moving.x + 4, moving.y + 3, Math.max(0, moving.w - 8), 4, 2); ctx.fill();
+    }
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / 0.5); ctx.fillStyle = p.color; ctx.fillRect(p.x - 3, p.y - 3, 6, 6);
+    }
+    ctx.globalAlpha = 1;
+
+    GameKit.text(ctx, 'Height ' + (stack.length - 1), W / 2, H - 52, 14, '#93c5fd', 'center', 700);
+    if (perfectStreak >= 2) GameKit.text(ctx, 'PERFECT ×' + perfectStreak, W / 2, H - 30, 15, '#fde047', 'center', 800);
+  }
+});
+
+function drop(g) {
+  if (g.state !== 'playing' || !moving) return;
+  const top = stack[stack.length - 1];
+  const left = Math.max(moving.x, top.x);
+  const right = Math.min(moving.x + moving.w, top.x + top.w);
+  const overlap = right - left;
+  if (overlap <= 0) {
+    g.sfx(130, 0.35, 'sawtooth', 0.06, 50);
+    g.over('The tower toppled at ' + (stack.length - 1) + ' blocks');
+    moving = null;
+    return;
+  }
+  const perfect = Math.abs(overlap - moving.w) < 3;
+  const newW = perfect ? moving.w : overlap;
+  const newX = perfect ? moving.x : left;
+  g.score += perfect ? 20 + perfectStreak * 5 : 10;
+  perfectStreak = perfect ? perfectStreak + 1 : 0;
+  g.sfx(perfect ? 880 : 520, 0.07, 'triangle', 0.045, perfect ? 1320 : 620);
+  stack.push({ x: newX, y: moving.y, w: newW, hue: moving.hue });
+  // Trimmed overhang flies away
+  if (!perfect) {
+    const cut = moving.w - overlap;
+    const cutX = moving.x < top.x ? moving.x : left + overlap;
+    for (let i = 0; i < 7; i++) particles.push({ x: cutX + Math.random() * cut, y: moving.y + BLOCK_H / 2, vx: (moving.x < top.x ? -1 : 1) * GameKit.rand(40, 170), vy: GameKit.rand(-140, 40), life: 0.6, color: `hsl(${moving.hue},75%,58%)` });
+  }
+  nextMoving(false);
+  speed = Math.min(520, speed + 9);
+  layout();
+}
+</script>
+</body>
+</html>

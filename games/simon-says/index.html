@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Colour Echo · Code Maths Arcade</title>
+<meta name="description" content="Watch the pads flash, then repeat the growing sequence. How many rounds can you remember?">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Crect x='10' y='10' width='20' height='20' rx='6' fill='%2338bdf8'/%3E%3Crect x='34' y='10' width='20' height='20' rx='6' fill='%23f472b6'/%3E%3Crect x='10' y='34' width='20' height='20' rx='6' fill='%23facc15'/%3E%3Crect x='34' y='34' width='20' height='20' rx='6' fill='%234ade80'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 560, H = 668, PAD = 214, GAP = 18, OX = (W - (2 * PAD + GAP)) / 2, OY = 132;
+const COLORS = ['#38bdf8', '#f472b6', '#facc15', '#4ade80'];
+const DARK = ['#0c4a6e', '#831843', '#854d0e', '#14532d'];
+const TONES = [329.6, 415.3, 523.3, 659.3];
+let sequence, playerIndex, round, mode, showIdx, showTimer, lit, litTimer, modeTimer, roundFlash, particles, statusText;
+
+function startRound(g) {
+  sequence.push(GameKit.randInt(0, 3));
+  round = sequence.length; playerIndex = 0; mode = 'show'; showIdx = 0; showTimer = 0.55; lit = [0, 0, 0, 0];
+  roundFlash = 0; statusText = 'Watch the pattern…';
+}
+function press(idx, g) {
+  if (mode !== 'input') return;
+  lit[idx] = 1; litTimer[idx] = 0.18;
+  g.sfx(TONES[idx], 0.16, 'sine', 0.055, TONES[idx] * 1.02);
+  const pad = padCenter(idx);
+  for (let k = 0; k < 5; k++) particles.push({ x: pad.x, y: pad.y, vx: GameKit.rand(-80, 80), vy: GameKit.rand(-80, 80), life: 0.35, color: COLORS[idx] });
+  if (sequence[playerIndex] === idx) {
+    playerIndex += 1;
+    if (playerIndex >= sequence.length) {
+      mode = 'wait'; modeTimer = 0.85; roundFlash = 0.85; statusText = 'Nice! Round ' + round + ' cleared';
+      g.score += 10 + round * 5;
+      g.sfx(880, 0.12, 'triangle', 0.05, 1320);
+    }
+  } else {
+    mode = 'fail'; statusText = 'Wrong pad — the sequence was ' + sequence.length + ' long';
+    g.sfx(140, 0.35, 'sawtooth', 0.06, 60);
+    g.over('You remembered ' + (sequence.length - 1) + ' step' + (sequence.length === 2 ? '' : 's'));
+  }
+}
+function padAt(x, y) {
+  for (let i = 0; i < 4; i++) {
+    const c = i % 2, r = Math.floor(i / 2), px = OX + c * (PAD + GAP), py = OY + r * (PAD + GAP);
+    if (x >= px && x <= px + PAD && y >= py && y <= py + PAD) return i;
+  }
+  return -1;
+}
+function padCenter(i) { return { x: OX + (i % 2) * (PAD + GAP) + PAD / 2, y: OY + Math.floor(i / 2) * (PAD + GAP) + PAD / 2 }; }
+
+const api = GameKit.game({
+  id: 'simon-says', title: 'Colour Echo', width: W, height: H,
+  hint: 'Watch the four pads flash, then tap them in the same order. Each round adds one more step.',
+  hints: ['<b>Repeat the sequence</b> — click or tap the pads', 'The pattern grows by one step every round', 'One wrong tap ends the run — stay focused!'],
+  touch: 'tap', accent: '#a78bfa',
+
+  reset(g) {
+    sequence = []; playerIndex = 0; round = 0; mode = 'show'; showIdx = 0; showTimer = 0.6;
+    lit = [0, 0, 0, 0]; litTimer = [0, 0, 0, 0]; modeTimer = 0; roundFlash = 0; particles = [];
+    statusText = 'Get ready…';
+    startRound(g);
+  },
+
+  onDown(x, y, g) {
+    if (g.state !== 'playing') return;
+    const i = padAt(x, y);
+    if (i >= 0) press(i, g);
+  },
+
+  update(dt, g) {
+    for (let i = 0; i < 4; i++) { litTimer[i] = Math.max(0, litTimer[i] - dt); if (litTimer[i] === 0) lit[i] = 0; }
+    roundFlash = Math.max(0, roundFlash - dt);
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+
+    if (mode === 'show') {
+      showTimer -= dt;
+      if (showTimer <= 0) {
+        if (lit.some(v => v)) {
+          lit = [0, 0, 0, 0]; showTimer = 0.16;
+        } else if (showIdx < sequence.length) {
+          const idx = sequence[showIdx];
+          lit[idx] = 1; g.sfx(TONES[idx], 0.2, 'sine', 0.045);
+          showIdx += 1; showTimer = 0.44;
+        } else {
+          mode = 'input'; statusText = 'Your turn — repeat the pattern';
+        }
+      }
+    } else if (mode === 'wait') {
+      modeTimer -= dt;
+      if (modeTimer <= 0) startRound(g);
+    }
+  },
+
+  draw(ctx) {
+    const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0a1c38'); bg.addColorStop(1, '#030a16');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    GameKit.text(ctx, 'Colour Echo', 24, 42, 19, '#eaf4ff', 'left', 800);
+    GameKit.text(ctx, 'Round ' + Math.max(1, round), W - 24, 42, 15, '#93c5fd', 'right', 700);
+    GameKit.text(ctx, 'Score ' + Math.round(api.score), W - 24, 64, 13, '#fde047', 'right', 700);
+    GameKit.text(ctx, statusText, 24, 82, 13, '#bfdbfe', 'left', 600);
+
+    for (let i = 0; i < 4; i++) {
+      const px = OX + (i % 2) * (PAD + GAP), py = OY + Math.floor(i / 2) * (PAD + GAP);
+      const on = lit[i] > 0 || (mode === 'input' && litTimer[i] > 0);
+      ctx.save();
+      if (on) { ctx.shadowColor = COLORS[i]; ctx.shadowBlur = 42; }
+      const pg = ctx.createLinearGradient(px, py, px + PAD, py + PAD);
+      pg.addColorStop(0, on ? '#ffffff' : COLORS[i]); pg.addColorStop(0.35, on ? COLORS[i] : COLORS[i]); pg.addColorStop(1, on ? COLORS[i] : DARK[i]);
+      ctx.fillStyle = pg; GameKit.rr(ctx, px, py, PAD, PAD, 28); ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = on ? '#ffffff' : 'rgba(191,219,254,.35)'; ctx.lineWidth = on ? 4 : 2; GameKit.rr(ctx, px, py, PAD, PAD, 28); ctx.stroke();
+      ctx.fillStyle = on ? 'rgba(255,255,255,.4)' : 'rgba(255,255,255,.14)';
+      GameKit.rr(ctx, px + 16, py + 16, PAD - 32, 14, 7); ctx.fill();
+    }
+    // Centre medallion
+    ctx.fillStyle = 'rgba(4,12,28,.92)'; ctx.beginPath(); ctx.arc(W / 2, OY + PAD + GAP / 2, 58, 0, 6.3); ctx.fill();
+    ctx.strokeStyle = mode === 'input' ? '#fde047' : 'rgba(96,165,250,.5)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(W / 2, OY + PAD + GAP / 2, 58, 0, 6.3); ctx.stroke();
+    GameKit.text(ctx, mode === 'input' ? (playerIndex) + ' / ' + sequence.length : mode === 'show' ? '👀' : '✓', W / 2, OY + PAD + GAP / 2 + 10, 30, mode === 'input' ? '#fde047' : '#bfdbfe', 'center', 850);
+
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / 0.35); ctx.fillStyle = p.color; ctx.fillRect(p.x - 3, p.y - 3, 6, 6); }
+    ctx.globalAlpha = 1;
+
+    // Progress dots
+    const dots = sequence.length;
+    for (let i = 0; i < dots; i++) {
+      const dx = W / 2 - (dots - 1) * 7 + i * 14;
+      ctx.fillStyle = mode === 'input' && i < playerIndex ? '#4ade80' : mode === 'input' ? 'rgba(148,163,184,.4)' : 'rgba(125,211,252,.6)';
+      ctx.beginPath(); ctx.arc(dx, H - 36, 4, 0, 6.3); ctx.fill();
+    }
+    GameKit.text(ctx, 'Watch → Repeat · four pads, growing pattern', W / 2, H - 14, 12, '#64748b', 'center', 600);
+  }
+});
+</script>
+</body>
+</html>

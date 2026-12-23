@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hill Climber · Code Maths Arcade</title>
+<meta name="description" content="Drive a little buggy over endless rolling hills. Collect fuel cans and coins before the tank runs dry.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Cpath d='M4 44c10-18 20-18 28-4s18 10 28-6v22H4z' fill='%2322c55e'/%3E%3Ccircle cx='32' cy='38' r='8' fill='%23fde047'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 900, H = 520, CAR_SCREEN_X = 250, GRAV = 0, MAX_SPEED = 340;
+let car, fuel, items, particles, camX, gasHeld, brakeHeld, exhaust, airTime, wheelie;
+
+function groundY(wx) {
+  return 352 + 68 * Math.sin(wx * 0.0026) + 32 * Math.sin(wx * 0.0061 + 1.2) + 38 * Math.sin(wx * 0.0013 + 0.6);
+}
+function hash(n) { const x = Math.sin(n * 91.7 + 17.3) * 43758.5453; return x - Math.floor(x); }
+
+function makeItems() {
+  items = [];
+  for (let i = 0; i < 60; i++) {
+    // Fuel cans every ~840px, coins every ~230px
+    const fx = 760 + i * 840 + hash(i * 2.1) * 180;
+    items.push({ type: 'fuel', x: fx, y: groundY(fx) - 26, got: false });
+    for (let k = 0; k < 3; k++) {
+      const cx = fx + 230 + k * 230 + (hash(i * 7 + k) - 0.5) * 60;
+      items.push({ type: 'coin', x: cx, y: groundY(cx) - 46 - hash(i + k * 3) * 40, got: false, phase: hash(i + k) * 6 });
+    }
+  }
+}
+
+function resetDrive(g) {
+  car = { x: 120, speed: 0, bounce: 0, minX: 120 };
+  camX = 0; fuel = 100; particles = []; makeItems();
+  gasHeld = false; brakeHeld = false; exhaust = 0; airTime = 0; wheelie = 0; g._bonus = 0;
+}
+
+const api = GameKit.game({
+  id: 'hill-climber', title: 'Hill Climber', width: W, height: H,
+  hint: 'Climb the endless hills, grab fuel cans and collect coins. Don’t run out of fuel!',
+  hints: ['<b>Gas</b> — → / ↑ / W / Space, or hold the right side of the screen', '<b>Brake / reverse</b> — ← / ↓ / S, or hold the left side', 'Fuel cans refill 32% — going faster drains the tank quicker'],
+  touch: 'drag', accent: '#22c55e',
+
+  reset(g) { resetDrive(g); },
+
+  onDown(x, y, g) { if (x > W * 0.32) gasHeld = true; else brakeHeld = true; },
+  onMove(x, y, g) { if (g.pointer.down) { gasHeld = x > W * 0.32; brakeHeld = x <= W * 0.32; } },
+  onUp() { gasHeld = false; brakeHeld = false; },
+
+  update(dt, g) {
+    const gas = g.keys.up || g.keys.right || g.keys.action || gasHeld || (g.pointer.down && g.pointer.x > W * 0.32);
+    const brake = g.keys.left || g.keys.down || brakeHeld || (g.pointer.down && g.pointer.x <= W * 0.32);
+
+    // Engine
+    let accel = 0;
+    if (fuel > 0) {
+      if (gas) accel += 190;
+      if (brake) accel -= car.speed > 10 ? 340 : 150;
+      if (!gas && !brake) accel -= car.speed * 0.55;
+      fuel -= (gas ? 4.4 : 1.1) * dt;
+    } else {
+      accel -= car.speed * 0.9;
+    }
+    // Slope resistance: climbing steeper hills slows you, descending speeds you up
+    const slope = (groundY(car.x + 26) - groundY(car.x - 26)) / 52; // +ve = downhill (y grows downward)
+    accel -= slope * 95;
+    car.speed += accel * dt;
+    car.speed *= Math.exp(-0.35 * dt);
+    car.speed = GameKit.clamp(car.speed, -90, MAX_SPEED);
+    car.x += car.speed * dt;
+    car.x = Math.max(40, car.x);
+
+    // Camera
+    camX = car.x - CAR_SCREEN_X;
+
+    // Items
+    for (const it of items) {
+      if (it.got || it.x < camX - 80 || it.x > camX + W + 120) continue;
+      if (Math.abs(it.x - car.x) < 42 && Math.abs(it.y - (groundY(car.x) - 28)) < 64) {
+        it.got = true;
+        if (it.type === 'fuel') {
+          fuel = Math.min(100, fuel + 32); g._bonus += 50;
+          g.sfx(520, 0.14, 'triangle', 0.05, 880);
+          for (let i = 0; i < 10; i++) particles.push({ x: it.x, y: it.y, vx: GameKit.rand(-90, 90), vy: GameKit.rand(-140, -20), life: 0.5, color: i % 2 ? '#4ade80' : '#fde047' });
+        } else {
+          g._bonus += 20;
+          g.sfx(920, 0.06, 'sine', 0.04, 1320);
+          for (let i = 0; i < 6; i++) particles.push({ x: it.x, y: it.y, vx: GameKit.rand(-70, 70), vy: GameKit.rand(-110, 0), life: 0.4, color: '#fde047' });
+        }
+      }
+    }
+    g.score = Math.floor(car.x / 10) + (g._bonus || 0);
+
+    // Visual dust / exhaust
+    exhaust -= dt;
+    if (gas && fuel > 0 && exhaust <= 0 && car.speed > 20) {
+      exhaust = 0.06;
+      particles.push({ x: car.x - 22, y: groundY(car.x) - 14, vx: -car.speed * 0.2 + GameKit.rand(-20, 10), vy: -GameKit.rand(10, 40), life: 0.45, color: 'rgba(148,163,184,.45)' });
+    }
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 30 * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+    wheelie += ((gas && car.speed > 60 ? -0.06 : 0) - wheelie) * Math.min(1, dt * 4);
+
+    // Out of fuel and stopped
+    if (fuel <= 0 && Math.abs(car.speed) < 6) {
+      g.over('Out of fuel at ' + Math.floor(car.x / 10) + ' m');
+      return;
+    }
+    // Stuck in a very steep valley and unable to climb
+    if (Math.abs(car.speed) < 4 && groundY(car.x + 30) - groundY(car.x) < -25 && g.time > 3) {
+      g.over('Stuck on a steep hill at ' + Math.floor(car.x / 10) + ' m');
+      return;
+    }
+  },
+
+  draw(ctx) {
+    // Sky
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#0b2148'); sky.addColorStop(0.55, '#14406b'); sky.addColorStop(1, '#1f5a7a');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    // Sun
+    ctx.save(); ctx.shadowColor = '#fde68a'; ctx.shadowBlur = 50; ctx.fillStyle = '#fef3c7';
+    ctx.beginPath(); ctx.arc(720, 110, 44, 0, 6.3); ctx.fill(); ctx.restore();
+    // Far hills
+    ctx.fillStyle = 'rgba(20,70,110,.65)';
+    ctx.beginPath(); ctx.moveTo(0, H);
+    for (let x = 0; x <= W; x += 24) ctx.lineTo(x, 300 + Math.sin((x + camX * 0.25) * 0.004) * 60 + Math.sin((x + camX * 0.25) * 0.009) * 22);
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(16,92,90,.55)';
+    ctx.beginPath(); ctx.moveTo(0, H);
+    for (let x = 0; x <= W; x += 24) ctx.lineTo(x, 330 + Math.sin((x + camX * 0.5) * 0.006 + 2) * 46);
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+    // Clouds
+    ctx.fillStyle = 'rgba(224,242,254,.12)';
+    for (let i = 0; i < 5; i++) {
+      const cx = ((i * 260 - camX * 0.1) % (W + 240) + W + 240) % (W + 240) - 120;
+      const cy = 60 + (i * 37) % 120;
+      ctx.beginPath(); ctx.ellipse(cx, cy, 70, 18, 0, 0, 6.3); ctx.ellipse(cx + 44, cy - 8, 44, 14, 0, 0, 6.3); ctx.fill();
+    }
+
+    // Terrain
+    const tg = ctx.createLinearGradient(0, 250, 0, H); tg.addColorStop(0, '#14532d'); tg.addColorStop(0.3, '#0f3d24'); tg.addColorStop(1, '#071c14');
+    ctx.fillStyle = tg; ctx.beginPath(); ctx.moveTo(0, H);
+    for (let x = -10; x <= W + 10; x += 10) ctx.lineTo(x, groundY(camX + x));
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#34d399'; ctx.lineWidth = 4; ctx.beginPath();
+    for (let x = -10; x <= W + 10; x += 10) { const y = groundY(camX + x); x === -10 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+    ctx.stroke();
+
+    // Distance markers every 100 m
+    for (let m = Math.floor(camX / 1000) * 1000; m < camX + W + 100; m += 1000) {
+      const sx = m - camX;
+      if (sx < -40 || sx > W + 40 || m === 0) continue;
+      const gy = groundY(m);
+      ctx.fillStyle = 'rgba(226,232,240,.65)'; ctx.fillRect(sx, gy - 54, 4, 54);
+      ctx.fillStyle = 'rgba(56,189,248,.9)'; GameKit.rr(ctx, sx - 18, gy - 74, 40, 22, 6); ctx.fill();
+      GameKit.text(ctx, (m / 10) + 'm', sx + 2, gy - 59, 11, '#04101f', 'center', 800);
+    }
+
+    // Items
+    for (const it of items) {
+      const sx = it.x - camX;
+      if (it.got || sx < -50 || sx > W + 50) continue;
+      if (it.type === 'fuel') {
+        const bob = Math.sin(api.time * 3 + it.x) * 4, y = it.y + bob;
+        ctx.save(); ctx.shadowColor = '#4ade80'; ctx.shadowBlur = 16;
+        ctx.fillStyle = '#16a34a'; GameKit.rr(ctx, sx - 15, y - 20, 30, 34, 6); ctx.fill();
+        ctx.fillStyle = '#bbf7d0'; ctx.fillRect(sx - 9, y - 14, 18, 5);
+        ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.moveTo(sx, y - 6); ctx.lineTo(sx + 6, y + 5); ctx.lineTo(sx - 6, y + 5); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#14532d'; ctx.fillRect(sx - 3, y - 26, 6, 7); ctx.restore();
+      } else {
+        const y = it.y + Math.sin(api.time * 3 + it.phase) * 5, sc = Math.max(0.3, Math.abs(Math.cos(api.time * 4 + it.phase)));
+        ctx.save(); ctx.translate(sx, y); ctx.scale(sc, 1);
+        ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(0, 0, 12, 0, 6.3); ctx.fill();
+        ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(0, 0, 7.5, 0, 6.3); ctx.fill(); ctx.restore();
+      }
+    }
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2.2)); ctx.fillStyle = p.color; ctx.fillRect(p.x - camX - 2, p.y - 2, 4, 4); }
+    ctx.globalAlpha = 1;
+
+    // Car
+    const sx = car.x - camX, gy = groundY(car.x);
+    const slope = Math.atan2(groundY(car.x + 22) - groundY(car.x - 22), 44);
+    ctx.save(); ctx.translate(sx, gy); ctx.rotate(slope + wheelie);
+    // Shadow
+    ctx.fillStyle = 'rgba(2,6,15,.35)'; ctx.beginPath(); ctx.ellipse(0, 2, 40, 8, 0, 0, 6.3); ctx.fill();
+    // Rear wheel and front wheel (spin with speed)
+    const spin = car.x * 0.02;
+    [[-24, -13, 14], [24, -13, 14]].forEach(([wx, wy, r]) => {
+      ctx.fillStyle = '#0b1220'; ctx.beginPath(); ctx.arc(wx, wy, r, 0, 6.3); ctx.fill();
+      ctx.fillStyle = '#475569'; ctx.beginPath(); ctx.arc(wx, wy, r * 0.52, 0, 6.3); ctx.fill();
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2.5;
+      for (let k = 0; k < 3; k++) { const a = spin + k * Math.PI / 3; ctx.beginPath(); ctx.moveTo(wx - Math.cos(a) * r * 0.55, wy - Math.sin(a) * r * 0.55); ctx.lineTo(wx + Math.cos(a) * r * 0.55, wy + Math.sin(a) * r * 0.55); ctx.stroke(); }
+    });
+    // Suspension
+    ctx.strokeStyle = '#64748b'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-24, -13); ctx.lineTo(-18, -28); ctx.moveTo(24, -13); ctx.lineTo(18, -28); ctx.stroke();
+    // Body
+    const bg = ctx.createLinearGradient(0, -46, 0, -16); bg.addColorStop(0, '#7dd3fc'); bg.addColorStop(0.5, '#2563eb'); bg.addColorStop(1, '#1e3a8a');
+    ctx.fillStyle = bg; ctx.beginPath();
+    ctx.moveTo(-34, -20); ctx.lineTo(-36, -34); ctx.lineTo(-16, -38); ctx.lineTo(-8, -52); ctx.lineTo(14, -52); ctx.lineTo(24, -38); ctx.lineTo(38, -34); ctx.lineTo(40, -20); ctx.closePath(); ctx.fill();
+    // Window
+    ctx.fillStyle = 'rgba(6,15,32,.82)'; ctx.beginPath(); ctx.moveTo(-6, -48); ctx.lineTo(11, -48); ctx.lineTo(18, -38); ctx.lineTo(-9, -38); ctx.closePath(); ctx.fill();
+    // Roll bar
+    ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-14, -38); ctx.lineTo(-9, -54); ctx.lineTo(15, -54); ctx.lineTo(22, -38); ctx.stroke();
+    // Driver
+    ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(2, -42, 7, 0, 6.3); ctx.fill();
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(-3, -45, 10, 4);
+    // Headlight
+    ctx.fillStyle = '#fef9c3'; ctx.beginPath(); ctx.arc(37, -28, 4, 0, 6.3); ctx.fill();
+    ctx.restore();
+
+    // HUD
+    ctx.fillStyle = 'rgba(6,16,34,.78)'; GameKit.rr(ctx, 16, 14, 250, 60, 16); ctx.fill();
+    ctx.strokeStyle = 'rgba(96,165,250,.3)'; ctx.lineWidth = 1.5; ctx.stroke();
+    GameKit.text(ctx, 'FUEL', 28, 38, 12, '#bfdbfe', 'left', 800);
+    ctx.fillStyle = 'rgba(148,163,184,.22)'; GameKit.rr(ctx, 74, 27, 150, 13, 6.5); ctx.fill();
+    ctx.fillStyle = fuel > 35 ? '#34d399' : fuel > 15 ? '#fbbf24' : '#fb7185'; GameKit.rr(ctx, 74, 27, 150 * Math.max(0, fuel / 100), 13, 6.5); ctx.fill();
+    GameKit.text(ctx, Math.round(fuel) + '%', 232, 39, 12, '#eaf4ff', 'left', 700);
+    GameKit.text(ctx, Math.floor(car.x / 10) + ' m', 28, 63, 16, '#7dd3fc', 'left', 800);
+    GameKit.text(ctx, Math.max(0, Math.round(car.speed * 0.36)) + ' km/h', 250, 63, 13, '#bfdbfe', 'right', 700);
+    if (fuel <= 0) GameKit.text(ctx, 'OUT OF FUEL!', W / 2, 120, 22, '#fb7185', 'center', 800);
+  }
+});
+</script>
+</body>
+</html>

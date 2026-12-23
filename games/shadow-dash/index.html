@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shadow Dash · Code Maths Arcade</title>
+<meta name="description" content="An endless night runner: jump spikes and crates, slide under drones and leap over pits.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071429'/%3E%3Cpath d='M14 50 30 14l8 16 12-6-8 26z' fill='%2338bdf8'/%3E%3C/svg%3E">
+<script src="../_shared/kit.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+const W = 900, H = 520, GROUND = 420, GRAV = 2400, JUMP = -780, DJUMP = -680;
+const PLAYER_X = 180;
+let player, speed, dist, obstacles, pits, coins, particles, spawnTimer, nextGap, buildings, stars, shake, slideHeld;
+
+function resetRun(g) {
+  player = { x: PLAYER_X, y: GROUND, vy: 0, w: 34, h: 60, onGround: true, jumps: 0, slide: 0, run: 0 };
+  speed = 360; dist = 0; obstacles = []; pits = []; coins = []; particles = [];
+  spawnTimer = 1.6; nextGap = 1.3; shake = 0; slideHeld = false;
+  buildings = []; for (let i = 0; i < 14; i++) buildings.push({ x: i * 80, w: GameKit.rand(46, 78), h: GameKit.rand(70, 210) });
+  stars = []; for (let i = 0; i < 50; i++) stars.push({ x: GameKit.rand(0, W), y: GameKit.rand(20, 280), s: GameKit.rand(0.6, 1.9) });
+}
+function playerBox() {
+  const h = player.slide > 0 ? 32 : player.h;
+  return { x: player.x - player.w / 2, y: player.y - h, w: player.w, h };
+}
+function onPit(x) { return pits.some(p => x + 8 > p.x && x - 8 < p.x + p.w); }
+function jump(g) {
+  if (player.jumps < 2) {
+    player.vy = player.jumps === 0 ? JUMP : DJUMP;
+    player.jumps += 1; player.onGround = false; player.slide = 0;
+    g.sfx(player.jumps === 1 ? 420 : 560, 0.08, 'sine', 0.035, 760);
+    for (let i = 0; i < 6; i++) particles.push({ x: player.x, y: player.y, vx: GameKit.rand(-90, 60), vy: GameKit.rand(-40, 60), life: 0.35, color: '#7dd3fc' });
+  }
+}
+function spawnPattern(g) {
+  const roll = Math.random();
+  const x = W + 80;
+  if (roll < 0.26) {
+    obstacles.push({ type: 'spike', x, y: GROUND - 28, w: GameKit.rand(34, 54), h: 28 });
+    if (Math.random() < 0.3) { obstacles.push({ type: 'spike', x: x + 70, y: GROUND - 28, w: 40, h: 28 }); }
+  } else if (roll < 0.5) {
+    obstacles.push({ type: 'crate', x, y: GROUND - 56, w: 46, h: 56 });
+  } else if (roll < 0.74) {
+    obstacles.push({ type: 'drone', x, y: GROUND - 112, w: 78, h: 34, baseY: GROUND - 112, t: GameKit.rand(0, 6) });
+  } else {
+    const w = GameKit.rand(84, 128);
+    pits.push({ x, w });
+    coins.push({ x: x + w / 2, y: GROUND - 128, r: 12, got: false });
+  }
+  if (Math.random() < 0.35) coins.push({ x: x + 30, y: roll < 0.5 && roll >= 0.26 ? GROUND - 130 : GROUND - 86, r: 11, got: false });
+  nextGap = GameKit.clamp(1.35 - (speed - 360) / 1000, 0.82, 1.35) + GameKit.rand(0.05, 0.32);
+}
+
+const api = GameKit.game({
+  id: 'shadow-dash', title: 'Shadow Dash', width: W, height: H,
+  hint: 'Run as far as you can. Jump twice, slide under drones, collect coins.',
+  hints: ['<b>Jump</b> — Space, ↑ / W, or tap the upper screen (double jump works!)', '<b>Slide</b> — ↓ / S, or hold the lower screen', 'Spikes and crates: jump. Drones: slide. Pits: jump early.'],
+  touch: 'tap', accent: '#38bdf8',
+
+  reset(g) { resetRun(g); g._coins = 0; },
+
+  onDown(x, y, g) {
+    if (g.state !== 'playing') return;
+    if (y > H * 0.62) { player.slide = 0.75; player.w = 42; g.sfx(260, 0.08, 'triangle', 0.03, 180); }
+    else jump(g);
+  },
+
+  update(dt, g) {
+    speed = Math.min(820, speed + 9 * dt);
+    dist += speed * dt;
+    g.score = Math.floor(dist / 10) + (g._coins || 0) * 15;
+
+    // Slide
+    if (g.keys.down) { if (player.onGround) { player.slide = Math.max(player.slide, 0.08); player.w = 42; } slideHeld = true; }
+    else { slideHeld = false; player.slide = Math.max(0, player.slide - dt); if (player.slide === 0) player.w = 34; }
+    if (g.pressed.action || g.pressed.up) jump(g);
+
+    // Physics
+    player.vy += GRAV * dt;
+    player.y += player.vy * dt;
+    const groundHere = onPit(player.x) ? H + 400 : GROUND;
+    if (player.y >= groundHere && player.vy >= 0) {
+      if (!player.onGround) { shake = Math.min(1, Math.abs(player.vy) / 1400); }
+      player.y = groundHere; player.vy = 0; player.onGround = true; player.jumps = 0;
+    } else if (player.y < GROUND) { player.onGround = false; }
+    if (player.y > H + 80) { g.over('Fell into a pit after ' + Math.floor(dist / 10) + ' m'); return; }
+    player.run += speed * dt * 0.03;
+
+    // World scroll
+    for (const o of obstacles) o.x -= speed * dt;
+    for (const p of pits) p.x -= speed * dt;
+    for (const c of coins) c.x -= speed * dt;
+    obstacles = obstacles.filter(o => o.x + o.w > -40);
+    pits = pits.filter(p => p.x + p.w > -40);
+    coins = coins.filter(c => c.x > -40 && !c.got);
+    for (const b of buildings) { b.x -= speed * dt * 0.22; if (b.x + b.w < -20) { b.x += 14 * 80; b.h = GameKit.rand(70, 210); b.w = GameKit.rand(46, 78); } }
+    for (const s of stars) { s.x -= speed * dt * 0.04; if (s.x < 0) { s.x = W; s.y = GameKit.rand(20, 280); } }
+    for (const d of obstacles) if (d.type === 'drone') { d.t += dt; d.y = d.baseY + Math.sin(d.t * 4) * 5; }
+
+    // Spawning
+    spawnTimer -= dt;
+    if (spawnTimer <= 0 && dist > 300) { spawnPattern(g); spawnTimer = nextGap; }
+
+    // Collisions
+    const pb = playerBox();
+    for (const o of obstacles) {
+      if (o.type === 'drone') {
+        const box = { x: o.x + 8, y: o.y + 6, w: o.w - 16, h: o.h - 10 };
+        if (GameKit.hit(pb, box)) { g.over('Clipped by a drone after ' + Math.floor(dist / 10) + ' m'); return; }
+      } else {
+        const sb = { x: o.x + 5, y: o.y + 5, w: o.w - 10, h: o.h - 5 };
+        if (GameKit.hit(pb, sb)) { g.over((o.type === 'spike' ? 'Spiked' : 'Crashed into a crate') + ' after ' + Math.floor(dist / 10) + ' m'); return; }
+      }
+    }
+    for (const c of coins) {
+      if (!c.got && Math.hypot(c.x - player.x, c.y - (player.y - 30)) < 34) {
+        c.got = true; g._coins = (g._coins || 0) + 1;
+        g.sfx(880, 0.06, 'sine', 0.04, 1320);
+        for (let i = 0; i < 6; i++) particles.push({ x: c.x, y: c.y, vx: GameKit.rand(-80, 80), vy: GameKit.rand(-120, 0), life: 0.4, color: '#fde047' });
+      }
+    }
+    for (const p of particles) { p.x += p.vx * dt - speed * dt * 0.3; p.y += p.vy * dt; p.vy += 300 * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+    shake = Math.max(0, shake - dt * 5);
+  },
+
+  draw(ctx) {
+    ctx.save();
+    if (shake > 0) ctx.translate(GameKit.rand(-5, 5) * shake, GameKit.rand(-4, 4) * shake);
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#07142e'); grad.addColorStop(0.55, '#0b2038'); grad.addColorStop(1, '#050d1c');
+    ctx.fillStyle = grad; ctx.fillRect(-10, -10, W + 20, H + 20);
+    // Moon
+    ctx.save(); ctx.shadowColor = '#bfdbfe'; ctx.shadowBlur = 30; ctx.fillStyle = '#dbeafe';
+    ctx.beginPath(); ctx.arc(740, 110, 38, 0, 6.3); ctx.fill(); ctx.restore();
+    ctx.fillStyle = '#07142e'; ctx.beginPath(); ctx.arc(756, 100, 34, 0, 6.3); ctx.fill();
+    for (const s of stars) { ctx.fillStyle = `rgba(191,219,254,${0.3 + s.s * 0.25})`; ctx.fillRect(s.x, s.y, s.s, s.s); }
+    // City skyline
+    for (const b of buildings) {
+      ctx.fillStyle = '#0a1a33'; ctx.fillRect(b.x, GROUND - b.h, b.w, b.h);
+      ctx.fillStyle = 'rgba(125,211,252,.28)';
+      for (let wy = GROUND - b.h + 12; wy < GROUND - 14; wy += 22) for (let wx = b.x + 8; wx < b.x + b.w - 10; wx += 16) {
+        if ((Math.floor(wx * 7 + wy * 13) % 5) === 0) ctx.fillRect(wx, wy, 6, 9);
+      }
+    }
+    // Ground
+    const gg = ctx.createLinearGradient(0, GROUND, 0, H); gg.addColorStop(0, '#12305a'); gg.addColorStop(1, '#07142a');
+    ctx.fillStyle = gg; ctx.fillRect(0, GROUND, W, H - GROUND);
+    ctx.strokeStyle = 'rgba(125,211,252,.55)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, GROUND); ctx.lineTo(W, GROUND); ctx.stroke();
+    // Pit cut-outs
+    for (const p of pits) {
+      ctx.fillStyle = '#02060f'; ctx.fillRect(p.x, GROUND, p.w, H - GROUND);
+      ctx.fillStyle = 'rgba(56,189,248,.35)'; ctx.fillRect(p.x, GROUND, p.w, 4);
+      for (let i = 0; i < 3; i++) { ctx.fillStyle = 'rgba(251,113,133,.35)'; ctx.beginPath(); ctx.moveTo(p.x + 14 + i * (p.w - 28) / 2.2, H - 4); ctx.lineTo(p.x + 22 + i * (p.w - 28) / 2.2, GROUND + 26); ctx.lineTo(p.x + 30 + i * (p.w - 28) / 2.2, H - 4); ctx.fill(); }
+    }
+    // Speed lines
+    ctx.strokeStyle = 'rgba(125,211,252,.12)'; ctx.lineWidth = 2;
+    for (let i = 0; i < 7; i++) { const y = 120 + i * 42, x = (i * 173 - (dist * 1.7 % 260) + 260) % (W + 260) - 130; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 70, y); ctx.stroke(); }
+
+    // Obstacles
+    for (const o of obstacles) {
+      if (o.type === 'spike') {
+        ctx.fillStyle = '#fb7185'; ctx.beginPath();
+        const n = Math.max(1, Math.round(o.w / 18));
+        for (let i = 0; i < n; i++) { const sx = o.x + i * o.w / n; ctx.moveTo(sx, GROUND); ctx.lineTo(sx + o.w / n / 2, o.y); ctx.lineTo(sx + o.w / n, GROUND); }
+        ctx.fill();
+      } else if (o.type === 'crate') {
+        ctx.fillStyle = '#b45309'; GameKit.rr(ctx, o.x, o.y, o.w, o.h, 5); ctx.fill();
+        ctx.strokeStyle = '#78350f'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(o.x + 5, o.y + 5); ctx.lineTo(o.x + o.w - 5, o.y + o.h - 5); ctx.moveTo(o.x + o.w - 5, o.y + 5); ctx.lineTo(o.x + 5, o.y + o.h - 5); ctx.stroke();
+      } else {
+        ctx.save(); ctx.translate(o.x + o.w / 2, o.y + o.h / 2);
+        ctx.fillStyle = 'rgba(192,132,252,.2)'; ctx.beginPath(); ctx.ellipse(0, 26, 34, 8, 0, 0, 6.3); ctx.fill();
+        ctx.fillStyle = '#7c3aed'; GameKit.rr(ctx, -o.w / 2, -o.h / 2, o.w, o.h, 12); ctx.fill();
+        ctx.fillStyle = '#1e1b4b'; GameKit.rr(ctx, -16, -8, 32, 12, 6); ctx.fill();
+        const blink = Math.sin(o.t * 14) > 0 ? '#fb7185' : '#fecdd3';
+        ctx.fillStyle = blink; ctx.beginPath(); ctx.arc(-10, -2, 3.5, 0, 6.3); ctx.arc(10, -2, 3.5, 0, 6.3); ctx.fill();
+        ctx.strokeStyle = '#a78bfa'; ctx.lineWidth = 3;
+        const rot = Math.sin(o.t * 40) * 0.2;
+        ctx.beginPath(); ctx.moveTo(-o.w / 2, -o.h / 2 + 4); ctx.lineTo(-o.w / 2 - 26, -o.h / 2 - 4 + rot); ctx.moveTo(o.w / 2, -o.h / 2 + 4); ctx.lineTo(o.w / 2 + 26, -o.h / 2 - 4 - rot); ctx.stroke();
+        ctx.restore();
+      }
+    }
+    // Coins
+    for (const c of coins) {
+      const sx = Math.max(0.25, Math.abs(Math.cos(api.time * 4 + c.x * 0.01)));
+      ctx.save(); ctx.translate(c.x, c.y); ctx.scale(sx, 1);
+      ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(0, 0, c.r, 0, 6.3); ctx.fill();
+      ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(0, 0, c.r * 0.62, 0, 6.3); ctx.fill(); ctx.restore();
+    }
+    for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / 0.45); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); }
+    ctx.globalAlpha = 1;
+
+    // Player (shadow ninja)
+    ctx.save(); ctx.translate(player.x, player.y);
+    ctx.fillStyle = 'rgba(2,6,15,.45)'; ctx.beginPath(); ctx.ellipse(0, 2, 26, 6, 0, 0, 6.3); ctx.fill();
+    if (player.slide > 0) {
+      ctx.fillStyle = '#1d4ed8'; GameKit.rr(ctx, -24, -30, 48, 24, 12); ctx.fill();
+      ctx.fillStyle = '#e0f2fe'; GameKit.rr(ctx, 6, -28, 16, 15, 6); ctx.fill();
+      ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.moveTo(-22, -20); ctx.lineTo(-52, -30 - Math.sin(api.time * 30) * 4); ctx.lineTo(-46, -14); ctx.closePath(); ctx.fill();
+    } else {
+      const stride = player.onGround ? Math.sin(player.run) : 0.4;
+      // legs
+      ctx.strokeStyle = '#0f2a55'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-4, -16); ctx.lineTo(-4 + stride * 16, 0); ctx.moveTo(4, -16); ctx.lineTo(4 - stride * 16, -2); ctx.stroke();
+      // body
+      ctx.fillStyle = '#2563eb'; GameKit.rr(ctx, -13, -46, 26, 32, 9); ctx.fill();
+      // scarf
+      ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.moveTo(-8, -42); ctx.lineTo(-44 - Math.sin(player.run) * 6, -48 + Math.cos(player.run * 1.3) * 6); ctx.lineTo(-38, -34 + Math.sin(player.run * 1.1) * 5); ctx.closePath(); ctx.fill();
+      // head
+      ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.arc(0, -53, 12, 0, 6.3); ctx.fill();
+      ctx.fillStyle = '#0f2a55'; GameKit.rr(ctx, -12, -63, 24, 13, 6); ctx.fill();
+      ctx.fillStyle = '#fde047'; ctx.fillRect(1, -55, 8, 3);
+    }
+    ctx.restore();
+    ctx.restore();
+
+    // HUD
+    GameKit.text(ctx, Math.floor(dist / 10) + ' m', W - 24, 44, 26, '#eaf4ff', 'right', 800);
+    GameKit.text(ctx, 'Coins ' + (api._coins || 0) + ' · ' + Math.round(speed / 10) + ' km/h', 24, 44, 15, '#93c5fd', 'left', 700);
+    const barW = 180; ctx.fillStyle = 'rgba(148,163,184,.2)'; GameKit.rr(ctx, 24, 54, barW, 6, 3); ctx.fill();
+    ctx.fillStyle = '#38bdf8'; GameKit.rr(ctx, 24, 54, barW * ((speed - 360) / 460), 6, 3); ctx.fill();
+  }
+});
+</script>
+</body>
+</html>

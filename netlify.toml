@@ -12,6 +12,16 @@
   status = 200
   force = true
 
+# Public web proxy endpoint used by /proxy/. Disable with WEB_PROXY_ENABLED=false.
+[[redirects]]
+  from = "/api/web"
+  to = "/.netlify/functions/web"
+  status = 200
+  force = true
+
+[dev]
+  publish = "dist"
+
 [build.environment]
   NODE_VERSION = "22"
 

@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths:
       - "games/koma/**"
+      - "games/_shared/**"
+      - "games/mine/**"
+      - "games/anix/**"
+      - "proxy/**"
       - "api/**"
       - "netlify/**"
       - "netlify.toml"
@@ -15,6 +19,10 @@ on:
   pull_request:
     paths:
       - "games/koma/**"
+      - "games/_shared/**"
+      - "games/mine/**"
+      - "games/anix/**"
+      - "proxy/**"
       - "api/**"
       - "netlify/**"
       - "netlify.toml"
@@ -36,7 +44,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run Koma API and frontend checks
-        run: npm run test:netlify
+      - name: Run all smoke checks
+        run: npm test
       - name: Verify Netlify build
         run: npm run build

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#151a19">
+<meta name="theme-color" content="#07090f">
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -11,7 +11,7 @@
 <meta name="description" content="Koma — a considered space to discover manga, organise your library and keep your place while reading.">
 <title>Koma — Manga & Manhwa</title>
 <style>
-:root{color-scheme:dark;--bg:#080d18;--bg2:#0c1423;--panel:#101b2d;--panel2:#14233a;--panel3:#1b304c;--line:#243a58;--text:#edf5ff;--muted:#91a4bd;--muted2:#647b98;--blue:#4b9cff;--cyan:#43d8e8;--purple:#9583ff;--green:#54d6a4;--red:#ff7185;--shadow:0 20px 55px #0005;--radius:20px;--sidebar:232px}
+:root{color-scheme:dark;--bg:#07090f;--bg2:#0b1220;--panel:#0d1829;--panel2:#122238;--panel3:#172d4a;--line:#1f3858;--line-strong:#2f5580;--text:#eef6ff;--muted:#9db2d0;--muted2:#6f84a4;--blue:#38bdf8;--cyan:#2dd4bf;--purple:#818cf8;--green:#54d6a4;--red:#ff7185;--shadow:0 20px 55px #0007;--radius:20px;--sidebar:232px;--ease-apple:cubic-bezier(0.22,1,0.36,1);--ease-pop:cubic-bezier(0.34,1.44,0.64,1)}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 70% -20%,#17365b 0,transparent 42%),radial-gradient(ellipse at 0% 85%,#102744 0,transparent 35%),var(--bg);color:var(--text);font:14px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}button,input,select{font:inherit}button{cursor:pointer;color:inherit}img{max-width:100%}.hidden{display:none!important}.muted{color:var(--muted)}
 .app-shell{min-height:100vh}.sidebar{position:fixed;inset:0 auto 0 0;width:var(--sidebar);padding:27px 16px 18px;background:#081322ed;border-right:1px solid #233a57;backdrop-filter:blur(22px);z-index:20;display:flex;flex-direction:column}.brand{display:flex;align-items:center;gap:10px;padding:0 11px 28px;font-size:24px;font-weight:950;letter-spacing:-1.5px}.brand-mark{width:34px;height:34px;border-radius:12px;background:linear-gradient(135deg,var(--blue),var(--cyan));display:grid;place-items:center;color:#06111f;font-size:18px;box-shadow:0 7px 24px #38bdf855}.brand span{color:var(--cyan)}.brand small{display:block;font-size:10px;font-weight:650;letter-spacing:1.7px;color:var(--muted);margin-top:-3px}.nav-label{padding:13px 12px 8px;color:#6983a4;font-size:10px;font-weight:850;text-transform:uppercase;letter-spacing:.16em}.nav{display:grid;gap:5px}.nav button{width:100%;display:flex;align-items:center;gap:12px;padding:11px 12px;border:1px solid transparent;border-radius:12px;background:transparent;text-align:left;color:#a7bad2;font-weight:700;transition:background .18s,border .18s,transform .18s}.nav button:hover{background:#142640;color:white;transform:translateX(2px)}.nav button.active{background:linear-gradient(100deg,#1d3d66,#142b49);border-color:#2b527e;color:white;box-shadow:inset 3px 0 var(--blue)}.nav-ico{width:20px;text-align:center;font-size:17px}.side-bottom{margin-top:auto;padding:14px 13px;border:1px solid #203954;background:#0b192b;border-radius:15px}.side-bottom strong{font-size:12px}.side-bottom p{margin:4px 0 0;color:var(--muted);font-size:11px}.main{margin-left:var(--sidebar);min-height:100vh;padding:22px clamp(18px,3.4vw,52px) 80px;max-width:1720px}.topbar{display:flex;align-items:center;gap:14px;margin:0 0 25px}.mobile-brand{display:none}.global-search{position:relative;flex:1;max-width:650px}.global-search input{width:100%;height:46px;padding:0 50px 0 44px;border:1px solid #29415f;border-radius:14px;background:#0d1a2b;color:var(--text);outline:0;transition:.2s}.global-search input:focus{border-color:var(--blue);box-shadow:0 0 0 4px #3987ff20}.search-symbol{position:absolute;left:15px;top:12px;font-size:17px;color:#819cb9}.search-shortcut{position:absolute;right:11px;top:10px;border:1px solid #304762;border-radius:7px;padding:2px 7px;font-size:10px;color:#7f94ad}.top-actions{display:flex;align-items:center;gap:9px;margin-left:auto}.icon-btn,.soft-btn{border:1px solid var(--line);border-radius:12px;background:#101e31;color:#cfe0f4;padding:10px 12px;transition:.18s}.icon-btn:hover,.soft-btn:hover{border-color:#4777ae;background:#172a44}.page{display:none}.page.active{display:block;animation:fadeIn .22s ease}@keyframes fadeIn{from{opacity:.4;transform:translateY(5px)}to{opacity:1;transform:none}}
 .hero{position:relative;overflow:hidden;padding:clamp(25px,4vw,48px);border:1px solid #2b4b70;border-radius:26px;background:linear-gradient(115deg,#142d4b 0%,#10233d 48%,#102b3a 100%);box-shadow:var(--shadow);min-height:220px}.hero:before,.hero:after{content:"";position:absolute;border-radius:50%;pointer-events:none;filter:blur(2px)}.hero:before{width:310px;height:310px;right:-55px;top:-170px;background:#399bff24}.hero:after{width:230px;height:230px;right:120px;bottom:-180px;background:#42d9e824}.hero-content{position:relative;z-index:1;max-width:620px}.eyebrow{font-size:10px;font-weight:900;letter-spacing:.19em;text-transform:uppercase;color:#89d9ed}.hero h1{margin:10px 0 9px;font-size:clamp(30px,4vw,48px);line-height:1.08;letter-spacing:-1.7px}.hero p{max-width:500px;margin:0;color:#b0c6df;font-size:14px}.hero-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:21px}.primary-btn,.secondary-btn{border:0;border-radius:12px;padding:11px 16px;font-weight:800;transition:transform .18s,filter .18s}.primary-btn{background:linear-gradient(110deg,#398cff,#22bcd4);color:#05121e;box-shadow:0 8px 25px #228fe544}.secondary-btn{background:#d8eaff14;border:1px solid #ffffff22;color:#e8f5ff}.primary-btn:hover,.secondary-btn:hover{transform:translateY(-2px);filter:brightness(1.08)}.hero-art{position:absolute;right:5%;top:50%;transform:translateY(-50%);width:225px;height:165px;display:flex;align-items:center;justify-content:center;gap:10px;opacity:.92}.hero-art .tile{width:94px;height:135px;border-radius:12px;border:1px solid #ffffff32;background:linear-gradient(150deg,#3286bc,#142950 75%);box-shadow:0 15px 35px #0005;transform:rotate(-9deg);display:grid;place-items:center;font-size:38px}.hero-art .tile:nth-child(2){transform:rotate(8deg) translateY(10px);background:linear-gradient(150deg,#5b5ec0,#19274a 75%)}.hero-art .tile:nth-child(3){width:74px;height:112px;transform:rotate(16deg) translateY(-4px);background:linear-gradient(150deg,#168a8b,#17324b 75%)}
@@ -39,36 +39,45 @@ html[data-theme="light"]{color-scheme:light;--bg:#eef4fb;--bg2:#e7eff9;--panel:#
 @media(max-width:620px){.chapter-tools{grid-template-columns:1fr 1fr}.chapter-tools-actions{grid-column:1/-1}.chapter-tools-actions button{flex:1}}
 
 
-/* Koma interface pass: flat surfaces, quiet borders, no decorative gradients. */
-:root{--bg:#111615;--bg2:#171e1c;--panel:#1a2220;--panel2:#202a27;--panel3:#293632;--line:#35443e;--text:#eeeDE5;--muted:#a7b1a9;--muted2:#7f8c83;--blue:#b8c6ba;--cyan:#d4d9c9;--purple:#b6b1a4;--green:#a8c1a8;--red:#dc8c83;--shadow:0 16px 42px #0004;--radius:12px;--sidebar:224px}
-body{background:var(--bg)!important;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.005em}
-.sidebar{background:#151b19!important;backdrop-filter:none!important;border-right:1px solid #303b35!important}
-.brand-mark{background:#d7ded2!important;color:#1b221e!important;box-shadow:none!important;border-radius:9px!important}
-.brand span{color:#c7d2c2!important}
-.nav button{border-radius:8px!important;transition:background .14s,border-color .14s!important}
-.nav button:hover{transform:none!important;background:#202925!important}
-.nav button.active{background:#27332d!important;border-color:#3b4c42!important;box-shadow:inset 2px 0 #c5d0c3!important}
-.side-bottom,.panel,.manga-card,.book-card,.chapter-entry,.empty-state,.dialog,.reader-top,.reader-bottom{background:var(--panel)!important;background-image:none!important;border-color:var(--line)!important;box-shadow:none!important;border-radius:11px!important}
-.panel{padding:16px!important}
-.primary-btn,.secondary-btn,.tiny-btn,.reader-control,.close-btn{background:#27332d!important;background-image:none!important;color:var(--text)!important;border:1px solid #44534a!important;border-radius:8px!important;box-shadow:none!important}
-.primary-btn{background:#d8dfd4!important;color:#1b241e!important;border-color:#d8dfd4!important;font-weight:800}
-.primary-btn:hover,.secondary-btn:hover,.tiny-btn:hover,.reader-control:hover{filter:brightness(1.09);transform:none!important}
-.global-search input,.search-input,.chapter-tools input,.settings-grid input,.settings-grid select{background:#171e1c!important;border:1px solid #3a4940!important;border-radius:8px!important;box-shadow:none!important}
-.manga-card{overflow:hidden;border:1px solid var(--line)!important;transition:border-color .16s,transform .16s!important}
-.manga-card:hover{transform:translateY(-2px)!important;border-color:#718477!important}
-.cover-wrap{background:#202925!important}
-.cover-tag{background:#27342d!important;color:#d6dfd5!important;backdrop-filter:none!important}
-.save-mini{background:#18201c!important;border:1px solid #526056!important}
-.card-title,.page-heading h1{letter-spacing:-.025em!important}
-.reader-overlay{background:#0c100f!important}
-.reader-top,.reader-bottom{border-radius:0!important;background:#121816!important}
-.reader-page{max-width:min(100%,1040px)!important;margin-inline:auto!important}
-.toast{background:#d8dfd4!important;color:#18221b!important;border:1px solid #abb8aa!important;box-shadow:none!important}
-.network-status{position:fixed;right:14px;bottom:14px;z-index:90;padding:8px 11px;border:1px solid #425047;border-radius:8px;background:#19211d;color:#dce5d9;font-size:11px;line-height:1.35;max-width:min(360px,calc(100vw - 28px));display:none}
-.network-status.show{display:block}.network-status.offline{border-color:#906c51;color:#f0c9a8}.network-status.cache{border-color:#607c62;color:#d1e2ce}
-.reader-pages img.page-error{min-height:70px;object-fit:contain;background:#202925;color:#efb9ae}
-.hero{background:#1b2520!important;background-image:none!important;border-color:#35443e!important;box-shadow:none!important;border-radius:12px!important}.hero:before,.hero:after,.hero-art{display:none!important}.hero h1{letter-spacing:-.035em!important}.hero p{color:#b4beb5!important}.cover-fallback,.book-cover{background:#202925!important;background-image:none!important}.loader:after{background:#b9c5b8!important;background-image:none!important}
-.remote-page-pending{background:#1b2420;min-height:180px}
+/* Liquid-glass pass — shared dark blue/teal identity with the main hub. */
+html[data-theme="dark"] body{background:radial-gradient(ellipse at 70% -20%,rgba(56,189,248,.22) 0,transparent 42%),radial-gradient(ellipse at 0% 85%,rgba(45,212,191,.14) 0,transparent 35%),radial-gradient(ellipse at 45% 115%,rgba(56,120,220,.16) 0,transparent 55%),var(--bg)!important;color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+html[data-theme="dark"] .sidebar{background:linear-gradient(180deg,rgba(12,24,43,.86),rgba(7,14,26,.82))!important;backdrop-filter:blur(22px) saturate(140%)!important;border-right:1px solid var(--line)!important}
+html[data-theme="dark"] .brand-mark{background:linear-gradient(135deg,#7fe3ff,var(--blue) 48%,var(--cyan))!important;color:#04101f!important;box-shadow:0 7px 24px rgba(56,189,248,.34)!important;border-radius:11px!important}
+html[data-theme="dark"] .brand span{color:var(--blue)!important}
+html[data-theme="dark"] .nav button{border-radius:12px!important;transition:background .18s var(--ease-apple),border-color .18s,transform .18s!important}
+html[data-theme="dark"] .nav button:hover{background:rgba(56,189,248,.1)!important;color:#fff;transform:translateX(2px)!important}
+html[data-theme="dark"] .nav button.active{background:linear-gradient(100deg,rgba(45,101,167,.55),rgba(17,43,78,.55))!important;border-color:rgba(125,190,255,.34)!important;color:#fff!important;box-shadow:inset 3px 0 var(--blue),inset 0 1px 0 rgba(255,255,255,.08)!important}
+html[data-theme="dark"] .side-bottom,html[data-theme="dark"] .panel,html[data-theme="dark"] .manga-card,html[data-theme="dark"] .book-card,html[data-theme="dark"] .chapter-entry,html[data-theme="dark"] .empty-state,html[data-theme="dark"] .dialog{background:linear-gradient(160deg,rgba(16,33,59,.78),rgba(8,17,32,.82))!important;border:1px solid var(--line)!important;border-radius:16px!important;box-shadow:var(--shadow)!important}
+html[data-theme="dark"] .manga-card:hover{transform:translateY(-3px)!important;border-color:rgba(125,200,255,.5)!important;box-shadow:0 20px 46px rgba(0,5,18,.6)!important}
+html[data-theme="dark"] .panel{padding:18px!important}
+html[data-theme="dark"] .primary-btn{background:linear-gradient(135deg,#7fe3ff 0%,var(--blue) 48%,var(--cyan) 100%)!important;color:#04101f!important;border:0!important;border-radius:999px!important;font-weight:850!important;box-shadow:0 10px 26px rgba(56,189,248,.3),inset 0 1px 0 rgba(255,255,255,.7)!important}
+html[data-theme="dark"] .secondary-btn,html[data-theme="dark"] .tiny-btn,html[data-theme="dark"] .close-btn{background:rgba(255,255,255,.06)!important;color:var(--text)!important;border:1px solid var(--line-strong)!important;border-radius:999px!important;box-shadow:none!important}
+html[data-theme="dark"] .primary-btn:hover,html[data-theme="dark"] .secondary-btn:hover,html[data-theme="dark"] .tiny-btn:hover{filter:brightness(1.1);transform:translateY(-1px)!important}
+html[data-theme="dark"] .global-search input,html[data-theme="dark"] .search-input,html[data-theme="dark"] .chapter-tools input,html[data-theme="dark"] .settings-grid input,html[data-theme="dark"] .settings-grid select{background:rgba(4,11,24,.62)!important;border:1px solid var(--line-strong)!important;border-radius:999px!important;box-shadow:none!important}
+html[data-theme="dark"] .global-search input:focus{border-color:rgba(125,225,255,.85)!important;box-shadow:0 0 0 4px rgba(56,189,248,.16)!important}
+html[data-theme="dark"] .manga-card{overflow:hidden;border:1px solid var(--line)!important;transition:border-color .18s,transform .2s var(--ease-apple),box-shadow .2s!important}
+html[data-theme="dark"] .cover-wrap{background:linear-gradient(160deg,#12233b,#0a1424)!important}
+html[data-theme="dark"] .cover-tag{background:rgba(7,18,34,.78)!important;color:#cfe9ff!important;backdrop-filter:blur(8px)!important}
+html[data-theme="dark"] .save-mini{background:rgba(7,18,34,.72)!important;border:1px solid var(--line-strong)!important}
+html[data-theme="dark"] .tab{border:1px solid var(--line)!important;background:rgba(8,18,34,.55)!important;color:var(--muted)!important;border-radius:999px!important}
+html[data-theme="dark"] .tab.active{background:linear-gradient(120deg,rgba(56,189,248,.26),rgba(45,212,191,.18))!important;color:#fff!important;border-color:rgba(125,210,255,.5)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.1)!important}
+html[data-theme="dark"] .hero{background:linear-gradient(115deg,rgba(18,43,78,.78) 0%,rgba(11,27,49,.72) 48%,rgba(10,44,48,.68) 100%)!important;border:1px solid var(--line-strong)!important;box-shadow:var(--shadow)!important;border-radius:26px!important;backdrop-filter:blur(18px) saturate(140%)!important}
+html[data-theme="dark"] .hero:before,html[data-theme="dark"] .hero:after{display:block!important;filter:blur(2px)!important}
+html[data-theme="dark"] .hero:before{background:rgba(56,189,248,.16)!important}
+html[data-theme="dark"] .hero:after{background:rgba(45,212,191,.14)!important}
+html[data-theme="dark"] .hero-art{display:flex!important}
+html[data-theme="dark"] .hero p{color:var(--muted)!important}
+html[data-theme="dark"] .eyebrow{color:#8fe2fb!important}
+html[data-theme="dark"] .cover-fallback,html[data-theme="dark"] .book-cover{background:linear-gradient(160deg,#12233b,#0a1424)!important;background-image:linear-gradient(160deg,#12233b,#0a1424)!important}
+html[data-theme="dark"] .loader:after{background:var(--blue)!important;background-image:none!important}
+html[data-theme="dark"] .toast{background:rgba(10,23,43,.96)!important;color:#fff!important;border:1px solid var(--line-strong)!important;border-radius:999px!important;box-shadow:0 16px 40px rgba(0,0,0,.55)!important}
+html[data-theme="dark"] .reader-overlay{background:#04060b!important}
+html[data-theme="dark"] .reader-top,html[data-theme="dark"] .reader-bottom{background:rgba(7,12,22,.94)!important;border-color:var(--line)!important;border-radius:0!important;backdrop-filter:blur(16px)!important}
+html[data-theme="dark"] .reader-page{max-width:min(100%,var(--reader-page-width,760px))!important;margin-inline:auto!important}
+html[data-theme="dark"] .remote-page-pending{background:#0b1322!important}
+html[data-theme="dark"] .reader-pages img.page-error{background:#0e1828!important}
+.network-status{position:fixed;right:14px;bottom:14px;z-index:90;padding:9px 12px;border:1px solid var(--line-strong);border-radius:12px;background:rgba(8,18,34,.94);color:#dbeafe;font-size:11px;line-height:1.35;max-width:min(360px,calc(100vw - 28px));display:none;box-shadow:var(--shadow)}
+.network-status.show{display:block}.network-status.offline{border-color:#a86b53;color:#ffd1b8}.network-status.cache{border-color:#3d8f88;color:#bdf5ee}
 @media(max-width:900px){:root{--sidebar:72px}.sidebar{padding:18px 9px}.brand{justify-content:center;padding:0 0 24px}.brand>div:last-child,.nav-label,.nav button span:not(.nav-ico),.side-bottom{display:none}.nav button{justify-content:center;padding:12px 6px}.main{padding-inline:18px}}
 @media(max-width:620px){:root{--sidebar:0px}.sidebar{position:sticky;top:0;inset:auto;width:100%;height:auto;padding:8px 10px;flex-direction:row;align-items:center;border-right:0;border-bottom:1px solid var(--line)}.brand{padding:0 5px;margin-right:auto}.brand>div:last-child{display:block}.brand{font-size:18px}.brand-mark{width:29px;height:29px}.nav-label,.side-bottom{display:none}.nav{display:flex;gap:3px}.nav button{width:40px;height:40px;padding:7px}.main{margin-left:0;padding:15px 12px 68px}.topbar{margin-bottom:17px}.reader-top{gap:5px;padding:8px}.reader-title{font-size:12px}.reader-control{padding:7px 8px;font-size:11px}.network-status{bottom:10px;right:10px}}
 
@@ -183,6 +192,24 @@ body{background:var(--bg)!important;font-family:Inter,ui-sans-serif,system-ui,-a
 body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 @media(max-width:700px){.diagnostics-grid{grid-template-columns:1fr}.panel-heading-row{align-items:flex-start;flex-direction:column}}
 @media(prefers-reduced-motion:reduce){.page-heading,.panel,.manga-card,.book-card{animation:none}.manga-card,.book-card{transition:none}}
+/* Koma discovery filters, recent searches, reader bookmarks and comfort controls */
+.discover-filters{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:12px 0 4px}
+.discover-filters label{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--muted);font-weight:700}
+.discover-filters select{border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--text);padding:8px 10px;font-size:11px;min-height:36px}
+.discover-filters .tiny-btn{min-height:36px}
+.recent-searches{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:10px 0 2px;font-size:11px;color:var(--muted)}
+.recent-searches[hidden]{display:none}
+.recent-chip{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:999px;padding:5px 10px;font-size:11px;font-weight:700}
+.recent-chip:hover{border-color:var(--cyan)}
+.reader-overlay[data-bg="charcoal"] .reader-body{background:#17191c}
+.reader-overlay[data-bg="navy"] .reader-body{background:#071426}
+.reader-overlay[data-bg="sepia"] .reader-body{background:#d8cdb8}
+.reader-overlay[data-bg="sepia"] .reader-page{box-shadow:0 0 0 1px rgba(60,45,20,.18)}
+.reader-overlay .reader-page,.reader-overlay .text-document{filter:brightness(var(--reader-brightness,1))}
+.reader-bookmark-active{color:#f6d46b!important;border-color:#8c7435!important}
+.reader-tools{overflow-x:auto;scrollbar-width:none}
+.reader-tools::-webkit-scrollbar{display:none}
+@media(max-width:620px){.discover-filters{gap:6px}.discover-filters label{flex:1 1 140px}.discover-filters select{flex:1;min-width:0}}
 </style>
 <meta name="koma-api" content="https://koma-reader-hz.netlify.app/api/proxy">
 </head>
@@ -216,6 +243,12 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
     <div class="tabs" id="catalogueTabs">
       <button class="tab active" data-mode="popular">Popular</button><button class="tab" data-mode="manhwa">Top Manhwa</button><button class="tab" data-mode="manga">Top Manga</button><button class="tab" data-mode="new">New releases</button>
     </div>
+    <div class="discover-filters" aria-label="Catalogue filters">
+      <label for="genreFilter">Genre <select id="genreFilter"><option value="">All genres</option><option>Action</option><option>Adventure</option><option>Comedy</option><option>Drama</option><option>Fantasy</option><option>Horror</option><option>Mystery</option><option>Romance</option><option>Sci-Fi</option><option>Slice of Life</option><option>Sports</option><option>Supernatural</option><option>Psychological</option><option>Thriller</option><option>Music</option><option>Mecha</option><option>Historical</option></select></label>
+      <label for="sortFilter">Sort <select id="sortFilter"><option value="">Trending</option><option value="score">Highest rated</option><option value="new">Newest</option><option value="popular">Most popular</option></select></label>
+      <button class="tiny-btn" id="resetFiltersBtn" type="button" hidden>Reset filters</button>
+    </div>
+    <div class="recent-searches" id="recentSearches" hidden></div>
     <div class="section-head"><div><h2 id="catalogueTitle">Popular right now</h2><p id="catalogueSubtitle">A mix of trending and highly rated titles.</p></div><div class="section-tools"><button class="tiny-btn" id="refreshBtn">↻ Refresh</button></div></div>
     <div class="result-line"><span id="resultCount">Loading titles…</span><div class="provider-pills" id="providerPills"><span>AniList</span><span>Kitsu</span></div></div>
     <div id="loadingBar" class="loader"></div>
@@ -250,6 +283,8 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
         <div class="setting-field"><label for="readerWidthSetting"><strong>Reader width</strong><small>Choose the maximum page width on desktop.</small></label><div class="range-line"><input id="readerWidthSetting" type="range" min="480" max="1200" step="40" value="760"><output id="readerWidthOutput">760 px</output></div></div>
         <div class="setting-field"><label for="readerQualitySetting"><strong>Image quality</strong><small>Auto uses the smaller complete page set when available.</small></label><select id="readerQualitySetting"><option value="auto">Automatic</option><option value="data-saver">Data saver</option><option value="data">Full quality</option></select></div>
         <div class="setting-field"><label for="readerFitSetting"><strong>Page fitting</strong><small>Choose how a page scales inside the reader.</small></label><select id="readerFitSetting"><option value="width">Fit width</option><option value="height">Fit height</option></select></div>
+        <div class="setting-field"><label for="readerBgSetting"><strong>Reader background</strong><small>Pick the surround colour behind pages and text.</small></label><select id="readerBgSetting"><option value="black">True black (OLED friendly)</option><option value="charcoal">Charcoal</option><option value="navy">Deep navy</option><option value="sepia">Warm paper</option></select></div>
+        <div class="setting-field"><label for="readerBrightnessSetting"><strong>Page brightness</strong><small>Dim or brighten manga pages and imported text.</small></label><div class="range-line"><input id="readerBrightnessSetting" type="range" min="60" max="120" step="5" value="100"><output id="readerBrightnessOutput">100%</output></div></div>
         <div class="setting-row"><div><strong>Reader HUD</strong><small>Show the top and bottom reading controls.</small></div><button class="switch on" id="readerHudSwitch" role="switch" aria-checked="true"></button></div>
       </div>
       <div class="panel"><h3>Motion and interface</h3><div class="setting-row"><div><strong>Interface animations</strong><small>Use subtle transitions for cards, panels and reader pages.</small></div><button class="switch on" id="animationsSwitch" role="switch" aria-checked="true"></button></div><div class="setting-row"><div><strong>Reduce motion</strong><small>Disable non-essential animation and movement.</small></div><button class="switch" id="reduceMotionSwitch" role="switch" aria-checked="false"></button></div></div>
@@ -276,6 +311,8 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
       <button class="reader-control reader-small-control" id="readerWidthUp" title="Make page wider">+</button>
       <button class="reader-control" id="readerModeToggle" title="Switch scrolling or single-page mode">⇵ Scroll</button>
       <button class="reader-control" id="readerFitToggle" title="Switch fit width or fit height">Fit width</button>
+      <button class="reader-control" id="readerBookmark" title="Bookmark this page (B)" aria-pressed="false">☆</button>
+      <button class="reader-control hidden" id="readerBookmarkJump" title="Jump to your next bookmarked page">★ <span id="readerBookmarkCount">0</span></button>
       <button class="reader-control" id="readerHudToggle" title="Show or hide reader controls">HUD</button>
       <button class="reader-control reader-fullscreen-control" id="readerFullscreen" title="Fullscreen">⛶</button>
     </div>
@@ -295,21 +332,41 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 <div class="toast" id="toast" role="status"></div>
 <div class="network-status" id="networkStatus" role="status" aria-live="polite"></div>
 
+<script src="./config.js"></script>
 <script src="./vendor/jszip.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js"></script>
+<script src="./vendor/epub.min.js"></script>
 <script>
 'use strict';
 // On localhost use the same-origin Node API. Static hosting uses the configured remote gateway.
 // Private provider keys stay in server environment variables, never in this page.
 const IS_LOCAL_KOMA=['localhost','127.0.0.1'].includes(location.hostname);
+const KOMA_RUNTIME_CONFIG=window.CM_KOMA_CONFIG||{};
+function komaLocalApiBase(){
+  const configured=typeof KOMA_RUNTIME_CONFIG.localApiBase==='string'?KOMA_RUNTIME_CONFIG.localApiBase.trim():'';
+  if(!configured)return new URL('/api/proxy',location.origin).href;
+  try{
+    const target=new URL(configured,location.href);
+    if(target.protocol!=='http:'&&target.protocol!=='https:')return new URL('/api/proxy',location.origin).href;
+    const pagePort=location.port||(location.protocol==='https:'?'443':'80');
+    const apiPort=target.port||(target.protocol==='https:'?'443':'80');
+    // `npm run dev` serves the page and /api/proxy on the same port.
+    if(apiPort===pagePort)return new URL('/api/proxy',location.origin).href;
+    // VS Code Live Server (for example port 5500) cannot run /api/proxy.
+    return target.href;
+  }catch{return new URL('/api/proxy',location.origin).href}
+}
+function komaRemoteApiBase(){
+  const configured=typeof KOMA_RUNTIME_CONFIG.remoteApiBase==='string'?KOMA_RUNTIME_CONFIG.remoteApiBase.trim():'';
+  return configured||'https://koma-reader-hz.netlify.app/api/proxy';
+}
 const KOMA_API_CONFIG=Object.freeze({
-  proxy:IS_LOCAL_KOMA?new URL('/api/proxy',location.origin).href:(location.hostname.endsWith('.netlify.app')?new URL('/api/proxy',location.origin).href:'https://koma-reader-hz.netlify.app/api/proxy'),
+  proxy:IS_LOCAL_KOMA?komaLocalApiBase():(location.hostname.endsWith('.netlify.app')?new URL('/api/proxy',location.origin).href:komaRemoteApiBase()),
   catalogue:{anilist:true,kitsu:true,mangadex:true,comick:true,consumet:true},
   books:{gutendex:true,openLibrary:true,googleBooks:true,hardcover:true}
 });
 const CATALOGUE_CACHE_TTL=24*60*60*1000;
-const STORAGE={library:'koma.v2.library',history:'koma.v2.history',settings:'koma.v2.settings'};
-const state={mode:'popular',query:'',results:[],library:[],history:[],localFiles:[],settings:{theme:'dark',compact:false,vertical:true,remember:true,readerWidth:760,readerFit:'width',readerQuality:'auto',readerHud:true,animations:true,reduceMotion:false},currentReader:{type:null,book:null,urls:[],page:0},toastTimer:null,searchToken:0,libraryFilter:'all',apiFallback:false,storageWarning:false,pageObserver:null,pageScrollHandler:null,activeDetailId:null,pendingManga:null,remoteManga:null,remoteChapters:[],remoteChaptersShown:160,remoteChapterSearch:'',remoteChapterFilter:'all',selectedRemoteChapterIds:[],bookResults:[],epubRendition:null,epubBook:null};
+const STORAGE={library:'koma.v2.library',history:'koma.v2.history',settings:'koma.v2.settings',bookmarks:'koma.v2.bookmarks',searches:'koma.v2.searches'};
+const state={mode:'popular',query:'',genre:'',sort:'',recentSearches:[],bookmarks:{},results:[],library:[],history:[],localFiles:[],settings:{theme:'dark',compact:false,vertical:true,remember:true,readerWidth:760,readerFit:'width',readerQuality:'auto',readerBg:'black',readerBrightness:100,readerHud:true,animations:true,reduceMotion:false},currentReader:{type:null,book:null,urls:[],page:0,key:''},toastTimer:null,searchToken:0,libraryFilter:'all',apiFallback:false,storageWarning:false,pageObserver:null,pageScrollHandler:null,activeDetailId:null,pendingManga:null,remoteManga:null,remoteChapters:[],remoteChaptersShown:160,remoteChapterSearch:'',remoteChapterFilter:'all',selectedRemoteChapterIds:[],bookResults:[],epubRendition:null,epubBook:null};
 const $=id=>document.getElementById(id);
 // The frontend can be hosted on either Vercel or GitHub Pages.
 // GitHub Pages uses the Netlify API; the Netlify site uses its same-origin function.
@@ -338,6 +395,11 @@ async function proxyJSON(params){
     return data;
   }catch(error){
     const status=Number(error?.status)||0;
+    if(!status&&(error?.name==='AbortError'||error instanceof TypeError||/fetch|network/i.test(String(error?.message||'')))){
+      const reason=error?.name==='AbortError'?'Koma API timed out':'Koma API is not reachable';
+      const hint=IS_LOCAL_KOMA?' Start the local server with "npm run dev", then open http://localhost:8787/games/koma/. If you use VS Code Live Server, keep npm run dev running too.':' Check your connection and try again.';
+      error=new Error(reason+' at '+PROXY_BASE+'.'+hint);
+    }
     // Do not resurrect a removed/unavailable chapter from an old API cache.
     // Cached responses remain a fallback for offline, rate-limit and server errors.
     const mayUseCache=!status||status===408||status===429||status>=500;
@@ -360,15 +422,15 @@ function hasBlockedCatalogueText(values){
 }
 function normalizeOrigin(value){
   const v=String(value||'').trim().toLowerCase();
-  if(['jp','ja','japan'].includes(v))return 'JP';
+  if(['jp','ja','japan','manga'].includes(v))return 'JP';
   if(['kr','ko','korea','south korea','manhwa'].includes(v))return 'KR';
   return '';
 }
 function allowedOrigin(value){return Boolean(normalizeOrigin(value));}
 
-async function searchAniList(query='',mode='popular',country='JP'){
+async function searchAniList(query='',mode='popular',country='JP',genre='',sort=''){
   if(!['JP','KR'].includes(country))return [];
-  const json=await proxyJSON({type:'anilist-search',q:query||'',mode,country});
+  const json=await proxyJSON({type:'anilist-search',q:query||'',mode,country,genre:genre||'',sort:sort||''});
   return (json?.data?.Page?.media||[]).filter(m=>m.isAdult===false&&m.isLicensed===true&&m.countryOfOrigin===country&&!hasBlockedCatalogueText((m.tags||[]).map(t=>t.name?.english||t.name).filter(Boolean))).map(m=>({
     id:'anilist:'+m.id,provider:'AniList',providerId:String(m.id),country:m.countryOfOrigin,
     title:m.title?.english||m.title?.romaji||m.title?.native||'Untitled',
@@ -389,7 +451,7 @@ async function searchKitsu(query='',mode='popular'){
   const json=await proxyJSON({type:'kitsu-search',q:query||'',mode});
   return (json?.data||[]).map(m=>{
     const a=m.attributes||{},titles=a.titles||{};
-    const rawOrigin=a.countryOfOrigin||a.origin||a.originalLanguage||'';
+    const rawOrigin=a.countryOfOrigin||a.origin||a.originalLanguage||a.mangaType||a.subtype||'';
     const country=normalizeOrigin(rawOrigin);
     return {
       id:'kitsu:'+m.id,provider:'Kitsu',providerId:String(m.id),country,
@@ -402,9 +464,9 @@ async function searchKitsu(query='',mode='popular'){
       format:String(a.mangaType||'MANGA').toUpperCase(),genres:[],
       year:a.startDate?Number(String(a.startDate).slice(0,4)):null,
       url:a.slug?'https://kitsu.io/manga/'+encodeURIComponent(a.slug):'',viewable:false,licensed:false,
-      isAdult:a.nsfw!==false,ageRating:a.ageRating||''
+      isAdult:a.nsfw===true||['R','R18','RX','MA','M','NC-17'].includes(String(a.ageRating||'').toUpperCase()),ageRating:a.ageRating||''
     };
-  }).filter(m=>!m.isAdult&&['G','PG'].includes(String(m.ageRating).toUpperCase())&&allowedOrigin(m.country));
+  }).filter(m=>!m.isAdult&&allowedOrigin(m.country));
 }
 async function searchTenrai(query=''){
   if(!query||query.trim().length<2)return [];
@@ -1432,7 +1494,25 @@ function getFeatured(mode='popular',query=''){
     return true;
   }).map(item=>({...item,genres:[...(item.genres||[])],aliases:[...(item.aliases||[])]}));
 }
-function catalogueCacheKey(mode,query){return 'koma.catalog.v8.'+encodeURIComponent(mode+':'+normalTitle(query)).slice(0,110);}
+function catalogueCacheKey(mode,query){return 'koma.catalog.v9.'+encodeURIComponent(mode+':'+(state.genre||'')+':'+(state.sort||'')+':'+normalTitle(query)).slice(0,130);}
+function syncDiscoverFilters(){
+  if($('genreFilter'))$('genreFilter').value=state.genre||'';
+  if($('sortFilter'))$('sortFilter').value=state.sort||'';
+  const reset=$('resetFiltersBtn');if(reset)reset.hidden=!(state.genre||state.sort);
+}
+function renderRecentSearches(){
+  const box=$('recentSearches');if(!box)return;
+  const items=Array.isArray(state.recentSearches)?state.recentSearches.filter(Boolean).slice(0,8):[];
+  box.hidden=!items.length;
+  box.innerHTML=items.length?'<span>Recent:</span>'+items.map(q=>`<button type="button" class="recent-chip" data-recent-search="${safeText(q)}">${safeText(q)}</button>`).join('')+'<button type="button" class="tiny-btn" id="clearRecentSearches">Clear</button>':'';
+  box.querySelectorAll('[data-recent-search]').forEach(btn=>btn.onclick=()=>{$('searchInput').value=btn.dataset.recentSearch;runSearch()});
+  const clear=$('clearRecentSearches');if(clear)clear.onclick=()=>{state.recentSearches=[];saveJSON(STORAGE.searches,[]);renderRecentSearches()};
+}
+function rememberSearch(query){
+  const q=String(query||'').trim();if(!q)return;
+  state.recentSearches=[q,...(state.recentSearches||[]).filter(old=>old.toLowerCase()!==q.toLowerCase())].slice(0,8);
+  saveJSON(STORAGE.searches,state.recentSearches);renderRecentSearches();
+}
 function renderProviderPills(){
   const box=$('providerPills');
   if(!box)return;
@@ -1477,6 +1557,7 @@ function renderCards(items){const grid=$('mangaGrid');grid.innerHTML='';if(!item
 function renderStatus(count,providers){$('resultCount').textContent=count?`${count} titles found`:'No matching titles';}
 async function loadDiscover(mode=state.mode,query=state.query){
   state.mode=mode;state.query=query;
+  if(mode==='search'&&query)rememberSearch(query);
   const token=++state.searchToken;
   const labels={
     popular:['Popular right now','A mix of trending and highly rated titles.'],
@@ -1485,8 +1566,11 @@ async function loadDiscover(mode=state.mode,query=state.query){
     new:['New releases','Recently published manga and graphic novels.'],
     search:['Search results',`Matches for “${query}”.`]
   };
+  const sortLabel=$('sortFilter')?.selectedOptions?.[0]?.textContent||'';
+  const filterNote=[state.genre||'',state.sort?sortLabel:''].filter(Boolean).join(' · ');
   $('catalogueTitle').textContent=query?labels.search[0]:labels[mode][0];
-  $('catalogueSubtitle').textContent=query?labels.search[1]:labels[mode][1];
+  $('catalogueSubtitle').textContent=(query?labels.search[1]:labels[mode][1])+(filterNote?' · '+filterNote:'');
+  syncDiscoverFilters();
   setLoading(true);
 
   const cacheKey=catalogueCacheKey(mode,query);
@@ -1506,8 +1590,8 @@ async function loadDiscover(mode=state.mode,query=state.query){
 
   const countries=mode==='manhwa'?['KR']:mode==='manga'?['JP']:['JP','KR'];
   const jobs=[
-    ...countries.map(country=>({name:'AniList '+country,run:()=>searchAniList(query,mode,country)})),
-    {name:'Kitsu',run:()=>searchKitsu(query,mode)},
+    ...countries.map(country=>({name:'AniList '+country,run:()=>searchAniList(query,mode,country,state.genre,state.sort)})),
+    ...(!state.genre&&!state.sort?[{name:'Kitsu',run:()=>searchKitsu(query,mode)}]:[]),
     ...(query? [
       {name:'Tenrai',run:()=>searchTenrai(query)},
       {name:'MyAnimeList',run:()=>searchMyAnimeList(query)},
@@ -1518,6 +1602,7 @@ async function loadDiscover(mode=state.mode,query=state.query){
 
   const remoteGroups=jobs.map(()=>[]);
   const completed=new Set();
+  const jobErrors=[];
   const updateProgress=()=>{
     if(token!==state.searchToken)return;
     const merged=mergeResults([...remoteGroups,localPicks]);
@@ -1534,7 +1619,7 @@ async function loadDiscover(mode=state.mode,query=state.query){
         remoteGroups[index]=Array.isArray(value)?value:[];
         completed.add(index);
         updateProgress();
-      }catch(error){completed.add(index)}
+      }catch(error){completed.add(index);jobErrors.push(error)}
     }));
     if(token!==state.searchToken)return;
     const merged=mergeResults([...remoteGroups,localPicks]);
@@ -1548,6 +1633,13 @@ async function loadDiscover(mode=state.mode,query=state.query){
       $('resultCount').textContent='Showing '+cached.results.length+' saved titles';
     }else if(localPicks.length){
       state.results=localPicks;renderCards(localPicks);$('resultCount').textContent='Featured titles';
+    }else if(jobErrors.length===jobs.length&&completed.size===jobs.length){
+      const message=String(jobErrors.map(e=>e?.message).find(Boolean)||'The Koma API did not respond.');
+      state.results=[];
+      renderCards([]);
+      $('resultCount').textContent='Koma API unavailable';
+      $('mangaGrid').innerHTML='<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">!</div><h3>Catalogue API unavailable</h3><p>'+safeText(message)+'</p><button class="tiny-btn" id="retryInline">Try again</button></div>';
+      const retry=$('retryInline');if(retry)retry.onclick=()=>loadDiscover(mode,query);
     }else{
       renderCards([]);$('resultCount').textContent='No licensed JP/KR matches found';
       $('mangaGrid').insertAdjacentHTML('beforeend','<div style="grid-column:1/-1;text-align:center;margin-top:8px"><button class="tiny-btn" id="retryInline">Try again</button></div>');
@@ -1556,14 +1648,15 @@ async function loadDiscover(mode=state.mode,query=state.query){
   }catch(err){
     if(token===state.searchToken){
       const fallback=cachedUsable?cached.results:[];state.results=fallback;renderCards(fallback);
-      $('resultCount').textContent=fallback.length?'Offline mode · showing saved licensed titles':'Catalogue unavailable or no licensed JP/KR matches';
+      $('resultCount').textContent=fallback.length?'Offline mode · showing saved licensed titles':('Catalogue unavailable · '+(err?.message||'Try again.'));
     }
   }finally{
     if(token===state.searchToken)setLoading(false);
   }
 }
 
-function runSearch(){const q=$('searchInput').value.trim();if(!q){loadDiscover(state.mode,'');return}document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page==='discover'));showPage('discover');loadDiscover('search',q)}
+function runSearch(){const q=$('searchInput').value.trim();if(!q){loadDiscover(state.mode==='search'?'popular':state.mode,'');return}document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page==='discover'));showPage('discover');loadDiscover('search',q)}
+function applyDiscoverFilters(){syncDiscoverFilters();const q=$('searchInput').value.trim();if(q)loadDiscover('search',q);else loadDiscover(state.mode==='search'?'popular':state.mode,'')}
 function showPage(page){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));if(page==='library')renderLibrary();if(page==='history')renderHistory();if(page==='settings'){renderSettings();refreshStorageStats()}if(page==='discover'&&!state.results.length)loadDiscover('popular','')}
 function addLibraryRecord(item){const record={...item,addedAt:Date.now()};const idx=state.library.findIndex(x=>x.id===item.id||normalTitle(x.title)===normalTitle(item.title));if(idx>=0)state.library[idx]={...state.library[idx],...record};else state.library.unshift(record);saveJSON(STORAGE.library,state.library);renderCards(state.results);toast('Saved to your library')}
 function toggleSave(item){const idx=state.library.findIndex(x=>x.id===item.id||normalTitle(x.title)===normalTitle(item.title));if(idx>=0){state.library.splice(idx,1);saveJSON(STORAGE.library,state.library);toast('Removed from your library');renderCards(state.results)}else addLibraryRecord(item);}
@@ -1609,7 +1702,7 @@ function addHistory(record){if(!state.settings.remember)return;const previous=st
 function persistReaderProgress(){if(!state.settings.remember)return;const page=Math.max(0,Number(state.currentReader.page)||0);if(state.currentReader.type==='local'&&state.currentReader.book?.id){const fileId=state.currentReader.book.id;const index=state.history.findIndex(item=>item.fileId===fileId);if(index<0){addHistory({key:'file:'+fileId,type:'file',fileId,title:state.currentReader.book.name,cover:'',page});return}if(Number(state.history[index].page||0)!==page){state.history[index]={...state.history[index],page,openedAt:Date.now()};saveJSON(STORAGE.history,state.history)}return}if(state.currentReader.type==='remote'&&state.currentReader.book?.chapterId){const source=state.currentReader.book.source||'mangadex';const key=source+':'+state.currentReader.book.chapterId;const index=state.history.findIndex(item=>item.key===key);if(index>=0&&Number(state.history[index].page||0)!==page){state.history[index]={...state.history[index],page,openedAt:Date.now()};saveJSON(STORAGE.history,state.history)}}}
 function loadJSON(key,fallback){try{return JSON.parse(localStorage.getItem(key)||'null')??fallback}catch{return fallback}}
 function saveJSON(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{toast('Storage is full on this device')}}
-function renderLibrary(){const box=$('libraryContent');const filter=state.libraryFilter;const saved=state.library;const files=state.localFiles;let html='';if((filter==='all'||filter==='saved')&&saved.length){html+='<div class="panel"><h3>Saved titles</h3>'+saved.map(item=>`<div class="library-row"><img class="library-thumb" src="${safeText(item.cover||'')}" onerror="this.style.visibility='hidden'" alt=""><div class="library-info"><strong>${safeText(item.title)}</strong><small>${safeText(item.provider||'Saved title')}${item.year?' · '+item.year:''}</small></div><div class="row-actions"><button class="tiny-btn" data-read-saved="${safeText(item.id)}">Read</button><button class="tiny-btn" data-open-saved="${safeText(item.id)}">Details</button><button class="tiny-btn" data-remove-saved="${safeText(item.id)}">Remove</button></div></div>`).join('')+'</div>'}if((filter==='all'||filter==='files')&&files.length){html+='<div class="panel"><h3>Imported chapters</h3>'+files.map(file=>`<div class="library-row"><div class="library-thumb" style="display:grid;place-items:center;font-size:22px">${file.kind==='pdf'?'▤':'▧'}</div><div class="library-info"><strong>${safeText(file.name)}</strong><small>${file.mangaTitle?safeText(file.mangaTitle)+' · ':''}${file.kind.toUpperCase()} · ${new Date(file.addedAt).toLocaleDateString()}</small></div><div class="row-actions"><button class="tiny-btn" data-open-file="${safeText(file.id)}">Read</button><button class="tiny-btn download-btn" data-download-file="${safeText(file.id)}">Download</button><button class="tiny-btn" data-delete-file="${safeText(file.id)}">Delete</button></div></div>`).join('')+'</div>'}if(!html)html='<div class="empty-state"><div class="empty-icon">▣</div><h3>Your library is waiting</h3><p>Save a title, open it, and add a CBZ, ZIP or PDF chapter. Then use Read or Download.</p><button class="primary-btn" style="margin-top:14px" id="emptyImportBtn">Import chapter</button></div>';box.innerHTML=html;const empty=$('emptyImportBtn');if(empty)empty.onclick=()=> $('fileInput').click();box.querySelectorAll('[data-read-saved]').forEach(btn=>btn.onclick=()=>{const item=state.library.find(x=>x.id===btn.dataset.readSaved);if(item)openTitleForReading(item)});box.querySelectorAll('[data-open-saved]').forEach(btn=>btn.onclick=()=>{const item=state.library.find(x=>x.id===btn.dataset.openSaved);if(item)openDetails(item)});box.querySelectorAll('[data-remove-saved]').forEach(btn=>btn.onclick=()=>{state.library=state.library.filter(x=>x.id!==btn.dataset.removeSaved);saveJSON(STORAGE.library,state.library);renderLibrary()});box.querySelectorAll('[data-open-file]').forEach(btn=>btn.onclick=()=>openLocalFile(btn.dataset.openFile));box.querySelectorAll('[data-download-file]').forEach(btn=>btn.onclick=()=>downloadLocalFile(btn.dataset.downloadFile));box.querySelectorAll('[data-delete-file]').forEach(btn=>btn.onclick=()=>deleteLocalFile(btn.dataset.deleteFile));}
+function renderLibrary(){const box=$('libraryContent');const filter=state.libraryFilter;const saved=state.library;const files=state.localFiles;let html='';if((filter==='all'||filter==='saved')&&saved.length){html+='<div class="panel"><h3>Saved titles</h3>'+saved.map(item=>`<div class="library-row"><img class="library-thumb" src="${safeText(item.cover||'')}" onerror="this.style.visibility='hidden'" alt=""><div class="library-info"><strong>${safeText(item.title)}</strong><small>${safeText(item.provider||'Saved title')}${item.year?' · '+item.year:''}</small></div><div class="row-actions"><button class="tiny-btn" data-read-saved="${safeText(item.id)}">Read</button><button class="tiny-btn" data-open-saved="${safeText(item.id)}">Details</button><button class="tiny-btn" data-remove-saved="${safeText(item.id)}">Remove</button></div></div>`).join('')+'</div>'}if((filter==='all'||filter==='files')&&files.length){html+='<div class="panel"><h3>Imported chapters</h3>'+files.map(file=>`<div class="library-row"><div class="library-thumb" style="display:grid;place-items:center;font-size:22px">${file.kind==='pdf'?'▤':'▧'}</div><div class="library-info"><strong>${safeText(file.name)}</strong><small>${file.mangaTitle?safeText(file.mangaTitle)+' · ':''}${file.kind==='zip'?'CBZ / ZIP':file.kind.toUpperCase()} · ${new Date(file.addedAt).toLocaleDateString()}</small></div><div class="row-actions"><button class="tiny-btn" data-open-file="${safeText(file.id)}">Read</button><button class="tiny-btn download-btn" data-download-file="${safeText(file.id)}">Download</button><button class="tiny-btn" data-delete-file="${safeText(file.id)}">Delete</button></div></div>`).join('')+'</div>'}if(!html)html='<div class="empty-state"><div class="empty-icon">▣</div><h3>Your library is waiting</h3><p>Save a title, open it, and add a CBZ, ZIP or PDF chapter. Then use Read or Download.</p><button class="primary-btn" style="margin-top:14px" id="emptyImportBtn">Import chapter</button></div>';box.innerHTML=html;const empty=$('emptyImportBtn');if(empty)empty.onclick=()=> $('fileInput').click();box.querySelectorAll('[data-read-saved]').forEach(btn=>btn.onclick=()=>{const item=state.library.find(x=>x.id===btn.dataset.readSaved);if(item)openTitleForReading(item)});box.querySelectorAll('[data-open-saved]').forEach(btn=>btn.onclick=()=>{const item=state.library.find(x=>x.id===btn.dataset.openSaved);if(item)openDetails(item)});box.querySelectorAll('[data-remove-saved]').forEach(btn=>btn.onclick=()=>{state.library=state.library.filter(x=>x.id!==btn.dataset.removeSaved);saveJSON(STORAGE.library,state.library);renderLibrary()});box.querySelectorAll('[data-open-file]').forEach(btn=>btn.onclick=()=>openLocalFile(btn.dataset.openFile));box.querySelectorAll('[data-download-file]').forEach(btn=>btn.onclick=()=>downloadLocalFile(btn.dataset.downloadFile));box.querySelectorAll('[data-delete-file]').forEach(btn=>btn.onclick=()=>deleteLocalFile(btn.dataset.deleteFile));}
 function renderHistory(){
   const box=$('historyContent');
   const items=state.history.filter(item=>item.type==='file'||item.fileId||['mangadex','comick','consumet'].includes(item.type));
@@ -1722,10 +1815,71 @@ function syncReaderControls(){
   $('readerOverlay').classList.toggle('fit-height',state.settings.readerFit==='height');
   $('readerOverlay').classList.toggle('page-mode',!state.settings.vertical);
   $('readerOverlay').classList.toggle('hud-hidden',state.settings.readerHud===false);
+  syncBookmarkControls();
+}
+function readerBookmarkKey(){
+  const r=state.currentReader;
+  if(r.type==='remote'&&r.book?.chapterId)return `remote:${r.book.source||'mangadex'}:${r.book.chapterId}`;
+  if(r.type==='local'&&r.book?.id&&$('readerPages').querySelector('[data-page]'))return `file:${String(r.book.id).replace(/^file:/,'')}`;
+  return '';
+}
+function bookmarkList(key){
+  const raw=key&&state.bookmarks?state.bookmarks[key]:null;
+  return Array.isArray(raw)?raw.filter(n=>Number.isInteger(n)&&n>=0):[];
+}
+function syncBookmarkControls(){
+  const btn=$('readerBookmark'),jump=$('readerBookmarkJump');
+  if(!btn||!jump)return;
+  const key=readerBookmarkKey();
+  const pages=$('readerPages').querySelectorAll('[data-page]').length;
+  const can=Boolean(key)&&pages>0&&['remote','local'].includes(state.currentReader.type);
+  const list=can?bookmarkList(key):[];
+  const page=Number(state.currentReader.page)||0;
+  const on=can&&list.includes(page);
+  btn.classList.toggle('hidden',!can);
+  btn.classList.toggle('reader-bookmark-active',on);
+  btn.setAttribute('aria-pressed',String(on));
+  btn.textContent=on?'★':'☆';
+  btn.title=on?`Remove bookmark from page ${page+1} (B)`:`Bookmark page ${page+1} (B)`;
+  jump.classList.toggle('hidden',!can||!list.length);
+  const countEl=$('readerBookmarkCount');if(countEl)countEl.textContent=String(list.length);
+  jump.title=list.length?`Jump to next bookmarked page (${list.length} bookmarked)`:'No bookmarked pages yet';
+}
+function toggleBookmark(){
+  const key=readerBookmarkKey();
+  if(!key){toast('Bookmarks are available for chapter pages (manga chapters and imported image archives)');return}
+  const page=Number(state.currentReader.page)||0;
+  const list=bookmarkList(key);
+  const was=list.includes(page);
+  const next=was?list.filter(n=>n!==page):[...list,page].sort((a,b)=>a-b);
+  if(next.length)state.bookmarks[key]=next;else delete state.bookmarks[key];
+  saveJSON(STORAGE.bookmarks,state.bookmarks);
+  syncBookmarkControls();
+  toast(was?`Bookmark removed from page ${page+1}`:`Bookmarked page ${page+1}`);
+}
+function jumpToNextBookmark(){
+  const key=readerBookmarkKey();
+  if(!key)return;
+  const list=bookmarkList(key);
+  if(!list.length){toast('No bookmarked pages in this chapter');return}
+  const current=Number(state.currentReader.page)||0;
+  const next=list.find(n=>n>current)??list[0];
+  goToPage(next);
+}
+function goToPage(page){
+  if(!['local','remote'].includes(state.currentReader.type)||!state.currentReader.urls?.length)return;
+  const targetPage=Math.max(0,Math.min(state.currentReader.urls.length-1,Number(page)||0));
+  const el=$('readerPages').querySelector(`[data-page="${targetPage}"]`);
+  state.currentReader.page=targetPage;
+  if(!state.settings.vertical)updateReaderMode();
+  if(el)el.scrollIntoView({behavior:'smooth',block:'start'});
+  $('readerCount').textContent=(targetPage+1)+' / '+state.currentReader.urls.length;
+  syncReaderControls();
+  persistReaderProgress();
 }
 function openReaderShell(title,type){$('readerDownload').classList.remove('hidden');$('readerTitle').textContent=title;$('readerEpub').classList.add('hidden');$('readerPages').classList.remove('hidden');$('readerOverlay').classList.add('show');$('readerBody').scrollTop=0;state.currentReader={type,book:null,urls:[],page:0};syncReaderControls();document.body.style.overflow='hidden'}
 function closeReader(){if(!$('readerOverlay').classList.contains('show'))return;if(state.pageObserver){state.pageObserver.disconnect();state.pageObserver=null;}if(state.pageScrollHandler){$('readerBody').removeEventListener('scroll',state.pageScrollHandler);state.pageScrollHandler=null;}$('readerOverlay').classList.remove('show','page-mode');$('readerFrame').src='about:blank';$('readerPages').innerHTML='';$('readerEpub').innerHTML='';try{state.epubRendition?.destroy()}catch{}try{state.epubBook?.destroy()}catch{}state.epubRendition=null;state.epubBook=null;activeObjectUrls.forEach(URL.revokeObjectURL);activeObjectUrls=[];state.currentReader={type:null,book:null,urls:[],page:0};document.body.style.overflow=''}
-function jumpPage(direction){if(!['local','remote'].includes(state.currentReader.type)||!state.currentReader.urls.length)return;const next=Math.max(0,Math.min(state.currentReader.urls.length-1,state.currentReader.page+direction));const el=$('readerPages').querySelector(`[data-page="${next}"]`);if(el){state.currentReader.page=next;if(!state.settings.vertical)updateReaderMode();el.scrollIntoView({behavior:'smooth',block:'start'});$('readerCount').textContent=(next+1)+' / '+state.currentReader.urls.length;syncReaderControls();persistReaderProgress()}}
+function jumpPage(direction){if(!['local','remote'].includes(state.currentReader.type)||!state.currentReader.urls?.length)return;goToPage((Number(state.currentReader.page)||0)+direction)}
 function updateReaderMode(){const overlay=$('readerOverlay');overlay.classList.toggle('page-mode',!state.settings.vertical);const pages=[...$('readerPages').querySelectorAll('[data-page]')];pages.forEach((img,i)=>img.classList.toggle('hidden',!state.settings.vertical&&i!==state.currentReader.page));syncReaderControls()}
 function renderSettings(){const s=state.settings;$('lightSwitch').classList.toggle('on',s.theme==='light');$('lightSwitch').setAttribute('aria-checked',String(s.theme==='light'));$('compactSwitch').classList.toggle('on',s.compact);$('compactSwitch').setAttribute('aria-checked',String(s.compact));$('verticalSwitch').classList.toggle('on',s.vertical);$('verticalSwitch').setAttribute('aria-checked',String(s.vertical));$('progressSwitch').classList.toggle('on',s.remember);$('progressSwitch').setAttribute('aria-checked',String(s.remember))}
 function applySettings(){document.documentElement.dataset.theme=state.settings.theme;document.body.classList.toggle('compact',state.settings.compact);const width=Math.min(1200,Math.max(480,Number(state.settings.readerWidth)||760));state.settings.readerWidth=width;document.documentElement.style.setProperty('--reader-page-width',width+'px');$('readerOverlay')?.classList.toggle('fit-height',state.settings.readerFit==='height');saveJSON(STORAGE.settings,state.settings);renderSettings();$('themeQuick').textContent=state.settings.theme==='light'?'☾':'☼';syncReaderControls()}
@@ -1748,6 +1902,9 @@ function renderSettings(){
   if($('readerWidthOutput'))$('readerWidthOutput').textContent=(s.readerWidth||760)+' px';
   if($('readerQualitySetting'))$('readerQualitySetting').value=s.readerQuality||'auto';
   if($('readerFitSetting'))$('readerFitSetting').value=s.readerFit||'width';
+  if($('readerBgSetting'))$('readerBgSetting').value=s.readerBg||'black';
+  if($('readerBrightnessSetting'))$('readerBrightnessSetting').value=String(Number(s.readerBrightness)||100);
+  if($('readerBrightnessOutput'))$('readerBrightnessOutput').textContent=(Number(s.readerBrightness)||100)+'%';
 }
 function applySettings(){
   document.documentElement.dataset.theme=state.settings.theme;
@@ -1759,6 +1916,13 @@ function applySettings(){
   document.documentElement.style.setProperty('--reader-page-width',width+'px');
   $('readerOverlay')?.classList.toggle('fit-height',state.settings.readerFit==='height');
   $('readerOverlay')?.classList.toggle('hud-hidden',state.settings.readerHud===false);
+  const overlay=$('readerOverlay');
+  if(overlay){
+    const bg=['black','charcoal','navy','sepia'].includes(state.settings.readerBg)?state.settings.readerBg:'black';
+    overlay.dataset.bg=bg;
+    const brightness=Math.min(120,Math.max(60,Number(state.settings.readerBrightness)||100));
+    overlay.style.setProperty('--reader-brightness',String(brightness/100));
+  }
   saveJSON(STORAGE.settings,state.settings);
   renderSettings();
   $('themeQuick').textContent=state.settings.theme==='light'?'☾':'☼';
@@ -1895,17 +2059,24 @@ $('readerWidthUp').onclick=()=>{state.settings.readerWidth=Math.min(1200,(Number
 $('readerModeToggle').onclick=()=>toggleSetting('vertical');
 $('readerFitToggle').onclick=()=>{state.settings.readerFit=state.settings.readerFit==='height'?'width':'height';applySettings()};
 $('readerFullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('readerOverlay').requestFullscreen()}catch(error){toast('Fullscreen is not available in this browser')}};
-$('readerSeek').addEventListener('input',()=>{if(!state.currentReader.urls?.length)return;const page=Math.max(0,Math.min(state.currentReader.urls.length-1,Number($('readerSeek').value)-1));state.currentReader.page=page;if(!state.settings.vertical)updateReaderMode();const target=$('readerPages').querySelector(`[data-page="${page}"]`);if(target)target.scrollIntoView({behavior:'smooth',block:'start'});$('readerCount').textContent=(page+1)+' / '+state.currentReader.urls.length;syncReaderControls();persistReaderProgress()});
+$('readerSeek').addEventListener('input',()=>{if(!state.currentReader.urls?.length)return;goToPage(Number($('readerSeek').value)-1)});
+$('readerBookmark').onclick=toggleBookmark;
+$('readerBookmarkJump').onclick=jumpToNextBookmark;
+$('genreFilter')?.addEventListener('change',()=>{state.genre=$('genreFilter').value;applyDiscoverFilters()});
+$('sortFilter')?.addEventListener('change',()=>{state.sort=$('sortFilter').value;applyDiscoverFilters()});
+$('resetFiltersBtn')?.addEventListener('click',()=>{state.genre='';state.sort='';applyDiscoverFilters()});
+$('readerBgSetting')?.addEventListener('change',()=>{state.settings.readerBg=$('readerBgSetting').value;applySettings()});
+$('readerBrightnessSetting')?.addEventListener('input',()=>{state.settings.readerBrightness=Number($('readerBrightnessSetting').value)||100;applySettings()});
 document.addEventListener('fullscreenchange',()=>{$('readerFullscreen').textContent=document.fullscreenElement?'⛶ Exit':'⛶';$('readerFullscreen').title=document.fullscreenElement?'Exit fullscreen':'Fullscreen'});$('clearHistoryBtn').onclick=()=>{state.history=[];saveJSON(STORAGE.history,[]);renderHistory()};$('exportLibraryBtn').onclick=exportBackup;$('importBackupBtn').onclick=()=>$('backupInput').click();$('backupInput').onchange=e=>{if(e.target.files?.[0])importBackup(e.target.files[0])};$('clearDataBtn').onclick=clearLocalData;
 $('readerBody').addEventListener('scroll',()=>{if(!['local','remote'].includes(state.currentReader.type)||!state.currentReader.urls.length||!state.settings.vertical)return;const images=[...$('readerPages').querySelectorAll('[data-page]')];let best=0;const top=$('readerBody').getBoundingClientRect().top;for(const img of images){if(img.getBoundingClientRect().top-top<window.innerHeight*.45)best=Number(img.dataset.page);else break}if(best!==state.currentReader.page){state.currentReader.page=best;$('readerCount').textContent=(best+1)+' / '+state.currentReader.urls.length;syncReaderControls();persistReaderProgress()}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeDetails();closeReader()}if($('readerOverlay').classList.contains('show')){if(e.key==='ArrowDown'||e.key==='ArrowRight')jumpPage(1);if(e.key==='ArrowUp'||e.key==='ArrowLeft')jumpPage(-1);if(e.key.toLowerCase()==='h')toggleReaderHud();if(e.key.toLowerCase()==='f')$('readerFullscreen').click()}});
+document.addEventListener('keydown',e=>{const tag=String(e.target?.tagName||'').toLowerCase();const typing=tag==='input'||tag==='textarea'||tag==='select'||e.target?.isContentEditable;if(e.key==='Escape'){closeDetails();closeReader()}if($('readerOverlay').classList.contains('show')&&!typing){if(e.key==='ArrowDown'||e.key==='ArrowRight')jumpPage(1);if(e.key==='ArrowUp'||e.key==='ArrowLeft')jumpPage(-1);if(e.key.toLowerCase()==='h')toggleReaderHud();if(e.key.toLowerCase()==='f')$('readerFullscreen').click();if(e.key.toLowerCase()==='b')toggleBookmark()}});
 let readerTouchStart=null;$('readerBody').addEventListener('touchstart',e=>{if(!state.settings.vertical&&e.touches.length===1)readerTouchStart={x:e.touches[0].clientX,y:e.touches[0].clientY}},{passive:true});$('readerBody').addEventListener('touchend',e=>{if(!readerTouchStart||state.settings.vertical)return;const dx=e.changedTouches[0].clientX-readerTouchStart.x,dy=e.changedTouches[0].clientY-readerTouchStart.y;readerTouchStart=null;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.25)jumpPage(dx<0?1:-1)},{passive:true});
 
 // Start with cached personal data and load catalogue independently from each source.
 function updateNetworkStatus(){const el=$('networkStatus');if(!el)return;const offline=!navigator.onLine;el.classList.toggle('show',offline||state.apiFallback||state.storageWarning);el.classList.toggle('offline',offline||state.storageWarning);el.classList.toggle('cache',!offline&&state.apiFallback);el.textContent=offline?'Offline · saved pages and imported archives are available; uncached pages need a connection.':state.storageWarning?'Storage unavailable/full · online pages still display, but new pages may not be saved offline.':state.apiFallback?'Provider unavailable · showing saved catalogue/chapter data.':'Online · Koma cache is active.'}
 window.addEventListener('online',()=>{updateNetworkStatus();document.querySelectorAll('#readerPages img.page-error').forEach(img=>{img.classList.remove('page-error');img.removeAttribute('title');img.dataset.loaded='0';loadRemoteImage(img)})});window.addEventListener('offline',updateNetworkStatus);
 if('serviceWorker' in navigator&&location.protocol!=='file:'){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js',{scope:'./',updateViaCache:'none'}).then(registration=>registration.update().catch(()=>{})).catch(error=>console.warn('Koma offline shell could not be registered:',error.message)))}
-(async function init(){renderProviderPills();state.library=loadJSON(STORAGE.library,[]);state.history=loadJSON(STORAGE.history,[]);state.settings={...state.settings,...loadJSON(STORAGE.settings,{})};applySettings();updateNetworkStatus();try{await navigator.storage?.persist?.()}catch{}await refreshLocalFiles();loadDiscover('popular','')})();
+(async function init(){renderProviderPills();state.library=loadJSON(STORAGE.library,[]);state.history=loadJSON(STORAGE.history,[]);const savedBookmarks=loadJSON(STORAGE.bookmarks,{});state.bookmarks=savedBookmarks&&typeof savedBookmarks==='object'&&!Array.isArray(savedBookmarks)?savedBookmarks:{};const savedSearches=loadJSON(STORAGE.searches,[]);state.recentSearches=Array.isArray(savedSearches)?savedSearches.filter(q=>typeof q==='string'&&q.trim()).slice(0,8):[];state.settings={...state.settings,...loadJSON(STORAGE.settings,{})};applySettings();syncDiscoverFilters();renderRecentSearches();updateNetworkStatus();try{await navigator.storage?.persist?.()}catch{}await refreshLocalFiles();loadDiscover('popular','')})();
 </script>
 </body>
 </html>

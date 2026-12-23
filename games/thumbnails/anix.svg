@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Anix — Film &amp; TV Streamer thumbnail">
+  <defs>
+    <linearGradient id="bg-anix" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="hsl(242 72% 34%)"/>
+      <stop offset="0.55" stop-color="hsl(284 62% 18%)"/>
+      <stop offset="1" stop-color="hsl(300 70% 8%)"/>
+    </linearGradient>
+    <radialGradient id="glow-anix" cx="0.72" cy="0.28" r="0.7">
+      <stop offset="0" stop-color="hsl(32 90% 68%)" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="hsl(32 90% 68%)" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid-anix" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="fade-anix" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
+      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg-anix)"/>
+  <rect width="640" height="360" fill="url(#grid-anix)"/>
+  <rect width="640" height="360" fill="url(#glow-anix)"/>
+  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
+  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
+  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><rect x="230" y="104" width="240" height="150" rx="22" fill="none" stroke="#fff" stroke-width="16" opacity=".9"/><path d="M322 142 L392 179 L322 216 Z" fill="#fff" opacity=".9"/></g>
+  <rect width="640" height="360" fill="url(#fade-anix)"/>
+  <g transform="translate(40 44)">
+    <rect width="133" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
+    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">STREAMING</text>
+  </g>
+  
+  <text x="40" y="300" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="32" fill="#ffffff" letter-spacing="-0.5">Anix — Film &amp; TV</text><text x="40" y="340" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="32" fill="#ffffff" letter-spacing="-0.5">Streamer</text>
+</svg>
