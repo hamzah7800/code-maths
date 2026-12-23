@@ -39,6 +39,7 @@ const DEFAULT_COVER_HOSTS = [
   'uploads.mangadex.org',
   ...DEFAULT_COMICK_IMAGE_HOSTS,
   'covers.openlibrary.org',
+  'archive.org',
   'books.google.com',
   'books.googleusercontent.com',
   'www.gutenberg.org'
@@ -1118,6 +1119,14 @@ async function runSourceDiagnostics() {
     check('Open Library', async () => {
       const books = await searchOpenLibrary('Pride and Prejudice');
       return { status: 'online', catalogue: `${books.length} book records`, chapters: 'not applicable', pages: 'not applicable', fullText: 'metadata/record only in this integration', detail: 'Koma does not currently fetch full book files from Open Library.' };
+    }),
+    check('Standard Ebooks', async () => {
+      const books = await searchStandardEbooks('Pride and Prejudice');
+      return { status: 'online', catalogue: `${books.length} matching public new-release records`, chapters: 'not applicable', pages: 'not applicable', fullText: 'official publisher/reader link only', detail: 'Public Atom new-releases feed responds; full catalogue feeds may require membership.' };
+    }),
+    check('Internet Archive', async () => {
+      const books = await searchInternetArchive('Pride and Prejudice');
+      return { status: 'online', catalogue: `${books.length} search records`, chapters: 'not applicable', pages: 'not tested', fullText: 'reading/download access varies by item', detail: 'Search metadata works; each item must be opened to check lending or public access.' };
     }),
     check('Google Books', async () => {
       if (!envKeyCount('GOOGLE_BOOKS_API_KEYS', 'GOOGLE_BOOKS_API_KEY')) return { status: 'not-configured', catalogue: 'API key not configured', chapters: 'not applicable', pages: 'not applicable', fullText: 'not tested', detail: 'Optional metadata integration; not required for Gutendex books.' };
