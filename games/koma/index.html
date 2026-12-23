@@ -479,6 +479,15 @@ function matchesCatalogueTitle(row,item){
   const wanted=new Set(catalogueTitleVariants(item));
   return providerTitleVariants(row).some(value=>wanted.has(value));
 }
+function catalogueTitleMatchScore(row,item){
+  let best=0;
+  for(const wanted of catalogueTitleVariants(item)){
+    for(const candidate of providerTitleVariants(row)){
+      best=Math.max(best,titleVariantMatchScore(wanted,candidate));
+    }
+  }
+  return best;
+}
 function titleVariantMatchScore(left,right){
   const a=normalTitle(left),b=normalTitle(right);
   if(!a||!b)return 0;
@@ -891,26 +900,81 @@ async function findApprovedFallbackSources(item,status,list,append=false){
   return found;
 }
 async function findAndFetchComick(item,status=$('mangaDexStatus'),list=$('mangaDexChapterList'),append=false){
-  if(item?.licensed!==true||item?.isAdult!==false||!['JP','KR'].includes(item?.country))return false;
+  if(item?.licensed!==true||item?.isAdult!==false||!['JP','KR'].includes(item?.country)){
+    status.textContent='Comick fallback skipped: this title has no eligible licensed JP/KR catalogue metadata.';
+    return false;
+  }
   try{
-    const queries=[...new Set([item.title,item.altTitle,...(item.aliases||[])].filter(Boolean).map(value=>String(value).trim()).filter(value=>value.length>1))].slice(0,3);
-    let exact=null;
+    const queries=[...new Set([item.title,item.altTitle,item.nativeTitle,...(item.aliases||[]),...(item.synonyms||[])].filter(Boolean).map(value=>String(value).trim()).filter(value=>value.length>1))].slice(0,6);
+    let exact=null,bestScore=0,totalResults=0;
     for(const query of queries){
       const search=await proxyJSON({type:'comick-search',q:query});
-      exact=(search.results||[]).find(m=>m.approvedForChapters===true&&matchesCatalogueTitle(m,item)&&normalizeOrigin(m.country)===item.country);
-      if(exact)break;
+      const rows=Array.isArray(search.results)?search.results:[];
+      totalResults+=rows.length;
+      const ranked=rows
+        .filter(m=>m.approvedForChapters===true&&normalizeOrigin(m.country)===item.country)
+        .map(m=>({m,score:catalogueTitleMatchScore(m,item)}))
+        .filter(entry=>entry.score>=85)
+        .sort((a,b)=>b.score-a.score);
+      if(ranked[0]&&ranked[0].score>bestScore){exact=ranked[0].m;bestScore=ranked[0].score;}
+      if(bestScore===100)break;
     }
-    if(!exact?.hid)return false;
-    status.textContent='Checking approved Comick chapter images…';
+    if(!exact?.hid){
+      status.textContent='Comick fallback: no approved title confidently matched ('+totalResults+' catalogue results checked; title/origin/approval filters applied).';
+      return false;
+    }
+    status.textContent='Comick matched '+exact.title+' ('+bestScore+'/100). Fetching English chapter records…';
     const chaptersResult=await proxyJSON({type:'comick-chapters',hid:exact.hid,slug:exact.slug||''});
-    const chapters=await validateComickChapters(exact.hid,chaptersResult.results||[],(n,t)=>status.textContent=`Checking Comick chapters ${n}/${t}…`,item);
-    if(!chapters.length)return false;
+    const chapterRows=Array.isArray(chaptersResult.results)?chaptersResult.results:[];
+    if(!chapterRows.length){
+      status.textContent='Comick matched '+exact.title+', but returned no English chapter rows.';
+      return false;
+    }
+    const chapters=await validateComickChapters(exact.hid,chapterRows,(n,t)=>status.textContent='Verifying Comick pages '+n+'/'+t+'…',item);
+    if(!chapters.length){
+      status.textContent='Comick returned '+chapterRows.length+' chapter rows, but none passed first-page image verification. Use “Test Comick” for the exact failure report.';
+      return false;
+    }
     const meta={id:String(exact.hid),title:exact.title,item,source:'comick'};
-    status.textContent=`${chapters.length} Comick chapters verified.`;
+    status.textContent=chapters.length+' Comick chapters verified with readable first-page images.';
     if(append&&state.remoteChapters.length)appendVerifiedOnlineChapters(chapters);else renderOnlineChapterList(chapters,meta,item);
     return true;
-  }catch(error){console.info('Comick fallback unavailable:',error.message);return false;}
+  }catch(error){
+    console.info('Comick fallback unavailable:',error.message);
+    status.textContent='Comick fallback failed: '+(error.message||'upstream request failed');
+    return false;
+  }
 }
+
+async function testComickForTitle(item){
+  const button=$('testComickBtn'),status=$('comickDiagnosticStatus');
+  if(!item||!status)return;
+  if(button){button.disabled=true;button.textContent='Testing…'}
+  status.textContent='Searching Comick for '+item.title+' and checking English chapters plus a real first-page image…';
+  try{
+    const data=await proxyJSON({
+      type:'comick-title-diagnostics',
+      q:item.title,
+      expectedTitle:item.title,
+      country:item.country||''
+    });
+    const candidates=Array.isArray(data.candidates)?data.candidates:[];
+    const readable=candidates.find(candidate=>candidate.status==='readable');
+    const best=readable||candidates[0];
+    if(readable){
+      status.textContent='Comick verified: '+readable.title+' · '+readable.englishChapterCount+' English chapters · first page image HTTP check passed.';
+    }else if(best){
+      status.textContent='Comick '+(best.status||'check failed')+': '+best.title+' · '+(best.englishChapterCount||0)+' English chapters · '+(best.detail||data.detail||'No further details.');
+    }else{
+      status.textContent='Comick '+(data.status||'no match')+': '+(data.detail||'No safe matching title was returned.');
+    }
+  }catch(error){
+    status.textContent='Comick diagnostic failed: '+(error.message||'Could not reach the diagnostic endpoint.');
+  }finally{
+    if(button){button.disabled=false;button.textContent='Test Comick'}
+  }
+}
+
 async function findAndFetchConsumet(item,status=$('mangaDexStatus'),list=$('mangaDexChapterList'),append=false){
   if(item?.licensed!==true||item?.isAdult!==false||!['JP','KR'].includes(item?.country))return false;
   try{
@@ -1491,10 +1555,11 @@ function openDetails(item){
   const detailMeta=[item.provider,item.format,item.year?'Published '+item.year:'',item.score?'Rating '+Number(item.score).toFixed(1):'',item.chapters?item.chapters+' catalogue chapters':''].filter(Boolean).map(v=>`<span>${safeText(v)}</span>`).join('');
   const chapters=getTitleChapters(item);
   const chapterList=chapters.length?chapters.map(file=>`<div class="chapter-entry"><div style="font-size:20px">${file.kind==='pdf'?'▤':'▧'}</div><div style="min-width:0;flex:1"><div class="chapter-name">${safeText(file.name)}</div><div class="chapter-meta">${file.kind.toUpperCase()} · ${(file.size/1048576).toFixed(1)} MB</div></div><div class="chapter-actions"><button class="tiny-btn" data-title-read="${safeText(file.id)}">Read</button><button class="tiny-btn download-btn" data-title-download="${safeText(file.id)}">Download</button></div></div>`).join(''):'<p>No chapter files added yet. Add a CBZ, ZIP, EPUB or PDF chapter to read it here.</p>';
-  d.innerHTML=`${cover}<div><div class="eyebrow">${safeText((item.sources||[item.provider]).join(' · '))}</div><h2 class="detail-title">${safeText(item.title)}</h2><div class="muted" style="font-size:11px">${safeText(item.altTitle||'')}</div><div class="detail-meta">${detailMeta}</div><div class="detail-desc">${safeText(desc)}</div><div class="dialog-actions"><button class="primary-btn" id="detailReadBtn">${chapters.length?'▶ Read':'＋ Add chapter to read'}</button><button class="secondary-btn" id="detailImportBtn">＋ Add chapter</button><button class="secondary-btn" id="detailSaveBtn">${already?'♥ Saved':'＋ Add to library'}</button></div></div><section class="detail-chapters"><h3>Imported chapters · ${chapters.length}</h3>${chapterList}</section><section class="detail-chapters"><h3>Online chapter sources</h3><p>English hosted MangaDex chapter records are listed first. Koma verifies the first image when you open a chapter; publisher-only entries are hidden.</p><div class="online-controls"><button class="primary-btn" id="fetchMangaDexBtn">↻ Find English chapters</button><span class="online-status" id="mangaDexStatus">Not fetched yet.</span></div><div class="online-chapters" id="mangaDexChapterList"></div><div class="remote-credit">Source and scanlation-group attribution is retained where applicable. Respect source removal requests and the MangaDex non-commercial API terms.</div></section>`;
+  d.innerHTML=`${cover}<div><div class="eyebrow">${safeText((item.sources||[item.provider]).join(' · '))}</div><h2 class="detail-title">${safeText(item.title)}</h2><div class="muted" style="font-size:11px">${safeText(item.altTitle||'')}</div><div class="detail-meta">${detailMeta}</div><div class="detail-desc">${safeText(desc)}</div><div class="dialog-actions"><button class="primary-btn" id="detailReadBtn">${chapters.length?'▶ Read':'＋ Add chapter to read'}</button><button class="secondary-btn" id="detailImportBtn">＋ Add chapter</button><button class="secondary-btn" id="detailSaveBtn">${already?'♥ Saved':'＋ Add to library'}</button></div></div><section class="detail-chapters"><h3>Imported chapters · ${chapters.length}</h3>${chapterList}</section><section class="detail-chapters"><h3>Online chapter sources</h3><p>English hosted MangaDex chapter records are listed first. Koma verifies the first image when you open a chapter; publisher-only entries are hidden.</p><div class="online-controls"><button class="primary-btn" id="fetchMangaDexBtn">↻ Find English chapters</button><button class="secondary-btn" id="testComickBtn">Test Comick</button><span class="online-status" id="mangaDexStatus">Not fetched yet.</span></div><div class="diagnostics-status" id="comickDiagnosticStatus" aria-live="polite">Comick is tested separately from the normal chapter fallback.</div><div class="online-chapters" id="mangaDexChapterList"></div><div class="remote-credit">Source and scanlation-group attribution is retained where applicable. Respect source removal requests and the MangaDex non-commercial API terms.</div></section>`;
   $('detailOverlay').classList.add('show');
   $('detailReadBtn').onclick=()=>openTitleForReading(item);
   $('fetchMangaDexBtn').onclick=()=>findAndFetchMangaDex(item);
+   $('testComickBtn').onclick=()=>testComickForTitle(item);
   $('detailImportBtn').onclick=()=>queueChapterImport(item);
   $('detailSaveBtn').onclick=()=>{const exists=state.library.some(x=>x.id===item.id||normalTitle(x.title)===normalTitle(item.title));if(exists){const at=state.library.findIndex(x=>x.id===item.id||normalTitle(x.title)===normalTitle(item.title));if(at>=0)state.library.splice(at,1);saveJSON(STORAGE.library,state.library);$('detailSaveBtn').textContent='＋ Add to library';renderCards(state.results);toast('Removed from your library')}else{addLibraryRecord(item);$('detailSaveBtn').textContent='♥ Saved'}};
   d.querySelectorAll('[data-title-read]').forEach(btn=>btn.onclick=()=>{closeDetails();openLocalFile(btn.dataset.titleRead)});
