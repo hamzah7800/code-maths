@@ -751,6 +751,9 @@ function launchGame(game) {
   lastLaunch = { id: game.id, at: now };
   const destination = new URL(game.url, window.location.href).href;
   const opened = window.open(destination, '_blank', 'noopener,noreferrer');
+  // window.open can block on slow machines. Refresh the guard time after it
+  // returns so a queued double-click still sees the full guard window.
+  lastLaunch = { id: game.id, at: Date.now() };
   if (!opened) {
     showToast('Your browser blocked the new tab. Allow pop-ups for this site and try again.');
   } else {
