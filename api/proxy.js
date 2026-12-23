@@ -1016,6 +1016,99 @@ async function runSourceDiagnostics() {
   return result;
 }
 
+
+function comickTitleMatchScore(candidateTitle, expectedTitle) {
+  const clean = value => String(value || '').normalize('NFKD').toLowerCase()
+    .replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const a = clean(candidateTitle), b = clean(expectedTitle);
+  if (!a || !b) return 0;
+  if (a === b) return 100;
+  const aa = new Set(a.split(' ').filter(Boolean));
+  const bb = new Set(b.split(' ').filter(Boolean));
+  const shared = [...aa].filter(token => bb.has(token)).length;
+  const smaller = Math.min(aa.size, bb.size);
+  return smaller >= 2 && shared / smaller >= 0.9 ? 85 + Math.round(shared / smaller * 10) : 0;
+}
+
+async function runComickTitleDiagnostics(query, expectedTitle, expectedCountry) {
+  const q = String(query || expectedTitle || '').trim().slice(0, 100);
+  const title = String(expectedTitle || q).trim().slice(0, 140);
+  const country = normaliseCountry(expectedCountry);
+  if (q.length < 2 || title.length < 2) {
+    throw Object.assign(new Error('Enter a title with at least two characters.'), { status: 400 });
+  }
+  const search = await comickSearch(q);
+  const rows = Array.isArray(search.results) ? search.results : [];
+  const ranked = rows.map(row => ({
+    row,
+    score: comickTitleMatchScore(row.title, title)
+  })).sort((a, b) => b.score - a.score).slice(0, 8);
+  const candidates = [];
+  for (const candidate of ranked) {
+    const row = candidate.row;
+    const report = {
+      title: row.title,
+      hid: row.hid,
+      country: row.country,
+      titleMatchScore: candidate.score,
+      approvedForChapters: row.approvedForChapters === true,
+      status: 'not-tested',
+      chapterCount: 0,
+      englishChapterCount: 0,
+      firstPageVerified: false,
+      detail: ''
+    };
+    if (candidate.score < 85) {
+      report.status = 'title-mismatch';
+      report.detail = 'Comick search returned this title, but its name does not confidently match the selected catalogue title.';
+    } else if (country && row.country !== country) {
+      report.status = 'country-mismatch';
+      report.detail = 'The Comick catalogue origin does not match the selected title origin.';
+    } else if (!row.approvedForChapters) {
+      report.status = 'not-approved';
+      report.detail = 'This Comick title is not enabled for chapter access.';
+    } else {
+      try {
+        const chapterData = await comickChapters(row.hid, row.slug || '');
+        const chapters = Array.isArray(chapterData.results) ? chapterData.results : [];
+        report.chapterCount = chapters.length;
+        report.englishChapterCount = chapters.filter(ch => !ch.lang || isEnglish(ch.lang)).length;
+        const first = chapters.find(ch => isSafeHid(ch.hid || ch.id));
+        if (!first) {
+          report.status = 'no-english-chapters';
+          report.detail = 'The title matched, but Comick returned no English chapter records.';
+        } else {
+          const manifest = await comickChapter(String(first.hid || first.id), row.hid);
+          report.firstPageVerified = manifest.firstPageVerified === true && manifest.pages?.length > 0;
+          report.status = report.firstPageVerified ? 'readable' : 'image-unverified';
+          report.detail = report.firstPageVerified
+            ? 'The first chapter image was fetched successfully. Koma can verify this source path.'
+            : 'Chapter records exist, but the first page image could not be verified.';
+        }
+      } catch (error) {
+        report.status = 'upstream-error';
+        report.detail = String(error?.message || 'Comick chapter or image check failed.').slice(0, 240);
+      }
+    }
+    candidates.push(report);
+    if (report.status === 'readable') break;
+  }
+  const best = candidates.find(candidate => candidate.status === 'readable') ||
+    candidates.find(candidate => ['image-unverified', 'no-english-chapters', 'upstream-error'].includes(candidate.status)) ||
+    candidates[0] || null;
+  return {
+    ok: true,
+    testedAt: new Date().toISOString(),
+    query: q,
+    expectedTitle: title,
+    expectedCountry: country || '',
+    searchResults: rows.length,
+    status: best?.status || 'no-match',
+    detail: best?.detail || 'Comick returned no safe catalogue candidates for this search.',
+    candidates
+  };
+}
+
 // -------------------- Fixed-route request handler --------------------
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -1029,6 +1122,11 @@ export default async function handler(req, res) {
   const q = req.query || {};
   const type = String(q.type || '');
   try {
+    if (type === 'comick-title-diagnostics') {
+      const data = await runComickTitleDiagnostics(q.q, q.expectedTitle || q.title, q.country);
+      return sendJson(res, 200, data, { 'Cache-Control': 'no-store' });
+    }
+
     if (type === 'diagnostics') {
       const data = await runSourceDiagnostics();
       return sendJson(res, 200, data, { 'Cache-Control': 'no-store' });
