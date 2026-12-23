@@ -20,7 +20,7 @@ Project Gutenberg's OPDS catalogue is designed for ebook-reader clients. Koma no
 
 - MangaDex: catalogue, chapter metadata, and hosted pages only after page verification.
 - AniList, Kitsu, Tenrai/Jikan, MyAnimeList, MangaBaka, MangaUpdates, Comic Vine: discovery/metadata and fallback enrichment, not page hosting. AniList is preferred; MangaBaka is the first safe catalogue fallback when AniList returns nothing.
-- Comick: off by default. Koma does not call it and never shows its upstream challenge to users. Enabling the optional adapter is an explicit owner decision.
+- Comick: off by default. Koma does not call it and never shows its upstream challenge to users; the legacy `COMICK_CHAPTERS_ENABLED` variable is ignored. Enabling the optional adapter requires the new explicit `KOMA_ENABLE_COMICK=true` switch (or per-title `COMICK_APPROVED_HIDS`).
 - Consumet: disabled unless the owner configures an HTTPS self-hosted server and explicit provider/image-host allowlists.
 - Koma is in-app only: publisher-only records are hidden from reading and book cards never open external websites. Catalogue-only books stay visible as unavailable in Koma.
 

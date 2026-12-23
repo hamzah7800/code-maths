@@ -39,6 +39,7 @@ const DEFAULT_COVER_HOSTS = [
   's4.anilist.co',
   'cdn.myanimelist.net',
   'media.kitsu.io',
+  'media.kitsu.app',
   'uploads.mangadex.org',
   ...DEFAULT_COMICK_IMAGE_HOSTS,
   'covers.openlibrary.org',
@@ -245,7 +246,9 @@ async function fetchJsonWithKeyRotation(provider, keys, makeRequest, timeout = 1
 }
 function approvedComickHids() { return csvSet(process.env.COMICK_APPROVED_HIDS); }
 function comickChapterAccessEnabled() {
-  return String(process.env.COMICK_CHAPTERS_ENABLED || '').trim().toLowerCase() === 'true';
+  // Use a new opt-in name so older deployments that still have the legacy
+  // COMICK_CHAPTERS_ENABLED=true variable stay safely off by default.
+  return String(process.env.KOMA_ENABLE_COMICK || '').trim().toLowerCase() === 'true';
 }
 function isComickChapterApproved(hid) {
   return comickChapterAccessEnabled() || approvedComickHids().has(String(hid || '').toLowerCase());

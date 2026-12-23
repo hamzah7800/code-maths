@@ -78,7 +78,8 @@ assert.match(serviceWorker, /config\.js/);
 const realFetch = globalThis.fetch;
 const previousMalIds = process.env.MAL_CLIENT_IDS;
 const previousMalId = process.env.MAL_CLIENT_ID;
-const previousComickEnabled = process.env.COMICK_CHAPTERS_ENABLED;
+const previousComickEnabled = process.env.KOMA_ENABLE_COMICK;
+const previousLegacyComickEnabled = process.env.COMICK_CHAPTERS_ENABLED;
 const previousComickAllowlist = process.env.COMICK_APPROVED_HIDS;
 const previousComicVineKeys = process.env.COMIC_VINE_API_KEYS;
 const previousComicVineKey = process.env.COMIC_VINE_API_KEY;
@@ -363,7 +364,8 @@ globalThis.fetch = async (input, init = {}) => {
 try {
   // Comick is off by default: the route must answer without touching the
   // blocked upstream, so users never see a Cloudflare challenge.
-  delete process.env.COMICK_CHAPTERS_ENABLED;
+  delete process.env.KOMA_ENABLE_COMICK;
+  process.env.COMICK_CHAPTERS_ENABLED = 'true';
   delete process.env.COMICK_APPROVED_HIDS;
   const comickDisabled = await netlifyHandler(
     new Request('https://koma-reader-hz.netlify.app/api/proxy?type=comick-search&q=Boruto'),
@@ -446,7 +448,8 @@ try {
 
   // Comick's optional chapter switch must allow the whole safe title flow:
   // catalogue search -> chapter list -> verified first image.
-  process.env.COMICK_CHAPTERS_ENABLED = 'true';
+  process.env.KOMA_ENABLE_COMICK = 'true';
+  delete process.env.COMICK_CHAPTERS_ENABLED;
   const comickSearch = await netlifyHandler(
     new Request('https://koma-reader-hz.netlify.app/api/proxy?type=comick-search&q=Boruto'),
     { ip: '127.0.0.93' }
@@ -580,8 +583,10 @@ try {
   else process.env.MAL_CLIENT_IDS = previousMalIds;
   if (previousMalId === undefined) delete process.env.MAL_CLIENT_ID;
   else process.env.MAL_CLIENT_ID = previousMalId;
-  if (previousComickEnabled === undefined) delete process.env.COMICK_CHAPTERS_ENABLED;
-  else process.env.COMICK_CHAPTERS_ENABLED = previousComickEnabled;
+  if (previousComickEnabled === undefined) delete process.env.KOMA_ENABLE_COMICK;
+  else process.env.KOMA_ENABLE_COMICK = previousComickEnabled;
+  if (previousLegacyComickEnabled === undefined) delete process.env.COMICK_CHAPTERS_ENABLED;
+  else process.env.COMICK_CHAPTERS_ENABLED = previousLegacyComickEnabled;
   if (previousComickAllowlist === undefined) delete process.env.COMICK_APPROVED_HIDS;
   else process.env.COMICK_APPROVED_HIDS = previousComickAllowlist;
   if (previousComicVineKeys === undefined) delete process.env.COMIC_VINE_API_KEYS;

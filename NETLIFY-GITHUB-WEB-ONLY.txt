@@ -55,7 +55,7 @@ OPTIONAL PROVIDER ENVIRONMENT VARIABLES
 Add these under Netlify → Site configuration → Environment variables. Never put keys in GitHub, HTML or browser storage.
 
 Chapter fallbacks:
-- Comick is disabled by default. Leave COMICK_CHAPTERS_ENABLED unset; Koma does not call Comick and does not show upstream challenge errors. Only enable the optional adapter if its upstream works for you again: COMICK_CHAPTERS_ENABLED=true (or COMICK_APPROVED_HIDS) enables the previously configured Comick chapter adapter for safe, licensed JP/KR catalogue matches.
+- Comick is disabled by default. Leave KOMA_ENABLE_COMICK unset; the old COMICK_CHAPTERS_ENABLED variable is ignored so existing deployments stay off. Koma does not call Comick and does not show upstream challenge errors. Only set KOMA_ENABLE_COMICK=true (or COMICK_APPROVED_HIDS for individual titles) if its upstream works for you again and you explicitly want the optional adapter for safe, licensed JP/KR catalogue matches.
 - COMICK_IMAGE_HOSTS is optional; the built-in defaults include the Comick image hosts used by the adapter.
 - Consumet is not a public hosted API any more. You must run your own HTTPS instance before setting CONSUMET_BASE_URL. The default adapter provider is "mangadex"; set CONSUMET_PROVIDER only if your instance exposes a different provider name.
 - CONSUMET_CHAPTERS_ENABLED=true enables chapter access through that self-hosted instance for Koma catalogue matches. Alternatively use CONSUMET_APPROVED_IDS for a comma-separated list of approved manga IDs.
