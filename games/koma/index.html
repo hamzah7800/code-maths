@@ -763,7 +763,7 @@ async function validateComickChapters(titleHid,chapters,onProgress,item){
     while(cursor<chapters.length){
       const index=cursor++,row=chapters[index];
       try{
-        if(row.lang&&String(row.lang).toLowerCase()!=='en')continue;
+        if(row.lang&&!['en','gb','eng','english'].includes(String(row.lang).trim().toLowerCase())&&!/^en[-_]/i.test(String(row.lang).trim()))continue;
         const manifest=await proxyJSON({type:'comick-chapter',hid:row.hid,titleHid});
         const pages=(manifest?.pages||[]).filter(p=>p&&p.key);
         if(pages.length&&manifest.firstPageVerified===true){
