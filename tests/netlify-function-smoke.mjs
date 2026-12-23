@@ -28,6 +28,10 @@ assert.ok(html.includes("['hosted','needs-page-check'].includes(mdChapterAvailab
 assert.ok(html.includes('!externalUrl&&Number(attributes.pages)>0'), 'MangaDex chapter candidates must have hosted page metadata and no publisher URL');
 assert.ok(html.includes('publisher-only entries were excluded'), 'empty results must explain why external-only records were hidden');
 assert.match(html, /async function validateMangaDexChapters/);
+assert.match(html, /async function findMatchingMangaDexTitles/);
+assert.match(html, /titleVariantMatchScore/);
+assert.ok(html.includes('Checking MangaDex edition'), 'Koma should inspect multiple matching MangaDex editions');
+assert.ok(html.includes('nativeTitle:m.title?.native'), 'AniList native titles must be retained for source matching');
 assert.ok(html.includes("rootMargin:'500px 0px'"), 'reader should keep near-viewport lazy loading without fetching too far ahead');
 assert.ok(html.includes('const MAX_READER_IMAGE_LOADS=3'), 'reader image requests should be concurrency limited');
 assert.ok(html.includes('readerWidth:760'), 'reader should have a bounded default page width');
