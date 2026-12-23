@@ -18,6 +18,8 @@ const atHomeCache = new Map();
 const comickChapterCache = new Map();
 const consumetChapterCache = new Map();
 const apiKeyRotation = new Map();
+let diagnosticsCache = null;
+let diagnosticsCacheAt = 0;
 
 const DEFAULT_COMICK_IMAGE_HOSTS = [
   'meo.comick.pictures',
@@ -703,12 +705,13 @@ async function handleConsumetPage(q, res) {
 
 // -------------------- Books --------------------
 function bookKey(title, author) { return `${String(title || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}|${String(author || '').toLowerCase()}`; }
-function normalisedBook({ id, title, author, cover, year, provider, downloadUrl = '', externalUrl = '' }) {
+function normalisedBook({ id, title, author, cover, year, provider, downloadUrl = '', downloadId = '', isFullText = false, externalUrl = '' }) {
   if (!title) return null;
   return {
     id: String(id), title: String(title), authors: author ? [{ name: String(author) }] : [],
     cover: cover || '', year: year || null, provider,
-    downloadUrl: downloadUrl || '', externalUrl: externalUrl || ''
+    downloadUrl: downloadUrl || '', downloadId: downloadId || '', isFullText: Boolean(isFullText || downloadUrl),
+    externalUrl: externalUrl || ''
   };
 }
 async function searchGutendex(query) {
@@ -719,8 +722,9 @@ async function searchGutendex(query) {
     id: `gutendex:${book.id}`, title: book.title, author: book.authors?.[0]?.name,
     cover: book.formats?.['image/jpeg'] || '', year: book.authors?.[0]?.birth_year || null,
     provider: 'Project Gutenberg',
-    downloadUrl: book.formats?.['application/epub+zip'] || '',
-    externalUrl: `https://www.gutenberg.org/ebooks/${book.id}`
+    downloadId: book.formats?.['application/epub+zip'] ? String(book.id) : '',
+    isFullText: Boolean(book.formats?.['application/epub+zip']),
+    externalUrl: ''
   })).filter(Boolean);
 }
 async function searchOpenLibrary(query) {
@@ -802,10 +806,163 @@ async function booksSearch(query) {
       const current = map.get(key);
       if (!current.cover && book.cover) current.cover = book.cover;
       if (!current.downloadUrl && book.downloadUrl) current.downloadUrl = book.downloadUrl;
+      if (!current.downloadId && book.downloadId) current.downloadId = book.downloadId;
+      current.isFullText = Boolean(current.isFullText || book.isFullText);
       if (!current.externalUrl && book.externalUrl) current.externalUrl = book.externalUrl;
     }
   }
   return { results: [...map.values()].slice(0, 40), providers: providerStatus };
+}
+
+
+async function fetchGutenbergEpub(bookId) {
+  const id = String(bookId || '');
+  if (!/^\\d{1,8}$/.test(id)) throw Object.assign(new Error('Invalid public-domain book ID.'), { status: 400 });
+  const metadata = await fetchJson(`${GUTENDEX}/books/${id}`, {}, 15_000);
+  if (metadata?.copyright !== false) {
+    throw Object.assign(new Error('This book is not marked public domain by Gutendex in its catalogue.'), { status: 403 });
+  }
+  const raw = String(metadata?.formats?.['application/epub+zip'] || '');
+  if (!raw) throw Object.assign(new Error('This title has no EPUB full-text file.'), { status: 404 });
+  const target = new URL(raw);
+  const allowedHosts = new Set(['www.gutenberg.org', 'gutenberg.org', 'aleph.gutenberg.org']);
+  if (target.protocol !== 'https:' || !allowedHosts.has(target.hostname.toLowerCase())) {
+    throw Object.assign(new Error('Unexpected Project Gutenberg download host.'), { status: 502 });
+  }
+  const response = await fetchResponse(target.href, {
+    headers: { Accept: 'application/epub+zip, application/octet-stream;q=0.9' }
+  }, 45_000);
+  if (!response.ok) throw Object.assign(new Error(`Project Gutenberg returned HTTP ${response.status} for the EPUB.`), { status: response.status });
+  const finalUrl = new URL(response.url || target.href);
+  if (finalUrl.protocol !== 'https:' || !allowedHosts.has(finalUrl.hostname.toLowerCase())) {
+    throw Object.assign(new Error('Project Gutenberg redirected to an unapproved download host.'), { status: 502 });
+  }
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (!bytes.length) throw new Error('Project Gutenberg returned an empty EPUB.');
+  if (bytes.length > 60 * 1024 * 1024) throw Object.assign(new Error('The EPUB exceeds Koma’s 60 MB download limit.'), { status: 413 });
+  return { bytes, title: String(metadata.title || `Project Gutenberg ${id}`) };
+}
+
+function diagnosticState(error) {
+  const status = Number(error?.status) || 0;
+  const message = String(error?.message || 'Provider request failed.').slice(0, 240);
+  if (status === 403 && /cloudflare|just a moment|challenge/i.test(message)) return { status: 'blocked', detail: message };
+  if (status === 401 || status === 403) return { status: 'forbidden', detail: message };
+  if (status === 404) return { status: 'not-found', detail: message };
+  if (status === 429) return { status: 'rate-limited', detail: message };
+  if (status >= 500 || status === 504) return { status: 'upstream-error', detail: message };
+  return { status: 'error', detail: message };
+}
+
+async function runSourceDiagnostics() {
+  if (diagnosticsCache && Date.now() - diagnosticsCacheAt < 120_000) return diagnosticsCache;
+  const sampleMangaId = String(process.env.KOMA_DIAGNOSTIC_MANGA_ID || 'df5f8e3d-64a1-4287-8f08-4a732e9cb757');
+  const sampleChapterId = String(process.env.KOMA_DIAGNOSTIC_CHAPTER_ID || '8155d766-6757-4be3-956d-92f66d8358c9');
+  const check = async (name, run) => {
+    try { return { name, ...await run() }; }
+    catch (error) { return { name, ...diagnosticState(error) }; }
+  };
+  const providers = await Promise.all([
+    check('MangaDex', async () => {
+      const p = new URLSearchParams({ limit: '10', 'translatedLanguage[]': 'en', includeUnavailable: '1' });
+      const feed = await fetchJson(`${MD}/manga/${encodeURIComponent(sampleMangaId)}/feed?${p.toString()}`);
+      const rows = Array.isArray(feed.data) ? feed.data.filter(row =>
+        row?.attributes?.isUnavailable !== true && !String(row?.attributes?.externalUrl || '').trim()
+      ) : [];
+      const manifest = await getAtHome(sampleChapterId, true);
+      const chapter = manifest?.chapter || {};
+      const files = Array.isArray(chapter.dataSaver) && chapter.dataSaver.length
+        ? chapter.dataSaver : (Array.isArray(chapter.data) ? chapter.data : []);
+      if (!files.length) throw Object.assign(new Error('The diagnostic chapter has no page files.'), { status: 404 });
+      const quality = Array.isArray(chapter.dataSaver) && chapter.dataSaver.length ? 'data-saver' : 'data';
+      const imageUrl = mdImageUrl(manifest, quality, files[0]);
+      const image = await fetchMangaDexImage(imageUrl, 4 * 1024 * 1024);
+      return {
+        status: rows.length && image.bytes.length ? 'online' : 'partial',
+        catalogue: 'not-tested',
+        chapters: `${rows.length} English chapter rows in the sample title`,
+        pages: `First page fetched successfully · ${files.length} pages in the diagnostic chapter`,
+        detail: `Feed HTTP 200 · page image HTTP 200 · ${image.bytes.length} bytes`
+      };
+    }),
+    check('AniList', async () => {
+      const result = await handleAniListSearch({ q: 'Myst, Might, Mayhem', mode: 'search', country: 'KR' });
+      const count = result?.data?.Page?.media?.length || 0;
+      return { status: 'online', catalogue: `${count} matching catalogue entries`, chapters: 'metadata only', pages: 'not provided', detail: 'Catalogue search responded; AniList does not serve chapter images.' };
+    }),
+    check('Kitsu', async () => {
+      const result = await handleKitsuSearch({ q: 'Myst, Might, Mayhem', mode: 'search' });
+      const count = Array.isArray(result?.data) ? result.data.length : 0;
+      return { status: 'online', catalogue: `${count} matching catalogue entries`, chapters: 'metadata only', pages: 'not provided', detail: 'Catalogue search responded; Kitsu does not serve chapter images in Koma.' };
+    }),
+    check('Tenrai', async () => {
+      const result = await handleTenraiSearch({ q: 'Myst, Might, Mayhem', mode: 'search' });
+      const count = Array.isArray(result?.data) ? result.data.length : 0;
+      return { status: 'online', catalogue: `${count} matching catalogue entries`, chapters: 'metadata only', pages: 'not provided', detail: 'Jikan-compatible metadata service; no chapter-page endpoint is used by Koma.' };
+    }),
+    check('MyAnimeList', async () => {
+      if (!envKeyCount('MAL_CLIENT_IDS', 'MAL_CLIENT_ID')) {
+        return { status: 'not-configured', catalogue: 'optional Client ID not configured', chapters: 'metadata only', pages: 'not provided', detail: 'A Client ID is optional and only enables metadata lookup.' };
+      }
+      const result = await handleMyAnimeListSearch({ q: 'Myst, Might, Mayhem' });
+      return { status: 'online', catalogue: `${(result.data || []).length} matching catalogue entries`, chapters: 'metadata only', pages: 'not provided', detail: 'MAL metadata endpoint responded.' };
+    }),
+    check('Comick', async () => {
+      const result = await comickSearch('Myst, Might, Mayhem');
+      const rows = Array.isArray(result.results) ? result.results : [];
+      const match = rows.find(row => isComickChapterApproved(row.hid));
+      if (!match) {
+        return { status: 'partial', catalogue: `${rows.length} search results`, chapters: 'not enabled for returned titles', pages: 'not tested', detail: 'Search works, but no returned title is approved for chapter access.' };
+      }
+      const chapters = await comickChapters(match.hid, match.slug);
+      const count = Array.isArray(chapters.results) ? chapters.results.length : 0;
+      return { status: 'online', catalogue: `${rows.length} search results`, chapters: `${count} English chapter rows`, pages: 'requires chapter image probe', detail: 'Comick chapter endpoint responded.' };
+    }),
+    check('Consumet', async () => {
+      if (!consumetBase()) return { status: 'not-configured', catalogue: 'self-hosted server not configured', chapters: 'unavailable', pages: 'unavailable', detail: 'Set CONSUMET_BASE_URL to your own HTTPS service before enabling this source.' };
+      const result = await consumetSearch('Myst, Might, Mayhem');
+      const rows = Array.isArray(result.results) ? result.results : [];
+      const match = rows.find(row => consumetApproved(row.id));
+      if (!match) return { status: 'partial', catalogue: `${rows.length} search results`, chapters: 'no approved match', pages: 'not tested', detail: 'Self-hosted service answered but returned no approved matching title.' };
+      const info = await consumetInfo(match.id);
+      return { status: 'online', catalogue: `${rows.length} search results`, chapters: `${Array.isArray(info.chapters) ? info.chapters.length : 0} chapter rows`, pages: 'not tested', detail: 'Self-hosted provider information endpoint responded.' };
+    }),
+    check('Gutendex', async () => {
+      const books = await searchGutendex('Pride and Prejudice');
+      const downloadable = books.filter(book => book.downloadId && book.isFullText);
+      return { status: 'online', catalogue: `${books.length} public-domain catalogue results`, chapters: 'not applicable', pages: 'not applicable', fullText: `${downloadable.length} direct EPUB full-text files`, detail: 'Public-domain EPUB availability is checked in the Gutendex catalogue.' };
+    }),
+    check('Open Library', async () => {
+      const books = await searchOpenLibrary('Pride and Prejudice');
+      return { status: 'online', catalogue: `${books.length} book records`, chapters: 'not applicable', pages: 'not applicable', fullText: 'metadata/record only in this integration', detail: 'Koma does not currently fetch full book files from Open Library.' };
+    }),
+    check('Google Books', async () => {
+      if (!envKeyCount('GOOGLE_BOOKS_API_KEYS', 'GOOGLE_BOOKS_API_KEY')) return { status: 'not-configured', catalogue: 'API key not configured', chapters: 'not applicable', pages: 'not applicable', fullText: 'not tested', detail: 'Optional metadata integration; not required for Gutendex books.' };
+      const books = await searchGoogleBooks('Pride and Prejudice');
+      return { status: 'online', catalogue: `${books.length} book records`, chapters: 'not applicable', pages: 'not applicable', fullText: `${books.filter(book => book.downloadUrl).length} direct EPUB links reported`, detail: 'A direct download is only shown when Google Books reports one.' };
+    }),
+    check('Hardcover', async () => {
+      if (!envKeyCount('HARDCOVER_API_KEYS', 'HARDCOVER_API_KEY')) return { status: 'not-configured', catalogue: 'API key not configured', chapters: 'not applicable', pages: 'not applicable', fullText: 'metadata only', detail: 'Optional book metadata integration; it does not serve EPUB files.' };
+      const books = await searchHardcover('Pride and Prejudice');
+      return { status: 'online', catalogue: `${books.length} book records`, chapters: 'not applicable', pages: 'not applicable', fullText: 'metadata only', detail: 'Hardcover supplies book metadata, not downloadable EPUB files.' };
+    })
+  ]);
+  const result = {
+    ok: true,
+    testedAt: new Date().toISOString(),
+    providers,
+    configured: {
+      tenraiServerKeys: envKeyCount('TENRAI_SERVER_KEYS', 'TENRAI_SERVER_KEY'),
+      myAnimeListClientIds: envKeyCount('MAL_CLIENT_IDS', 'MAL_CLIENT_ID'),
+      googleBooksApiKeys: envKeyCount('GOOGLE_BOOKS_API_KEYS', 'GOOGLE_BOOKS_API_KEY'),
+      hardcoverApiKeys: envKeyCount('HARDCOVER_API_KEYS', 'HARDCOVER_API_KEY'),
+      consumetServer: Boolean(consumetBase()),
+      comickChapterAccessEnabled: comickChapterAccessEnabled()
+    }
+  };
+  diagnosticsCache = result;
+  diagnosticsCacheAt = Date.now();
+  return result;
 }
 
 // -------------------- Fixed-route request handler --------------------
@@ -821,6 +978,11 @@ export default async function handler(req, res) {
   const q = req.query || {};
   const type = String(q.type || '');
   try {
+    if (type === 'diagnostics') {
+      const data = await runSourceDiagnostics();
+      return sendJson(res, 200, data, { 'Cache-Control': 'no-store' });
+    }
+
     if (type === 'health') {
       return sendJson(res, 200, {
         ok: true,
@@ -921,7 +1083,7 @@ export default async function handler(req, res) {
       data.data = rawRows.filter(row => {
         const attributes = row?.attributes || {};
         const externalUrl = String(attributes.externalUrl || '').trim();
-        return attributes.isUnavailable !== true || Boolean(externalUrl);
+        return attributes.isUnavailable !== true && !externalUrl;
       });
       const total = Number(data.total) || 0;
       data.komaPagination = {
@@ -1002,6 +1164,11 @@ export default async function handler(req, res) {
     if (type === 'books') {
       const data = await booksSearch(q.q);
       return sendJson(res, 200, data, { 'Cache-Control': 'public, s-maxage=1800, stale-while-revalidate=3600' });
+    }
+
+    if (type === 'book-file') {
+      const file = await fetchGutenbergEpub(q.bookId);
+      return sendBytes(res, 200, file.bytes, 'application/epub+zip', 'private, no-store');
     }
 
     return sendJson(res, 400, { error: 'Unknown API operation.' });
