@@ -2187,8 +2187,7 @@ async function refreshStorageStats(){
   }catch(error){el.textContent='Could not read browser storage usage: '+error.message}
 }
 function toggleReaderHud(){
-  state.settings.readerHud=state.settings.readerHud===false?true:false;
-  state.settings.readerHud=!state.settings.readerHud;
+  state.settings.readerHud=state.settings.readerHud===false;
   applySettings();
 }
 function revealReaderHud(){
