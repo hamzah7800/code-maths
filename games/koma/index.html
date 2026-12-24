@@ -371,7 +371,7 @@ const KOMA_API_CONFIG=Object.freeze({
   catalogue:{anilist:true,mangabaka:true,mangaupdates:true,kitsu:true,mangadex:true,mangafire:true,onemanga:true,asura:true,mangakatana:true,mangaread:true,mangapill:true,comick:false,consumet:true}
 });
 const CATALOGUE_CACHE_TTL=24*60*60*1000;
-const STORAGE={library:'koma.v2.library',history:'koma.v2.history',settings:'koma.v2.settings',bookmarks:'koma.v2.bookmarks',searches:'koma.v2.searches'};
+const STORAGE={library:'koma.v2.library',history:'koma.v2.history',settings:'koma.v2.settings',bookmarks:'koma.v2.bookmarks',searches:'koma.v2.searches',readerResume:'koma.v2.readerResume'};
 const state={mode:'popular',query:'',genre:'',sort:'',recentSearches:[],bookmarks:{},results:[],library:[],history:[],localFiles:[],settings:{theme:'dark',compact:false,vertical:true,remember:true,readerWidth:760,readerFit:'width',readerQuality:'auto',readerBg:'black',readerBrightness:100,readerHud:true,animations:true,reduceMotion:false},currentReader:{type:null,book:null,urls:[],page:0,key:''},toastTimer:null,searchToken:0,libraryFilter:'all',apiFallback:false,storageWarning:false,pageObserver:null,pageScrollHandler:null,activeDetailId:null,pendingManga:null,remoteManga:null,remoteChapters:[],remoteChapterAlternatives:[],remoteChaptersShown:160,remoteChapterSearch:'',remoteChapterFilter:'all',selectedRemoteChapterIds:[]};
 const $=id=>document.getElementById(id);
 // The frontend can be hosted on either Vercel or GitHub Pages.
@@ -716,11 +716,18 @@ function mdChapterAvailability(ch){
     if(ch?.id&&manifest?.baseUrl&&chapter.hash&&files.length)return ch._komaPageProbeAt?'hosted':'needs-page-check';
     return ch?.id&&!ch?.attributes?.externalUrl&&Number(ch?.attributes?.pages)>0?'needs-page-check':'unavailable';
   }
-  const manifest=ch?._komaManifest;
   if(DIRECT_SOURCE_ORDER.includes(chapterSource(ch))){
-    return manifest?.firstPageVerified===true&&Array.isArray(manifest.pages)&&manifest.pages.length>0?'hosted':'needs-page-check';
+    const direct=ch?._komaManifest;
+    // A direct-source chapter is readable only after its manifest was fetched,
+    // the API verified a real first-page image, and the browser loaded it.
+    if(direct?.firstPageVerified===true&&Array.isArray(direct.pages)&&direct.pages.length>0&&ch._komaPageProbeAt)return 'hosted';
+    // Chapter records from source-chapters stay visible so the reader can
+    // verify a chapter on demand. Do not hide them before a manifest exists.
+    return ch?.id&&ch?.titleHid?'needs-page-check':'unavailable';
   }
-  return manifest?.firstPageVerified===true&&Array.isArray(manifest.pages)&&manifest.pages.length>0?'hosted':'unavailable';
+  const other=ch?._komaManifest;
+  if(other?.firstPageVerified===true&&Array.isArray(other.pages)&&other.pages.length>0)return 'hosted';
+  return 'unavailable';
 }
 function chapterSource(ch){return ch?.source||'mangadex'}
 function chapterSourceLabel(source){
@@ -981,6 +988,7 @@ async function findAndFetchMangaDex(item){
     // Working manga/manhwa sources load first so chapter pages open immediately.
     if(await findApprovedFallbackSources(item,status,list,state.remoteChapters.length>0)){
       status.textContent=state.remoteChapters.length+' readable chapters loaded from '+loadedDirectSourceNames().join(', ')+'.';
+      verifyFirstVisibleChapter(item);
       return;
     }
     const mangaMatches=await findMatchingMangaDexTitles(item);
@@ -1034,6 +1042,7 @@ async function findAndFetchMangaDex(item){
     renderOnlineChapterList(chapters,exact,item);
     if(chapters.length){
       status.textContent=chapters.length+' hosted English MangaDex chapters found in '+mdTitle(exact)+'. Page manifests are checked when opened; loading remains lazy.';
+      verifyFirstVisibleChapter(item);
       return;
     }
     status.textContent='MangaDex returned no hosted English chapter records. Checking configured fallback sources…';
@@ -1186,15 +1195,23 @@ async function getOtherSourcePages(ch){
   if(DIRECT_SOURCE_ORDER.includes(source)){
     let manifest=ch._komaManifest;
     const manifestAt=Number(ch._komaManifestAt||0);
-    const fresh=manifest?.firstPageVerified===true&&Array.isArray(manifest.pages)&&manifest.pages.length&&manifestAt&&Date.now()-manifestAt<7*60_000;
+    const usable=manifest?.firstPageVerified===true&&Array.isArray(manifest.pages)&&manifest.pages.length>0;
+    const fresh=usable&&manifestAt&&Date.now()-manifestAt<7*60_000;
     if(!fresh&&navigator.onLine){
-      manifest=await proxyJSON({type:'source-chapter',source,titleId:ch.titleHid,chapterId:ch.id});
-      if(manifest?.firstPageVerified!==true||!Array.isArray(manifest.pages)||!manifest.pages.length)throw new Error('This chapter has no readable pages.');
-      ch._komaManifest=manifest;ch._komaManifestAt=Date.now();
-      const owner=state.remoteManga?.item||state.remoteManga;
-      if(owner?.id)await cacheRemoteChapter(ch,owner);
+      try{
+        const latest=await proxyJSON({type:'source-chapter',source,titleId:ch.titleHid,chapterId:ch.id});
+        if(latest?.firstPageVerified!==true||!Array.isArray(latest.pages)||!latest.pages.length){
+          throw new Error('This '+chapterSourceLabel(source)+' chapter has no readable page images.');
+        }
+        manifest=latest;ch._komaManifest=manifest;ch._komaManifestAt=Date.now();
+      }catch(error){
+        if(!usable)throw error;
+        console.info('Using the last-good '+chapterSourceLabel(source)+' manifest while refreshing:',error.message||error);
+      }
     }
-    if(manifest?.firstPageVerified!==true||!Array.isArray(manifest.pages)||!manifest.pages.length)throw new Error('Connect once to load this chapter page manifest.');
+    if(manifest?.firstPageVerified!==true||!Array.isArray(manifest.pages)||!manifest.pages.length){
+      throw new Error('Connect once to load this '+chapterSourceLabel(source)+' chapter page manifest.');
+    }
     return manifest.pages.map((page,index)=>{
       const rawName=String(page.url||'').split('?')[0].split('/').pop()||'';
       const ext=(rawName.match(/\.([a-z0-9]+)$/i)||[])[1]||'jpg';
@@ -1355,11 +1372,44 @@ function mountRemotePages(pages){
     requestAnimationFrame(loadNearby);
   }
 }
+async function verifyChapterFirstPage(ch,ownerManga){
+  if(!ch)return false;
+  if(mdChapterAvailability(ch)==='hosted')return true;
+  if(ch._komaProbePromise)return ch._komaProbePromise;
+  const run=(async()=>{
+    try{
+      const pages=await getMangaDexPages(ch,state.settings.readerQuality||'auto');
+      if(!pages.length)throw new Error('This chapter has no pages.');
+      const source=chapterSource(ch);
+      if(source==='mangadex'||DIRECT_SOURCE_ORDER.includes(source))await fetchRemotePage(pages[0]);
+      ch._komaPageProbeAt=Date.now();ch._komaManifestAt=Date.now();
+      const owner=ownerManga?.item||ownerManga||state.remoteManga?.item||state.remoteManga;
+      if(owner?.id)await cacheRemoteChapter(ch,owner);
+      return true;
+    }catch(error){
+      console.info('First-page check failed for '+chapterSourceLabel(chapterSource(ch))+' '+ch.id+':',error.message||String(error));
+      return false;
+    }
+  })();
+  ch._komaProbePromise=run;
+  try{return await run}finally{if(ch._komaProbePromise===run)delete ch._komaProbePromise}
+}
+async function verifyFirstVisibleChapter(item){
+  if(!item||state.activeDetailId!==item.id)return;
+  const candidate=(state.remoteChapters||[]).find(ch=>mdChapterAvailability(ch)==='needs-page-check');
+  if(!candidate)return;
+  const ok=await verifyChapterFirstPage(candidate,state.remoteManga);
+  if(!ok||state.activeDetailId!==item.id)return;
+  renderVisibleMangaDexChapters();
+  const status=$('mangaDexStatus');
+  if(status&&/readable chapters loaded|hosted English MangaDex chapters found/.test(status.textContent))status.textContent=status.textContent.replace(/\.$/,'')+' First chapter page verified.';
+}
 function openRemoteChapter(ch,manga){return openAnyRemoteChapter(ch,manga)}
 async function openAnyRemoteChapter(ch,manga,tried){
   const triedKeys=tried||new Set();
   triedKeys.add(chapterKey(ch));
   try{
+    if(ch._komaProbePromise)await ch._komaProbePromise;
     const pages=await getMangaDexPages(ch,state.settings.readerQuality||'auto');if(!pages.length)throw new Error('This chapter has no pages.');
     const source=chapterSource(ch);
     if(source==='mangadex'||DIRECT_SOURCE_ORDER.includes(source)){
@@ -1373,10 +1423,13 @@ async function openAnyRemoteChapter(ch,manga,tried){
       if(batchStatus)batchStatus.textContent='First page verified. CBZ download will validate every remaining image before saving the archive.';
     }
     const label=manga?.item?.title||manga?.title||'Manga',chapterLabel=chapterLabelFor(ch),readerTitle=label+' · '+chapterLabel;
+    const historyKey=source+':'+ch.id;
+    const previousPage=Math.max(0,Number(state.history.find(item=>item.key===historyKey)?.page)||0);
     openReaderShell(readerTitle,'remote');state.currentReader.type='remote';
-    state.currentReader.urls=pages;state.currentReader.book={id:ch.id,name:label+' - '+chapterLabel,chapterId:ch.id,mangaId:manga?.id||'',mangaTitle:label,group:chapterGroupFor(ch),chapterLabel,source};
+    state.currentReader.urls=pages;state.currentReader.book={id:ch.id,name:label+' - '+chapterLabel,chapterId:ch.id,mangaId:manga?.id||manga?.item?.id||'',mangaTitle:label,group:chapterGroupFor(ch),chapterLabel,source};
     mountRemotePages(pages);$('readerCount').textContent='1 / '+pages.length;$('readerProgress').textContent=`${pages.length} pages · ${source} · offline cache enabled`;syncReaderControls();updateReaderMode();
-    addHistory({key:source+':'+ch.id,type:source,title:label+' - '+chapterLabel,cover:manga?.item?.cover||'',page:0,chapterId:ch.id,mangaId:manga?.id||'',mangaTitle:label,remoteChapter:ch,group:chapterGroupFor(ch),source});
+    addHistory({key:historyKey,type:source,title:label+' - '+chapterLabel,cover:manga?.item?.cover||manga?.cover||'',chapterId:ch.id,mangaId:manga?.id||manga?.item?.id||'',mangaTitle:label,remoteChapter:ch,group:chapterGroupFor(ch),source});
+    if(!restoreReaderResume()&&previousPage>0)goToPage(Math.min(pages.length-1,previousPage));
   }catch(error){
     const owner=manga?.item||manga||state.remoteManga?.item||{};
     // If this source cannot open the chapter, try the same chapter number from
@@ -1385,10 +1438,14 @@ async function openAnyRemoteChapter(ch,manga,tried){
     const failedNumber=chapterNumberFor(ch);
     const alternatives=failedNumber===null?[]:[...(state.remoteChapters||[]),...(state.remoteChapterAlternatives||[])]
       .filter(row=>!triedKeys.has(chapterKey(row))&&chapterNumberFor(row)===failedNumber&&mdChapterAvailability(row)!=='unavailable');
-    if(alternatives.length){
+    if(alternatives.length&&triedKeys.size<3){
       const alt=alternatives[0];
       toast(chapterSourceLabel(chapterSource(ch))+' could not open this chapter. Trying '+chapterSourceLabel(chapterSource(alt))+'.');
       return openAnyRemoteChapter(alt,manga,triedKeys);
+    }
+    if(triedKeys.size>=3){
+      toast('This chapter did not open from any verified source. Try refresh or another title.');
+      return;
     }
     if(chapterSource(ch)==='mangadex'&&owner?.isAdult===false&&['JP','KR'].includes(owner?.country)){
       const status=$('mangaDexStatus');
@@ -1570,13 +1627,20 @@ function mergeResults(groups){
       if(item.viewable===true)old.viewable=true;
     }
   };
-  // Add every safe manga/manhwa result. A missing AniList entry no longer hides
-  // readable MangaFire, 1Manga, Asura Scans or MangaKatana results.
-  for(const item of [...all].sort((a,b)=>rank(a.provider)-rank(b.provider))){
-    if(safePrimary(item))addOrMerge(item);
+  // Every provider can introduce a new title. A missing high-ranked supplier
+  // no longer hides a title that only exists in a lower-ranked but readable
+  // source, but we still keep the strongest supplier as the primary record so
+  // the displayed title/cover/aliases come from the best available match.
+  const ordered=[...all].sort((a,b)=>rank(a.provider)-rank(b.provider));
+  for(const item of ordered){
+    if(!safePrimary(item))continue;
+    const key=normalTitle(item.title);
+    if(!key)continue;
+    if(!map.has(key))addOrMerge(item);
   }
-  // Every provider enriches existing matches with covers, scores, aliases and
-  // metadata. Aliases improve matching without leaving Koma.
+  // Then let every provider enrich the matches that were already added. This
+  // keeps readable titles that only one source returned, while still merging
+  // cover, aliases, chapter counts and source IDs from the others.
   for(const item of all){
     const key=normalTitle(item.title);
     if(!key)continue;
@@ -1757,10 +1821,58 @@ function openDetails(item){
   hydrateCachedRemoteChapters(item);
 }
 function closeDetails(){$('detailOverlay').classList.remove('show')}
-function addHistory(record){if(!state.settings.remember)return;const previous=state.history.find(x=>x.key===record.key||(record.fileId&&x.fileId===record.fileId));state.history=state.history.filter(x=>x.key!==record.key&&!(record.fileId&&x.fileId===record.fileId));state.history.unshift({...previous,...record,page:record.page??previous?.page??0,openedAt:Date.now()});state.history=state.history.slice(0,60);saveJSON(STORAGE.history,state.history);updateHeroResume()}
-function persistReaderProgress(){if(!state.settings.remember)return;const page=Math.max(0,Number(state.currentReader.page)||0);if(state.currentReader.type==='local'&&state.currentReader.book?.id){const fileId=state.currentReader.book.id;const index=state.history.findIndex(item=>item.fileId===fileId);if(index<0){addHistory({key:'file:'+fileId,type:'file',fileId,title:state.currentReader.book.name,cover:'',page});return}if(Number(state.history[index].page||0)!==page){state.history[index]={...state.history[index],page,openedAt:Date.now()};saveJSON(STORAGE.history,state.history)}return}if(state.currentReader.type==='remote'&&state.currentReader.book?.chapterId){const source=state.currentReader.book.source||'mangadex';const key=source+':'+state.currentReader.book.chapterId;const index=state.history.findIndex(item=>item.key===key);if(index>=0&&Number(state.history[index].page||0)!==page){state.history[index]={...state.history[index],page,openedAt:Date.now()};saveJSON(STORAGE.history,state.history)}}}
+function addHistory(record){
+  if(!state.settings.remember)return;
+  const type=record.type||'mangadex';
+  let key=String(record.key||'').trim();
+  if(!key){
+    if(record.fileId!=null)key='file:'+String(record.fileId).replace(/^file:/,'');
+    else if(record.source||record.chapterId!=null||record.id!=null)key=String(record.source||type)+':'+String(record.chapterId??record.id??'');
+    else key='recent:'+Date.now().toString(36);
+  }
+  if(!key||key.endsWith(':'))return;
+  const previous=state.history.find(x=>x.key===key||(record.fileId&&x.fileId===record.fileId));
+  state.history=state.history.filter(x=>x.key!==key&&!(record.fileId&&x.fileId===record.fileId));
+  const entry={...previous,...record,key,type,page:record.page??previous?.page??0,openedAt:Date.now()};
+  if(!entry.remoteChapter&&type!=='file'&&!entry.fileId)return;
+  state.history.unshift(entry);
+  state.history=state.history.slice(0,60);
+  saveJSON(STORAGE.history,state.history);
+  updateHeroResume();
+}
+function persistReaderProgress(){
+  if(!state.settings.remember)return;
+  const page=Math.max(0,Number(state.currentReader.page)||0);
+  if(state.currentReader.type==='local'&&state.currentReader.book?.id){
+    const fileId=state.currentReader.book.id;
+    const index=state.history.findIndex(item=>item.fileId===fileId);
+    if(index<0){addHistory({type:'file',fileId,title:state.currentReader.book.name,cover:'',page});return}
+    if(Number(state.history[index].page||0)!==page){state.history[index]={...state.history[index],page,openedAt:Date.now()};saveJSON(STORAGE.history,state.history);updateHeroResume()}
+    return;
+  }
+  if(state.currentReader.type==='remote'){
+    const book=state.currentReader.book||{};
+    const source=book.source||'mangadex';
+    const chapterId=book.chapterId||book.id||'';
+    if(!chapterId)return;
+    const key=source+':'+chapterId;
+    const index=state.history.findIndex(item=>item.key===key);
+    if(index>=0&&Number(state.history[index].page||0)!==page){
+      state.history[index]={...state.history[index],page,openedAt:Date.now()};
+      saveJSON(STORAGE.history,state.history);
+      updateHeroResume();
+    }
+  }
+}
 function loadJSON(key,fallback){try{return JSON.parse(localStorage.getItem(key)||'null')??fallback}catch{return fallback}}
 function saveJSON(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{toast('Storage is full on this device')}}
+function readerResumeKey(){const r=state.currentReader;if(r.type==='remote'&&r.book?.chapterId)return (r.book.source||'mangadex')+':'+r.book.chapterId;if(r.type==='local'&&r.book?.id&&$('readerPages').querySelector('[data-page]'))return 'file:'+String(r.book.id).replace(/^file:/,'');return ''}
+function validReaderResumeRecord(record){if(!record||typeof record!=='object')return false;const r=state.currentReader;if(!r||r.type==null||r.urls.length<1)return false;const key=readerResumeKey();if(!key)return false;const source=record.source||r.book?.source||'mangadex';const chapterId=record.chapterId!=null?String(record.chapterId):'';const fileId=record.fileId!=null?String(record.fileId):'';const id=record.id!=null?String(record.id):'';if(!key)return false;if(record.type==='remote'&&!chapterId)return false;if(record.type==='local'&&!fileId)return false;const mangaId=record.mangaId!=null?String(record.mangaId):'';const mangaTitle=record.mangaTitle||r.book?.mangaTitle||'';const title=record.title||r.book?.name||mangaTitle||'';const page=Math.max(0,Math.min(Number(record.page)||0,r.urls.length-1));return {key,type:record.type,source,chapterId,fileId,id,mangaId,mangaTitle,title,page,openedAt:Date.now()}}
+let readerResumeTimer=null;
+function writeReaderResume(){if(readerResumeTimer){clearTimeout(readerResumeTimer);readerResumeTimer=null}if(!state.settings.remember)return;const r=state.currentReader;if(!['local','remote'].includes(r.type)||!r.urls.length)return;const key=readerResumeKey();if(!key)return;const book=r.book||{};const page=Math.max(0,Math.min(Number(r.page)||0,r.urls.length-1));const candidate={type:r.type,key,source:book.source||'mangadex',chapterId:book.chapterId!=null?String(book.chapterId):'',fileId:book.id!=null?String(book.id):'',id:book.id!=null?String(book.id):'',mangaId:book.mangaId!=null?String(book.mangaId):'',mangaTitle:book.mangaTitle||'',title:book.name||'',page,openedAt:Date.now()};const record=validReaderResumeRecord(candidate);if(!record)return;const previous=loadJSON(STORAGE.readerResume,null);if(Array.isArray(previous)){let foundIndex=-1;for(let i=0;i<previous.length;i++){const entry=previous[i];if(entry.key===key&&entry.type===record.type){foundIndex=i;break}}if(foundIndex>=0){previous[foundIndex]={...previous[foundIndex],...record,savedAt:Date.now()};saveJSON(STORAGE.readerResume,previous.slice(0,200));return}previous.push(record);if(previous.length>200)previous.length=200;saveJSON(STORAGE.readerResume,previous)}else{saveJSON(STORAGE.readerResume,[record])}}
+function saveReaderResume(){if(readerResumeTimer)clearTimeout(readerResumeTimer);readerResumeTimer=setTimeout(()=>{readerResumeTimer=null;writeReaderResume()},250)}
+function flushReaderResume(){if(readerResumeTimer){clearTimeout(readerResumeTimer);readerResumeTimer=null}writeReaderResume()}
+function restoreReaderResume(){if(!['local','remote'].includes(state.currentReader.type)||!state.currentReader.urls.length)return false;const key=readerResumeKey();if(!key)return false;const resume=loadJSON(STORAGE.readerResume,null);if(!Array.isArray(resume))return false;const match=resume.find(entry=>entry.key===key&&entry.type===state.currentReader.type&&validReaderResumeRecord(entry));if(!match)return false;state.currentReader.page=Math.max(0,Math.min(Number(match.page)||0,state.currentReader.urls.length-1));$('readerCount').textContent=(state.currentReader.page+1)+' / '+state.currentReader.urls.length;updateReaderMode();readerScrollLockUntil=Date.now()+900;const target=$('readerPages').querySelector('[data-page="'+state.currentReader.page+'"]');if(target)target.scrollIntoView({block:'start',behavior:'auto'});syncReaderControls();persistReaderProgress();return true}
 function renderLibrary(){const box=$('libraryContent');const filter=state.libraryFilter;const saved=state.library;const files=state.localFiles;let html='';if((filter==='all'||filter==='saved')&&saved.length){html+='<div class="panel"><h3>Saved titles</h3>'+saved.map(item=>`<div class="library-row"><img class="library-thumb" src="${safeText(item.cover||'')}" onerror="this.style.visibility='hidden'" alt=""><div class="library-info"><strong>${safeText(item.title)}</strong><small>${safeText(item.provider||'Saved title')}${item.year?' · '+item.year:''}</small></div><div class="row-actions"><button class="tiny-btn" data-read-saved="${safeText(item.id)}">Read</button><button class="tiny-btn" data-open-saved="${safeText(item.id)}">Details</button><button class="tiny-btn" data-remove-saved="${safeText(item.id)}">Remove</button></div></div>`).join('')+'</div>'}if((filter==='all'||filter==='files')&&files.length){html+='<div class="panel"><h3>Imported chapters</h3>'+files.map(file=>`<div class="library-row"><div class="library-thumb" style="display:grid;place-items:center;font-size:22px">▧</div><div class="library-info"><strong>${safeText(file.name)}</strong><small>${file.mangaTitle?safeText(file.mangaTitle)+' · ':''}${file.archiveFormat==='CBR'?'CBR':file.kind==='zip'?'CBZ / ZIP':String(file.kind||'chapter').toUpperCase()} · ${new Date(file.addedAt).toLocaleDateString()}</small></div><div class="row-actions"><button class="tiny-btn" data-open-file="${safeText(file.id)}">Read</button><button class="tiny-btn download-btn" data-download-file="${safeText(file.id)}">Download</button><button class="tiny-btn" data-delete-file="${safeText(file.id)}">Delete</button></div></div>`).join('')+'</div>'}if(!html)html='<div class="empty-state"><div class="empty-icon">▣</div><h3>Your library is waiting</h3><p>Save a title, open it, and add a CBZ, ZIP or CBR chapter. Then use Read or Download.</p><button class="primary-btn" style="margin-top:14px" id="emptyImportBtn">Import chapter</button></div>';box.innerHTML=html;const empty=$('emptyImportBtn');if(empty)empty.onclick=()=> $('fileInput').click();box.querySelectorAll('[data-read-saved]').forEach(btn=>btn.onclick=()=>{const item=state.library.find(x=>x.id===btn.dataset.readSaved);if(item)openTitleForReading(item)});box.querySelectorAll('[data-open-saved]').forEach(btn=>btn.onclick=()=>{const item=state.library.find(x=>x.id===btn.dataset.openSaved);if(item)openDetails(item)});box.querySelectorAll('[data-remove-saved]').forEach(btn=>btn.onclick=()=>{state.library=state.library.filter(x=>x.id!==btn.dataset.removeSaved);saveJSON(STORAGE.library,state.library);renderLibrary()});box.querySelectorAll('[data-open-file]').forEach(btn=>btn.onclick=()=>openLocalFile(btn.dataset.openFile));box.querySelectorAll('[data-download-file]').forEach(btn=>btn.onclick=()=>downloadLocalFile(btn.dataset.downloadFile));box.querySelectorAll('[data-delete-file]').forEach(btn=>btn.onclick=()=>deleteLocalFile(btn.dataset.deleteFile));}
 function latestResumeItem(){return (state.history||[]).find(item=>(item.type==='file'||item.fileId)?(state.localFiles||[]).some(file=>file.id===item.fileId):(item.remoteChapter&&['mangadex',...DIRECT_SOURCE_ORDER,'comick','consumet'].includes(item.type)))||null}
 function updateHeroResume(){
@@ -1777,7 +1889,7 @@ function resumeHistoryItem(item){
   if(!item)return;
   if(item.type==='file'||item.fileId){openLocalFile(item.fileId);return;}
   if(!item.remoteChapter){toast('Open this title and refresh chapters to continue');return;}
-  state.remoteManga={id:item.mangaId,title:item.mangaTitle,item:{title:item.mangaTitle,cover:item.cover||''},source:item.source||item.type};
+  state.remoteManga={id:item.mangaId,title:item.mangaTitle,item:{id:item.mangaId,title:item.mangaTitle,cover:item.cover||''},source:item.source||item.type};
   state.remoteChapters=[item.remoteChapter];state.remoteChapterAlternatives=[];
   openRemoteChapter(item.remoteChapter,state.remoteManga);
 }
@@ -1841,8 +1953,8 @@ async function openLocalFile(id){
     activeObjectUrls.forEach(URL.revokeObjectURL);activeObjectUrls=[];$('readerBody').scrollTop=0;openReaderShell(record.name,'local');state.currentReader.book=record;state.currentReader.type='local';
     const previous=state.history.find(item=>item.fileId===id);
     $('readerPages').classList.remove('hidden');$('readerPages').innerHTML='<div class="empty-state">Preparing pages…</div>';
-    const pages=await unzipImages(record.blob);state.currentReader.urls=pages;activeObjectUrls=pages.map(p=>p.url);const resumePage=Math.max(0,Math.min(pages.length-1,Number(previous?.page)||0));state.currentReader.page=resumePage;$('readerPages').innerHTML=pages.map((p,i)=>`<img class="reader-page" data-page="${i}" src="${p.url}" loading="${i<2?'eager':'lazy'}" alt="Page ${i+1}">`).join('');$('readerCount').textContent=(resumePage+1)+' / '+pages.length;$('readerProgress').textContent=pages.length+' pages';updateReaderMode();$('readerBody').scrollTop=0;requestAnimationFrame(()=>{const target=$('readerPages').querySelector(`[data-page="${resumePage}"]`);if(target&&state.settings.vertical){const body=$('readerBody');body.scrollTop=target.getBoundingClientRect().top-body.getBoundingClientRect().top+body.scrollTop}else if(target&&!state.settings.vertical){target.scrollIntoView({block:'start'})}});
-    addHistory({key:'file:'+id,type:'file',fileId:id,title:record.name,cover:'',page:state.currentReader.page||0});
+    const pages=await unzipImages(record.blob);state.currentReader.urls=pages;activeObjectUrls=pages.map(p=>p.url);const resumePage=Math.max(0,Math.min(pages.length-1,Number(previous?.page)||0));state.currentReader.page=resumePage;$('readerPages').innerHTML=pages.map((p,i)=>`<img class="reader-page" data-page="${i}" src="${p.url}" loading="${i<2?'eager':'lazy'}" alt="Page ${i+1}">`).join('');$('readerCount').textContent=(resumePage+1)+' / '+pages.length;$('readerProgress').textContent=pages.length+' pages';updateReaderMode();$('readerBody').scrollTop=0;readerScrollLockUntil=Date.now()+900;requestAnimationFrame(()=>{const target=$('readerPages').querySelector(`[data-page="${resumePage}"]`);if(target&&state.settings.vertical){const body=$('readerBody');body.scrollTop=target.getBoundingClientRect().top-body.getBoundingClientRect().top+body.scrollTop}else if(target&&!state.settings.vertical){target.scrollIntoView({block:'start'})}});
+    addHistory({key:'file:'+String(id).replace(/^file:/,''),type:'file',fileId:id,title:record.name,cover:'',page:state.currentReader.page||0});
   }catch(e){toast(e.message||'Could not open chapter')}
 }
 function syncReaderControls(){
@@ -1912,6 +2024,7 @@ function jumpToNextBookmark(){
 }
 function goToPage(page){
   if(!['local','remote'].includes(state.currentReader.type)||!state.currentReader.urls?.length)return;
+  readerScrollLockUntil=Date.now()+800;
   const targetPage=Math.max(0,Math.min(state.currentReader.urls.length-1,Number(page)||0));
   const el=$('readerPages').querySelector(`[data-page="${targetPage}"]`);
   state.currentReader.page=targetPage;
@@ -1919,9 +2032,9 @@ function goToPage(page){
   if(el)el.scrollIntoView({behavior:'smooth',block:'start'});
   $('readerCount').textContent=(targetPage+1)+' / '+state.currentReader.urls.length;
   syncReaderControls();
-  persistReaderProgress();
+  persistReaderProgress();saveReaderResume();
 }
-function openReaderShell(title,type){$('readerDownload').classList.remove('hidden');$('readerTitle').textContent=title;$('readerPages').classList.remove('hidden');$('readerOverlay').classList.add('show');$('readerBody').scrollTop=0;state.currentReader={type,book:null,urls:[],page:0};syncReaderControls();document.body.style.overflow='hidden'}
+function openReaderShell(title,type){$('readerDownload').classList.remove('hidden');$('readerTitle').textContent=title;$('readerPages').classList.remove('hidden');$('readerOverlay').classList.add('show');$('readerBody').scrollTop=0;state.currentReader={type,book:null,urls:[],page:0};syncReaderControls();document.body.style.overflow='hidden';restoreReaderResume()}
 function closeReader(){if(!$('readerOverlay').classList.contains('show'))return;if(state.pageObserver){state.pageObserver.disconnect();state.pageObserver=null;}if(state.pageScrollHandler){$('readerBody').removeEventListener('scroll',state.pageScrollHandler);state.pageScrollHandler=null;}$('readerOverlay').classList.remove('show','page-mode');$('readerPages').innerHTML='';activeObjectUrls.forEach(URL.revokeObjectURL);activeObjectUrls=[];state.currentReader={type:null,book:null,urls:[],page:0};document.body.style.overflow=''}
 function jumpPage(direction){if(!['local','remote'].includes(state.currentReader.type)||!state.currentReader.urls?.length)return;goToPage((Number(state.currentReader.page)||0)+direction)}
 function updateReaderMode(){const overlay=$('readerOverlay');overlay.classList.toggle('page-mode',!state.settings.vertical);const pages=[...$('readerPages').querySelectorAll('[data-page]')];pages.forEach((img,i)=>img.classList.toggle('hidden',!state.settings.vertical&&i!==state.currentReader.page));syncReaderControls()}
@@ -2143,13 +2256,16 @@ $('resetFiltersBtn')?.addEventListener('click',()=>{state.genre='';state.sort=''
 $('readerBgSetting')?.addEventListener('change',()=>{state.settings.readerBg=$('readerBgSetting').value;applySettings()});
 $('readerBrightnessSetting')?.addEventListener('input',()=>{state.settings.readerBrightness=Number($('readerBrightnessSetting').value)||100;applySettings()});
 document.addEventListener('fullscreenchange',()=>{$('readerFullscreen').textContent=document.fullscreenElement?'⛶ Exit':'⛶';$('readerFullscreen').title=document.fullscreenElement?'Exit fullscreen':'Fullscreen'});$('clearHistoryBtn').onclick=()=>{state.history=[];saveJSON(STORAGE.history,[]);renderHistory()};$('exportLibraryBtn').onclick=exportBackup;$('importBackupBtn').onclick=()=>$('backupInput').click();$('backupInput').onchange=e=>{if(e.target.files?.[0])importBackup(e.target.files[0])};$('clearDataBtn').onclick=clearLocalData;
-$('readerBody').addEventListener('scroll',()=>{if(!['local','remote'].includes(state.currentReader.type)||!state.currentReader.urls.length||!state.settings.vertical)return;const images=[...$('readerPages').querySelectorAll('[data-page]')];let best=0;const top=$('readerBody').getBoundingClientRect().top;for(const img of images){if(img.getBoundingClientRect().top-top<window.innerHeight*.45)best=Number(img.dataset.page);else break}if(best!==state.currentReader.page){state.currentReader.page=best;$('readerCount').textContent=(best+1)+' / '+state.currentReader.urls.length;syncReaderControls();persistReaderProgress()}});
+$('readerBody').addEventListener('scroll',()=>{if(Date.now()<readerScrollLockUntil||!['local','remote'].includes(state.currentReader.type)||!state.currentReader.urls.length||!state.settings.vertical)return;const images=[...$('readerPages').querySelectorAll('[data-page]')];let best=0;const top=$('readerBody').getBoundingClientRect().top;for(const img of images){if(img.getBoundingClientRect().top-top<window.innerHeight*.45)best=Number(img.dataset.page);else break}if(best!==state.currentReader.page){state.currentReader.page=best;$('readerCount').textContent=(best+1)+' / '+state.currentReader.urls.length;syncReaderControls();persistReaderProgress();saveReaderResume()}});
 document.addEventListener('keydown',e=>{const tag=String(e.target?.tagName||'').toLowerCase();const typing=tag==='input'||tag==='textarea'||tag==='select'||e.target?.isContentEditable;if(e.key==='Escape'){closeDetails();closeReader()}if($('readerOverlay').classList.contains('show')&&!typing){if(e.key==='ArrowDown'||e.key==='ArrowRight')jumpPage(1);if(e.key==='ArrowUp'||e.key==='ArrowLeft')jumpPage(-1);if(e.key.toLowerCase()==='h')toggleReaderHud();if(e.key.toLowerCase()==='f')$('readerFullscreen').click();if(e.key.toLowerCase()==='b')toggleBookmark()}});
-let readerTouchStart=null;$('readerBody').addEventListener('touchstart',e=>{if(!state.settings.vertical&&e.touches.length===1)readerTouchStart={x:e.touches[0].clientX,y:e.touches[0].clientY}},{passive:true});$('readerBody').addEventListener('touchend',e=>{if(!readerTouchStart||state.settings.vertical)return;const dx=e.changedTouches[0].clientX-readerTouchStart.x,dy=e.changedTouches[0].clientY-readerTouchStart.y;readerTouchStart=null;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.25)jumpPage(dx<0?1:-1)},{passive:true});
+let readerScrollLockUntil=0;let readerTouchStart=null;$('readerBody').addEventListener('touchstart',e=>{if(!state.settings.vertical&&e.touches.length===1)readerTouchStart={x:e.touches[0].clientX,y:e.touches[0].clientY}},{passive:true});$('readerBody').addEventListener('touchend',e=>{if(!readerTouchStart||state.settings.vertical)return;const dx=e.changedTouches[0].clientX-readerTouchStart.x,dy=e.changedTouches[0].clientY-readerTouchStart.y;readerTouchStart=null;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.25)jumpPage(dx<0?1:-1)},{passive:true});
 
 // Start with cached personal data and load catalogue independently from each source.
 function updateNetworkStatus(){const el=$('networkStatus');if(!el)return;const offline=!navigator.onLine;el.classList.toggle('show',offline||state.apiFallback||state.storageWarning);el.classList.toggle('offline',offline||state.storageWarning);el.classList.toggle('cache',!offline&&state.apiFallback);el.textContent=offline?'Offline · saved pages and imported archives are available; uncached pages need a connection.':state.storageWarning?'Storage unavailable/full · online pages still display, but new pages may not be saved offline.':state.apiFallback?'Provider unavailable · showing saved catalogue/chapter data.':'Online · Koma cache is active.'}
 window.addEventListener('online',()=>{updateNetworkStatus();document.querySelectorAll('#readerPages img.page-error').forEach(img=>{img.classList.remove('page-error');img.removeAttribute('title');img.dataset.loaded='0';loadRemoteImage(img)})});window.addEventListener('offline',updateNetworkStatus);
+window.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushReaderResume()});
+window.addEventListener('beforeunload',flushReaderResume,{capture:false});
+window.addEventListener('pagehide',flushReaderResume);
 if('serviceWorker' in navigator&&location.protocol!=='file:'){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js',{scope:'./',updateViaCache:'none'}).then(registration=>registration.update().catch(()=>{})).catch(error=>console.warn('Koma offline shell could not be registered:',error.message)))}
 (async function init(){renderProviderPills();state.library=loadJSON(STORAGE.library,[]);state.history=loadJSON(STORAGE.history,[]);const savedBookmarks=loadJSON(STORAGE.bookmarks,{});state.bookmarks=savedBookmarks&&typeof savedBookmarks==='object'&&!Array.isArray(savedBookmarks)?savedBookmarks:{};const savedSearches=loadJSON(STORAGE.searches,[]);state.recentSearches=Array.isArray(savedSearches)?savedSearches.filter(q=>typeof q==='string'&&q.trim()).slice(0,8):[];state.settings={...state.settings,...loadJSON(STORAGE.settings,{})};applySettings();syncDiscoverFilters();renderRecentSearches();syncSearchClear();updateHeroResume();updateNetworkStatus();loadApiSources();try{await navigator.storage?.persist?.()}catch{}await refreshLocalFiles();updateHeroResume();loadDiscover('popular','')})();
 </script>

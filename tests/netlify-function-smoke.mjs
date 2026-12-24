@@ -31,7 +31,9 @@ const inlineScripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)
   .filter(source => source.trim().length > 0)
   .sort((a, b) => b.length - a.length);
 assert.ok(inlineScripts.length, 'Koma should contain its application script');
-new vm.Script(inlineScripts[0], { filename: 'games/koma/index.html' });
+// Parse the extracted application script, not the surrounding HTML document.
+const appScript = inlineScripts[0];
+new vm.Script(appScript, { filename: 'games/koma/index.html' });
 
 // Guard the core reader behavior while its UI and provider adapters evolve.
 // Performance regression guards: small covers, progressive catalogue rendering and cache versions.

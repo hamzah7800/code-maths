@@ -1706,11 +1706,37 @@ async function sourceChapters(source, titleId) {
   const chapters = await MANGA_SOURCES[source].chapters(titleId);
   return { source, provider: MANGA_SOURCES[source].label, titleId, chapters };
 }
+// A chapter is marked readable only after its first page image is fetched from
+// the real image host. The result is cached briefly so later page requests do
+// not probe the image again for every page in the same chapter. This keeps
+// chapter-list loading lazy: only the chapter a reader opens is verified.
+const sourcePageVerifyCache = new Map();
+async function verifySourceFirstPage(source, manifest) {
+  const pages = Array.isArray(manifest?.pages) ? manifest.pages : [];
+  const first = pages[0];
+  const def = MANGA_SOURCES[source];
+  if (!first || !def?.imageAllowed?.(first.url)) return false;
+  const key = `${source}:${manifest?.chapterId || ''}:${first.url}`;
+  const cached = sourcePageVerifyCache.get(key);
+  if (cached && cached.expires > Date.now()) return cached.ok;
+  let ok = false;
+  try {
+    const host = new URL(first.url).hostname.toLowerCase();
+    await fetchImageBytes(first.url, new Set([host]), 12 * 1024 * 1024, { Referer: def.referer });
+    ok = true;
+  } catch {
+    ok = false;
+  }
+  sourcePageVerifyCache.set(key, { ok, expires: Date.now() + (ok ? 5 * 60_000 : 60_000) });
+  if (sourcePageVerifyCache.size > 600) sourcePageVerifyCache.delete(sourcePageVerifyCache.keys().next().value);
+  return ok;
+}
 async function sourceChapter(source, titleId, chapterId) {
   if (!isSafeSourceRef(chapterId)) throw Object.assign(new Error('Invalid source chapter ID.'), { status: 400 });
   if (titleId && !isSafeSourceRef(titleId)) throw Object.assign(new Error('Invalid source title ID.'), { status: 400 });
   const manifest = await MANGA_SOURCES[source].chapter(titleId, chapterId);
-  return { source, provider: MANGA_SOURCES[source].label, ...manifest };
+  const firstPageVerified = await verifySourceFirstPage(source, manifest);
+  return { source, provider: MANGA_SOURCES[source].label, ...manifest, firstPageVerified };
 }
 async function handleSourcePage(q, res) {
   const source = getMangaSource(q.source);

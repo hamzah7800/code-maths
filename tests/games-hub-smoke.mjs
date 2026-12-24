@@ -82,6 +82,8 @@ const parkour = read('games/advanced-parkour/index.html');
 check('Sky Parkour 3D uses compatible three.js + PointerLockControls', /three@0\.128\.0\/build\/three\.min\.js/.test(parkour) && /three@0\.128\.0\/examples\/js\/controls\/PointerLockControls\.js/.test(parkour) && !/three@0\.160/.test(parkour));
 const galaga = read('games/galaga/index.html');
 check('Star Wing has canvas-drawn ships (no broken base64 sprites)', /drawPlayerShip/.test(galaga) && /drawEnemyShip/.test(galaga) && !/data:image\/png;base64/.test(galaga));
+const classic2048 = read('games/2048/game.js');
+check('2048 supports arrow-key and WASD controls', /addEventListener\('keydown'/.test(classic2048) && /ArrowLeft/.test(classic2048) && /ArrowDown/.test(classic2048));
 
 /* ---------- hub ---------- */
 const hub = read('index.html');

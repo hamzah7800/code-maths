@@ -83,6 +83,13 @@ function handleTouchEnd(e) {
 canvas.addEventListener('touchstart', handleTouchStart);
 canvas.addEventListener('touchend', handleTouchEnd);
 
+document.addEventListener('keydown', function(e) {
+    if(e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { moveLeft(); e.preventDefault(); }
+    else if(e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { moveRight(); e.preventDefault(); }
+    else if(e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { moveUp(); e.preventDefault(); }
+    else if(e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { moveDown(); e.preventDefault(); }
+});
+
 function init() {
     addNewTile();
     addNewTile();

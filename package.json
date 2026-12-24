@@ -12,5 +12,8 @@
     "test:netlify": "node tests/netlify-function-smoke.mjs",
     "test:hub": "node tests/games-hub-smoke.mjs",
     "test:proxy": "node tests/web-proxy-smoke.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
   }
 }
