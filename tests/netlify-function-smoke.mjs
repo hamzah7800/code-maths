@@ -85,7 +85,7 @@ assert.ok(html.includes('readerFullscreen'), 'reader should expose fullscreen co
 assert.ok(html.includes('if(cached?.blob)return cached.blob;'), 'reader should load locally cached page blobs first');
 assert.ok(html.includes('await saveLocalBlob(blob,'), 'completed CBZ archives should be stored offline');
 const serviceWorker = await readFile(new URL('../games/koma/service-worker.js', import.meta.url), 'utf8');
-assert.match(serviceWorker, /koma-shell-v24/);
+assert.match(serviceWorker, /koma-shell-v25/);
 assert.ok(!serviceWorker.includes('epub.min.js'), 'the service worker should not cache EPUB assets');
 assert.match(serviceWorker, /config\.js/);
 

@@ -296,7 +296,7 @@ body.no-animations *,body.no-animations *::before,body.no-animations *::after{an
       </div>
       <div class="panel"><h3>Motion and interface</h3><div class="setting-row"><div><strong>Interface animations</strong><small>Use subtle transitions for cards, panels and reader pages.</small></div><button class="switch on" id="animationsSwitch" role="switch" aria-checked="true"></button></div><div class="setting-row"><div><strong>Reduce motion</strong><small>Disable non-essential animation and movement.</small></div><button class="switch" id="reduceMotionSwitch" role="switch" aria-checked="false"></button></div></div>
     </div>
-          <div class="panel source-diagnostics-panel"><div class="panel-heading-row"><div><h3>Source health and diagnostics</h3><p>Test catalogue search, chapter retrieval and page delivery for manga and manhwa.</p></div><button class="primary-btn" id="runDiagnosticsBtn">Run diagnostics</button></div><div class="diagnostics-status" id="sourceDiagnosticsStatus">Not tested yet. A live test checks MangaDex, MangaFire, 1Manga, Asura Scans, MangaKatana and the catalogue providers.</div><div class="diagnostics-grid" id="sourceDiagnosticsGrid"></div></div>
+          <div class="panel source-diagnostics-panel"><div class="panel-heading-row"><div><h3>Source health and diagnostics</h3><p>Test catalogue search, chapter retrieval and page delivery for manga and manhwa.</p></div><button class="primary-btn" id="runDiagnosticsBtn">Run diagnostics</button></div><div class="diagnostics-status" id="sourceDiagnosticsStatus">Not tested yet. A live test checks MangaDex, MangaFire, 1Manga, Asura Scans, MangaKatana, MangaRead, MangaPill and the catalogue providers.</div><div class="diagnostics-grid" id="sourceDiagnosticsGrid"></div></div>
     <div class="panel" id="apiSourcesPanel"><div class="panel-heading-row"><div><h3>Manga sources</h3><p>Koma uses free manga sources first and falls back automatically. Optional keys stay on the server only.</p></div><button class="tiny-btn" id="refreshApiSourcesBtn">Check sources</button></div><div class="api-source-list" id="apiSourcesList"><div class="api-source"><strong>Loading source status <span class="source-state">…</span></strong><small>Checking the configured Koma API.</small></div></div><div class="diagnostics-status">MangaDex, MangaFire, 1Manga, Asura Scans, MangaKatana, AniList, Kitsu, MangaBaka and MangaUpdates need no key. Optional server keys: <strong>TENRAI_SERVER_KEYS</strong>, <strong>MAL_CLIENT_IDS</strong>, <strong>CONSUMET_BASE_URL</strong>. Comick stays off because its upstream blocks Koma requests.</div></div>
     <div class="panel"><h3>Storage</h3><p>Saved titles, history and imported reading files are kept in this browser on this device.</p><div class="storage-usage" id="storageUsage">Checking browser storage…</div><div class="dialog-actions"><button class="tiny-btn" id="refreshStorageBtn">Refresh storage usage</button><button class="tiny-btn" id="exportLibraryBtn">Export full offline backup</button><button class="tiny-btn" id="importBackupBtn">Import backup</button><button class="tiny-btn" id="clearDataBtn">Clear local data</button></div></div>
     <div class="panel"><h3>About Koma</h3><p>A browser-based manga and manhwa catalogue and reader with a personal library, local CBZ/CBR/ZIP chapter imports, reading history and CBZ downloads. Every chapter opens inside Koma.</p></div>
@@ -2032,8 +2032,9 @@ function renderSourceDiagnostics(data){
     return '<article class="diagnostic-card"><div class="diagnostic-head"><strong class="diagnostic-name">'+safeText(provider.name||'Provider')+'</strong><span class="diagnostic-status-pill '+safeText(status)+'">'+safeText(label)+'</span></div><div class="diagnostic-capabilities">'+caps+'</div><div class="diagnostic-detail">'+safeText(provider.detail||'No additional details.')+'</div></article>';
   }).join('');
   const configured=data?.configured||{};
+  const onlineReading=rows.filter(row=>['MangaFire','1Manga','Asura Scans','MangaKatana','MangaRead','MangaPill'].includes(row.name)&&row.status==='online').map(row=>row.name);
   $('sourceDiagnosticsStatus').textContent='Tested '+new Date(data.testedAt||Date.now()).toLocaleString()+
-    ' · MangaFire, 1Manga, Asura Scans, MangaKatana ready'+
+    ' · online reading sources: '+(onlineReading.join(', ')||'none')+
     ' · optional keys: Tenrai '+(configured.tenraiServerKeys||0)+
     ', MAL '+(configured.myAnimeListClientIds||0)+
     ' · Consumet server '+(configured.consumetServer?'configured':'not configured')+
@@ -2042,7 +2043,7 @@ function renderSourceDiagnostics(data){
 async function runSourceDiagnostics(){
   const button=$('runDiagnosticsBtn'),status=$('sourceDiagnosticsStatus');
   if(button){button.disabled=true;button.textContent='Testing…'}
-  if(status)status.textContent='Testing MangaFire, 1Manga, Asura Scans, MangaKatana, MangaDex, catalogue APIs and optional sources…';
+  if(status)status.textContent='Testing MangaFire, 1Manga, Asura Scans, MangaKatana, MangaRead, MangaPill, MangaDex, catalogue APIs and optional sources…';
   try{
     const data=await proxyJSON({type:'diagnostics'});
     renderSourceDiagnostics(data);

@@ -1555,7 +1555,7 @@ async function mangaReadChapter(slug, chapterId) {
     for (const match of html.matchAll(/<img\b[^>]*>/gi)) {
       const tag = match[0];
       if (!/wp-manga-chapter-img/i.test(tag)) continue;
-      const raw = (tag.match(/\b(?:data-src|src)="([^"]*)"/i) || [])[1] || '';
+      const raw = (tag.match(/\bdata-src="([^"]*)"/i) || [])[1] || (tag.match(/\bsrc="([^"]*)"/i) || [])[1] || '';
       let url = raw.trim().replace(/&amp;/g, '&');
       if (!url || url.startsWith('data:')) continue;
       if (url.startsWith('//')) url = 'https:' + url;
@@ -1654,7 +1654,7 @@ async function mangaPillChapter(titleId, chapterId) {
     for (const match of html.matchAll(/<img\b[^>]*>/gi)) {
       const tag = match[0];
       if (!/js-page/i.test(tag)) continue;
-      const raw = (tag.match(/\b(?:data-src|src)="([^"]*)"/i) || [])[1] || '';
+      const raw = (tag.match(/\bdata-src="([^"]*)"/i) || [])[1] || (tag.match(/\bsrc="([^"]*)"/i) || [])[1] || '';
       let url = raw.trim().replace(/&amp;/g, '&');
       if (url.startsWith('//')) url = 'https:' + url;
       if (!mangaPillImageAllowed(url) || seen.has(url)) continue;
