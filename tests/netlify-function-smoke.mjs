@@ -20,6 +20,8 @@ assert.ok(healthData.providers.includes('MangaFire'), 'health should list MangaF
 assert.ok(healthData.providers.includes('1Manga'), 'health should list 1Manga');
 assert.ok(healthData.providers.includes('Asura Scans'), 'health should list Asura Scans');
 assert.ok(healthData.providers.includes('MangaKatana'), 'health should list MangaKatana');
+assert.ok(healthData.providers.includes('MangaRead'), 'health should list MangaRead');
+assert.ok(healthData.providers.includes('MangaPill'), 'health should list MangaPill');
 assert.ok(!healthData.providers.some(name => /books|gutenberg|open library|hardcover|comic vine/i.test(name)), 'health should not list book or Comic Vine sources');
 
 const html = await readFile(new URL('../games/koma/index.html', import.meta.url), 'utf8');
@@ -45,6 +47,8 @@ assert.match(apiSource, /mangafireRequest/);
 assert.match(apiSource, /oneMangaSearch/);
 assert.match(apiSource, /asuraSearch/);
 assert.match(apiSource, /mangaKatanaSearch/);
+assert.match(apiSource, /mangaReadSearch/);
+assert.match(apiSource, /mangaPillSearch/);
 assert.ok(!/data-book-open|window\.open|target="_blank"/.test(html), 'Koma must keep all reading and links inside the app');
 assert.match(html, /id="heroResumeBtn"/);
 assert.match(html, /id="searchClear"/);
@@ -55,7 +59,8 @@ assert.ok(!html.includes('booksFullTextOnly'), 'book discovery controls should b
 assert.ok(!html.includes('openAs:'), 'EPUB reader wiring should be removed');
 assert.ok(!html.includes('vendor/epub.min.js'), 'the EPUB vendor script should not load');
 assert.ok(html.includes('.cbz,.cbr,.zip,application/zip'), 'the importer should only advertise manga archives');
-assert.ok(html.includes("searchDirectSource('mangafire'") && html.includes("searchDirectSource('onemanga'") && html.includes("searchDirectSource('asura'") && html.includes("searchDirectSource('mangakatana'"), 'the UI should search MangaFire, 1Manga, Asura Scans and MangaKatana');
+assert.ok(html.includes("searchDirectSource('mangafire'") && html.includes("searchDirectSource('onemanga'") && html.includes("searchDirectSource('asura'") && html.includes("searchDirectSource('mangakatana'") && html.includes("searchDirectSource('mangaread'") && html.includes("searchDirectSource('mangapill'"), 'the UI should search MangaFire, 1Manga, Asura Scans, MangaKatana, MangaRead and MangaPill');
+assert.ok(html.includes('mergeChapterCollections') && html.includes('DIRECT_SOURCE_ORDER'), 'the UI should merge chapter lists from all working sources by chapter number');
 assert.ok(html.includes("type:'source-chapters'") && html.includes("type:'source-chapter'") && html.includes("type:'source-page'"), 'the UI should use the new source chapter and page routes');
 assert.match(html, /function findApprovedFallbackSources/);
 assert.match(html, /async function validateMangaDexChapters/);
@@ -80,7 +85,7 @@ assert.ok(html.includes('readerFullscreen'), 'reader should expose fullscreen co
 assert.ok(html.includes('if(cached?.blob)return cached.blob;'), 'reader should load locally cached page blobs first');
 assert.ok(html.includes('await saveLocalBlob(blob,'), 'completed CBZ archives should be stored offline');
 const serviceWorker = await readFile(new URL('../games/koma/service-worker.js', import.meta.url), 'utf8');
-assert.match(serviceWorker, /koma-shell-v23/);
+assert.match(serviceWorker, /koma-shell-v24/);
 assert.ok(!serviceWorker.includes('epub.min.js'), 'the service worker should not cache EPUB assets');
 assert.match(serviceWorker, /config\.js/);
 
@@ -451,6 +456,74 @@ globalThis.fetch = async (input, init = {}) => {
       status: 200, headers: { 'Content-Type': 'application/octet-stream' }
     });
   }
+  if (url.startsWith('https://www.mangaread.org/?s=One%20Piece&post_type=wp-manga')) {
+    return new Response(`<html><body>
+      <div class="row c-tabs-item__content">
+        <div class="col-4"><div class="tab-thumb"><a href="https://www.mangaread.org/manga/one-piece/" title="One Piece"><img src="https://www.mangaread.org/wp-content/uploads/cover.jpg" alt="Read Manga One Piece"/></a></div></div>
+        <div class="col-8"><div class="post-title"><h3 class="h4"><a href="https://www.mangaread.org/manga/one-piece/">One Piece</a></h3></div></div>
+      </div>
+      <div class="row c-tabs-item__content">
+        <div class="col-4"><div class="tab-thumb"><a href="https://www.mangaread.org/manga/one-piece-manhua/" title="One Piece Manhua"><img src="https://www.mangaread.org/wp-content/uploads/cover2.jpg" alt="Read Manhua One Piece Manhua"/></a></div></div>
+        <div class="col-8"><div class="post-title"><h3 class="h4"><a href="https://www.mangaread.org/manga/one-piece-manhua/">One Piece Manhua</a></h3></div></div>
+      </div>
+    </body></html>`, { status: 200, headers: { 'Content-Type': 'text/html' } });
+  }
+  if (url === 'https://www.mangaread.org/manga/one-piece/') {
+    return new Response(`<html><body><ul>
+      <li class="wp-manga-chapter "><a href="https://www.mangaread.org/manga/one-piece/chapter-1000-5/">Chapter 1000.5</a><span class="chapter-release-date"><i>2020</i></span></li>
+      <li class="wp-manga-chapter "><a href="https://www.mangaread.org/manga/one-piece/chapter-2/">Chapter 2</a></li>
+      <li class="wp-manga-chapter "><a href="https://www.mangaread.org/manga/one-piece/chapter-1-romance-dawn/">Chapter 1 - Romance Dawn</a></li>
+    </ul></body></html>`, { status: 200, headers: { 'Content-Type': 'text/html' } });
+  }
+  if (url === 'https://www.mangaread.org/manga/one-piece/chapter-1-romance-dawn/') {
+    return new Response(`<html><body><!-- ${'page filler '.repeat(60)} --><div class="reading-content">
+      <img id="image-0" src="\n\t\t\thttps://www.mangaread.org/wp-content/uploads/WP-manga/data/one-piece/1.jpg" class="wp-manga-chapter-img">
+    </div></body></html>`, { status: 200, headers: { 'Content-Type': 'text/html' } });
+  }
+  if (url.startsWith('https://www.mangaread.org/wp-content/uploads/WP-manga/data/one-piece/1.jpg')) {
+    assert.ok(new Headers(init.headers || {}).get('referer')?.includes('mangaread.org'), 'MangaRead page proxy must send its referer');
+    return new Response(new Uint8Array([255, 216, 255, 217]), {
+      status: 200, headers: { 'Content-Type': 'image/jpeg' }
+    });
+  }
+  if (url.startsWith('https://mangapill.com/search?q=One%20Piece&type=&status=')) {
+    return new Response(`<html><body><div class="my-3 grid">
+      <div>
+        <a href="/manga/2/one-piece" class="relative block"><figure><img data-src="https://cdn.readdetectiveconan.com/file/mangapill/i/2.webp?h=abc" alt="One Piece"/></figure></a>
+        <div class="flex flex-col justify-end">
+          <a href="/manga/2/one-piece" class="mb-2"><div class="mt-3 font-black leading-tight line-clamp-2">One Piece</div></a>
+          <div class="flex flex-wrap gap-1 mt-1"><div class="text-xs leading-5 bg-purple-500 text-black rounded px-1">manga</div><div class="text-xs leading-5 bg-orange-500 text-black rounded px-1">1997</div><div class="text-xs leading-5 bg-green-500 text-black rounded px-1">publishing</div></div>
+          <div class="flex flex-wrap gap-1 mt-1"><div class="text-xs leading-5 bg-card rounded px-1.5">Action</div></div>
+        </div>
+      </div>
+      <div>
+        <a href="/manga/3/one-piece-manhua" class="relative block"><figure><img data-src="https://cdn.readdetectiveconan.com/file/mangapill/i/3.webp" alt="One Piece Manhua"/></figure></a>
+        <div class="flex flex-col justify-end">
+          <a href="/manga/3/one-piece-manhua" class="mb-2"><div class="mt-3 font-black leading-tight line-clamp-2">One Piece Manhua</div></a>
+          <div class="flex flex-wrap gap-1 mt-1"><div class="text-xs leading-5 bg-purple-500 text-black rounded px-1">manhua</div></div>
+          <div class="flex flex-wrap gap-1 mt-1"><div class="text-xs leading-5 bg-card rounded px-1.5">Action</div></div>
+        </div>
+      </div>
+    </div></body></html>`, { status: 200, headers: { 'Content-Type': 'text/html' } });
+  }
+  if (url === 'https://mangapill.com/manga/2') {
+    return new Response(`<html><body><!-- ${'page filler '.repeat(60)} -->
+      <a href="/chapters/2-10002000/one-piece-chapter-2" title=" Chapter 2">Chapter 2</a>
+      <a href="/chapters/2-10001000/one-piece-chapter-1" title=" Chapter 1">Chapter 1</a>
+      <a href="/chapters/9-90001000/other-manga-chapter-1" title=" Chapter 1">Other</a>
+    </body></html>`, { status: 200, headers: { 'Content-Type': 'text/html' } });
+  }
+  if (url === 'https://mangapill.com/chapters/2-10001000') {
+    return new Response(`<html><body><!-- ${'page filler '.repeat(60)} -->
+      <img class="js-page" data-src="https://cdn.readdetectiveconan.com/file/mangap/2/10001000/1.jpeg?t=1" alt="One Piece Chapter 1 Page 1" loading="lazy"/>
+    </body></html>`, { status: 200, headers: { 'Content-Type': 'text/html' } });
+  }
+  if (url.startsWith('https://cdn.readdetectiveconan.com/file/mangap/2/10001000/1.jpeg')) {
+    assert.ok(new Headers(init.headers || {}).get('referer')?.includes('mangapill.com'), 'MangaPill page proxy must send its referer');
+    return new Response(new Uint8Array([255, 216, 255, 217]), {
+      status: 200, headers: { 'Content-Type': 'image/jpeg' }
+    });
+  }
   if (url.startsWith('https://api.asurascans.com/api/series?')) {
     assert.equal(new URL(url).searchParams.get('search'), 'Solo Leveling');
     return new Response(JSON.stringify({ data: [{
@@ -697,6 +770,85 @@ try {
   assert.equal(katanaPage.headers.get('content-type'), 'image/jpeg', 'octet-stream image bytes must be sniffed as JPEG');
   assert.deepEqual([...new Uint8Array(await katanaPage.arrayBuffer())], [255, 216, 255, 224, 0, 16, 74, 70, 73, 70, 0, 1]);
 
+  const readSearch = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=source-search&source=mangaread&q=One%20Piece'),
+    { ip: '127.0.0.105' }
+  );
+  assert.equal(readSearch.status, 200, 'MangaRead search should respond');
+  const readSearchBody = await readSearch.json();
+  assert.equal(readSearchBody.provider, 'MangaRead');
+  assert.equal(readSearchBody.results.length, 1, 'manhua results must be excluded');
+  assert.equal(readSearchBody.results[0].id, 'one-piece');
+  assert.equal(readSearchBody.results[0].country, 'JP');
+  assert.equal(readSearchBody.results[0].format, 'MANGA');
+
+  const readChapters = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=source-chapters&source=mangaread&titleId=one-piece'),
+    { ip: '127.0.0.105' }
+  );
+  assert.equal(readChapters.status, 200);
+  const readChaptersBody = await readChapters.json();
+  assert.equal(readChaptersBody.chapters.length, 3);
+  assert.equal(readChaptersBody.chapters[0].id, 'chapter-1-romance-dawn', 'chapters must be sorted oldest first');
+  assert.equal(readChaptersBody.chapters[0].label, 'Ch. 1 — Romance Dawn');
+  assert.equal(readChaptersBody.chapters[0].number, 1);
+  assert.equal(readChaptersBody.chapters[2].number, 1000.5);
+
+  const readManifest = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=source-chapter&source=mangaread&titleId=one-piece&chapterId=chapter-1-romance-dawn'),
+    { ip: '127.0.0.105' }
+  );
+  assert.equal(readManifest.status, 200);
+  const readManifestBody = await readManifest.json();
+  assert.equal(readManifestBody.firstPageVerified, true);
+  assert.equal(readManifestBody.pages.length, 1);
+
+  const readPage = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=source-page&source=mangaread&titleId=one-piece&chapterId=chapter-1-romance-dawn&page=0'),
+    { ip: '127.0.0.105' }
+  );
+  assert.equal(readPage.status, 200);
+  assert.equal(readPage.headers.get('content-type'), 'image/jpeg');
+
+  const pillSearch = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=source-search&source=mangapill&q=One%20Piece'),
+    { ip: '127.0.0.106' }
+  );
+  assert.equal(pillSearch.status, 200, 'MangaPill search should respond');
+  const pillSearchBody = await pillSearch.json();
+  assert.equal(pillSearchBody.provider, 'MangaPill');
+  assert.equal(pillSearchBody.results.length, 1, 'manhua results must be excluded');
+  assert.equal(pillSearchBody.results[0].id, '2');
+  assert.equal(pillSearchBody.results[0].title, 'One Piece');
+  assert.equal(pillSearchBody.results[0].country, 'JP');
+
+  const pillChapters = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=source-chapters&source=mangapill&titleId=2'),
+    { ip: '127.0.0.106' }
+  );
+  assert.equal(pillChapters.status, 200);
+  const pillChaptersBody = await pillChapters.json();
+  assert.equal(pillChaptersBody.chapters.length, 2, 'chapter links for other titles must be ignored');
+  assert.equal(pillChaptersBody.chapters[0].id, '2-10001000');
+  assert.equal(pillChaptersBody.chapters[0].label, 'Ch. 1');
+  assert.equal(pillChaptersBody.chapters[1].id, '2-10002000');
+
+  const pillManifest = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=source-chapter&source=mangapill&titleId=2&chapterId=2-10001000'),
+    { ip: '127.0.0.106' }
+  );
+  assert.equal(pillManifest.status, 200);
+  const pillManifestBody = await pillManifest.json();
+  assert.equal(pillManifestBody.firstPageVerified, true);
+  assert.equal(pillManifestBody.pages.length, 1);
+
+  const pillPage = await netlifyHandler(
+    new Request('https://koma-reader-hz.netlify.app/api/proxy?type=source-page&source=mangapill&titleId=2&chapterId=2-10001000&page=0'),
+    { ip: '127.0.0.106' }
+  );
+  assert.equal(pillPage.status, 200);
+  assert.equal(pillPage.headers.get('content-type'), 'image/jpeg');
+
   const removedBooks = await netlifyHandler(
     new Request('https://koma-reader-hz.netlify.app/api/proxy?type=books&q=Pride%20and%20Prejudice'),
     { ip: '127.0.0.80' }
@@ -843,4 +995,4 @@ const preflight = await netlifyHandler(
 assert.equal(preflight.status, 204);
 assert.equal(preflight.headers.get('access-control-allow-origin'), '*');
 
-console.log('Koma smoke tests passed: app syntax, in-app-only navigation, health/CORS, MangaDex pages, MangaFire/1Manga/Asura Scans/MangaKatana, removed books, MangaBaka/MangaUpdates fallbacks, disabled Comick and MAL key rotation.');
+console.log('Koma smoke tests passed: app syntax, in-app-only navigation, health/CORS, MangaDex pages, MangaFire/1Manga/Asura Scans/MangaKatana/MangaRead/MangaPill, removed books, MangaBaka/MangaUpdates fallbacks, disabled Comick and MAL key rotation.');

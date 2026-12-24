@@ -23,6 +23,8 @@ const ONE_MANGA = 'https://1manga.co';
 const ASURA_API = 'https://api.asurascans.com/api';
 const ASURA_SITE = 'https://asurascans.com';
 const MANGA_KATANA = 'https://mangakatana.com';
+const MANGA_READ = 'https://www.mangaread.org';
+const MANGA_PILL = 'https://mangapill.com';
 const BROWSER_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 // Current MangaFire web API signing keys. Override with Netlify environment
 // variables if MangaFire rotates them; other manga sources still act as fallback.
@@ -66,7 +68,11 @@ const DEFAULT_COVER_HOSTS = [
   'imgx.mghcdn.com',
   'img.mghcdn.com',
   'cdn.asurascans.com',
-  'mangakatana.com'
+  'mangakatana.com',
+  'www.mangaread.org',
+  'mangaread.org',
+  'cdn.readdetectiveconan.com',
+  'mangapill.com'
 ];
 
 function sendJson(res, status, data, extra = {}) {
@@ -365,6 +371,15 @@ async function fetchImageBytes(rawUrl, allowedHosts, maxBytes = 12 * 1024 * 1024
     contentType = sniffed;
   }
   return { bytes, contentType };
+}
+
+function coverRefererForHost(host) {
+  const value = String(host || '').toLowerCase();
+  if (value === 'cdn.readdetectiveconan.com' || value.endsWith('.readdetectiveconan.com')) return MANGA_PILL + '/';
+  if (value === 'www.mangaread.org' || value === 'mangaread.org') return MANGA_READ + '/';
+  if (value === 'mangakatana.com' || /^i\d+\.mangakatana\.com$/.test(value)) return MANGA_KATANA + '/';
+  if (value === 'cdn.asurascans.com' || value.endsWith('.asurascans.com')) return ASURA_SITE + '/';
+  return '';
 }
 
 // -------------------- MangaDex --------------------
@@ -1395,6 +1410,262 @@ async function mangaKatanaChapter(slug, chapterId) {
   });
 }
 
+// Shared HTML fetch for server-rendered sources. Retries transient failures
+// and empty challenge pages, but never retries a real client error.
+async function directHtml(url, label, timeout = 20_000) {
+  let lastError;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const response = await fetchResponse(url, {
+        headers: publicSourceHeaders({ Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' })
+      }, timeout);
+      const html = await response.text();
+      if (!response.ok) {
+        const blocked = /just a moment|attention required|cf-chl|challenge-platform/i.test(html);
+        throw Object.assign(new Error(label + (blocked ? ' returned a Cloudflare challenge.' : ' returned HTTP ' + response.status)), { status: response.status });
+      }
+      if (html.trim().length > 400) return html;
+      lastError = new Error(label + ' returned an empty page.');
+    } catch (error) {
+      const status = Number(error?.status) || 0;
+      if (status && status !== 429 && status < 500) throw error;
+      lastError = error;
+    }
+    if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 600 * (attempt + 1)));
+  }
+  throw lastError || new Error(label + ' did not respond.');
+}
+
+// -------------------- MangaRead (WordPress Madara catalogue) --------------------
+function mangaReadImageAllowed(raw) {
+  try {
+    const url = new URL(String(raw || ''));
+    const host = url.hostname.toLowerCase();
+    return url.protocol === 'https:' && (host === 'www.mangaread.org' || host === 'mangaread.org') &&
+      url.pathname.toLowerCase().startsWith('/wp-content/uploads/');
+  } catch { return false; }
+}
+async function mangaReadSearch(query) {
+  const q = String(query || '').trim().slice(0, 120);
+  if (q.length < 2) return { results: [] };
+  return cacheLoad('mangaread:search:' + q.toLowerCase(), 3 * 60_000, async () => {
+    const html = await directHtml(MANGA_READ + '/?s=' + encodeURIComponent(q) + '&post_type=wp-manga', 'MangaRead');
+    const blocks = html.split('<div class="row c-tabs-item__content">').slice(1);
+    const results = [];
+    const seen = new Set();
+    for (const block of blocks) {
+      const link = block.match(/href="(https:\/\/www\.mangaread\.org\/manga\/([A-Za-z0-9-]+)\/)"/i);
+      if (!link) continue;
+      const slug = link[2];
+      if (!isSafeSourceRef(slug) || seen.has(slug)) continue;
+      const title = decodeHtmlText((block.match(/<h3 class="h4"><a[^>]*>([\s\S]*?)<\/a>/) || [])[1] || '');
+      if (!title) continue;
+      seen.add(slug);
+      const imgTag = (block.match(/<img[^>]+>/) || [''])[0];
+      const rawCover = (imgTag.match(/(?:data-src|src)="([^"]+)"/i) || [])[1] || '';
+      const alt = decodeHtmlText((imgTag.match(/alt="([^"]*)"/i) || [])[1] || '');
+      const kindText = title + ' ' + alt;
+      if (/\bmanhua\b/i.test(kindText) || /\bnovel\b/i.test(kindText)) continue;
+      const genres = [...new Set([...block.matchAll(/\/genres\/([^"\/]+)\//g)]
+        .map(m => decodeHtmlText(decodeHtmlText(m[1]).replace(/-/g, ' '))))].filter(Boolean).slice(0, 16);
+      if (containsBlockedTerms([title, alt, ...genres])) continue;
+      if (genres.some(g => /^(adult|hentai|smut|erotica|yaoi|yuri)$/i.test(g))) continue;
+      const isManhwa = /\bmanhwa\b/i.test(kindText + ' ' + genres.join(' '));
+      const isManga = /\bmanga\b/i.test(kindText);
+      let cover = '';
+      try {
+        const parsedCover = new URL(rawCover);
+        if (parsedCover.protocol === 'https:' && /(^|\.)mangaread\.org$/i.test(parsedCover.hostname)) cover = parsedCover.href;
+      } catch {}
+      results.push({
+        id: slug, title, altTitle: '', aliases: [], description: '',
+        cover, coverLarge: cover, score: null, chapters: null, volumes: null,
+        status: '', format: isManhwa ? 'MANHWA' : 'MANGA', genres,
+        year: null, country: isManhwa ? 'KR' : (isManga ? 'JP' : ''),
+        url: '', viewable: true, licensed: false, isAdult: false
+      });
+    }
+    return { results: results.slice(0, 24) };
+  });
+}
+function parseMangaReadChapters(html, slug) {
+  const chapters = [];
+  const seen = new Set();
+  const escaped = String(slug).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp('<a href="https:\\/\\/www\\.mangaread\\.org\\/manga\\/' + escaped + '\\/([A-Za-z0-9._-]+)\\/"[^>]*>([\\s\\S]*?)<\\/a>', 'gi');
+  for (const match of String(html || '').matchAll(pattern)) {
+    const chapterId = String(match[1] || '');
+    if (!isSafeSourceRef(chapterId) || seen.has(chapterId) || !/^chapter-\d/i.test(chapterId)) continue;
+    seen.add(chapterId);
+    const rawLabel = decodeHtmlText(match[2] || '');
+    const numberMatch = chapterId.match(/^chapter-(\d+)(?:-(\d+))?/i) || rawLabel.match(/(\d+(?:\.\d+)?)/);
+    let number = null;
+    if (numberMatch) {
+      number = /^chapter-\d+-\d+$/i.test(chapterId) && numberMatch[2]
+        ? Number(numberMatch[1] + '.' + numberMatch[2])
+        : Number(numberMatch[1]);
+      if (!Number.isFinite(number)) number = null;
+    }
+    let label = rawLabel.replace(/^chapter\s*/i, 'Ch. ').replace(/^(Ch\.\s*[\d.]+)\s*[-–—:]\s*/i, '$1 — ').trim();
+    if (!/^Ch\./i.test(label)) label = 'Ch. ' + chapterId.replace(/^chapter-/i, '') + (label ? ' — ' + label : '');
+    chapters.push({ id: chapterId, titleHid: slug, label, group: 'MangaRead', number, volume: null });
+  }
+  return chapters;
+}
+async function mangaReadChapters(slug) {
+  if (!isSafeSourceRef(slug)) throw Object.assign(new Error('Invalid MangaRead title slug.'), { status: 400 });
+  return cacheLoad('mangaread:chapters:' + slug, 5 * 60_000, async () => {
+    let chapters = [];
+    try {
+      const html = await directHtml(MANGA_READ + '/manga/' + encodeURIComponent(slug) + '/', 'MangaRead');
+      chapters = parseMangaReadChapters(html, slug);
+    } catch (error) {
+      if (Number(error?.status) !== 404) throw error;
+    }
+    if (!chapters.length) {
+      // Some Madara titles load the chapter list through the theme's AJAX endpoint.
+      try {
+        const response = await fetchResponse(MANGA_READ + '/manga/' + encodeURIComponent(slug) + '/ajax/chapters/', {
+          method: 'POST',
+          headers: publicSourceHeaders({
+            Accept: 'text/html,application/json',
+            'Content-Type': 'application/x-www-form-urlencoded',
+            Referer: MANGA_READ + '/manga/' + encodeURIComponent(slug) + '/'
+          })
+        }, 20_000);
+        if (response.ok) chapters = parseMangaReadChapters(await response.text(), slug);
+      } catch {}
+    }
+    if (!chapters.length) throw Object.assign(new Error('MangaRead returned no chapters.'), { status: 404 });
+    return chapters.sort((a, b) => {
+      const av = Number(a.number), bv = Number(b.number);
+      if (Number.isFinite(av) && Number.isFinite(bv) && av !== bv) return av - bv;
+      return String(a.id).localeCompare(String(b.id), undefined, { numeric: true });
+    });
+  });
+}
+async function mangaReadChapter(slug, chapterId) {
+  if (!isSafeSourceRef(slug) || !isSafeSourceRef(chapterId)) {
+    throw Object.assign(new Error('Invalid MangaRead chapter request.'), { status: 400 });
+  }
+  return cacheLoad('mangaread:chapter:' + slug + ':' + chapterId, 5 * 60_000, async () => {
+    const html = await directHtml(MANGA_READ + '/manga/' + encodeURIComponent(slug) + '/' + encodeURIComponent(chapterId) + '/', 'MangaRead');
+    const pages = [];
+    const seen = new Set();
+    for (const match of html.matchAll(/<img\b[^>]*>/gi)) {
+      const tag = match[0];
+      if (!/wp-manga-chapter-img/i.test(tag)) continue;
+      const raw = (tag.match(/\b(?:data-src|src)="([^"]*)"/i) || [])[1] || '';
+      let url = raw.trim().replace(/&amp;/g, '&');
+      if (!url || url.startsWith('data:')) continue;
+      if (url.startsWith('//')) url = 'https:' + url;
+      if (!mangaReadImageAllowed(url) || seen.has(url)) continue;
+      seen.add(url);
+      pages.push({ url, index: pages.length });
+    }
+    if (!pages.length) throw Object.assign(new Error('This MangaRead chapter has no readable page images.'), { status: 404 });
+    return { pages, firstPageVerified: pages.length > 0, titleId: slug, chapterId };
+  });
+}
+
+// -------------------- MangaPill --------------------
+function mangaPillImageAllowed(raw) {
+  try {
+    const url = new URL(String(raw || ''));
+    const host = url.hostname.toLowerCase();
+    return url.protocol === 'https:' && (host === 'cdn.readdetectiveconan.com' || host.endsWith('.readdetectiveconan.com'));
+  } catch { return false; }
+}
+async function mangaPillSearch(query) {
+  const q = String(query || '').trim().slice(0, 120);
+  if (q.length < 2) return { results: [] };
+  return cacheLoad('mangapill:search:' + q.toLowerCase(), 3 * 60_000, async () => {
+    const html = await directHtml(MANGA_PILL + '/search?q=' + encodeURIComponent(q) + '&type=&status=', 'MangaPill');
+    const anchors = [...html.matchAll(/<a href="\/manga\/(\d+)\/([A-Za-z0-9_-]+)" class="relative block">/g)];
+    const results = [];
+    const seen = new Set();
+    for (let i = 0; i < anchors.length; i++) {
+      const mangaId = anchors[i][1], slug = anchors[i][2];
+      if (!/^\d+$/.test(mangaId) || !isSafeSourceRef(slug) || seen.has(mangaId)) continue;
+      const start = anchors[i].index;
+      const end = i + 1 < anchors.length ? anchors[i + 1].index : Math.min(html.length, start + 4000);
+      const chunk = html.slice(start, end);
+      const title = decodeHtmlText((chunk.match(/<div class="mt-3 font-black[^"]*">([\s\S]*?)<\/div>/) || [])[1] || '');
+      if (!title) continue;
+      const imgTag = (chunk.match(/<img[^>]+>/) || [''])[0];
+      const rawCover = (imgTag.match(/(?:data-src|src)="([^"]+)"/i) || [])[1] || '';
+      const typeText = decodeHtmlText((chunk.match(/<div class="text-xs leading-5 bg-(?!card)[^"]*">([\s\S]*?)<\/div>/i) || [])[1] || '');
+      const genres = [...chunk.matchAll(/<div class="text-xs leading-5 bg-card[^"]*">([\s\S]*?)<\/div>/g)]
+        .map(m => decodeHtmlText(m[1])).filter(Boolean).slice(0, 16);
+      if (/manhua/i.test(typeText + ' ' + genres.join(' ')) || /\bnovel\b/i.test(title)) continue;
+      if (containsBlockedTerms([title, ...genres])) continue;
+      if (genres.some(g => /^(adult|hentai|smut|erotica|yaoi|yuri)$/i.test(g))) continue;
+      const isManhwa = /manhwa/i.test(typeText + ' ' + genres.join(' '));
+      const cover = /^https:\/\//i.test(rawCover) && mangaPillImageAllowed(rawCover) ? rawCover : '';
+      seen.add(mangaId);
+      results.push({
+        id: mangaId, title, altTitle: '', aliases: [], description: '',
+        cover, coverLarge: cover, score: null, chapters: null, volumes: null,
+        status: '', format: isManhwa ? 'MANHWA' : 'MANGA', genres,
+        year: null, country: isManhwa ? 'KR' : 'JP', url: '',
+        viewable: true, licensed: false, isAdult: false
+      });
+    }
+    return { results: results.slice(0, 24) };
+  });
+}
+async function mangaPillChapters(titleId) {
+  if (!/^\d+$/.test(String(titleId || '')) || !isSafeSourceRef(titleId)) {
+    throw Object.assign(new Error('Invalid MangaPill title ID.'), { status: 400 });
+  }
+  return cacheLoad('mangapill:chapters:' + titleId, 5 * 60_000, async () => {
+    const html = await directHtml(MANGA_PILL + '/manga/' + encodeURIComponent(titleId), 'MangaPill');
+    const prefix = String(titleId) + '-';
+    const chapters = [];
+    const seen = new Set();
+    for (const match of html.matchAll(/<a[^>]+href="\/chapters\/(\d+-\d+)\/([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)) {
+      const chapterId = String(match[1] || '');
+      if (!chapterId.startsWith(prefix) || !isSafeSourceRef(chapterId) || seen.has(chapterId)) continue;
+      const slug = String(match[2] || '');
+      const rawLabel = decodeHtmlText(match[3] || '');
+      const numberMatch = slug.match(/chapter-(\d+(?:\.\d+)?)/i) || rawLabel.match(/(\d+(?:\.\d+)?)/);
+      const number = numberMatch ? Number(numberMatch[1]) : null;
+      let label = rawLabel.replace(/^chapter\s*/i, 'Ch. ').trim();
+      if (!/^Ch\./i.test(label)) label = 'Ch. ' + (Number.isFinite(number) ? number : chapterId);
+      seen.add(chapterId);
+      chapters.push({ id: chapterId, titleHid: String(titleId), label, group: 'MangaPill', number: Number.isFinite(number) ? number : null, volume: null });
+    }
+    if (!chapters.length) throw Object.assign(new Error('MangaPill returned no chapters.'), { status: 404 });
+    return chapters.sort((a, b) => {
+      const av = Number(a.number), bv = Number(b.number);
+      if (Number.isFinite(av) && Number.isFinite(bv) && av !== bv) return av - bv;
+      return String(a.id).localeCompare(String(b.id), undefined, { numeric: true });
+    });
+  });
+}
+async function mangaPillChapter(titleId, chapterId) {
+  if (!/^\d+-\d+$/.test(String(chapterId || '')) || !isSafeSourceRef(chapterId) || (titleId && !isSafeSourceRef(titleId))) {
+    throw Object.assign(new Error('Invalid MangaPill chapter request.'), { status: 400 });
+  }
+  return cacheLoad('mangapill:chapter:' + chapterId, 5 * 60_000, async () => {
+    const html = await directHtml(MANGA_PILL + '/chapters/' + encodeURIComponent(chapterId), 'MangaPill');
+    const pages = [];
+    const seen = new Set();
+    for (const match of html.matchAll(/<img\b[^>]*>/gi)) {
+      const tag = match[0];
+      if (!/js-page/i.test(tag)) continue;
+      const raw = (tag.match(/\b(?:data-src|src)="([^"]*)"/i) || [])[1] || '';
+      let url = raw.trim().replace(/&amp;/g, '&');
+      if (url.startsWith('//')) url = 'https:' + url;
+      if (!mangaPillImageAllowed(url) || seen.has(url)) continue;
+      seen.add(url);
+      pages.push({ url, index: pages.length });
+    }
+    if (!pages.length) throw Object.assign(new Error('This MangaPill chapter has no readable page images.'), { status: 404 });
+    return { pages, firstPageVerified: pages.length > 0, titleId: String(titleId || ''), chapterId };
+  });
+}
+
 const MANGA_SOURCES = {
   mangafire: {
     label: 'MangaFire', search: mangafireSearch, chapters: mangafireChapters,
@@ -1411,6 +1682,14 @@ const MANGA_SOURCES = {
   mangakatana: {
     label: 'MangaKatana', search: mangaKatanaSearch, chapters: mangaKatanaChapters,
     chapter: mangaKatanaChapter, imageAllowed: mangaKatanaImageAllowed, referer: MANGA_KATANA + '/'
+  },
+  mangaread: {
+    label: 'MangaRead', search: mangaReadSearch, chapters: mangaReadChapters,
+    chapter: mangaReadChapter, imageAllowed: mangaReadImageAllowed, referer: MANGA_READ + '/'
+  },
+  mangapill: {
+    label: 'MangaPill', search: mangaPillSearch, chapters: mangaPillChapters,
+    chapter: mangaPillChapter, imageAllowed: mangaPillImageAllowed, referer: MANGA_PILL + '/'
   }
 };
 function getMangaSource(value) {
@@ -2159,6 +2438,26 @@ async function runSourceDiagnostics() {
       const manifest = await mangaKatanaChapter(top.id, first.id);
       return { status: manifest.pages.length ? 'online' : 'partial', catalogue: `${search.results.length} search results`, chapters: `${chapters.length} chapter rows`, pages: `${manifest.pages.length} page images in the first chapter`, detail: 'MangaKatana catalogue, chapter list and page manifest responded.' };
     }),
+    check('MangaRead', async () => {
+      const search = await mangaReadSearch('One Piece');
+      const top = search.results?.find(row => /^one piece$/i.test(row.title)) || search.results?.[0];
+      if (!top) return { status: 'partial', catalogue: '0 search results', chapters: 'no match', pages: 'not tested', detail: 'MangaRead search responded but returned no safe title.' };
+      const chapters = await mangaReadChapters(top.id);
+      const first = chapters[0];
+      if (!first) return { status: 'partial', catalogue: `${search.results.length} search results`, chapters: 'no chapters', pages: 'not tested', detail: 'MangaRead matched a title but returned no chapter rows.' };
+      const manifest = await mangaReadChapter(top.id, first.id);
+      return { status: manifest.pages.length ? 'online' : 'partial', catalogue: `${search.results.length} search results`, chapters: `${chapters.length} chapter rows`, pages: `${manifest.pages.length} page images in the first chapter`, detail: 'MangaRead catalogue, chapter list and page manifest responded.' };
+    }),
+    check('MangaPill', async () => {
+      const search = await mangaPillSearch('One Piece');
+      const top = search.results?.find(row => /^one piece$/i.test(row.title)) || search.results?.[0];
+      if (!top) return { status: 'partial', catalogue: '0 search results', chapters: 'no match', pages: 'not tested', detail: 'MangaPill search responded but returned no safe title.' };
+      const chapters = await mangaPillChapters(top.id);
+      const first = chapters[0];
+      if (!first) return { status: 'partial', catalogue: `${search.results.length} search results`, chapters: 'no chapters', pages: 'not tested', detail: 'MangaPill matched a title but returned no chapter rows.' };
+      const manifest = await mangaPillChapter(top.id, first.id);
+      return { status: manifest.pages.length ? 'online' : 'partial', catalogue: `${search.results.length} search results`, chapters: `${chapters.length} chapter rows`, pages: `${manifest.pages.length} page images in the first chapter`, detail: 'MangaPill catalogue, chapter list and page manifest responded.' };
+    }),
     check('MyAnimeList', async () => {
       if (!envKeyCount('MAL_CLIENT_IDS', 'MAL_CLIENT_ID')) {
         return { status: 'not-configured', catalogue: 'optional Client ID not configured', chapters: 'metadata only', pages: 'not provided', detail: 'A Client ID is optional and only enables metadata lookup.' };
@@ -2334,7 +2633,7 @@ export default async function handler(req, res) {
       return sendJson(res, 200, {
         ok: true,
         service: 'Koma API',
-        providers: ['AniList', 'MangaBaka', 'MangaUpdates', 'Tenrai', 'MyAnimeList (optional)', 'Kitsu', 'MangaDex', 'MangaFire', '1Manga', 'Asura Scans', 'MangaKatana', 'Consumet (self-hosted)'],
+        providers: ['AniList', 'MangaBaka', 'MangaUpdates', 'Tenrai', 'MyAnimeList (optional)', 'Kitsu', 'MangaDex', 'MangaFire', '1Manga', 'Asura Scans', 'MangaKatana', 'MangaRead', 'MangaPill', 'Consumet (self-hosted)'],
         configured: {
           comickChapterAllowlist: approvedComickHids().size,
           comickAllSafeTitles: comickChapterAccessEnabled(),
@@ -2352,6 +2651,8 @@ export default async function handler(req, res) {
           oneMangaConfigured: true,
           asuraScansConfigured: true,
           mangaKatanaConfigured: true,
+          mangaReadConfigured: true,
+          mangaPillConfigured: true,
           comickDisabledByDefault: !comickProviderEnabled()
         }
       });
@@ -2550,7 +2851,10 @@ export default async function handler(req, res) {
     if (type === 'image') {
       const raw = String(q.url || '');
       const allowed = parseAllowedHosts(process.env.COVER_IMAGE_HOSTS, DEFAULT_COVER_HOSTS);
-      const image = await fetchImageBytes(raw, allowed, 4 * 1024 * 1024);
+      let coverHost = '';
+      try { coverHost = new URL(raw).hostname; } catch {}
+      const coverReferer = coverRefererForHost(coverHost);
+      const image = await fetchImageBytes(raw, allowed, 4 * 1024 * 1024, coverReferer ? { Referer: coverReferer } : {});
       return sendBytes(res, 200, image.bytes, image.contentType, 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=2592000');
     }
 
