@@ -1071,15 +1071,26 @@ function bestDirectSourceMatch(rows,item){
   if(!ranked.length)return null;
   return (ranked.find(entry=>entry.score===100)||ranked[0]).row;
 }
+function rawDirectSourceId(source,value){
+  let id=String(value??'').trim();
+  const prefix=source+':';
+  if(id.startsWith(prefix))id=id.slice(prefix.length);
+  return id;
+}
 async function findDirectSourceTitle(item,source,status){
   const label=DIRECT_SOURCE_LABELS[source];
-  const directId=item?.sourceIds?.[source];
-  if(directId)return {id:String(directId),title:item.title||label,country:item.country,format:item.format,aliases:[]};
+  const directId=rawDirectSourceId(source,item?.sourceIds?.[source]);
+  if(directId)return {id:directId,title:item.title||label,country:item.country,format:item.format,aliases:[]};
   for(const query of directSourceQueries(item)){
     if(status)status.textContent='Checking '+label+' for “'+query+'”…';
     const rows=await searchDirectSource(source,query);
     const match=bestDirectSourceMatch(rows,item);
-    if(match)return match;
+    if(match){
+      // rows use ids like "mangakatana:one-piece.49" for UI keys; the API
+      // expects the raw provider id ("one-piece.49") for chapter requests.
+      const id=rawDirectSourceId(source,match.providerId||match.id);
+      if(id)return {...match,id};
+    }
   }
   return null;
 }

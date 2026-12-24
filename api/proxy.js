@@ -360,10 +360,11 @@ async function fetchImageBytes(rawUrl, allowedHosts, maxBytes = 12 * 1024 * 1024
   if (!response.ok) throw Object.assign(new Error(`Image server returned HTTP ${response.status}.`), { status: response.status });
   let contentType = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
   const announcedSize = Number(response.headers.get('content-length') || 0);
-  if (announcedSize > maxBytes) throw Object.assign(new Error('Image exceeds the 12 MB proxy limit.'), { status: 413 });
+  const limitMb = Math.max(1, Math.round(maxBytes / (1024 * 1024)));
+  if (announcedSize > maxBytes) throw Object.assign(new Error(`Image exceeds the ${limitMb} MB proxy limit.`), { status: 413 });
   const bytes = Buffer.from(await response.arrayBuffer());
   if (!bytes.length) throw new Error('The source returned an empty image.');
-  if (bytes.length > maxBytes) throw Object.assign(new Error('Image exceeds the 12 MB proxy limit.'), { status: 413 });
+  if (bytes.length > maxBytes) throw Object.assign(new Error(`Image exceeds the ${limitMb} MB proxy limit.`), { status: 413 });
   if (!contentType.startsWith('image/')) {
     // MangaKatana and some CDNs send images as application/octet-stream.
     const sniffed = sniffImageContentType(bytes);
