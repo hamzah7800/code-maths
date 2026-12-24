@@ -1,33 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Snake thumbnail">
-  <defs>
-    <linearGradient id="bg-snake" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(266 72% 34%)"/>
-      <stop offset="0.55" stop-color="hsl(306 62% 18%)"/>
-      <stop offset="1" stop-color="hsl(322 70% 8%)"/>
-    </linearGradient>
-    <radialGradient id="glow-snake" cx="0.72" cy="0.28" r="0.7">
-      <stop offset="0" stop-color="hsl(56 90% 68%)" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="hsl(56 90% 68%)" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid-snake" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade-snake" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
-      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#bg-snake)"/>
-  <rect width="640" height="360" fill="url(#grid-snake)"/>
-  <rect width="640" height="360" fill="url(#glow-snake)"/>
-  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
-  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
-  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><circle cx="350" cy="168" r="78" fill="none" stroke="#fff" stroke-width="22" opacity=".9"/><path d="M350 168 L350 90 A78 78 0 0 1 418 206 Z" fill="#fff" opacity=".85"/><circle cx="350" cy="168" r="10" fill="#fff"/></g>
-  <rect width="640" height="360" fill="url(#fade-snake)"/>
-  <g transform="translate(40 44)">
-    <rect width="104" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
-    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">ARCADE</text>
-  </g>
-  
-  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Snake</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Snake icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#062033"/><stop offset="1" stop-color="#0c4a6e"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#5eead4" stop-opacity="0.42"/><stop offset="0.6" stop-color="#5eead4" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<rect x="80" y="80" width="352" height="352" rx="44" fill="#04121f" stroke="#ffffff" stroke-opacity=".14" stroke-width="8"/><path d="M130 360 H220 Q284 360 284 300 Q284 240 220 240 H190 Q152 240 152 206 Q152 172 198 172 H296" fill="none" stroke="#22c55e" stroke-width="48" stroke-linecap="round" stroke-linejoin="round" /><path d="M130 360 H220 Q284 360 284 300 Q284 240 220 240 H190 Q152 240 152 206 Q152 172 198 172 H296" fill="none" stroke="#86efac" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" opacity=".65"/><circle cx="322" cy="172" r="42" fill="#4ade80" /><circle cx="336" cy="158" r="10" fill="#ffffff" /><circle cx="339" cy="160" r="5" fill="#0b1220" /><path d="M362 172 L392 160 M392 160 L408 168 M392 160 L406 148" fill="none" stroke="#ef4444" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" /><circle cx="368" cy="360" r="44" fill="#ef4444" /><circle cx="356" cy="348" r="10" fill="#fca5a5" /><path d="M368 318 Q352 296 372 292 Q392 294 378 318 Z" fill="#4ade80" /><path d="M370 306 L388 286" fill="none" stroke="#a16207" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" /><circle cx="132" cy="140" r="10" fill="#fde68a" /><circle cx="180" cy="108" r="8" fill="#fde68a" />
 </svg>

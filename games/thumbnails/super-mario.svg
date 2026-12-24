@@ -1,33 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Super Platformer thumbnail">
-  <defs>
-    <linearGradient id="bg-super-mario" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(179 72% 34%)"/>
-      <stop offset="0.55" stop-color="hsl(221 62% 18%)"/>
-      <stop offset="1" stop-color="hsl(237 70% 8%)"/>
-    </linearGradient>
-    <radialGradient id="glow-super-mario" cx="0.72" cy="0.28" r="0.7">
-      <stop offset="0" stop-color="hsl(329 90% 68%)" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="hsl(329 90% 68%)" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid-super-mario" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade-super-mario" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
-      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#bg-super-mario)"/>
-  <rect width="640" height="360" fill="url(#grid-super-mario)"/>
-  <rect width="640" height="360" fill="url(#glow-super-mario)"/>
-  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
-  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
-  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><rect x="228" y="218" width="76" height="30" rx="5" fill="#fff" opacity=".85"/><rect x="304" y="184" width="76" height="30" rx="5" fill="#fff" opacity=".7"/><rect x="380" y="150" width="76" height="30" rx="5" fill="#fff" opacity=".55"/><circle cx="306" cy="122" r="24" fill="#fff" opacity=".95"/><circle cx="300" cy="118" r="4" fill="#0b1224"/><path d="M330 150 L352 166" stroke="#fff" stroke-width="9" stroke-linecap="round" opacity=".9"/></g>
-  <rect width="640" height="360" fill="url(#fade-super-mario)"/>
-  <g transform="translate(40 44)">
-    <rect width="144" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
-    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">PLATFORMER</text>
-  </g>
-  
-  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="32" fill="#ffffff" letter-spacing="-0.5">Super Platformer</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Super Platformer icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#08261f"/><stop offset="1" stop-color="#0e5c46"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#a3e635" stop-opacity="0.42"/><stop offset="0.6" stop-color="#a3e635" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<path d="M180 206 C178 134 232 96 294 106 C350 114 380 156 372 202 Z" fill="#ef4444" /><path d="M196 196 C206 150 242 128 286 132 C320 134 344 160 350 190 Z" fill="#f87171" opacity=".55"/><rect x="320" y="178" width="120" height="34" rx="17" fill="#dc2626" /><circle cx="274" cy="242" r="70" fill="#fcd9b6" /><circle cx="306" cy="232" r="11" fill="#1e293b" /><circle cx="344" cy="250" r="20" fill="#f5b98a" /><path d="M318 282 Q352 272 384 286 Q360 310 324 302 Q306 292 318 282 Z" fill="#78350f" /><rect x="198" y="306" width="132" height="108" rx="34" fill="#2563eb" /><rect x="224" y="306" width="22" height="70" rx="8" fill="#3b82f6" /><rect x="288" y="306" width="22" height="70" rx="8" fill="#3b82f6" /><circle cx="230" cy="336" r="10" fill="#fde047" /><circle cx="300" cy="336" r="10" fill="#fde047" /><path d="M202 328 Q162 344 148 384 Q182 390 206 370 Z" fill="#fcd9b6" /><path d="M328 328 Q370 338 384 376 Q348 388 324 368 Z" fill="#fcd9b6" /><rect x="222" y="400" width="42" height="28" rx="12" fill="#78350f" /><rect x="284" y="400" width="42" height="28" rx="12" fill="#78350f" /><circle cx="256" cy="188" r="17" fill="#f8fafc" /><path d="M256 178 L260 186 L268 188 L262 194 L263 202 L256 198 L249 202 L250 194 L244 188 L252 186 Z" fill="#fbbf24" /><circle cx="410" cy="130" r="32" fill="#fbbf24" stroke="#fef08a" stroke-width="8"/><circle cx="410" cy="130" r="18" fill="none" stroke="#b45309" stroke-width="6"/>
 </svg>

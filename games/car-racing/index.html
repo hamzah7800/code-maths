@@ -2,11 +2,35 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Multiplayer Car Racing Game</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Car Racing</title>
   <link rel="stylesheet" href="style.css">
+  <style>
+    html, body { margin:0; height:100%; background:#0b1220; overflow:hidden; touch-action:none; font-family:system-ui,sans-serif; }
+    body { display:flex; align-items:center; justify-content:center; }
+    #gameCanvas { display:block; width:min(100vw, 800px, 133vh); height:auto; box-sizing:border-box; border-radius:10px; box-shadow:0 14px 40px rgba(0,0,0,.45); background:#222; }
+    #touchControls { position:fixed; left:0; right:0; bottom:14px; z-index:20; display:none; justify-content:space-between; padding:0 12px; pointer-events:none; }
+    .tc-group { display:flex; gap:6px; pointer-events:auto; }
+    .tc-group button { width:48px; height:48px; padding:0; border-radius:50%; border:1px solid rgba(255,255,255,.35); background:rgba(8,20,40,.68); color:#fff; font-size:18px; font-weight:700; line-height:1; touch-action:none; user-select:none; -webkit-user-select:none; }
+    .tc-group button:active { background:rgba(56,189,248,.6); }
+    @media (hover:none), (pointer:coarse) { #touchControls { display:flex; } }
+  </style>
 </head>
 <body>
-  <canvas id="gameCanvas" width="800" height="600"></canvas>
+  <canvas id="gameCanvas" width="800" height="600" aria-label="Two player car racing game"></canvas>
+  <div id="touchControls" aria-label="Touch racing controls">
+    <div class="tc-group" aria-label="Player 1 controls">
+      <button type="button" data-key="KeyA" aria-label="Player 1 steer left">◀</button>
+      <button type="button" data-key="KeyW" aria-label="Player 1 accelerate">▲</button>
+      <button type="button" data-key="KeyD" aria-label="Player 1 steer right">▶</button>
+    </div>
+    <div class="tc-group" aria-label="Player 2 controls">
+      <button type="button" data-key="ArrowLeft" aria-label="Player 2 steer left">◀</button>
+      <button type="button" data-key="ArrowUp" aria-label="Player 2 accelerate">▲</button>
+      <button type="button" data-key="ArrowRight" aria-label="Player 2 steer right">▶</button>
+    </div>
+  </div>
   <script src="game.js"></script>
+  <script src="../_shared/legacy-bar.js"></script>
 </body>
 </html>

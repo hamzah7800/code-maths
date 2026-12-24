@@ -1,33 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Pulse Arena thumbnail">
-  <defs>
-    <linearGradient id="bg-pulse-arena" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(332 72% 34%)"/>
-      <stop offset="0.55" stop-color="hsl(4 62% 18%)"/>
-      <stop offset="1" stop-color="hsl(20 70% 8%)"/>
-    </linearGradient>
-    <radialGradient id="glow-pulse-arena" cx="0.72" cy="0.28" r="0.7">
-      <stop offset="0" stop-color="hsl(122 90% 68%)" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="hsl(122 90% 68%)" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid-pulse-arena" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade-pulse-arena" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
-      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#bg-pulse-arena)"/>
-  <rect width="640" height="360" fill="url(#grid-pulse-arena)"/>
-  <rect width="640" height="360" fill="url(#glow-pulse-arena)"/>
-  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
-  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
-  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><path d="M330 74 L258 176 H314 L286 268 L378 152 H318 Z" fill="#fff" opacity=".92"/></g>
-  <rect width="640" height="360" fill="url(#fade-pulse-arena)"/>
-  <g transform="translate(40 44)">
-    <rect width="104" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
-    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">ACTION</text>
-  </g>
-  
-  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Pulse Arena</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Pulse Arena icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#080d24"/><stop offset="1" stop-color="#1e1148"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#22d3ee" stop-opacity="0.42"/><stop offset="0.6" stop-color="#22d3ee" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<circle cx="256" cy="256" r="184" fill="none" stroke="#22d3ee" stroke-opacity=".28" stroke-width="12"/><circle cx="256" cy="256" r="146" fill="none" stroke="#f472b6" stroke-opacity=".35" stroke-width="8"/><circle cx="256" cy="256" r="104" fill="none" stroke="#22d3ee" stroke-opacity=".5" stroke-width="8"/><circle cx="256" cy="256" r="62" fill="none" stroke="#f472b6" stroke-opacity=".7" stroke-width="8"/><path d="M256 190 L292 284 L256 264 L220 284 Z" fill="#f8fbff" /><circle cx="256" cy="252" r="16" fill="#22d3ee" /><path d="M256 252 L326 208" fill="none" stroke="#22d3ee" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" /><path d="M116 214 L150 196 L142 232 Z" fill="#f472b6" /><path d="M374 338 L402 308 L408 350 Z" fill="#f472b6" /><path d="M352 128 L378 156 L342 164 Z" fill="#a3e635" /><path d="M154 376 L144 336 L126 368 Z" fill="#a3e635" /><circle cx="256" cy="92" r="9" fill="#f8fbff" /><circle cx="256" cy="420" r="9" fill="#f8fbff" /><circle cx="92" cy="256" r="9" fill="#f8fbff" /><circle cx="420" cy="256" r="9" fill="#f8fbff" />
 </svg>

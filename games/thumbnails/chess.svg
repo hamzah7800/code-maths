@@ -1,33 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Chess thumbnail">
-  <defs>
-    <linearGradient id="bg-chess" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(39 72% 34%)"/>
-      <stop offset="0.55" stop-color="hsl(75 62% 18%)"/>
-      <stop offset="1" stop-color="hsl(91 70% 8%)"/>
-    </linearGradient>
-    <radialGradient id="glow-chess" cx="0.72" cy="0.28" r="0.7">
-      <stop offset="0" stop-color="hsl(189 90% 68%)" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="hsl(189 90% 68%)" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid-chess" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade-chess" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
-      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#bg-chess)"/>
-  <rect width="640" height="360" fill="url(#grid-chess)"/>
-  <rect width="640" height="360" fill="url(#glow-chess)"/>
-  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
-  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
-  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><path d="M250 232 H450 V252 H250 Z M272 224 V154 L312 184 L350 128 L388 184 L428 154 V224 Z" fill="#fff" opacity=".9"/></g>
-  <rect width="640" height="360" fill="url(#fade-chess)"/>
-  <g transform="translate(40 44)">
-    <rect width="122" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
-    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">STRATEGY</text>
-  </g>
-  
-  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Chess</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Chess icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1a190a"/><stop offset="1" stop-color="#554711"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#fde68a" stop-opacity="0.42"/><stop offset="0.6" stop-color="#fde68a" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<rect x="104" y="104" width="304" height="304" rx="32" fill="#3b2a12" stroke="#ffffff" stroke-opacity=".28" stroke-width="8"/><rect x="112" y="112" width="72" height="72" rx="0" fill="#f5e7c6" /><rect x="184" y="112" width="72" height="72" rx="0" fill="#a16207" /><rect x="256" y="112" width="72" height="72" rx="0" fill="#f5e7c6" /><rect x="328" y="112" width="72" height="72" rx="0" fill="#a16207" /><rect x="112" y="184" width="72" height="72" rx="0" fill="#a16207" /><rect x="184" y="184" width="72" height="72" rx="0" fill="#f5e7c6" /><rect x="256" y="184" width="72" height="72" rx="0" fill="#a16207" /><rect x="328" y="184" width="72" height="72" rx="0" fill="#f5e7c6" /><rect x="112" y="256" width="72" height="72" rx="0" fill="#f5e7c6" /><rect x="184" y="256" width="72" height="72" rx="0" fill="#a16207" /><rect x="256" y="256" width="72" height="72" rx="0" fill="#f5e7c6" /><rect x="328" y="256" width="72" height="72" rx="0" fill="#a16207" /><rect x="112" y="328" width="72" height="72" rx="0" fill="#a16207" /><rect x="184" y="328" width="72" height="72" rx="0" fill="#f5e7c6" /><rect x="256" y="328" width="72" height="72" rx="0" fill="#a16207" /><rect x="328" y="328" width="72" height="72" rx="0" fill="#f5e7c6" /><rect x="182" y="368" width="168" height="40" rx="12" fill="#f8fafc" /><path d="M212 368 C224 330 222 294 202 266 C182 250 178 230 194 210 L238 166 L272 190 L260 216 C300 236 324 286 310 330 L306 368 Z" fill="#f8fafc" /><path d="M238 166 L248 138 L268 176 Z" fill="#f8fafc" /><circle cx="232" cy="242" r="10" fill="#1e293b" /><path d="M284 232 C318 262 334 300 326 336 L306 336 C314 300 300 268 272 252 Z" fill="#cbd5e1" /><rect x="230" y="320" width="44" height="12" rx="6" fill="#cbd5e1" />
 </svg>

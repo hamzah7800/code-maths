@@ -1,33 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Star Rocks thumbnail">
-  <defs>
-    <linearGradient id="bg-star-rocks" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(339 72% 34%)"/>
-      <stop offset="0.55" stop-color="hsl(11 62% 18%)"/>
-      <stop offset="1" stop-color="hsl(27 70% 8%)"/>
-    </linearGradient>
-    <radialGradient id="glow-star-rocks" cx="0.72" cy="0.28" r="0.7">
-      <stop offset="0" stop-color="hsl(129 90% 68%)" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="hsl(129 90% 68%)" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid-star-rocks" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade-star-rocks" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
-      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#bg-star-rocks)"/>
-  <rect width="640" height="360" fill="url(#grid-star-rocks)"/>
-  <rect width="640" height="360" fill="url(#glow-star-rocks)"/>
-  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
-  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
-  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><path d="M330 74 L258 176 H314 L286 268 L378 152 H318 Z" fill="#fff" opacity=".92"/></g>
-  <rect width="640" height="360" fill="url(#fade-star-rocks)"/>
-  <g transform="translate(40 44)">
-    <rect width="104" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
-    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">ACTION</text>
-  </g>
-  
-  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Star Rocks</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Star Rocks icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a0a14"/><stop offset="1" stop-color="#7f1228"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#ff8a4c" stop-opacity="0.42"/><stop offset="0.6" stop-color="#ff8a4c" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<circle cx="352" cy="146" r="6" fill="#fde68a" /><circle cx="112" cy="260" r="5" fill="#ffffff" /><circle cx="420" cy="240" r="7" fill="#93c5fd" /><circle cx="288" cy="98" r="4" fill="#ffffff" /><polygon points="150,148 200,128 242,160 236,214 186,232 142,198" fill="#94a3b8" /><polygon points="164,164 200,150 224,172 220,200 188,212 162,190" fill="#cbd5e1" opacity=".55"/><circle cx="172" cy="184" r="15" fill="#64748b" /><circle cx="212" cy="186" r="11" fill="#64748b" /><circle cx="194" cy="160" r="8" fill="#64748b" /><polygon points="338,286 386,278 414,310 398,352 352,350 324,322" fill="#a8a29e" /><polygon points="350,300 386,294 398,314 388,338 358,336 342,318" fill="#d6d3d1" opacity=".5"/><circle cx="358" cy="314" r="10" fill="#78716c" /><circle cx="388" cy="320" r="7" fill="#78716c" /><polygon points="264,118 300,112 316,140 298,164 268,158 252,138" fill="#78716c" /><path d="M256 356 L300 426 L256 410 L212 426 Z" fill="#e0f2fe" /><circle cx="256" cy="394" r="11" fill="#38bdf8" /><path d="M256 326 L256 352" fill="none" stroke="#fb7185" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" /><path d="M280 362 L324 372" fill="none" stroke="#fb7185" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
 </svg>

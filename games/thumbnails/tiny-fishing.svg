@@ -1,16 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="Tiny Fishing">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d1b31"/><stop offset="1" stop-color="#07090f"/></linearGradient>
-    <linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#2dd4bf"/></linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#g)"/>
-  <circle cx="540" cy="60" r="150" fill="#34d399" opacity=".18"/>
-  <circle cx="90" cy="310" r="120" fill="#2dd4bf" opacity=".16"/>
-  <rect x="48" y="48" width="544" height="264" rx="26" fill="rgba(255,255,255,.04)" stroke="rgba(140,200,255,.28)"/>
-  <rect x="76" y="84" width="96" height="96" rx="24" fill="url(#a)"/>
-  <text x="124" y="147" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-weight="800" font-size="34" fill="#04101f">TF</text>
-  <text x="196" y="128" font-family="Segoe UI,Arial,sans-serif" font-weight="800" font-size="28" fill="#eef6ff">Tiny Fishing</text>
-  <text x="196" y="163" font-family="Segoe UI,Arial,sans-serif" font-size="17" fill="#9db2d0">Casual · external launch</text>
-  <rect x="76" y="224" width="152" height="38" rx="19" fill="rgba(56,189,248,.16)" stroke="rgba(56,189,248,.5)"/>
-  <text x="152" y="249" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-weight="700" font-size="15" fill="#9fe9ff">External ↗</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Tiny Fishing icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#082036"/><stop offset="1" stop-color="#0e5a7a"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#fb923c" stop-opacity="0.42"/><stop offset="0.6" stop-color="#fb923c" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<rect x="70" y="70" width="372" height="372" rx="44" fill="#bae6fd" opacity=".12"/><path d="M92 318 Q136 292 180 318 T268 318 T356 318 T430 318" fill="none" stroke="#38bdf8" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/><path d="M92 366 Q136 340 180 366 T268 366 T356 366 T430 366" fill="none" stroke="#38bdf8" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/><path d="M92 410 Q136 384 180 410 T268 410 T356 410 T430 410" fill="none" stroke="#38bdf8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity=".3"/><path d="M300 86 V238 Q300 282 262 286" fill="none" stroke="#e2e8f0" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" /><circle cx="300" cy="244" r="15" fill="#ef4444" /><circle cx="300" cy="242" r="8" fill="#fca5a5" opacity=".7"/><path d="M262 286 Q250 304 268 312" fill="none" stroke="#f8fafc" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" /><path d="M262 286 L276 300 L260 304 Z" fill="#f8fafc" /><ellipse cx="216" cy="214" rx="88" ry="60" fill="#fb923c" /><path d="M134 214 L82 166 L94 214 L82 262 Z" fill="#fb923c" /><path d="M150 186 Q216 166 280 190 Q250 178 216 176 Q174 176 150 186 Z" fill="#fdba74" /><circle cx="268" cy="200" r="16" fill="#f8fafc" /><circle cx="272" cy="200" r="8" fill="#0b1220" /><path d="M196 200 Q214 226 250 230" fill="none" stroke="#9a3412" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" /><path d="M214 168 V258" fill="none" stroke="#9a3412" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity=".75"/><path d="M148 204 Q122 186 116 204 Q130 216 146 224" fill="none" stroke="#fb923c" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" /><path d="M304 168 Q318 178 306 190" fill="none" stroke="#f8fafc" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" /><path d="M238 344 Q252 358 240 374" fill="none" stroke="#f8fafc" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" /><circle cx="140" cy="198" r="10" fill="#f8fafc" opacity=".45"/><circle cx="170" cy="156" r="6" fill="#f8fafc" opacity=".4"/><circle cx="376" cy="236" r="8" fill="#f8fafc" opacity=".35"/><circle cx="122" cy="140" r="7" fill="#fde047" /><circle cx="404" cy="124" r="6" fill="#fde047" />
 </svg>

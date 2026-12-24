@@ -1,33 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Tetris thumbnail">
-  <defs>
-    <linearGradient id="bg-tetris" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(211 72% 34%)"/>
-      <stop offset="0.55" stop-color="hsl(251 62% 18%)"/>
-      <stop offset="1" stop-color="hsl(267 70% 8%)"/>
-    </linearGradient>
-    <radialGradient id="glow-tetris" cx="0.72" cy="0.28" r="0.7">
-      <stop offset="0" stop-color="hsl(1 90% 68%)" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="hsl(1 90% 68%)" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid-tetris" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade-tetris" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
-      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#bg-tetris)"/>
-  <rect width="640" height="360" fill="url(#grid-tetris)"/>
-  <rect width="640" height="360" fill="url(#glow-tetris)"/>
-  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
-  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
-  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><rect x="238" y="110" width="68" height="68" rx="8" fill="#fff" opacity=".9"/><rect x="314" y="110" width="68" height="68" rx="8" fill="#fff" opacity=".7"/><rect x="238" y="186" width="68" height="68" rx="8" fill="#fff" opacity=".7"/><rect x="314" y="186" width="68" height="68" rx="8" fill="#fff" opacity=".3"/><rect x="392" y="186" width="68" height="68" rx="8" fill="#fff" opacity=".9"/></g>
-  <rect width="640" height="360" fill="url(#fade-tetris)"/>
-  <g transform="translate(40 44)">
-    <rect width="104" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
-    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">PUZZLE</text>
-  </g>
-  
-  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Tetris</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Tetris icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0e1736"/><stop offset="1" stop-color="#243684"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#93c5fd" stop-opacity="0.42"/><stop offset="0.6" stop-color="#93c5fd" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<rect x="102" y="78" width="308" height="356" rx="34" fill="#050b1c" stroke="#ffffff" stroke-opacity=".18" stroke-width="8"/><rect x="216" y="146" width="40" height="40" rx="9" fill="#c084fc" ><rect x="221" y="151" width="30" height="10" rx="5" fill="#ffffff" opacity=".3"/></rect><rect x="262" y="146" width="40" height="40" rx="9" fill="#c084fc" ><rect x="267" y="151" width="30" height="10" rx="5" fill="#ffffff" opacity=".3"/></rect><rect x="308" y="146" width="40" height="40" rx="9" fill="#c084fc" ><rect x="313" y="151" width="30" height="10" rx="5" fill="#ffffff" opacity=".3"/></rect><rect x="262" y="192" width="40" height="40" rx="9" fill="#c084fc" ><rect x="267" y="197" width="30" height="10" rx="5" fill="#ffffff" opacity=".3"/></rect><rect x="170" y="284" width="40" height="40" rx="9" fill="#fb923c" ><rect x="175" y="289" width="30" height="10" rx="5" fill="#ffffff" opacity=".3"/></rect><rect x="170" y="330" width="40" height="40" rx="9" fill="#fb923c" ><rect x="175" y="335" width="30" height="10" rx="5" fill="#ffffff" opacity=".3"/></rect><rect x="216" y="330" width="40" height="40" rx="9" fill="#fb923c" ><rect x="221" y="335" width="30" height="10" rx="5" fill="#ffffff" opacity=".3"/></rect><rect x="216" y="376" width="40" height="40" rx="9" fill="#fb923c" ><rect x="221" y="381" width="30" height="10" rx="5" fill="#ffffff" opacity=".3"/></rect><rect x="308" y="284" width="40" height="40" rx="9" fill="#22d3ee" ><rect x="313" y="289" width="30" height="10" rx="5" fill="#ffffff" opacity=".3"/></rect><rect x="354" y="284" width="40" height="40" rx="9" fill="#22d3ee" ><rect x="359" y="289" width="30" height="10" rx="5" fill="#ffffff" opacity=".3"/></rect><rect x="262" y="330" width="40" height="40" rx="9" fill="#22d3ee" ><rect x="267" y="335" width="30" height="10" rx="5" fill="#ffffff" opacity=".3"/></rect><rect x="308" y="330" width="40" height="40" rx="9" fill="#22d3ee" ><rect x="313" y="335" width="30" height="10" rx="5" fill="#ffffff" opacity=".3"/></rect><rect x="308" y="376" width="40" height="40" rx="9" fill="#fde047" ><rect x="313" y="381" width="30" height="10" rx="5" fill="#ffffff" opacity=".3"/></rect><rect x="354" y="376" width="40" height="40" rx="9" fill="#fde047" ><rect x="359" y="381" width="30" height="10" rx="5" fill="#ffffff" opacity=".3"/></rect><rect x="124" y="192" width="40" height="40" rx="9" fill="#f472b6" ><rect x="129" y="197" width="30" height="10" rx="5" fill="#ffffff" opacity=".3"/></rect><rect x="124" y="238" width="40" height="40" rx="9" fill="#f472b6" ><rect x="129" y="243" width="30" height="10" rx="5" fill="#ffffff" opacity=".3"/></rect>
 </svg>

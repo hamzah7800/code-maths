@@ -1,33 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Jumpy Bot thumbnail">
-  <defs>
-    <linearGradient id="bg-jumpy-bot" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(191 72% 34%)"/>
-      <stop offset="0.55" stop-color="hsl(233 62% 18%)"/>
-      <stop offset="1" stop-color="hsl(249 70% 8%)"/>
-    </linearGradient>
-    <radialGradient id="glow-jumpy-bot" cx="0.72" cy="0.28" r="0.7">
-      <stop offset="0" stop-color="hsl(341 90% 68%)" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="hsl(341 90% 68%)" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid-jumpy-bot" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade-jumpy-bot" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
-      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#bg-jumpy-bot)"/>
-  <rect width="640" height="360" fill="url(#grid-jumpy-bot)"/>
-  <rect width="640" height="360" fill="url(#glow-jumpy-bot)"/>
-  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
-  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
-  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><rect x="228" y="218" width="76" height="30" rx="5" fill="#fff" opacity=".85"/><rect x="304" y="184" width="76" height="30" rx="5" fill="#fff" opacity=".7"/><rect x="380" y="150" width="76" height="30" rx="5" fill="#fff" opacity=".55"/><circle cx="306" cy="122" r="24" fill="#fff" opacity=".95"/><circle cx="300" cy="118" r="4" fill="#0b1224"/><path d="M330 150 L352 166" stroke="#fff" stroke-width="9" stroke-linecap="round" opacity=".9"/></g>
-  <rect width="640" height="360" fill="url(#fade-jumpy-bot)"/>
-  <g transform="translate(40 44)">
-    <rect width="144" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
-    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">PLATFORMER</text>
-  </g>
-  
-  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Jumpy Bot</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Jumpy Bot icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#08261f"/><stop offset="1" stop-color="#0e5c46"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#a3e635" stop-opacity="0.42"/><stop offset="0.6" stop-color="#a3e635" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<rect x="98" y="376" width="316" height="34" rx="17" fill="#34d399" /><rect x="118" y="384" width="276" height="10" rx="5" fill="#ffffff" opacity=".28"/><path d="M256 160 L256 124" fill="none" stroke="#cbd5e1" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" /><circle cx="256" cy="114" r="16" fill="#fb7185" /><rect x="186" y="160" width="140" height="108" rx="34" fill="#e2e8f0" /><rect x="200" y="176" width="112" height="62" rx="22" fill="#0f172a" /><circle cx="230" cy="207" r="14" fill="#38bdf8" /><circle cx="282" cy="207" r="14" fill="#38bdf8" /><circle cx="226" cy="202" r="5" fill="#ffffff" /><circle cx="278" cy="202" r="5" fill="#ffffff" /><rect x="224" y="254" width="64" height="10" rx="5" fill="#94a3b8" /><rect x="214" y="276" width="84" height="56" rx="20" fill="#94a3b8" /><rect x="236" y="286" width="40" height="16" rx="8" fill="#38bdf8" /><path d="M214 300 L176 330" fill="none" stroke="#94a3b8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" /><path d="M298 300 L336 330" fill="none" stroke="#94a3b8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" /><path d="M206 334 L246 334 L238 372 L214 372 Z" fill="#cbd5e1" /><path d="M266 334 L306 334 L298 372 L274 372 Z" fill="#cbd5e1" /><path d="M206 360 L232 396 M306 360 L280 396" fill="none" stroke="#e0f2fe" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity=".4" stroke-dasharray="6 14"/><circle cx="366" cy="168" r="9" fill="#fde047" /><circle cx="146" cy="212" r="7" fill="#fde047" />
 </svg>

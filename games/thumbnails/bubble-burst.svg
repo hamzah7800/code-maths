@@ -1,33 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Bubble Burst thumbnail">
-  <defs>
-    <linearGradient id="bg-bubble-burst" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(203 72% 34%)"/>
-      <stop offset="0.55" stop-color="hsl(243 62% 18%)"/>
-      <stop offset="1" stop-color="hsl(259 70% 8%)"/>
-    </linearGradient>
-    <radialGradient id="glow-bubble-burst" cx="0.72" cy="0.28" r="0.7">
-      <stop offset="0" stop-color="hsl(353 90% 68%)" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="hsl(353 90% 68%)" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid-bubble-burst" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade-bubble-burst" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
-      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#bg-bubble-burst)"/>
-  <rect width="640" height="360" fill="url(#grid-bubble-burst)"/>
-  <rect width="640" height="360" fill="url(#glow-bubble-burst)"/>
-  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
-  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
-  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><rect x="238" y="110" width="68" height="68" rx="8" fill="#fff" opacity=".9"/><rect x="314" y="110" width="68" height="68" rx="8" fill="#fff" opacity=".7"/><rect x="238" y="186" width="68" height="68" rx="8" fill="#fff" opacity=".7"/><rect x="314" y="186" width="68" height="68" rx="8" fill="#fff" opacity=".3"/><rect x="392" y="186" width="68" height="68" rx="8" fill="#fff" opacity=".9"/></g>
-  <rect width="640" height="360" fill="url(#fade-bubble-burst)"/>
-  <g transform="translate(40 44)">
-    <rect width="104" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
-    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">PUZZLE</text>
-  </g>
-  
-  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Bubble Burst</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Bubble Burst icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0e1736"/><stop offset="1" stop-color="#243684"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#93c5fd" stop-opacity="0.42"/><stop offset="0.6" stop-color="#93c5fd" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<circle cx="196" cy="216" r="62" fill="#22d3ee" opacity=".86"/><circle cx="196" cy="216" r="58" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="6"/><circle cx="176.16" cy="194.92" r="12.4" fill="#ffffff" opacity=".75"/><path d="M161.9 248.24 Q196 269.32 227 250.1" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".3"/><circle cx="306" cy="188" r="56" fill="#f472b6" opacity=".86"/><circle cx="306" cy="188" r="52" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="6"/><circle cx="288.08" cy="168.96" r="11.200000000000001" fill="#ffffff" opacity=".75"/><path d="M275.2 217.12 Q306 236.16 334 218.8" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".3"/><circle cx="358" cy="290" r="52" fill="#fbbf24" opacity=".86"/><circle cx="358" cy="290" r="48" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="6"/><circle cx="341.36" cy="272.32" r="10.4" fill="#ffffff" opacity=".75"/><path d="M329.4 317.04 Q358 334.72 384 318.6" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".3"/><circle cx="246" cy="318" r="60" fill="#4ade80" opacity=".86"/><circle cx="246" cy="318" r="56" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="6"/><circle cx="226.8" cy="297.6" r="12" fill="#ffffff" opacity=".75"/><path d="M213 349.2 Q246 369.6 276 351" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".3"/><circle cx="146" cy="326" r="46" fill="#a78bfa" opacity=".86"/><circle cx="146" cy="326" r="42" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="6"/><circle cx="131.28" cy="310.36" r="9.200000000000001" fill="#ffffff" opacity=".75"/><path d="M120.7 349.92 Q146 365.56 169 351.3" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".3"/><circle cx="306" cy="366" r="28" fill="#fb7185" opacity=".86"/><circle cx="306" cy="366" r="24" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="6"/><circle cx="297.04" cy="356.48" r="5.6000000000000005" fill="#ffffff" opacity=".75"/><path d="M290.6 380.56 Q306 390.08 320 381.4" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".3"/><path d="M256 462 L256 424" fill="none" stroke="#e0f2fe" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" /><path d="M256 396 L276 428 H236 Z" fill="#e0f2fe" /><path d="M256 460 L204 466 M256 460 L308 466" fill="none" stroke="#e0f2fe" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" /><circle cx="94" cy="142" r="7" fill="#fde047" /><circle cx="414" cy="124" r="9" fill="#fde047" />
 </svg>

@@ -1,24 +1,32 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>2048 Game</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>2048</title>
     <style>
-        canvas { 
+        canvas {
             border: 1px solid black;
             display: block;
             margin: 0 auto;
+            max-width: 100%;
+            height: auto;
+            touch-action: none;
         }
         body {
             text-align: center;
             background-color: #f4f4f4;
+            margin: 0;
+            padding: 56px 10px 20px;
+            font-family: Arial, sans-serif;
         }
     </style>
 </head>
 <body>
-    <a href="../../index.html" style="position: fixed; top: 20px; left: 20px; font-size: 24px; text-decoration: none;">🏠</a>
     <h1>2048</h1>
     <canvas id="gameCanvas" width="400" height="400"></canvas>
-    <p>Use arrow keys to move tiles</p>
+    <p>Use arrow keys or WASD to move tiles · swipe on touch screens</p>
     <script src="game.js"></script>
+    <script src="../_shared/legacy-bar.js"></script>
 </body>
 </html>

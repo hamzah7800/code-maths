@@ -1,33 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Air Hockey thumbnail">
-  <defs>
-    <linearGradient id="bg-air-hockey" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(126 72% 34%)"/>
-      <stop offset="0.55" stop-color="hsl(172 62% 18%)"/>
-      <stop offset="1" stop-color="hsl(188 70% 8%)"/>
-    </linearGradient>
-    <radialGradient id="glow-air-hockey" cx="0.72" cy="0.28" r="0.7">
-      <stop offset="0" stop-color="hsl(276 90% 68%)" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="hsl(276 90% 68%)" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid-air-hockey" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade-air-hockey" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
-      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#bg-air-hockey)"/>
-  <rect width="640" height="360" fill="url(#grid-air-hockey)"/>
-  <rect width="640" height="360" fill="url(#glow-air-hockey)"/>
-  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
-  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
-  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><circle cx="350" cy="170" r="82" fill="none" stroke="#fff" stroke-width="16" opacity=".9"/><path d="M268 170 H432 M350 88 V252 M292 108 C330 140 370 140 408 108 M292 232 C330 200 370 200 408 232" stroke="#fff" stroke-width="10" fill="none" opacity=".8"/></g>
-  <rect width="640" height="360" fill="url(#fade-air-hockey)"/>
-  <g transform="translate(40 44)">
-    <rect width="104" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
-    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">SPORTS</text>
-  </g>
-  
-  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Air Hockey</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Air Hockey icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#05231a"/><stop offset="1" stop-color="#0b5d3b"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#facc15" stop-opacity="0.42"/><stop offset="0.6" stop-color="#facc15" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<rect x="88" y="116" width="336" height="284" rx="40" fill="#0b4a6e" stroke="#e0f2fe" stroke-width="9"/><path d="M256 126 L256 390" fill="none" stroke="#e0f2fe" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/><circle cx="256" cy="258" r="58" fill="none" stroke="#e0f2fe" stroke-width="6" opacity=".45"/><circle cx="180" cy="222" r="50" fill="#ef4444" stroke="#fecaca" stroke-width="8"/><circle cx="180" cy="222" r="22" fill="#b91c1c" /><rect x="166" y="208" width="28" height="28" rx="8" fill="#fecaca" opacity=".4"/><circle cx="348" cy="332" r="46" fill="#38bdf8" stroke="#bae6fd" stroke-width="8"/><circle cx="348" cy="332" r="20" fill="#0369a1" /><circle cx="284" cy="286" r="22" fill="#0f172a" stroke="#94a3b8" stroke-width="6"/><path d="M154 288 L258 300" fill="none" stroke="#fbbf24" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 16" opacity=".7"/><circle cx="118" cy="146" r="7" fill="#fde047" /><circle cx="392" cy="146" r="7" fill="#fde047" />
 </svg>

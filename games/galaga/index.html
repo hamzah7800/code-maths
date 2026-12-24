@@ -2,12 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Star Wing</title>
 <meta name="description" content="Classic vertical space shooter: dodge, blast waves of enemies and grab power-ups.">
 <style>
-  body { margin:0; background:#000; overflow:hidden; }
-  canvas { display:block; margin:0 auto; background:#111; }
-  #ui { position:absolute; top:10px; left:10px; color:#fff; font:16px Arial; }
+  html, body { margin:0; background:#000; overflow:hidden; height:100%; }
+  canvas { display:block; margin:0 auto; background:#111; max-width:100vw; height:auto; max-height:100vh; touch-action:none; }
+  #ui { position:absolute; top:56px; left:12px; color:#fff; font:13px monospace; pointer-events:none; }
 </style>
 </head>
 <body>
@@ -206,5 +207,6 @@ function draw() {
 function loop(){update();draw();requestAnimationFrame(loop);}
 loop();
 </script>
+<script src="../_shared/legacy-bar.js"></script>
 </body>
 </html>

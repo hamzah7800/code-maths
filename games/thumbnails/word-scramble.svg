@@ -1,33 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Word Scramble thumbnail">
-  <defs>
-    <linearGradient id="bg-word-scramble" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(209 72% 34%)"/>
-      <stop offset="0.55" stop-color="hsl(249 62% 18%)"/>
-      <stop offset="1" stop-color="hsl(265 70% 8%)"/>
-    </linearGradient>
-    <radialGradient id="glow-word-scramble" cx="0.72" cy="0.28" r="0.7">
-      <stop offset="0" stop-color="hsl(359 90% 68%)" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="hsl(359 90% 68%)" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid-word-scramble" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade-word-scramble" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
-      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#bg-word-scramble)"/>
-  <rect width="640" height="360" fill="url(#grid-word-scramble)"/>
-  <rect width="640" height="360" fill="url(#glow-word-scramble)"/>
-  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
-  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
-  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><rect x="238" y="110" width="68" height="68" rx="8" fill="#fff" opacity=".9"/><rect x="314" y="110" width="68" height="68" rx="8" fill="#fff" opacity=".7"/><rect x="238" y="186" width="68" height="68" rx="8" fill="#fff" opacity=".7"/><rect x="314" y="186" width="68" height="68" rx="8" fill="#fff" opacity=".3"/><rect x="392" y="186" width="68" height="68" rx="8" fill="#fff" opacity=".9"/></g>
-  <rect width="640" height="360" fill="url(#fade-word-scramble)"/>
-  <g transform="translate(40 44)">
-    <rect width="104" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
-    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">PUZZLE</text>
-  </g>
-  
-  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Word Scramble</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Word Scramble icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0e1736"/><stop offset="1" stop-color="#243684"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#93c5fd" stop-opacity="0.42"/><stop offset="0.6" stop-color="#93c5fd" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<path d="M108 112 Q256 72 404 136" fill="none" stroke="#93c5fd" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 22" opacity=".55"/><g transform="rotate(-9 170 236)"><rect x="112" y="172" width="116" height="128" rx="24" fill="#f8fafc" /><rect x="124" y="182" width="92" height="28" rx="14" fill="#ffffff" /><rect x="112" y="270" width="116" height="30" rx="12" fill="#22d3ee" opacity=".55"/><text x="170" y="260" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Arial,sans-serif" font-size="76" font-weight="900" fill="#0f172a" text-anchor="middle" >W</text></g><g transform="rotate(7 336 190)"><rect x="278" y="126" width="116" height="128" rx="24" fill="#f8fafc" /><rect x="290" y="136" width="92" height="28" rx="14" fill="#ffffff" /><rect x="278" y="224" width="116" height="30" rx="12" fill="#fbbf24" opacity=".55"/><text x="336" y="214" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Arial,sans-serif" font-size="76" font-weight="900" fill="#0f172a" text-anchor="middle" >O</text></g><g transform="rotate(-5 230 352)"><rect x="172" y="288" width="116" height="128" rx="24" fill="#f8fafc" /><rect x="184" y="298" width="92" height="28" rx="14" fill="#ffffff" /><rect x="172" y="386" width="116" height="30" rx="12" fill="#fb7185" opacity=".55"/><text x="230" y="376" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Arial,sans-serif" font-size="76" font-weight="900" fill="#0f172a" text-anchor="middle" >R</text></g><g transform="rotate(10 394 338)"><rect x="336" y="274" width="116" height="128" rx="24" fill="#f8fafc" /><rect x="348" y="284" width="92" height="28" rx="14" fill="#ffffff" /><rect x="336" y="372" width="116" height="30" rx="12" fill="#a3e635" opacity=".55"/><text x="394" y="362" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Arial,sans-serif" font-size="76" font-weight="900" fill="#0f172a" text-anchor="middle" >D</text></g><path d="M118 392 L140 420 L160 392 L140 400 Z" fill="#5eead4" /><path d="M232 438 H382 M364 420 L386 438 L364 456" fill="none" stroke="#93c5fd" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/>
 </svg>

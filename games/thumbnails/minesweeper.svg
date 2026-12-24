@@ -1,33 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Minesweeper thumbnail">
-  <defs>
-    <linearGradient id="bg-minesweeper" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(211 72% 34%)"/>
-      <stop offset="0.55" stop-color="hsl(251 62% 18%)"/>
-      <stop offset="1" stop-color="hsl(267 70% 8%)"/>
-    </linearGradient>
-    <radialGradient id="glow-minesweeper" cx="0.72" cy="0.28" r="0.7">
-      <stop offset="0" stop-color="hsl(1 90% 68%)" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="hsl(1 90% 68%)" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid-minesweeper" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade-minesweeper" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
-      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#bg-minesweeper)"/>
-  <rect width="640" height="360" fill="url(#grid-minesweeper)"/>
-  <rect width="640" height="360" fill="url(#glow-minesweeper)"/>
-  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
-  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
-  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><rect x="238" y="110" width="68" height="68" rx="8" fill="#fff" opacity=".9"/><rect x="314" y="110" width="68" height="68" rx="8" fill="#fff" opacity=".7"/><rect x="238" y="186" width="68" height="68" rx="8" fill="#fff" opacity=".7"/><rect x="314" y="186" width="68" height="68" rx="8" fill="#fff" opacity=".3"/><rect x="392" y="186" width="68" height="68" rx="8" fill="#fff" opacity=".9"/></g>
-  <rect width="640" height="360" fill="url(#fade-minesweeper)"/>
-  <g transform="translate(40 44)">
-    <rect width="104" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
-    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">PUZZLE</text>
-  </g>
-  
-  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Minesweeper</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Minesweeper icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0e1736"/><stop offset="1" stop-color="#243684"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#93c5fd" stop-opacity="0.42"/><stop offset="0.6" stop-color="#93c5fd" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<rect x="98" y="98" width="316" height="316" rx="40" fill="#334155" stroke="#ffffff" stroke-opacity=".24" stroke-width="8"/><rect x="120" y="120" width="272" height="272" rx="26" fill="#475569" /><path d="M256 120 L256 392" fill="none" stroke="#334155" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" /><path d="M120 256 L392 256" fill="none" stroke="#334155" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" /><circle cx="248" cy="280" r="76" fill="#0f172a" /><circle cx="226" cy="256" r="22" fill="#475569" opacity=".7"/><path d="M248 204 V356 M172 280 H324 M194 226 L302 334 M302 226 L194 334" fill="none" stroke="#0f172a" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" /><polygon points="168,201 194,226 172,233 153,214" fill="#0f172a" /><circle cx="248" cy="280" r="22" fill="#f8fafc" opacity=".1"/><path d="M332 152 V236" fill="none" stroke="#f8fafc" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" /><path d="M332 152 L386 172 L332 194 Z" fill="#ef4444" /><circle cx="140" cy="148" r="8" fill="#fde047" />
 </svg>

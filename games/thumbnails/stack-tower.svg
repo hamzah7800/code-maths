@@ -1,33 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Stack Tower thumbnail">
-  <defs>
-    <linearGradient id="bg-stack-tower" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(267 72% 34%)"/>
-      <stop offset="0.55" stop-color="hsl(307 62% 18%)"/>
-      <stop offset="1" stop-color="hsl(323 70% 8%)"/>
-    </linearGradient>
-    <radialGradient id="glow-stack-tower" cx="0.72" cy="0.28" r="0.7">
-      <stop offset="0" stop-color="hsl(57 90% 68%)" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="hsl(57 90% 68%)" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid-stack-tower" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade-stack-tower" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
-      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#bg-stack-tower)"/>
-  <rect width="640" height="360" fill="url(#grid-stack-tower)"/>
-  <rect width="640" height="360" fill="url(#glow-stack-tower)"/>
-  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
-  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
-  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><circle cx="350" cy="168" r="78" fill="none" stroke="#fff" stroke-width="22" opacity=".9"/><path d="M350 168 L350 90 A78 78 0 0 1 418 206 Z" fill="#fff" opacity=".85"/><circle cx="350" cy="168" r="10" fill="#fff"/></g>
-  <rect width="640" height="360" fill="url(#fade-stack-tower)"/>
-  <g transform="translate(40 44)">
-    <rect width="104" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
-    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">ARCADE</text>
-  </g>
-  
-  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Stack Tower</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Stack Tower icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#062033"/><stop offset="1" stop-color="#0c4a6e"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#5eead4" stop-opacity="0.42"/><stop offset="0.6" stop-color="#5eead4" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<rect x="156" y="340" width="220" height="56" rx="13" fill="#fb7185" /><rect x="168" y="347" width="196" height="10" rx="5" fill="#ffffff" opacity=".28"/><rect x="176" y="292" width="180" height="52" rx="13" fill="#fbbf24" /><rect x="188" y="299" width="156" height="10" rx="5" fill="#ffffff" opacity=".28"/><rect x="146" y="246" width="190" height="50" rx="13" fill="#34d399" /><rect x="158" y="253" width="166" height="10" rx="5" fill="#ffffff" opacity=".28"/><rect x="196" y="202" width="140" height="48" rx="13" fill="#60a5fa" /><rect x="208" y="209" width="116" height="10" rx="5" fill="#ffffff" opacity=".28"/><rect x="176" y="160" width="110" height="46" rx="13" fill="#c084fc" /><rect x="188" y="167" width="86" height="10" rx="5" fill="#ffffff" opacity=".28"/><circle cx="230" cy="118" r="24" fill="#fde047" /><path d="M230 94 L238 112 L258 114 L242 126 L246 146 L230 136 L214 146 L218 126 L202 114 L222 112 Z" fill="#fef9c3" /><path d="M366 150 Q406 190 402 254" fill="none" stroke="#fde68a" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 22" opacity=".8"/>
 </svg>

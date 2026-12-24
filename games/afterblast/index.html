@@ -2,7 +2,8 @@
 <html>
 <head>
 <meta charset="UTF-8">
-<title>3D Mobile Multiplayer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Afterblast 3D</title>
 <style>body{margin:0;overflow:hidden;}canvas{display:block;}</style>
 </head>
 <body>
@@ -82,6 +83,25 @@ document.addEventListener('keypress', e=>{
     }
 });
 
+// --- MOBILE TOUCH CONTROLS ---
+let touchMove = null;
+document.addEventListener('touchstart', e => {
+  if (e.target.closest('.cm-arcade-bar')) return;
+  const t = e.changedTouches[0];
+  touchMove = { x: t.clientX, y: t.clientY };
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (!touchMove) return;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - touchMove.x, dy = t.clientY - touchMove.y;
+  if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+    localPlayer.position.x += Math.max(-0.6, Math.min(0.6, dx * 0.05));
+    localPlayer.position.z += Math.max(-0.6, Math.min(0.6, dy * 0.05));
+    touchMove = { x: t.clientX, y: t.clientY };
+  }
+}, { passive: true });
+document.addEventListener('touchend', () => { touchMove = null; }, { passive: true });
+
 // --- RENDER LOOP ---
 function animate(){
     requestAnimationFrame(animate);
@@ -126,5 +146,6 @@ function joinPeer(offerSignal=null){
 
 // Usage: Copy the "PEER SIGNAL" output from one player and pass as argument to joinPeer() in another tab/device
 </script>
+<script src="../_shared/legacy-bar.js"></script>
 </body>
 </html>

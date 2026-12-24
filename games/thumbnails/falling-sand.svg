@@ -1,33 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Falling Sand thumbnail">
-  <defs>
-    <linearGradient id="bg-falling-sand" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(236 72% 34%)"/>
-      <stop offset="0.55" stop-color="hsl(270 62% 18%)"/>
-      <stop offset="1" stop-color="hsl(286 70% 8%)"/>
-    </linearGradient>
-    <radialGradient id="glow-falling-sand" cx="0.72" cy="0.28" r="0.7">
-      <stop offset="0" stop-color="hsl(26 90% 68%)" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="hsl(26 90% 68%)" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid-falling-sand" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade-falling-sand" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
-      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#bg-falling-sand)"/>
-  <rect width="640" height="360" fill="url(#grid-falling-sand)"/>
-  <rect width="640" height="360" fill="url(#glow-falling-sand)"/>
-  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
-  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
-  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><path d="M350 96 L366 138 L408 122 L392 164 L434 180 L392 196 L408 238 L366 222 L350 264 L334 222 L292 238 L308 196 L266 180 L308 164 L292 122 L334 138 Z" fill="#fff" opacity=".85"/><circle cx="350" cy="180" r="24" fill="#0b1224" opacity=".55"/></g>
-  <rect width="640" height="360" fill="url(#fade-falling-sand)"/>
-  <g transform="translate(40 44)">
-    <rect width="144" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
-    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">SIMULATION</text>
-  </g>
-  
-  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Falling Sand</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Falling Sand icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#12102b"/><stop offset="1" stop-color="#3b1d5e"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#fbbf24" stop-opacity="0.42"/><stop offset="0.6" stop-color="#fbbf24" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<rect x="150" y="86" width="212" height="28" rx="14" fill="#94a3b8" /><path d="M196 114 H316 L286 198 H336 V334 L312 414 H200 L176 334 V198 H226 Z" fill="#e0f2fe" opacity=".13"/><path d="M196 114 H316 L286 198 H336 V334 L312 414 H200 L176 334 V198 H226 Z" fill="none" stroke="#bae6fd" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/><circle cx="160" cy="394" r="17" fill="#fbbf24" /><circle cx="194" cy="382" r="17" fill="#fb923c" /><circle cx="228" cy="374" r="17" fill="#f472b6" /><circle cx="262" cy="370" r="17" fill="#22d3ee" /><circle cx="296" cy="376" r="17" fill="#a3e635" /><circle cx="330" cy="386" r="17" fill="#f8fafc" /><circle cx="362" cy="396" r="17" fill="#fbbf24" /><circle cx="178" cy="408" r="17" fill="#fb923c" /><circle cx="214" cy="400" r="17" fill="#f472b6" /><circle cx="250" cy="392" r="17" fill="#22d3ee" /><circle cx="286" cy="398" r="17" fill="#a3e635" /><circle cx="322" cy="408" r="17" fill="#f8fafc" /><circle cx="346" cy="408" r="17" fill="#fbbf24" /><circle cx="196" cy="368" r="17" fill="#fb923c" /><circle cx="236" cy="360" r="17" fill="#f472b6" /><circle cx="276" cy="358" r="17" fill="#22d3ee" /><circle cx="256" cy="320" r="10" fill="#fb923c" /><circle cx="244" cy="286" r="10" fill="#f472b6" /><circle cx="270" cy="252" r="10" fill="#22d3ee" /><circle cx="250" cy="218" r="10" fill="#a3e635" /><circle cx="264" cy="184" r="10" fill="#f8fafc" /><circle cx="252" cy="150" r="10" fill="#fbbf24" /><circle cx="268" cy="118" r="10" fill="#fb923c" /><circle cx="140" cy="172" r="8" fill="#fde047" /><circle cx="388" cy="224" r="9" fill="#5eead4" /><circle cx="130" cy="322" r="6" fill="#f472b6" /><circle cx="386" cy="356" r="7" fill="#fbbf24" />
 </svg>

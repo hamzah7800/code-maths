@@ -1,33 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Slide Puzzle thumbnail">
-  <defs>
-    <linearGradient id="bg-slide-puzzle" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(212 72% 34%)"/>
-      <stop offset="0.55" stop-color="hsl(252 62% 18%)"/>
-      <stop offset="1" stop-color="hsl(268 70% 8%)"/>
-    </linearGradient>
-    <radialGradient id="glow-slide-puzzle" cx="0.72" cy="0.28" r="0.7">
-      <stop offset="0" stop-color="hsl(2 90% 68%)" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="hsl(2 90% 68%)" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid-slide-puzzle" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade-slide-puzzle" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
-      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#bg-slide-puzzle)"/>
-  <rect width="640" height="360" fill="url(#grid-slide-puzzle)"/>
-  <rect width="640" height="360" fill="url(#glow-slide-puzzle)"/>
-  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
-  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
-  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><rect x="238" y="110" width="68" height="68" rx="8" fill="#fff" opacity=".9"/><rect x="314" y="110" width="68" height="68" rx="8" fill="#fff" opacity=".7"/><rect x="238" y="186" width="68" height="68" rx="8" fill="#fff" opacity=".7"/><rect x="314" y="186" width="68" height="68" rx="8" fill="#fff" opacity=".3"/><rect x="392" y="186" width="68" height="68" rx="8" fill="#fff" opacity=".9"/></g>
-  <rect width="640" height="360" fill="url(#fade-slide-puzzle)"/>
-  <g transform="translate(40 44)">
-    <rect width="104" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
-    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">PUZZLE</text>
-  </g>
-  
-  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Slide Puzzle</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Slide Puzzle icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0e1736"/><stop offset="1" stop-color="#243684"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#93c5fd" stop-opacity="0.42"/><stop offset="0.6" stop-color="#93c5fd" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<rect x="94" y="94" width="324" height="324" rx="40" fill="#0b1030" stroke="#ffffff" stroke-opacity=".2" stroke-width="8"/><rect x="112" y="112" width="90" height="90" rx="18" fill="#e0f2fe" /><rect x="120" y="120" width="74" height="22" rx="11" fill="#ffffff" opacity=".6"/><text x="157" y="176" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Arial,sans-serif" font-size="46" font-weight="900" fill="#1e3a8a" text-anchor="middle" >1</text><rect x="210" y="112" width="90" height="90" rx="18" fill="#e0f2fe" /><rect x="218" y="120" width="74" height="22" rx="11" fill="#ffffff" opacity=".6"/><text x="255" y="176" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Arial,sans-serif" font-size="46" font-weight="900" fill="#1e3a8a" text-anchor="middle" >2</text><rect x="308" y="112" width="90" height="90" rx="18" fill="#e0f2fe" /><rect x="316" y="120" width="74" height="22" rx="11" fill="#ffffff" opacity=".6"/><text x="353" y="176" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Arial,sans-serif" font-size="46" font-weight="900" fill="#1e3a8a" text-anchor="middle" >3</text><rect x="112" y="210" width="90" height="90" rx="18" fill="#e0f2fe" /><rect x="120" y="218" width="74" height="22" rx="11" fill="#ffffff" opacity=".6"/><text x="157" y="274" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Arial,sans-serif" font-size="46" font-weight="900" fill="#1e3a8a" text-anchor="middle" >4</text><rect x="210" y="210" width="90" height="90" rx="18" fill="#e0f2fe" /><rect x="218" y="218" width="74" height="22" rx="11" fill="#ffffff" opacity=".6"/><text x="255" y="274" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Arial,sans-serif" font-size="46" font-weight="900" fill="#1e3a8a" text-anchor="middle" >5</text><rect x="308" y="210" width="90" height="90" rx="18" fill="#e0f2fe" /><rect x="316" y="218" width="74" height="22" rx="11" fill="#ffffff" opacity=".6"/><text x="353" y="274" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Arial,sans-serif" font-size="46" font-weight="900" fill="#1e3a8a" text-anchor="middle" >6</text><rect x="112" y="308" width="90" height="90" rx="18" fill="#e0f2fe" /><rect x="120" y="316" width="74" height="22" rx="11" fill="#ffffff" opacity=".6"/><text x="157" y="372" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Arial,sans-serif" font-size="46" font-weight="900" fill="#1e3a8a" text-anchor="middle" >7</text><rect x="210" y="308" width="90" height="90" rx="18" fill="#e0f2fe" /><rect x="218" y="316" width="74" height="22" rx="11" fill="#ffffff" opacity=".6"/><text x="255" y="372" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Arial,sans-serif" font-size="46" font-weight="900" fill="#1e3a8a" text-anchor="middle" >8</text><rect x="308" y="308" width="90" height="90" rx="18" fill="none" stroke="#ffffff" stroke-opacity=".3" stroke-width="6" stroke-dasharray="12 12"/><path d="M360 176 L386 176 M378 164 L392 176 L378 188" fill="none" stroke="#5eead4" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" /><path d="M386 326 L360 326 M368 314 L354 326 L368 338" fill="none" stroke="#5eead4" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" />
 </svg>

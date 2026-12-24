@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Doodle Jump Clone</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Doodle Jumper</title>
     <style>
         body {
             /* Minimal styling to center the game */
@@ -16,10 +17,20 @@
             min-height: 100vh;
             font-family: Arial, sans-serif;
         }
+        body {
+            padding-top: 48px;
+            box-sizing: border-box;
+        }
         #gameCanvas {
             border: 1px solid black;
             background-color: #e0ffff; /* Light blue sky */
             touch-action: none; /* Prevent default mobile scroll/zoom behavior */
+            max-width: 100%;
+            height: auto;
+            box-sizing: border-box;
+        }
+        #joystick {
+            max-width: 100vw;
         }
 
         /* -------------------------------------- */
@@ -327,5 +338,6 @@
         init();
 
     </script>
+<script src="../_shared/legacy-bar.js"></script>
 </body>
 </html>

@@ -8,8 +8,23 @@ const roadX = (canvas.width - roadWidth) / 2; // Center the road horizontally
 
 // Key tracking
 const keys = {};
-document.addEventListener('keydown', e => keys[e.code] = true);
+document.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (['KeyW', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+});
 document.addEventListener('keyup', e => keys[e.code] = false);
+
+// Touch controls for phones and tablets
+document.querySelectorAll('#touchControls [data-key]').forEach(button => {
+  const code = button.dataset.key;
+  const press = e => { e.preventDefault(); keys[code] = true; try { button.setPointerCapture(e.pointerId); } catch (err) {} };
+  const release = e => { e.preventDefault(); keys[code] = false; };
+  button.addEventListener('pointerdown', press);
+  button.addEventListener('pointerup', release);
+  button.addEventListener('pointercancel', release);
+  button.addEventListener('lostpointercapture', release);
+  button.addEventListener('contextmenu', e => e.preventDefault());
+});
 
 // Define Player 1 and Player 2 objects
 // Player 1 will be in the left lane, Player 2 in the right lane.

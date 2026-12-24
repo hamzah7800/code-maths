@@ -1,11 +1,19 @@
-// Code Maths web proxy backend (Netlify Function v2 compatible).
-// Fetches a user-supplied public http(s) URL, rewrites HTML/CSS links so they
-// keep flowing through this endpoint, and serves the result with a sandboxed
-// CSP so proxied scripts cannot read the host site's storage or cookies.
+// Code Maths web proxy backend (Netlify Function v2 compatible, shared with proxy-server.mjs).
+//
+// Security model
+//   - Only public http(s) URLs on the approved provider allowlist are fetched.
+//   - Loopback, private, link-local, metadata and non-public IP targets are blocked.
+//   - Redirects are validated hop by hop (a redirect cannot escape the allowlist).
+//   - Incoming cookies / Authorization headers are never forwarded to upstreams.
+//   - HTML/CSS are rewritten to stay inside the proxy and served under a sandbox CSP.
 //
 // Environment variables:
-//   WEB_PROXY_ENABLED=false  -> disable the endpoint completely
-//   WEB_PROXY_USER_AGENT     -> override the outbound User-Agent
+//   WEB_PROXY_ENABLED=false          -> disable the endpoint completely
+//   WEB_PROXY_USER_AGENT             -> override the outbound User-Agent
+//   WEB_PROXY_ALLOWED_HOSTS          -> comma/space separated allowlist (replaces the built-in
+//                                       approved-provider list). Each entry also permits its
+//                                       subdomains; a bare "*" / open proxy is not allowed.
+//
 // No API keys or secrets are needed.
 
 import { lookup } from 'node:dns/promises';
@@ -13,14 +21,58 @@ import { isIP } from 'node:net';
 
 const MAX_HTML_BYTES = 5 * 1024 * 1024;
 const MAX_BINARY_BYTES = 20 * 1024 * 1024;
+const MAX_JSON_BYTES = 10 * 1024 * 1024;
 const MAX_POST_BYTES = 1024 * 1024;
 const MAX_REDIRECTS = 5;
 const FETCH_TIMEOUT_MS = 25000;
-const ALLOWED_PORTS = new Set(['80', '443', '8080', '8443']);
+const MAX_ATTEMPTS = 2;
+const RETRY_DELAY_MS = 200;
+const ALLOWED_PORTS = new Set(['80', '443']);
 const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36 CodeMathsProxy/1.0';
+
+// Approved destinations used by the hub's web proxy, the Anix player and Koma's metadata links.
+// Subdomains of every entry are permitted (for example ia800.us.archive.org).
+export const DEFAULT_ALLOWED_HOSTS = Object.freeze([
+  'archive.org',
+  'tvmaze.com',
+  'youtube.com',
+  'youtu.be',
+  'ytimg.com',
+  'googlevideo.com',
+  'tiktok.com',
+  'discord.com',
+  'wikipedia.org',
+  'google.com',
+  'gstatic.com',
+  'googleapis.com',
+  'duckduckgo.com',
+  'bing.com'
+]);
 
 function proxyEnabled() {
   return String(process.env.WEB_PROXY_ENABLED || 'true').toLowerCase() !== 'false';
+}
+
+function approvedHosts() {
+  const raw = process.env.WEB_PROXY_ALLOWED_HOSTS;
+  const entries = raw && raw.trim() ? raw.split(/[\s,]+/) : [...DEFAULT_ALLOWED_HOSTS];
+  const cleaned = [];
+  for (const entry of entries) {
+    let host = String(entry || '').trim().toLowerCase();
+    if (!host) continue;
+    if (host === '*' || host.includes('*')) continue; // an open wildcard is never allowed
+    host = host.replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^\.+/, '').replace(/\.$/, '');
+    if (!host || host === 'localhost' || host.endsWith('.localhost')) continue;
+    if (!/^[a-z0-9.-]+$/.test(host) && !isIP(host)) continue;
+    if (!cleaned.includes(host)) cleaned.push(host);
+  }
+  return cleaned;
+}
+
+function isAllowedHost(host, approved = approvedHosts()) {
+  const target = String(host || '').toLowerCase().replace(/\.$/, '');
+  if (!target) return false;
+  return approved.some((allowed) => target === allowed || target.endsWith('.' + allowed));
 }
 
 function corsHeaders(extra = {}) {
@@ -28,6 +80,7 @@ function corsHeaders(extra = {}) {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Accept, Range',
+    'Access-Control-Expose-Headers': 'Content-Type, Content-Length, Content-Range, Accept-Ranges, X-Code-Maths-Proxy',
     'Vary': 'Origin',
     ...extra
   };
@@ -75,6 +128,10 @@ code{display:block;margin-top:12px;padding:10px 12px;border-radius:12px;backgrou
   });
 }
 
+function proxyError(status, code, message) {
+  return Object.assign(new Error(message), { status, code });
+}
+
 function isPrivateIpv4(ip) {
   const p = ip.split('.').map(Number);
   if (p.length !== 4 || p.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
@@ -84,23 +141,55 @@ function isPrivateIpv4(ip) {
   if (a === 169 && b === 254) return true;
   if (a === 172 && b >= 16 && b <= 31) return true;
   if (a === 192 && b === 168) return true;
+  if (a === 192 && b === 0 && (p[2] === 0 || p[2] === 2)) return true;
   if (a === 198 && (b === 18 || b === 19)) return true;
+  if (a === 198 && b === 51 && p[2] === 100) return true;
+  if (a === 203 && b === 0 && p[2] === 113) return true;
   if (a >= 224) return true;
   return false;
 }
 
 function isPrivateIpv6(ip) {
   const clean = ip.toLowerCase().split('%')[0];
-  if (clean === '::' || clean === '::1') return true;
-  if (clean.startsWith('fc') || clean.startsWith('fd') || clean.startsWith('fe8') || clean.startsWith('fe9') || clean.startsWith('fea') || clean.startsWith('feb') || clean.startsWith('ff')) return true;
-  const mapped = clean.match(/::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-  if (mapped) return isPrivateIpv4(mapped[1]);
-  const mappedHex = clean.match(/::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
-  if (mappedHex) {
-    const hi = parseInt(mappedHex[1], 16), lo = parseInt(mappedHex[2], 16);
-    return isPrivateIpv4([hi >> 8, hi & 255, lo >> 8, lo & 255].join('.'));
+  if (!clean) return true;
+  // Expand the address into eight 16-bit groups so embedded IPv4 forms
+  // (::127.0.0.1, ::7f00:1, ::ffff:7f00:1) cannot slip past prefix checks.
+  let normalized = clean;
+  const dotted = normalized.match(/(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
+  if (dotted) {
+    const p = dotted[1].split('.').map(Number);
+    if (p.length !== 4 || p.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
+    normalized = normalized.slice(0, -dotted[1].length) + (((p[0] << 8) | p[1]).toString(16)) + ':' + (((p[2] << 8) | p[3]).toString(16));
   }
-  if (clean.startsWith('64:ff9b:') || clean.startsWith('2001:db8:') || clean.startsWith('2001:10') || clean.startsWith('2001:20')) return true;
+  let groups;
+  if (normalized.includes('::')) {
+    const halves = normalized.split('::');
+    if (halves.length > 2) return true;
+    const head = halves[0] ? halves[0].split(':') : [];
+    const tail = halves[1] ? halves[1].split(':') : [];
+    if (head.length + tail.length > 7) return true;
+    groups = [...head, ...new Array(8 - head.length - tail.length).fill('0'), ...tail];
+  } else {
+    groups = normalized.split(':');
+  }
+  if (groups.length !== 8) return true;
+  const nums = groups.map((g) => (/^[0-9a-f]{1,4}$/.test(g) ? parseInt(g, 16) : NaN));
+  if (nums.some((n) => !Number.isInteger(n))) return true;
+  // ::/64 covers unspecified, loopback, IPv4-compatible and IPv4-mapped forms.
+  if (nums[0] === 0 && nums[1] === 0 && nums[2] === 0 && nums[3] === 0) return true;
+  // Unique-local fc00::/7, link-local fe80::/10, site-local fec0::/10, multicast ff00::/8.
+  if ((nums[0] & 0xfe00) === 0xfc00) return true;
+  if ((nums[0] & 0xffc0) === 0xfe80 || (nums[0] & 0xffc0) === 0xfec0) return true;
+  if ((nums[0] & 0xff00) === 0xff00) return true;
+  // NAT64 64:ff9b::/96 and 64:ff9b:1::/48.
+  if (nums[0] === 0x0064 && nums[1] === 0xff9b) return true;
+  // Discard-only 100::/64.
+  if (nums[0] === 0x0100 && nums[1] === 0 && nums[2] === 0 && nums[3] === 0) return true;
+  // 6to4 2002::/16 and Teredo 2001::/32 can embed private IPv4 addresses.
+  if (nums[0] === 0x2002) return true;
+  if (nums[0] === 0x2001 && nums[1] === 0x0000) return true;
+  // Documentation 2001:db8::/32, benchmarking 2001:2::/48, ORCHID 2001:10::/28 and 2001:20::/28.
+  if (nums[0] === 0x2001 && (nums[1] === 0x0db8 || (nums[1] === 0x0002 && nums[2] === 0) || (nums[1] & 0xfff0) === 0x0010 || (nums[1] & 0xfff0) === 0x0020)) return true;
   return false;
 }
 
@@ -109,44 +198,71 @@ async function validateTarget(rawUrl) {
   try {
     parsed = new URL(rawUrl);
   } catch {
-    throw Object.assign(new Error('That is not a valid URL.'), { status: 400 });
+    throw proxyError(400, 'INVALID_URL', 'That is not a valid URL.');
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw Object.assign(new Error('Only http:// and https:// URLs are allowed.'), { status: 400 });
+    throw proxyError(400, 'BAD_SCHEME', 'Only http:// and https:// URLs are allowed.');
   }
   if (parsed.username || parsed.password) {
-    throw Object.assign(new Error('URLs with usernames or passwords are not allowed.'), { status: 400 });
+    throw proxyError(400, 'CREDENTIALS_IN_URL', 'URLs with usernames or passwords are not allowed.');
   }
   if (parsed.port && !ALLOWED_PORTS.has(parsed.port)) {
-    throw Object.assign(new Error('That port is not allowed.'), { status: 400 });
+    throw proxyError(400, 'BAD_PORT', 'Only standard web ports (80 and 443) are allowed.');
   }
   const rawHost = parsed.hostname.toLowerCase().replace(/\.$/, '');
   // Node keeps IPv6 brackets in URL.hostname (for example "[::1]"). Strip them
   // before net.isIP and DNS lookup so loopback and private IPv6 targets are blocked.
   const host = rawHost.startsWith('[') && rawHost.endsWith(']') ? rawHost.slice(1, -1) : rawHost;
   if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.home.arpa')) {
-    throw Object.assign(new Error('Local and private network addresses are blocked.'), { status: 403 });
+    throw proxyError(403, 'LOCAL_HOST', 'Local and private network addresses are blocked.');
   }
   const ipVersion = isIP(host);
   if (ipVersion === 4) {
-    if (isPrivateIpv4(host)) throw Object.assign(new Error('Private network addresses are blocked.'), { status: 403 });
+    if (isPrivateIpv4(host)) throw proxyError(403, 'PRIVATE_IP', 'Private network addresses are blocked.');
   } else if (ipVersion === 6) {
-    if (isPrivateIpv6(host)) throw Object.assign(new Error('Private network addresses are blocked.'), { status: 403 });
-  } else {
+    if (isPrivateIpv6(host)) throw proxyError(403, 'PRIVATE_IP', 'Private network addresses are blocked.');
+  }
+  if (!isAllowedHost(host)) {
+    throw proxyError(403, 'HOST_NOT_ALLOWED', 'This destination is not on the approved provider allowlist. Only approved domains are permitted through this proxy.');
+  }
+  if (!ipVersion) {
     let records;
     try {
       records = await lookup(host, { all: true, verbatim: true });
     } catch {
-      throw Object.assign(new Error('That domain could not be resolved.'), { status: 502 });
+      throw proxyError(502, 'DNS_FAILED', 'That domain could not be resolved.');
     }
-    if (!records.length) throw Object.assign(new Error('That domain could not be resolved.'), { status: 502 });
+    if (!records.length) throw proxyError(502, 'DNS_FAILED', 'That domain could not be resolved.');
     for (const record of records) {
-      if (record.family === 4 && isPrivateIpv4(record.address)) throw Object.assign(new Error('That domain points to a private network address.'), { status: 403 });
-      if (record.family === 6 && isPrivateIpv6(record.address)) throw Object.assign(new Error('That domain points to a private network address.'), { status: 403 });
+      if (record.family === 4 && isPrivateIpv4(record.address)) throw proxyError(403, 'PRIVATE_IP', 'That domain points to a private network address.');
+      if (record.family === 6 && isPrivateIpv6(record.address)) throw proxyError(403, 'PRIVATE_IP', 'That domain points to a private network address.');
     }
   }
   parsed.hash = '';
   return parsed;
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchOnce(url, options) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    return await fetch(url, {
+      method: options.method,
+      body: options.body,
+      redirect: 'manual',
+      signal: controller.signal,
+      headers: options.headers
+    });
+  } catch (error) {
+    if (error && error.name === 'AbortError') throw proxyError(504, 'TIMEOUT', 'The website took too long to respond.');
+    throw proxyError(502, 'NETWORK', 'The website could not be reached.');
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function fetchWithRedirects(startUrl, options) {
@@ -155,36 +271,46 @@ async function fetchWithRedirects(startUrl, options) {
   let body = options.body;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     await validateTarget(current.href);
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+    const retryable = method === 'GET' || method === 'HEAD';
     let response;
-    try {
-      response = await fetch(current.href, {
-        method,
-        body,
-        redirect: 'manual',
-        signal: controller.signal,
-        headers: options.headers
-      });
-    } catch (error) {
-      clearTimeout(timer);
-      if (error && error.name === 'AbortError') throw Object.assign(new Error('The website took too long to respond.'), { status: 504 });
-      throw Object.assign(new Error('The website could not be reached.'), { status: 502 });
-    } finally {
-      clearTimeout(timer);
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      try {
+        response = await fetchOnce(current.href, { method, body, headers: options.headers });
+      } catch (error) {
+        // Retry a transient network failure once for safe methods. Never retry timeouts
+        // (they already waited the full timeout) or non-idempotent POST requests.
+        if (attempt < MAX_ATTEMPTS && retryable && error && error.code === 'NETWORK') {
+          await sleep(RETRY_DELAY_MS);
+          continue;
+        }
+        throw error;
+      }
+      if (attempt < MAX_ATTEMPTS && retryable && [429, 502, 503, 504].includes(response.status)) {
+        const retryAfter = Number(response.headers.get('retry-after'));
+        try { await response.body?.cancel(); } catch {}
+        await sleep(Math.min(1000, Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : RETRY_DELAY_MS));
+        continue;
+      }
+      break;
     }
     if ([301, 302, 303, 307, 308].includes(response.status)) {
       const location = response.headers.get('location');
       if (!location) return { response, finalUrl: current };
-      if (hop === MAX_REDIRECTS) throw Object.assign(new Error('Too many redirects.'), { status: 502 });
-      current = new URL(location, current);
+      if (hop === MAX_REDIRECTS) throw proxyError(502, 'TOO_MANY_REDIRECTS', 'Too many redirects.');
+      let next;
+      try {
+        next = new URL(location, current);
+      } catch {
+        throw proxyError(502, 'BAD_REDIRECT', 'The website returned an invalid redirect.');
+      }
       if (response.status === 303 || response.status === 301 || response.status === 302) { method = 'GET'; body = undefined; }
       try { await response.body?.cancel(); } catch {}
+      current = next;
       continue;
     }
     return { response, finalUrl: current };
   }
-  throw Object.assign(new Error('Too many redirects.'), { status: 502 });
+  throw proxyError(502, 'TOO_MANY_REDIRECTS', 'Too many redirects.');
 }
 
 function makeProxyUrl(endpoint, absoluteUrl) {
@@ -255,6 +381,32 @@ function rewriteHtml(html, finalUrl, endpoint) {
     return `${prefix}${quote}${escapeAttr(makeProxyUrl(endpoint, abs))}${quote}`;
   });
 
+  // GET form submission replaces the action URL's query string with the form
+  // fields, which would drop the proxy's ?url= parameter. Replace GET form
+  // actions with the proxy endpoint and carry the upstream target in hidden
+  // inputs; handleWebProxy merges the remaining fields into the upstream query.
+  out = out.replace(/<form\b[^>]*>/gi, (tag) => {
+    if (/\bmethod\s*=\s*(?:"post"|'post'|post\b)/i.test(tag)) return tag;
+    let target = base;
+    const actionMatch = tag.match(/\baction\s*=\s*(["'])(.*?)\1/i);
+    if (actionMatch) {
+      try {
+        const action = actionMatch[2];
+        if (action.startsWith(endpoint)) {
+          const proxied = new URL(action).searchParams.get('url');
+          if (proxied) target = proxied;
+        } else {
+          const direct = new URL(action, base);
+          if (direct.protocol === 'http:' || direct.protocol === 'https:') target = direct.href;
+        }
+      } catch {}
+      tag = tag.replace(actionMatch[0], `action="${escapeAttr(endpoint)}"`);
+    } else {
+      tag = tag.replace(/^<form\b/i, `<form action="${escapeAttr(endpoint)}"`);
+    }
+    return tag.replace(/>$/, `><input type="hidden" name="url" value="${escapeAttr(target)}"><input type="hidden" name="__proxy_form" value="1">`);
+  });
+
   out = out.replace(/(\bsrcset\s*=\s*)(["'])(.*?)\2/gi, (match, prefix, quote, value) => {
     return `${prefix}${quote}${escapeAttr(rewriteSrcset(value, base, endpoint))}${quote}`;
   });
@@ -270,7 +422,7 @@ function rewriteHtml(html, finalUrl, endpoint) {
     return open + rewriteCss(css, base, endpoint) + close;
   });
 
-  // Help unrewritten relative requests and dynamic loaders resolve to the origin.
+  // Help unrewritten relative requests and make relative links resolve correctly.
   const baseTag = `<base href="${escapeAttr(base)}">`;
   if (/<head\b[^>]*>/i.test(out)) {
     out = out.replace(/<head\b[^>]*>/i, (match) => `${match}${baseTag}`);
@@ -280,8 +432,8 @@ function rewriteHtml(html, finalUrl, endpoint) {
   return out;
 }
 
-function sanitizeFileName(name) {
-  return String(name || 'download').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 120) || 'download';
+function safeHeaderValue(value) {
+  return String(value || '').replace(/[\r\n]+/g, ' ').trim();
 }
 
 async function handleProxyFetch(request, targetUrl, context) {
@@ -289,6 +441,7 @@ async function handleProxyFetch(request, targetUrl, context) {
   const endpoint = `${reqUrl.origin}${reqUrl.pathname}`;
   const method = request.method.toUpperCase();
   const forwardMethod = ['GET', 'HEAD', 'POST'].includes(method) ? method : 'GET';
+  const wantsJson = (request.headers.get('accept') || '').includes('application/json') || reqUrl.searchParams.get('format') === 'json';
 
   let body;
   if (forwardMethod === 'POST') {
@@ -297,6 +450,8 @@ async function handleProxyFetch(request, targetUrl, context) {
     body = raw;
   }
 
+  // Build outbound headers from an explicit allowlist. Cookies, Authorization,
+  // Proxy-Authorization and other private client headers are never forwarded.
   const headers = {
     'User-Agent': process.env.WEB_PROXY_USER_AGENT || DEFAULT_UA,
     'Accept': forwardMethod === 'POST' ? (request.headers.get('accept') || '*/*') : (request.headers.get('accept') || 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8'),
@@ -310,49 +465,104 @@ async function handleProxyFetch(request, targetUrl, context) {
   if (range && forwardMethod === 'GET') headers['Range'] = range;
 
   const { response, finalUrl } = await fetchWithRedirects(new URL(targetUrl), { method: forwardMethod, body, headers });
-  const contentType = (response.headers.get('content-type') || 'application/octet-stream').toLowerCase();
+  const upstreamType = safeHeaderValue(response.headers.get('content-type') || 'application/octet-stream');
+  const mime = upstreamType.split(';')[0].toLowerCase().trim() || 'application/octet-stream';
   const status = response.status;
-
-  if (status >= 400 && status !== 404 && status !== 403) {
-    // Still pass upstream status through, but avoid huge error pages.
-  }
-
+  const isHtml = mime === 'text/html' || mime === 'application/xhtml+xml';
+  const isCss = mime === 'text/css';
+  const isJsonMime = mime === 'application/json' || mime.endsWith('+json');
+  const isMedia = mime.startsWith('video/') || mime.startsWith('audio/');
+  const isImage = mime.startsWith('image/');
+  const isFont = mime.startsWith('font/') || mime.includes('font');
   const encoding = response.headers.get('content-encoding');
-  // fetch() decompresses the body for us when reading arrayBuffer().
-  const rawBuffer = Buffer.from(await response.arrayBuffer());
-  const isHtml = contentType.includes('text/html') || contentType.includes('application/xhtml+xml');
-  const isCss = contentType.includes('text/css');
-  const limit = isHtml || isCss ? MAX_HTML_BYTES : MAX_BINARY_BYTES;
-  if (rawBuffer.byteLength > limit) {
-    return errorPage(502, 'Page too large', 'The page is larger than the proxy size limit.', finalUrl.href);
+
+  // JSON error responses from upstream websites are reported consistently for API-style calls.
+  if (status >= 400 && wantsJson && !isJsonMime) {
+    try { await response.body?.cancel(); } catch {}
+    return json(status, { ok: false, error: `The website responded with HTTP ${status}.`, upstreamStatus: status, url: finalUrl.href }, { 'X-Upstream-Status': String(status) });
   }
 
   const outHeaders = corsHeaders({
-    'Content-Type': response.headers.get('content-type') || 'application/octet-stream',
-    'Cache-Control': 'private, max-age=0, no-store',
+    'Content-Type': upstreamType,
+    'Cache-Control': isHtml || isCss || isJsonMime ? 'no-store' : isMedia ? 'public, max-age=300, no-transform' : isImage || isFont ? 'public, max-age=600' : 'private, max-age=60',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
-    'Content-Security-Policy': "sandbox allow-scripts allow-forms allow-popups allow-downloads allow-presentation",
-    'X-Code-Maths-Proxy': '1'
+    'Content-Security-Policy': 'sandbox allow-scripts allow-forms allow-popups allow-downloads allow-presentation',
+    'X-Code-Maths-Proxy': '1',
+    'X-Upstream-Status': String(status)
   });
 
-  if (range) {
-    const contentRange = response.headers.get('content-range');
-    const acceptRanges = response.headers.get('accept-ranges');
-    if (contentRange) outHeaders['Content-Range'] = contentRange;
-    if (acceptRanges) outHeaders['Accept-Ranges'] = acceptRanges;
+  // Preserve range/validator metadata for media seeking and conditional requests.
+  const forwardNames = { 'accept-ranges': 'Accept-Ranges', 'content-range': 'Content-Range', 'etag': 'ETag', 'last-modified': 'Last-Modified' };
+  for (const [name, header] of Object.entries(forwardNames)) {
+    const value = response.headers.get(name);
+    if (value) outHeaders[header] = safeHeaderValue(value);
   }
+  const upstreamLength = Number(response.headers.get('content-length'));
+  const hasLength = Number.isFinite(upstreamLength) && upstreamLength >= 0;
 
+  // Rewrite HTML/CSS. These are bounded to keep memory and CPU predictable.
   if (isHtml || isCss) {
+    if (hasLength && upstreamLength > MAX_HTML_BYTES) {
+      try { await response.body?.cancel(); } catch {}
+      return errorPage(502, 'Page too large', 'The page is larger than the proxy size limit.', finalUrl.href);
+    }
+    if (forwardMethod === 'HEAD') {
+      try { await response.body?.cancel(); } catch {}
+      if (hasLength && !encoding) outHeaders['Content-Length'] = String(upstreamLength);
+      outHeaders['Content-Type'] = `${mime}; charset=utf-8`;
+      return new Response(null, { status, headers: outHeaders });
+    }
+    const rawBuffer = Buffer.from(await response.arrayBuffer());
+    if (rawBuffer.byteLength > MAX_HTML_BYTES) return errorPage(502, 'Page too large', 'The page is larger than the proxy size limit.', finalUrl.href);
     const text = rawBuffer.toString('utf8');
     const rewritten = isHtml ? rewriteHtml(text, finalUrl, endpoint) : rewriteCss(text, finalUrl, endpoint);
-    outHeaders['Content-Type'] = `${contentType.split(';')[0]}; charset=utf-8`;
-    if (forwardMethod === 'HEAD') return new Response(null, { status, headers: outHeaders });
+    outHeaders['Content-Type'] = `${mime}; charset=utf-8`;
+    outHeaders['Content-Length'] = String(Buffer.byteLength(rewritten, 'utf8'));
     return new Response(rewritten, { status, headers: outHeaders });
   }
 
-  // Binary passthrough (images, fonts, scripts, media).
-  if (forwardMethod === 'HEAD') return new Response(null, { status, headers: outHeaders });
+  if (isJsonMime) {
+    if (hasLength && upstreamLength > MAX_JSON_BYTES) {
+      try { await response.body?.cancel(); } catch {}
+      return json(502, { ok: false, error: 'The JSON response is larger than the proxy size limit.', code: 'TOO_LARGE' });
+    }
+    if (forwardMethod === 'HEAD') {
+      try { await response.body?.cancel(); } catch {}
+      if (hasLength && !encoding) outHeaders['Content-Length'] = String(upstreamLength);
+      return new Response(null, { status, headers: outHeaders });
+    }
+    const rawBuffer = Buffer.from(await response.arrayBuffer());
+    if (rawBuffer.byteLength > MAX_JSON_BYTES) return json(502, { ok: false, error: 'The JSON response is larger than the proxy size limit.', code: 'TOO_LARGE' });
+    outHeaders['Content-Length'] = String(rawBuffer.byteLength);
+    return new Response(rawBuffer, { status, headers: outHeaders });
+  }
+
+  // Media (video/audio) and Range requests are streamed so large, authorised files
+  // work without buffering them in memory. Seekable responses keep their 206 status.
+  const streamMedia = isMedia || (range && forwardMethod === 'GET');
+  if (streamMedia) {
+    if (forwardMethod === 'HEAD' || status === 204 || status === 304 || !response.body) {
+      try { await response.body?.cancel(); } catch {}
+      if (hasLength && !encoding) outHeaders['Content-Length'] = String(upstreamLength);
+      return new Response(null, { status, headers: outHeaders });
+    }
+    if (hasLength && !encoding) outHeaders['Content-Length'] = String(upstreamLength);
+    return new Response(response.body, { status, headers: outHeaders });
+  }
+
+  if (hasLength && upstreamLength > MAX_BINARY_BYTES) {
+    try { await response.body?.cancel(); } catch {}
+    return errorPage(502, 'Response too large', 'The file is larger than the proxy size limit for non-media downloads.', finalUrl.href);
+  }
+  if (forwardMethod === 'HEAD' || status === 204 || status === 304) {
+    try { await response.body?.cancel(); } catch {}
+    if (hasLength && !encoding) outHeaders['Content-Length'] = String(upstreamLength);
+    return new Response(null, { status, headers: outHeaders });
+  }
+  const rawBuffer = Buffer.from(await response.arrayBuffer());
+  if (rawBuffer.byteLength > MAX_BINARY_BYTES) return errorPage(502, 'Response too large', 'The file is larger than the proxy size limit for non-media downloads.', finalUrl.href);
+  outHeaders['Content-Length'] = String(rawBuffer.byteLength);
   return new Response(rawBuffer, { status, headers: outHeaders });
 }
 
@@ -364,34 +574,64 @@ export async function handleWebProxy(request, context = {}) {
     return new Response(null, { status: 204, headers: corsHeaders() });
   }
   if (!proxyEnabled()) {
-    return json(503, { ok: false, error: 'The web proxy is disabled on this deployment (WEB_PROXY_ENABLED=false).' });
+    return json(503, { ok: false, error: 'The web proxy is disabled on this deployment (WEB_PROXY_ENABLED=false).', code: 'DISABLED' });
   }
   if (url.searchParams.get('health') === '1') {
-    return json(200, { ok: true, service: 'Code Maths Web Proxy', enabled: true, maxHtmlBytes: MAX_HTML_BYTES });
+    const approved = approvedHosts();
+    return json(200, {
+      ok: true,
+      service: 'Code Maths Web Proxy',
+      enabled: true,
+      allowlist: { custom: Boolean(process.env.WEB_PROXY_ALLOWED_HOSTS), hosts: approved },
+      maxHtmlBytes: MAX_HTML_BYTES,
+      maxBinaryBytes: MAX_BINARY_BYTES,
+      features: { streamingMedia: true, retries: true, rangeRequests: true, redirectValidation: true }
+    });
   }
 
   let targetUrl = url.searchParams.get('url');
+  const wantsJson = (request.headers.get('accept') || '').includes('application/json') || url.searchParams.get('format') === 'json';
   if (!targetUrl) {
-    if ((request.headers.get('accept') || '').includes('application/json') || url.searchParams.get('format') === 'json') {
-      return json(400, { ok: false, error: 'Missing ?url=https://... parameter.' });
+    if (wantsJson) {
+      return json(400, { ok: false, error: 'Missing ?url=https://... parameter.', code: 'MISSING_URL' });
     }
     return errorPage(400, 'Missing address', 'Add a full URL in the address bar, for example https://example.com/');
   }
   targetUrl = String(targetUrl).trim();
   if (/^(javascript|data|vbscript|file):/i.test(targetUrl)) {
-    return json(400, { ok: false, error: 'That URL scheme is not allowed.' });
+    return json(400, { ok: false, error: 'That URL scheme is not allowed.', code: 'BAD_SCHEME' });
   }
   if (!/^https?:\/\//i.test(targetUrl)) targetUrl = 'https://' + targetUrl;
+  if (url.searchParams.get('__proxy_form') === '1') {
+    try {
+      const merged = new URL(targetUrl);
+      for (const [key, value] of url.searchParams) {
+        if (key === 'url' || key === '__proxy_form') continue;
+        merged.searchParams.append(key, value);
+      }
+      targetUrl = merged.href;
+    } catch {}
+  }
 
   try {
     return await handleProxyFetch(request, targetUrl, context);
   } catch (error) {
     const status = Number(error && error.status) || 502;
+    const code = (error && error.code) || 'PROXY_ERROR';
     const message = error && error.message ? error.message : 'The proxy could not load that page.';
-    console.error('Web proxy error:', status, targetUrl, message);
-    const wantsJson = (request.headers.get('accept') || '').includes('application/json') || url.searchParams.get('format') === 'json';
-    if (wantsJson) return json(status, { ok: false, error: message });
-    return errorPage(status, status === 403 ? 'Blocked address' : status === 504 ? 'Website timed out' : 'Could not load page', message, targetUrl);
+    let safeTarget = targetUrl;
+    try { const parsed = new URL(targetUrl); safeTarget = `${parsed.origin}${parsed.pathname}`; } catch {}
+    console.error('Web proxy error:', status, code, safeTarget, message);
+    if (wantsJson) return json(status, { ok: false, error: message, code });
+    const titles = {
+      400: 'Invalid address',
+      403: 'Blocked address',
+      413: 'Request too large',
+      429: 'Too many requests',
+      502: 'Could not load page',
+      504: 'Website timed out'
+    };
+    return errorPage(status, titles[status] || 'Could not load page', message, targetUrl);
   }
 }
 

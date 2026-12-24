@@ -2,6 +2,7 @@
 <html>
 <head>
   <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Space Invaders Ultimate</title>
   <style>
     html,body {
@@ -15,8 +16,9 @@
       image-rendering: pixelated;
     }
     #ui {
-      position: absolute; top:10px; left:10px;
-      font-family:monospace; color:white;
+      position: absolute; top:56px; left:12px;
+      font-family:monospace; color:white; pointer-events:none;
+      font-size:13px;
     }
   </style>
   <link rel="icon" href="data:,">
@@ -261,5 +263,6 @@
   requestAnimationFrame(loop);
 })();
 </script>
+<script src="../_shared/legacy-bar.js"></script>
 </body>
 </html>

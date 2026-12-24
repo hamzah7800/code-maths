@@ -257,17 +257,23 @@
       }
     });
 
-    canvas.addEventListener("touchstart", (e) => {
+    function handleFlap(e) {
       e.preventDefault();
       if (gameOver) {
         init();
       } else {
         bird.flap();
       }
-    }, { passive: false });
+    }
+
+    canvas.addEventListener("touchstart", handleFlap, { passive: false });
+    canvas.addEventListener("mousedown", (e) => {
+      if (e.button === 0) handleFlap(e);
+    });
 
     // Start game
     init();
   </script>
+<script src="../_shared/legacy-bar.js"></script>
 </body>
 </html>

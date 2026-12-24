@@ -373,7 +373,7 @@
         if (!data || data.ok !== true) throw new Error('Bad health reply');
         state.backendOnline = true;
         setStatus('online', 'Proxy online');
-        $('homeNote').textContent = 'Proxy endpoint: ' + ep + ' · Ready. Some sites (login, video apps, heavy JavaScript) may still need “Open original”.';
+        $('homeNote').textContent = 'Proxy endpoint: ' + ep + ' · Ready. Only approved provider domains are allowed; some sites (login, video apps, heavy JavaScript) may still need “Open original”.';
         if (!silent) showToast('Proxy backend is online');
         return true;
       })

@@ -1,16 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="Moto X3M">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d1b31"/><stop offset="1" stop-color="#07090f"/></linearGradient>
-    <linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#818cf8"/></linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#g)"/>
-  <circle cx="540" cy="60" r="150" fill="#38bdf8" opacity=".18"/>
-  <circle cx="90" cy="310" r="120" fill="#818cf8" opacity=".16"/>
-  <rect x="48" y="48" width="544" height="264" rx="26" fill="rgba(255,255,255,.04)" stroke="rgba(140,200,255,.28)"/>
-  <rect x="76" y="84" width="96" height="96" rx="24" fill="url(#a)"/>
-  <text x="124" y="147" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-weight="800" font-size="38" fill="#04101f">MX</text>
-  <text x="196" y="128" font-family="Segoe UI,Arial,sans-serif" font-weight="800" font-size="30" fill="#eef6ff">Moto X3M</text>
-  <text x="196" y="163" font-family="Segoe UI,Arial,sans-serif" font-size="17" fill="#9db2d0">Racing · external launch</text>
-  <rect x="76" y="224" width="152" height="38" rx="19" fill="rgba(56,189,248,.16)" stroke="rgba(56,189,248,.5)"/>
-  <text x="152" y="249" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-weight="700" font-size="15" fill="#9fe9ff">External ↗</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Moto X3M icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1a1206"/><stop offset="1" stop-color="#713f12"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#f97316" stop-opacity="0.42"/><stop offset="0.6" stop-color="#f97316" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<path d="M420 382 H96 L134 330 H458 Z" fill="#78350f" /><path d="M420 382 H96 L106 362 H430 Z" fill="#b45309" /><path d="M100 296 H200 M112 264 H184" fill="none" stroke="#fde68a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/><circle cx="164" cy="336" r="60" fill="#111827" stroke="#94a3b8" stroke-width="10"/><circle cx="164" cy="336" r="28" fill="#334155" /><circle cx="164" cy="336" r="10" fill="#cbd5e1" /><circle cx="350" cy="336" r="60" fill="#111827" stroke="#94a3b8" stroke-width="10"/><circle cx="350" cy="336" r="28" fill="#334155" /><circle cx="350" cy="336" r="10" fill="#cbd5e1" /><polygon points="180,326 236,272 286,274 330,326 292,320 224,320" fill="#f97316" /><polygon points="232,284 262,244 292,250 286,290" fill="#fbbf24" /><path d="M280 280 L320 246 L352 262" fill="none" stroke="#cbd5e1" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" /><path d="M176 330 H338 L320 306 H194 Z" fill="#334155" /><circle cx="262" cy="216" r="34" fill="#fde68a" /><rect x="242" y="180" width="58" height="24" rx="12" fill="#ef4444" /><path d="M288 212 L340 234 L354 268 L322 276 L304 240 L274 238 Z" fill="#fb923c" /><path d="M300 250 L356 262" fill="none" stroke="#f8fbff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" /><circle cx="116" cy="390" r="18" fill="#fde047" opacity=".35"/><circle cx="72" cy="366" r="12" fill="#fde047" opacity=".25"/><circle cx="406" cy="130" r="8" fill="#fde047" /><circle cx="118" cy="150" r="6" fill="#f8fafc" />
 </svg>

@@ -248,3 +248,20 @@ img {
         font-size: 60px;
     }
 }
+/* Mobile layout refinements: keep board, header and controls inside the viewport */
+@media only screen and (max-width: 1050px) {
+    :root { --sq: calc((100vw - 20px) / 9.5); }
+    #title { font-size: clamp(28px, 8vw, 44px); margin: 54px 0 10px; }
+    #ui { padding: 0 10px; }
+    .turnIndicatorContainer { margin: 0 auto 12px; padding: 12px 14px; width: calc(100% - 8px); box-sizing: border-box; }
+    .turnIndicatorContainer h1 { font-size: 18px; margin: 6px 0; }
+    .settings { display: flex; flex-wrap: wrap; gap: 8px; }
+    button { font-size: 14px; padding: 9px 11px; }
+    #spacer { margin: 0 auto 16px; padding: calc(var(--sq) / 2) calc(var(--sq) / 2) 0 0; max-width: 100%; }
+    #gameboard { grid-template-columns: calc(var(--sq) / 2) repeat(8, var(--sq)); grid-template-rows: repeat(8, var(--sq)) calc(var(--sq) / 2); }
+    .field { width: var(--sq); height: var(--sq); padding: 0; box-sizing: border-box; }
+    img { width: var(--sq); height: var(--sq); }
+    .notationCol { line-height: var(--sq); }
+    .notationRow { line-height: calc(var(--sq) / 2); }
+    .marker { line-height: var(--sq); font-size: clamp(26px, 9vw, 46px); }
+}

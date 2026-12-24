@@ -1,33 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Brick Breaker thumbnail">
-  <defs>
-    <linearGradient id="bg-brick-breaker" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(270 72% 34%)"/>
-      <stop offset="0.55" stop-color="hsl(310 62% 18%)"/>
-      <stop offset="1" stop-color="hsl(326 70% 8%)"/>
-    </linearGradient>
-    <radialGradient id="glow-brick-breaker" cx="0.72" cy="0.28" r="0.7">
-      <stop offset="0" stop-color="hsl(60 90% 68%)" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="hsl(60 90% 68%)" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid-brick-breaker" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade-brick-breaker" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
-      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#bg-brick-breaker)"/>
-  <rect width="640" height="360" fill="url(#grid-brick-breaker)"/>
-  <rect width="640" height="360" fill="url(#glow-brick-breaker)"/>
-  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
-  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
-  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><circle cx="350" cy="168" r="78" fill="none" stroke="#fff" stroke-width="22" opacity=".9"/><path d="M350 168 L350 90 A78 78 0 0 1 418 206 Z" fill="#fff" opacity=".85"/><circle cx="350" cy="168" r="10" fill="#fff"/></g>
-  <rect width="640" height="360" fill="url(#fade-brick-breaker)"/>
-  <g transform="translate(40 44)">
-    <rect width="104" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
-    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">ARCADE</text>
-  </g>
-  
-  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Brick Breaker</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Brick Breaker icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#062033"/><stop offset="1" stop-color="#0c4a6e"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#5eead4" stop-opacity="0.42"/><stop offset="0.6" stop-color="#5eead4" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<rect x="106" y="112" width="68" height="34" rx="9" fill="#fb7185" /><rect x="183" y="112" width="68" height="34" rx="9" fill="#fb923c" /><rect x="260" y="112" width="68" height="34" rx="9" fill="#fbbf24" /><rect x="337" y="112" width="68" height="34" rx="9" fill="#4ade80" /><rect x="106" y="158" width="68" height="34" rx="9" fill="#fb923c" /><rect x="183" y="158" width="68" height="34" rx="9" fill="#fbbf24" /><rect x="260" y="158" width="68" height="34" rx="9" fill="#4ade80" /><rect x="337" y="158" width="68" height="34" rx="9" fill="#fb7185" /><rect x="106" y="204" width="68" height="34" rx="9" fill="#fbbf24" /><rect x="183" y="204" width="68" height="34" rx="9" fill="#4ade80" /><rect x="260" y="204" width="68" height="34" rx="9" fill="#fb7185" /><rect x="337" y="204" width="68" height="34" rx="9" fill="#fb923c" /><path d="M110 286 L246 316" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 22" opacity=".55"/><circle cx="282" cy="320" r="18" fill="#f8fbff" /><rect x="174" y="388" width="164" height="26" rx="13" fill="#5eead4" /><circle cx="205" cy="292" r="6" fill="#fde68a" /><circle cx="352" cy="344" r="5" fill="#fde68a" />
 </svg>

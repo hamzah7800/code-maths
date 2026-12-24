@@ -3,6 +3,7 @@
 // The same proxy handler is used by the Netlify function (netlify/functions/web.mjs).
 
 import { createServer } from 'node:http';
+import { Readable } from 'node:stream';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -72,9 +73,10 @@ const server = createServer(async (req, res) => {
     const url = new URL(req.url || '/', `http://${req.headers.host || `${HOST}:${PORT}`}`);
     if (url.pathname === '/api/web') {
       const headers = new Headers();
+      const blocked = new Set(['host', 'connection', 'cookie', 'authorization', 'proxy-authorization', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip']);
       for (const [key, value] of Object.entries(req.headers)) {
         if (value == null) continue;
-        if (key.toLowerCase() === 'host' || key.toLowerCase() === 'connection' || key.toLowerCase() === 'cookie') continue;
+        if (blocked.has(key.toLowerCase())) continue;
         headers.set(key, Array.isArray(value) ? value.join(', ') : String(value));
       }
       let body;
@@ -97,9 +99,12 @@ const server = createServer(async (req, res) => {
       const outHeaders = {};
       response.headers.forEach((value, key) => { outHeaders[key] = value; });
       res.writeHead(response.status, outHeaders);
-      if (req.method === 'HEAD') { res.end(); return; }
-      const buffer = Buffer.from(await response.arrayBuffer());
-      res.end(buffer);
+      if (req.method === 'HEAD' || !response.body) { if (response.body) { try { await response.body.cancel(); } catch {} } res.end(); return; }
+      // Stream proxied media and pages instead of buffering large videos in memory.
+      const stream = Readable.fromWeb(response.body);
+      stream.on('error', () => { try { res.destroy(); } catch {} });
+      res.on('close', () => { try { stream.destroy(); } catch {} });
+      stream.pipe(res);
       return;
     }
     if (url.pathname === '/api/proxy') {

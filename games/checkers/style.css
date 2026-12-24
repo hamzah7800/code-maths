@@ -39,10 +39,35 @@ div.column {
   width: 50%; }
 
 @media screen and (max-width: 1000px) {
+  html, body {
+    position: relative;
+    height: auto;
+    min-height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto; }
   div.column {
+    float: none;
     width: 100% !important;
-    overflow: hidden;
-    height: auto; } }
+    overflow: visible;
+    height: auto; }
+  div.column:first-of-type {
+    height: calc(80vmin + 60px);
+    min-height: 0;
+    position: relative; }
+  div#board {
+    top: 52px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 80vmin;
+    height: 80vmin; }
+  div.info {
+    width: calc(100% - 28px);
+    margin: 4px auto 10px;
+    padding: 14px 16px; }
+  div.stats {
+    width: calc(100% - 28px);
+    margin: 12px auto 24px !important;
+    padding: 14px 16px 20px; } }
 div.info, div.stats {
   width: 70%;
   margin: 13vmin auto 0;
@@ -177,3 +202,13 @@ div#board {
       box-shadow: 0 0 10px 5px #16A8C7; }
 
 /*# sourceMappingURL=style.css.map */
+
+@media screen and (max-width: 1000px) {
+  div#board {
+    top: 52px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important; }
+  div.info {
+    margin: 8px auto 12px !important; }
+  div.stats {
+    margin: 12px auto 24px !important; } }

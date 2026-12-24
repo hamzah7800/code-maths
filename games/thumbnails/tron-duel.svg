@@ -1,33 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Light Cycle Duel thumbnail">
-  <defs>
-    <linearGradient id="bg-tron-duel" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(292 72% 34%)"/>
-      <stop offset="0.55" stop-color="hsl(330 62% 18%)"/>
-      <stop offset="1" stop-color="hsl(346 70% 8%)"/>
-    </linearGradient>
-    <radialGradient id="glow-tron-duel" cx="0.72" cy="0.28" r="0.7">
-      <stop offset="0" stop-color="hsl(82 90% 68%)" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="hsl(82 90% 68%)" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid-tron-duel" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade-tron-duel" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
-      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#bg-tron-duel)"/>
-  <rect width="640" height="360" fill="url(#grid-tron-duel)"/>
-  <rect width="640" height="360" fill="url(#glow-tron-duel)"/>
-  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
-  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
-  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><circle cx="306" cy="152" r="30" fill="#fff" opacity=".9"/><circle cx="398" cy="152" r="30" fill="#fff" opacity=".7"/><path d="M250 236 C250 198 280 184 306 184 C332 184 362 198 362 236 Z" fill="#fff" opacity=".9"/><path d="M342 236 C342 198 372 184 398 184 C424 184 454 198 454 236 Z" fill="#fff" opacity=".65"/></g>
-  <rect width="640" height="360" fill="url(#fade-tron-duel)"/>
-  <g transform="translate(40 44)">
-    <rect width="155" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
-    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">MULTIPLAYER</text>
-  </g>
-  
-  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="32" fill="#ffffff" letter-spacing="-0.5">Light Cycle Duel</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Light Cycle Duel icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#050916"/><stop offset="1" stop-color="#0f172a"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#22d3ee" stop-opacity="0.42"/><stop offset="0.6" stop-color="#22d3ee" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<rect x="76" y="76" width="360" height="360" rx="40" fill="#050a17" stroke="#ffffff" stroke-opacity=".14" stroke-width="6"/><path d="M102 90 L102 422" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".12"/><path d="M180 90 L180 422" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".12"/><path d="M258 90 L258 422" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".12"/><path d="M336 90 L336 422" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".12"/><path d="M414 90 L414 422" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".12"/><path d="M90 102 L422 102" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".12"/><path d="M90 180 L422 180" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".12"/><path d="M90 258 L422 258" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".12"/><path d="M90 336 L422 336" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".12"/><path d="M90 414 L422 414" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".12"/><path d="M112 152 H236 V274 H352" fill="none" stroke="#22d3ee" stroke-width="36" stroke-linecap="round" stroke-linejoin="round" opacity=".22"/><path d="M112 152 H236 V274 H352" fill="none" stroke="#67e8f9" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" /><path d="M408 152 H326 V340 H214" fill="none" stroke="#f472b6" stroke-width="36" stroke-linecap="round" stroke-linejoin="round" opacity=".22"/><path d="M408 152 H326 V340 H214" fill="none" stroke="#fb7185" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" /><rect x="332" y="258" width="44" height="44" rx="10" fill="#0b1220" stroke="#f472b6" stroke-width="8"/><circle cx="354" cy="280" r="10" fill="#fb7185" /><rect x="142" y="130" width="44" height="44" rx="10" fill="#0b1220" stroke="#22d3ee" stroke-width="8"/><circle cx="164" cy="152" r="10" fill="#67e8f9" /><rect x="104" y="344" width="44" height="44" rx="10" fill="#f472b6" opacity=".35"/><rect x="376" y="120" width="36" height="36" rx="9" fill="#22d3ee" opacity=".35"/>
 </svg>

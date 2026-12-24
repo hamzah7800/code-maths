@@ -1,16 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="Penalty Shooters 2">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d1b31"/><stop offset="1" stop-color="#07090f"/></linearGradient>
-    <linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#38bdf8"/></linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#g)"/>
-  <circle cx="540" cy="60" r="150" fill="#22d3ee" opacity=".18"/>
-  <circle cx="90" cy="310" r="120" fill="#38bdf8" opacity=".16"/>
-  <rect x="48" y="48" width="544" height="264" rx="26" fill="rgba(255,255,255,.04)" stroke="rgba(140,200,255,.28)"/>
-  <rect x="76" y="84" width="96" height="96" rx="24" fill="url(#a)"/>
-  <text x="124" y="147" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-weight="800" font-size="34" fill="#04101f">PS2</text>
-  <text x="196" y="128" font-family="Segoe UI,Arial,sans-serif" font-weight="800" font-size="28" fill="#eef6ff">Penalty Shooters 2</text>
-  <text x="196" y="163" font-family="Segoe UI,Arial,sans-serif" font-size="17" fill="#9db2d0">Sports · external launch</text>
-  <rect x="76" y="224" width="152" height="38" rx="19" fill="rgba(56,189,248,.16)" stroke="rgba(56,189,248,.5)"/>
-  <text x="152" y="249" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-weight="700" font-size="15" fill="#9fe9ff">External ↗</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Penalty Shooters 2 icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#05231a"/><stop offset="1" stop-color="#0f5a3a"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#93c5fd" stop-opacity="0.42"/><stop offset="0.6" stop-color="#93c5fd" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<rect x="108" y="112" width="296" height="230" rx="16" fill="none" stroke="#e0f2fe" stroke-width="10" opacity=".5"/><path d="M140 122 L96 342" fill="none" stroke="#e0f2fe" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".3"/><path d="M196 122 L180 342" fill="none" stroke="#e0f2fe" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".3"/><path d="M252 122 L264 342" fill="none" stroke="#e0f2fe" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".3"/><path d="M308 122 L348 342" fill="none" stroke="#e0f2fe" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".3"/><path d="M372 122 L416 342" fill="none" stroke="#e0f2fe" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".3"/><path d="M316 122 L332 342" fill="none" stroke="#e0f2fe" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".3"/><path d="M260 122 L248 342" fill="none" stroke="#e0f2fe" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".3"/><path d="M204 122 L164 342" fill="none" stroke="#e0f2fe" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".3"/><path d="M108 240 L404 240" fill="none" stroke="#e0f2fe" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".26"/><g transform="rotate(-14 202 236)"><rect x="152" y="232" width="102" height="116" rx="32" fill="#38bdf8" /><rect x="140" y="172" width="30" height="92" rx="15" fill="#38bdf8" /><rect x="174" y="158" width="30" height="96" rx="15" fill="#38bdf8" /><rect x="208" y="162" width="30" height="92" rx="15" fill="#38bdf8" /><rect x="242" y="180" width="28" height="80" rx="14" fill="#38bdf8" /><rect x="152" y="272" width="102" height="54" rx="22" fill="#fbbf24" /><rect x="166" y="244" width="70" height="20" rx="10" fill="#ffffff" opacity=".35"/></g><g transform="rotate(14 316 236)"><rect x="258" y="232" width="102" height="116" rx="32" fill="#38bdf8" /><rect x="246" y="180" width="28" height="80" rx="14" fill="#38bdf8" /><rect x="280" y="162" width="30" height="92" rx="15" fill="#38bdf8" /><rect x="314" y="158" width="30" height="96" rx="15" fill="#38bdf8" /><rect x="348" y="172" width="30" height="92" rx="15" fill="#38bdf8" /><rect x="258" y="272" width="102" height="54" rx="22" fill="#fbbf24" /><rect x="272" y="244" width="70" height="20" rx="10" fill="#ffffff" opacity=".35"/></g><circle cx="176" cy="396" r="44" fill="#f8fafc" /><path d="M176 366 L196 380 L190 402 H162 L156 380 Z" fill="#0f172a" /><path d="M248 404 Q330 386 404 320" fill="none" stroke="#fde68a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 18" opacity=".85"/><circle cx="404" cy="112" r="8" fill="#fde047" />
 </svg>

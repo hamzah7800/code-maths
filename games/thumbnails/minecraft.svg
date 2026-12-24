@@ -1,33 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Block World (Eaglercraft) thumbnail">
-  <defs>
-    <linearGradient id="bg-minecraft" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(230 72% 34%)"/>
-      <stop offset="0.55" stop-color="hsl(264 62% 18%)"/>
-      <stop offset="1" stop-color="hsl(280 70% 8%)"/>
-    </linearGradient>
-    <radialGradient id="glow-minecraft" cx="0.72" cy="0.28" r="0.7">
-      <stop offset="0" stop-color="hsl(20 90% 68%)" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="hsl(20 90% 68%)" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid-minecraft" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade-minecraft" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
-      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#bg-minecraft)"/>
-  <rect width="640" height="360" fill="url(#grid-minecraft)"/>
-  <rect width="640" height="360" fill="url(#glow-minecraft)"/>
-  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
-  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
-  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><path d="M350 96 L366 138 L408 122 L392 164 L434 180 L392 196 L408 238 L366 222 L350 264 L334 222 L292 238 L308 196 L266 180 L308 164 L292 122 L334 138 Z" fill="#fff" opacity=".85"/><circle cx="350" cy="180" r="24" fill="#0b1224" opacity=".55"/></g>
-  <rect width="640" height="360" fill="url(#fade-minecraft)"/>
-  <g transform="translate(40 44)">
-    <rect width="144" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
-    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">SIMULATION</text>
-  </g>
-  
-  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Block World</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Block World (Eaglercraft) icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b2318"/><stop offset="1" stop-color="#1c6237"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#bef264" stop-opacity="0.42"/><stop offset="0.6" stop-color="#bef264" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<polygon points="256,84 414,168 256,252 98,168" fill="#4d7c0f" /><polygon points="256,106 386,174 256,242 126,174" fill="#65a30d" /><polygon points="98,168 256,252 256,420 98,336" fill="#7c4d2b" /><polygon points="256,252 414,168 414,336 256,420" fill="#5b361d" /><path d="M98 168 L256 252 L256 286 L140 224 L140 206 L98 186 Z" fill="#4d7c0f" /><path d="M256 252 L414 168 L414 186 L372 206 L372 224 L256 286 Z" fill="#3f7f14" /><rect x="132" y="260" width="34" height="22" rx="5" fill="#9a6b45" /><rect x="182" y="316" width="26" height="20" rx="5" fill="#6b4125" /><rect x="292" y="338" width="34" height="24" rx="5" fill="#7a4d2c" /><rect x="344" y="270" width="24" height="20" rx="5" fill="#492a17" /><rect x="186" y="152" width="26" height="16" rx="4" fill="#4d7c0f" /><rect x="282" y="142" width="30" height="16" rx="4" fill="#84cc16" /><rect x="320" y="188" width="20" height="14" rx="4" fill="#4d7c0f" /><path d="M256 252 L256 420 L232 408 L232 240 Z" fill="#ffffff" opacity=".08"/>
 </svg>

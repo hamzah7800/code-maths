@@ -1,33 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Doodle Jumper thumbnail">
-  <defs>
-    <linearGradient id="bg-doodle-jump" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(275 72% 34%)"/>
-      <stop offset="0.55" stop-color="hsl(315 62% 18%)"/>
-      <stop offset="1" stop-color="hsl(331 70% 8%)"/>
-    </linearGradient>
-    <radialGradient id="glow-doodle-jump" cx="0.72" cy="0.28" r="0.7">
-      <stop offset="0" stop-color="hsl(65 90% 68%)" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="hsl(65 90% 68%)" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid-doodle-jump" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade-doodle-jump" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
-      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#bg-doodle-jump)"/>
-  <rect width="640" height="360" fill="url(#grid-doodle-jump)"/>
-  <rect width="640" height="360" fill="url(#glow-doodle-jump)"/>
-  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
-  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
-  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><circle cx="350" cy="168" r="78" fill="none" stroke="#fff" stroke-width="22" opacity=".9"/><path d="M350 168 L350 90 A78 78 0 0 1 418 206 Z" fill="#fff" opacity=".85"/><circle cx="350" cy="168" r="10" fill="#fff"/></g>
-  <rect width="640" height="360" fill="url(#fade-doodle-jump)"/>
-  <g transform="translate(40 44)">
-    <rect width="104" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
-    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">ARCADE</text>
-  </g>
-  
-  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Doodle Jumper</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Doodle Jumper icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#062033"/><stop offset="1" stop-color="#0c4a6e"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#5eead4" stop-opacity="0.42"/><stop offset="0.6" stop-color="#5eead4" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<rect x="88" y="358" width="128" height="24" rx="12" fill="#34d399" /><rect x="224" y="292" width="112" height="22" rx="11" fill="#34d399" /><rect x="344" y="214" width="104" height="20" rx="10" fill="#fbbf24" /><rect x="104" y="108" width="86" height="20" rx="10" fill="#38bdf8" /><rect x="310" y="124" width="76" height="18" rx="9" fill="#a78bfa" /><ellipse cx="214" cy="198" rx="42" ry="50" fill="#fef9c3" /><ellipse cx="180" cy="216" rx="34" ry="24" fill="#fde68a" /><circle cx="176" cy="208" r="6" fill="#78350f" /><circle cx="214" cy="194" r="7" fill="#0f172a" /><circle cx="238" cy="210" r="5" fill="#0f172a" /><path d="M196 244 Q214 258 236 242 Q224 270 202 262 Z" fill="#f472b6" /><path d="M200 246 L184 272" fill="none" stroke="#92400e" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" /><path d="M230 246 L248 268" fill="none" stroke="#92400e" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" /><path d="M290 236 Q318 200 336 164" fill="none" stroke="#fde68a" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 20"/><circle cx="366" cy="300" r="10" fill="#fde68a" /><circle cx="138" cy="158" r="7" fill="#ffffff" opacity=".6"/>
 </svg>

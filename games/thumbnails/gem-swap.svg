@@ -1,33 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Gem Swap thumbnail">
-  <defs>
-    <linearGradient id="bg-gem-swap" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(210 72% 34%)"/>
-      <stop offset="0.55" stop-color="hsl(250 62% 18%)"/>
-      <stop offset="1" stop-color="hsl(266 70% 8%)"/>
-    </linearGradient>
-    <radialGradient id="glow-gem-swap" cx="0.72" cy="0.28" r="0.7">
-      <stop offset="0" stop-color="hsl(0 90% 68%)" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="hsl(0 90% 68%)" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid-gem-swap" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade-gem-swap" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
-      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#bg-gem-swap)"/>
-  <rect width="640" height="360" fill="url(#grid-gem-swap)"/>
-  <rect width="640" height="360" fill="url(#glow-gem-swap)"/>
-  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
-  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
-  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><rect x="238" y="110" width="68" height="68" rx="8" fill="#fff" opacity=".9"/><rect x="314" y="110" width="68" height="68" rx="8" fill="#fff" opacity=".7"/><rect x="238" y="186" width="68" height="68" rx="8" fill="#fff" opacity=".7"/><rect x="314" y="186" width="68" height="68" rx="8" fill="#fff" opacity=".3"/><rect x="392" y="186" width="68" height="68" rx="8" fill="#fff" opacity=".9"/></g>
-  <rect width="640" height="360" fill="url(#fade-gem-swap)"/>
-  <g transform="translate(40 44)">
-    <rect width="104" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
-    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">PUZZLE</text>
-  </g>
-  
-  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Gem Swap</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Gem Swap icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#171036"/><stop offset="1" stop-color="#4c1d95"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#5eead4" stop-opacity="0.42"/><stop offset="0.6" stop-color="#5eead4" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<rect x="96" y="96" width="320" height="320" rx="38" fill="#0b1030" stroke="#ffffff" stroke-opacity=".2" stroke-width="8"/><polygon points="156,119 186.34,150.45 174.5,193 137.5,193 125.66,150.45" fill="#22d3ee" /><polygon points="156,119 186.34,150.45 163.4,150.45" fill="#a5f3fc" opacity=".7"/><polygon points="125.66,150.45 148.6,150.45 156,119" fill="#ffffff" opacity=".3"/><path d="M125.66 150.45 H186.34 M156 119 V193" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".3"/><polygon points="256,119 286.34,150.45 274.5,193 237.5,193 225.66,150.45" fill="#f472b6" /><polygon points="256,119 286.34,150.45 263.4,150.45" fill="#fbcfe8" opacity=".7"/><polygon points="225.66,150.45 248.6,150.45 256,119" fill="#ffffff" opacity=".3"/><path d="M225.66 150.45 H286.34 M256 119 V193" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".3"/><polygon points="356,119 386.34,150.45 374.5,193 337.5,193 325.66,150.45" fill="#fbbf24" /><polygon points="356,119 386.34,150.45 363.4,150.45" fill="#fef3c7" opacity=".7"/><polygon points="325.66,150.45 348.6,150.45 356,119" fill="#ffffff" opacity=".3"/><path d="M325.66 150.45 H386.34 M356 119 V193" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".3"/><polygon points="156,219 186.34,250.45 174.5,293 137.5,293 125.66,250.45" fill="#a3e635" /><polygon points="156,219 186.34,250.45 163.4,250.45" fill="#ecfccb" opacity=".7"/><polygon points="125.66,250.45 148.6,250.45 156,219" fill="#ffffff" opacity=".3"/><path d="M125.66 250.45 H186.34 M156 219 V293" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".3"/><polygon points="256,219 286.34,250.45 274.5,293 237.5,293 225.66,250.45" fill="#a78bfa" /><polygon points="256,219 286.34,250.45 263.4,250.45" fill="#ddd6fe" opacity=".7"/><polygon points="225.66,250.45 248.6,250.45 256,219" fill="#ffffff" opacity=".3"/><path d="M225.66 250.45 H286.34 M256 219 V293" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".3"/><polygon points="356,219 386.34,250.45 374.5,293 337.5,293 325.66,250.45" fill="#fb7185" /><polygon points="356,219 386.34,250.45 363.4,250.45" fill="#fecdd3" opacity=".7"/><polygon points="325.66,250.45 348.6,250.45 356,219" fill="#ffffff" opacity=".3"/><path d="M325.66 250.45 H386.34 M356 219 V293" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".3"/><polygon points="156,319 186.34,350.45 174.5,393 137.5,393 125.66,350.45" fill="#60a5fa" /><polygon points="156,319 186.34,350.45 163.4,350.45" fill="#bfdbfe" opacity=".7"/><polygon points="125.66,350.45 148.6,350.45 156,319" fill="#ffffff" opacity=".3"/><path d="M125.66 350.45 H186.34 M156 319 V393" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".3"/><polygon points="256,319 286.34,350.45 274.5,393 237.5,393 225.66,350.45" fill="#2dd4bf" /><polygon points="256,319 286.34,350.45 263.4,350.45" fill="#99f6e4" opacity=".7"/><polygon points="225.66,350.45 248.6,350.45 256,319" fill="#ffffff" opacity=".3"/><path d="M225.66 350.45 H286.34 M256 319 V393" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".3"/><polygon points="356,319 386.34,350.45 374.5,393 337.5,393 325.66,350.45" fill="#f97316" /><polygon points="356,319 386.34,350.45 363.4,350.45" fill="#fed7aa" opacity=".7"/><polygon points="325.66,350.45 348.6,350.45 356,319" fill="#ffffff" opacity=".3"/><path d="M325.66 350.45 H386.34 M356 319 V393" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".3"/><circle cx="256" cy="256" r="76" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="7"/><circle cx="112" cy="110" r="7" fill="#fde047" /><circle cx="402" cy="402" r="8" fill="#fde047" /><circle cx="410" cy="110" r="5" fill="#fde047" />
 </svg>

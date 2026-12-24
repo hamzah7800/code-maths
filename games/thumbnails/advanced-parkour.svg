@@ -1,33 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Sky Parkour 3D thumbnail">
-  <defs>
-    <linearGradient id="bg-advanced-parkour" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(182 72% 34%)"/>
-      <stop offset="0.55" stop-color="hsl(224 62% 18%)"/>
-      <stop offset="1" stop-color="hsl(240 70% 8%)"/>
-    </linearGradient>
-    <radialGradient id="glow-advanced-parkour" cx="0.72" cy="0.28" r="0.7">
-      <stop offset="0" stop-color="hsl(332 90% 68%)" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="hsl(332 90% 68%)" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid-advanced-parkour" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade-advanced-parkour" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
-      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#bg-advanced-parkour)"/>
-  <rect width="640" height="360" fill="url(#grid-advanced-parkour)"/>
-  <rect width="640" height="360" fill="url(#glow-advanced-parkour)"/>
-  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
-  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
-  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><rect x="228" y="218" width="76" height="30" rx="5" fill="#fff" opacity=".85"/><rect x="304" y="184" width="76" height="30" rx="5" fill="#fff" opacity=".7"/><rect x="380" y="150" width="76" height="30" rx="5" fill="#fff" opacity=".55"/><circle cx="306" cy="122" r="24" fill="#fff" opacity=".95"/><circle cx="300" cy="118" r="4" fill="#0b1224"/><path d="M330 150 L352 166" stroke="#fff" stroke-width="9" stroke-linecap="round" opacity=".9"/></g>
-  <rect width="640" height="360" fill="url(#fade-advanced-parkour)"/>
-  <g transform="translate(40 44)">
-    <rect width="144" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
-    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">PLATFORMER</text>
-  </g>
-  
-  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Sky Parkour 3D</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Sky Parkour 3D icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#08261f"/><stop offset="1" stop-color="#0e5c46"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#a3e635" stop-opacity="0.42"/><stop offset="0.6" stop-color="#a3e635" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<path d="M84 354 L206 310 L304 344 L182 390 Z" fill="#e2f7d4" /><path d="M84 354 L182 390 V414 L84 378 Z" fill="#4ade80" /><path d="M182 390 L304 344 V368 L182 414 Z" fill="#16a34a" /><path d="M176 268 L278 234 L358 262 L256 298 Z" fill="#e2f7d4" /><path d="M176 268 L256 298 V320 L176 290 Z" fill="#4ade80" /><path d="M256 298 L358 262 V284 L256 320 Z" fill="#16a34a" /><path d="M268 174 L346 148 L404 172 L326 198 Z" fill="#e2f7d4" /><path d="M268 174 L326 198 V218 L268 194 Z" fill="#4ade80" /><circle cx="300" cy="132" r="22" fill="#fde68a" /><path d="M300 154 L320 200 L296 214 L286 180 L266 206 L258 194 L286 154 Z" fill="#f8fbff" /><path d="M190 196 Q230 118 286 100" fill="none" stroke="#fde68a" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 26"/>
 </svg>

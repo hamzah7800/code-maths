@@ -1,33 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Space Invaders thumbnail">
-  <defs>
-    <linearGradient id="bg-space-invaders" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(344 72% 34%)"/>
-      <stop offset="0.55" stop-color="hsl(16 62% 18%)"/>
-      <stop offset="1" stop-color="hsl(32 70% 8%)"/>
-    </linearGradient>
-    <radialGradient id="glow-space-invaders" cx="0.72" cy="0.28" r="0.7">
-      <stop offset="0" stop-color="hsl(134 90% 68%)" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="hsl(134 90% 68%)" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid-space-invaders" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade-space-invaders" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
-      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#bg-space-invaders)"/>
-  <rect width="640" height="360" fill="url(#grid-space-invaders)"/>
-  <rect width="640" height="360" fill="url(#glow-space-invaders)"/>
-  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
-  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
-  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><path d="M330 74 L258 176 H314 L286 268 L378 152 H318 Z" fill="#fff" opacity=".92"/></g>
-  <rect width="640" height="360" fill="url(#fade-space-invaders)"/>
-  <g transform="translate(40 44)">
-    <rect width="104" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
-    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">ACTION</text>
-  </g>
-  
-  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Space Invaders</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Space Invaders icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a0a14"/><stop offset="1" stop-color="#7f1228"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#ff8a4c" stop-opacity="0.42"/><stop offset="0.6" stop-color="#ff8a4c" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<rect x="172" y="96" width="22" height="21" rx="4" fill="#a3e635" /><rect x="316" y="96" width="22" height="21" rx="4" fill="#a3e635" /><rect x="196" y="119" width="22" height="21" rx="4" fill="#a3e635" /><rect x="292" y="119" width="22" height="21" rx="4" fill="#a3e635" /><rect x="172" y="142" width="22" height="21" rx="4" fill="#a3e635" /><rect x="196" y="142" width="22" height="21" rx="4" fill="#a3e635" /><rect x="220" y="142" width="22" height="21" rx="4" fill="#a3e635" /><rect x="244" y="142" width="22" height="21" rx="4" fill="#a3e635" /><rect x="268" y="142" width="22" height="21" rx="4" fill="#a3e635" /><rect x="292" y="142" width="22" height="21" rx="4" fill="#a3e635" /><rect x="316" y="142" width="22" height="21" rx="4" fill="#a3e635" /><rect x="148" y="165" width="22" height="21" rx="4" fill="#a3e635" /><rect x="172" y="165" width="22" height="21" rx="4" fill="#a3e635" /><rect x="220" y="165" width="22" height="21" rx="4" fill="#a3e635" /><rect x="244" y="165" width="22" height="21" rx="4" fill="#a3e635" /><rect x="268" y="165" width="22" height="21" rx="4" fill="#a3e635" /><rect x="316" y="165" width="22" height="21" rx="4" fill="#a3e635" /><rect x="340" y="165" width="22" height="21" rx="4" fill="#a3e635" /><rect x="124" y="188" width="22" height="21" rx="4" fill="#a3e635" /><rect x="148" y="188" width="22" height="21" rx="4" fill="#a3e635" /><rect x="172" y="188" width="22" height="21" rx="4" fill="#a3e635" /><rect x="196" y="188" width="22" height="21" rx="4" fill="#a3e635" /><rect x="220" y="188" width="22" height="21" rx="4" fill="#a3e635" /><rect x="244" y="188" width="22" height="21" rx="4" fill="#a3e635" /><rect x="268" y="188" width="22" height="21" rx="4" fill="#a3e635" /><rect x="292" y="188" width="22" height="21" rx="4" fill="#a3e635" /><rect x="316" y="188" width="22" height="21" rx="4" fill="#a3e635" /><rect x="340" y="188" width="22" height="21" rx="4" fill="#a3e635" /><rect x="364" y="188" width="22" height="21" rx="4" fill="#a3e635" /><rect x="124" y="211" width="22" height="21" rx="4" fill="#a3e635" /><rect x="172" y="211" width="22" height="21" rx="4" fill="#a3e635" /><rect x="196" y="211" width="22" height="21" rx="4" fill="#a3e635" /><rect x="220" y="211" width="22" height="21" rx="4" fill="#a3e635" /><rect x="244" y="211" width="22" height="21" rx="4" fill="#a3e635" /><rect x="268" y="211" width="22" height="21" rx="4" fill="#a3e635" /><rect x="292" y="211" width="22" height="21" rx="4" fill="#a3e635" /><rect x="316" y="211" width="22" height="21" rx="4" fill="#a3e635" /><rect x="364" y="211" width="22" height="21" rx="4" fill="#a3e635" /><rect x="124" y="234" width="22" height="21" rx="4" fill="#a3e635" /><rect x="172" y="234" width="22" height="21" rx="4" fill="#a3e635" /><rect x="316" y="234" width="22" height="21" rx="4" fill="#a3e635" /><rect x="364" y="234" width="22" height="21" rx="4" fill="#a3e635" /><rect x="196" y="257" width="22" height="21" rx="4" fill="#a3e635" /><rect x="220" y="257" width="22" height="21" rx="4" fill="#a3e635" /><rect x="268" y="257" width="22" height="21" rx="4" fill="#a3e635" /><rect x="292" y="257" width="22" height="21" rx="4" fill="#a3e635" /><rect x="220" y="142" width="22" height="21" rx="4" fill="#f8fafc" opacity=".9"/><path d="M98 400 H158 L150 376 L138 388 L128 368 L118 388 L106 376 Z" fill="#38bdf8" /><path d="M226 400 H286 L278 376 L266 388 L256 368 L246 388 L234 376 Z" fill="#38bdf8" /><path d="M354 400 H414 L406 376 L394 388 L384 368 L374 388 L362 376 Z" fill="#38bdf8" /><rect x="132" y="418" width="0" height="0" rx="0" fill="#000" /><path d="M248 344 L248 372" fill="none" stroke="#fb7185" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" /><path d="M282 320 L282 348" fill="none" stroke="#fb7185" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
 </svg>

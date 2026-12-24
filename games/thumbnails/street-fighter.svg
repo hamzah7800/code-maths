@@ -1,33 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Street Fighter (external site) thumbnail">
-  <defs>
-    <linearGradient id="bg-street-fighter" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(338 72% 34%)"/>
-      <stop offset="0.55" stop-color="hsl(10 62% 18%)"/>
-      <stop offset="1" stop-color="hsl(26 70% 8%)"/>
-    </linearGradient>
-    <radialGradient id="glow-street-fighter" cx="0.72" cy="0.28" r="0.7">
-      <stop offset="0" stop-color="hsl(128 90% 68%)" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="hsl(128 90% 68%)" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid-street-fighter" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade-street-fighter" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
-      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#bg-street-fighter)"/>
-  <rect width="640" height="360" fill="url(#grid-street-fighter)"/>
-  <rect width="640" height="360" fill="url(#glow-street-fighter)"/>
-  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
-  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
-  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><path d="M330 74 L258 176 H314 L286 268 L378 152 H318 Z" fill="#fff" opacity=".92"/></g>
-  <rect width="640" height="360" fill="url(#fade-street-fighter)"/>
-  <g transform="translate(40 44)">
-    <rect width="104" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
-    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">ACTION</text>
-  </g>
-  <g transform="translate(492 44)"><rect width="116" height="30" rx="15" fill="#1e3a8a" fill-opacity="0.85"/><text x="58" y="20" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="12" fill="#ffffff" letter-spacing="1">EXTERNAL</text></g>
-  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Street Fighter</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Street Fighter (external site) icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#28090d"/><stop offset="1" stop-color="#8a1420"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#fde047" stop-opacity="0.42"/><stop offset="0.6" stop-color="#fde047" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<path d="M116 214 C174 136 320 124 392 186" fill="none" stroke="#ef4444" stroke-width="34" stroke-linecap="round" stroke-linejoin="round" /><path d="M392 150 L444 122 L432 182 L462 204 L404 204 Z" fill="#dc2626" /><circle cx="388" cy="184" r="18" fill="#fca5a5" /><g transform="rotate(-12 250 312)"><rect x="220" y="300" width="64" height="116" rx="26" fill="#f2c48d" /><rect x="216" y="368" width="72" height="34" rx="14" fill="#ef4444" /><rect x="196" y="208" width="112" height="116" rx="40" fill="#f6c995" /><path d="M218 220 V268" fill="none" stroke="#d19a63" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" /><path d="M254 212 V260" fill="none" stroke="#d19a63" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" /><path d="M290 224 V272" fill="none" stroke="#d19a63" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" /><path d="M196 268 Q160 282 172 304 Q196 316 222 300 Z" fill="#f2c48d" /><rect x="218" y="244" width="70" height="18" rx="9" fill="#ffffff" opacity=".28"/></g><circle cx="128" cy="118" r="9" fill="#fde047" /><circle cx="402" cy="356" r="8" fill="#fde047" />
 </svg>

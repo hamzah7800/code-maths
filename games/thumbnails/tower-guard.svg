@@ -1,33 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Tower Guard thumbnail">
-  <defs>
-    <linearGradient id="bg-tower-guard" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(49 72% 34%)"/>
-      <stop offset="0.55" stop-color="hsl(85 62% 18%)"/>
-      <stop offset="1" stop-color="hsl(101 70% 8%)"/>
-    </linearGradient>
-    <radialGradient id="glow-tower-guard" cx="0.72" cy="0.28" r="0.7">
-      <stop offset="0" stop-color="hsl(199 90% 68%)" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="hsl(199 90% 68%)" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid-tower-guard" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade-tower-guard" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
-      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#bg-tower-guard)"/>
-  <rect width="640" height="360" fill="url(#grid-tower-guard)"/>
-  <rect width="640" height="360" fill="url(#glow-tower-guard)"/>
-  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
-  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
-  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><path d="M250 232 H450 V252 H250 Z M272 224 V154 L312 184 L350 128 L388 184 L428 154 V224 Z" fill="#fff" opacity=".9"/></g>
-  <rect width="640" height="360" fill="url(#fade-tower-guard)"/>
-  <g transform="translate(40 44)">
-    <rect width="122" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
-    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">STRATEGY</text>
-  </g>
-  
-  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Tower Guard</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Tower Guard icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1a190a"/><stop offset="1" stop-color="#554711"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#fde68a" stop-opacity="0.42"/><stop offset="0.6" stop-color="#fde68a" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<rect x="168" y="150" width="40" height="40" rx="6" fill="#cbd5e1" /><rect x="212" y="150" width="40" height="40" rx="6" fill="#cbd5e1" /><rect x="256" y="150" width="40" height="40" rx="6" fill="#cbd5e1" /><rect x="300" y="150" width="40" height="40" rx="6" fill="#cbd5e1" /><rect x="180" y="184" width="148" height="220" rx="12" fill="#cbd5e1" /><rect x="180" y="184" width="148" height="20" rx="0" fill="#94a3b8" /><path d="M180 250 L328 250" fill="none" stroke="#94a3b8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/><path d="M180 292 L328 292" fill="none" stroke="#94a3b8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/><path d="M180 334 L328 334" fill="none" stroke="#94a3b8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/><path d="M180 376 L328 376" fill="none" stroke="#94a3b8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/><path d="M228 204 L228 404" fill="none" stroke="#94a3b8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/><path d="M280 204 L280 404" fill="none" stroke="#94a3b8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/><path d="M226 404 V336 Q254 296 282 336 V404 Z" fill="#334155" /><rect x="244" y="212" width="20" height="36" rx="8" fill="#334155" /><path d="M310 294 H418 Q406 384 364 412 Q322 384 310 294 Z" fill="#2563eb" stroke="#bfdbfe" stroke-width="8"/><path d="M364 306 L374 334 L402 336 L380 354 L386 382 L364 366 L342 382 L348 354 L326 336 L354 334 Z" fill="#fde047" /><path d="M122 208 L168 252" fill="none" stroke="#fbbf24" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" /><path d="M108 196 L160 252 L142 258 Z" fill="#fb923c" /><circle cx="392" cy="126" r="8" fill="#fde047" /><circle cx="118" cy="120" r="6" fill="#fde047" />
 </svg>

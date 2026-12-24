@@ -126,7 +126,7 @@
     '.gk-title{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#bfdbfe;background:rgba(8,20,40,.62);border:1px solid rgba(96,165,250,.28);padding:6px 12px;border-radius:999px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}',
     '.gk-hud{display:flex;align-items:center;gap:6px}',
     '.gk-score{font-size:13px;font-weight:800;color:#eaf4ff;background:rgba(8,20,40,.62);border:1px solid rgba(96,165,250,.28);padding:6px 12px;border-radius:999px;font-variant-numeric:tabular-nums;white-space:nowrap;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}',
-    '.gk-icon{pointer-events:auto;width:36px;height:36px;border-radius:50%;border:1px solid rgba(96,165,250,.32);background:rgba(12,28,54,.72);color:#dbeafe;font-size:14px;line-height:1;display:grid;place-items:center;cursor:pointer;padding:0;touch-action:manipulation}',
+    '.gk-icon{pointer-events:auto;width:36px;height:36px;border-radius:50%;border:1px solid rgba(96,165,250,.32);background:rgba(12,28,54,.72);color:#dbeafe;font-size:14px;line-height:1;display:grid;place-items:center;cursor:pointer;padding:0;touch-action:manipulation;text-decoration:none}',
     '.gk-icon:hover{background:rgba(30,64,115,.85);border-color:rgba(125,211,252,.65)}',
     '.gk-icon:focus-visible,.gk-btn:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px}',
     '.gk-overlay{position:absolute;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(2,8,20,.58);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}',
@@ -141,6 +141,9 @@
     '.gk-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:12px 26px;border-radius:999px;border:1px solid rgba(125,211,252,.6);background:linear-gradient(145deg,#2563eb,#1d4ed8);color:#fff;font-size:15px;font-weight:800;letter-spacing:.01em;cursor:pointer;box-shadow:0 10px 30px rgba(37,99,235,.4);touch-action:manipulation;width:100%;max-width:260px}',
     '.gk-btn:hover{filter:brightness(1.12)}',
     '.gk-btn:active{transform:scale(.97)}',
+    '.gk-btn-ghost{background:rgba(255,255,255,.06);border-color:rgba(150,200,255,.3);box-shadow:none;color:#eaf4ff}',
+    '.gk-btn-ghost:hover{background:rgba(255,255,255,.13);filter:none}',
+    '.gk-card .gk-btn + .gk-btn,.gk-card .gk-btn + a.gk-btn{margin-top:8px}',
     '.gk-result{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 12px;margin:5px auto;max-width:260px;border-radius:10px;background:rgba(8,20,40,.5);border:1px solid rgba(96,165,250,.16);font-size:12px;color:#9fb8d6}',
     '.gk-result strong{color:#f3f9ff;font-size:15px;font-variant-numeric:tabular-nums}',
     '.gk-best{margin-top:12px;font-size:11px;color:#7f9ab8}',
@@ -197,6 +200,7 @@
         '<span class="gk-title">' + escapeHtml(opts.title || '') + '</span>' +
         '<div class="gk-hud">' +
           '<span class="gk-score"></span>' +
+          '<a class="gk-icon gk-home" href="../../index.html" aria-label="Back to games hub" title="Back to hub"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 12 4l8 7"/><path d="M6 10v10h12V10"/></svg></a>' +
           '<button type="button" class="gk-icon" data-act="mute" aria-label="Toggle sound">' + (GK.isMuted() ? '🔇' : '🔊') + '</button>' +
           '<button type="button" class="gk-icon" data-act="pause" aria-label="Pause">⏸</button>' +
         '</div>' +
@@ -214,6 +218,8 @@
         '<h1 class="gk-h1">Take a breath</h1>' +
         '<p class="gk-p">Your game is waiting exactly where you left it.</p>' +
         '<button type="button" class="gk-btn" data-act="resume">▶ Resume</button>' +
+        '<button type="button" class="gk-btn gk-btn-ghost" data-act="restart">↻ Restart</button>' +
+        '<a class="gk-btn gk-btn-ghost" href="../../index.html">Games hub</a>' +
       '</div></div>' +
       '<div class="gk-overlay hidden" data-screen="end"><div class="gk-card">' +
         '<div class="gk-kicker" data-end-kicker>Game over</div>' +
@@ -222,6 +228,7 @@
         '<div class="gk-result"><span>Score</span><strong data-end-score>0</strong></div>' +
         '<div class="gk-result"><span>Best</span><strong data-end-best>0</strong></div>' +
         '<button type="button" class="gk-btn" data-act="start">↻ Play again</button>' +
+        '<a class="gk-btn gk-btn-ghost" href="../../index.html">Games hub</a>' +
       '</div></div>' +
       (opts.touch === 'dpad'
         ? '<div class="gk-touch" aria-hidden="true">' +
@@ -382,7 +389,7 @@
       var btn = e.target.closest('[data-act]');
       if (!btn) return;
       var act = btn.dataset.act;
-      if (act === 'start') begin();
+      if (act === 'start' || act === 'restart') begin();
       else if (act === 'resume') api.resume();
       else if (act === 'pause') api.togglePause();
       else if (act === 'mute') {

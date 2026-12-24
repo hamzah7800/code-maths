@@ -10,7 +10,7 @@ window.GAME_CATALOGUE = [
       "Reading",
       "Books"
     ],
-    "description": "Discover manga and manhwa, build a local library, import EPUB/PDF/CBZ/TXT and read chapter by chapter.",
+    "description": "Discover manga and manhwa, build a local library, import CBZ/ZIP/CBR chapters and read chapter by chapter.",
     "url": "games/koma/index.html",
     "thumbnail": "games/thumbnails/koma.svg",
     "kind": "app",

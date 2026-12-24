@@ -1,33 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Flappy Flap thumbnail">
-  <defs>
-    <linearGradient id="bg-flappybird" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(273 72% 34%)"/>
-      <stop offset="0.55" stop-color="hsl(313 62% 18%)"/>
-      <stop offset="1" stop-color="hsl(329 70% 8%)"/>
-    </linearGradient>
-    <radialGradient id="glow-flappybird" cx="0.72" cy="0.28" r="0.7">
-      <stop offset="0" stop-color="hsl(63 90% 68%)" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="hsl(63 90% 68%)" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid-flappybird" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade-flappybird" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
-      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#bg-flappybird)"/>
-  <rect width="640" height="360" fill="url(#grid-flappybird)"/>
-  <rect width="640" height="360" fill="url(#glow-flappybird)"/>
-  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
-  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
-  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><circle cx="350" cy="168" r="78" fill="none" stroke="#fff" stroke-width="22" opacity=".9"/><path d="M350 168 L350 90 A78 78 0 0 1 418 206 Z" fill="#fff" opacity=".85"/><circle cx="350" cy="168" r="10" fill="#fff"/></g>
-  <rect width="640" height="360" fill="url(#fade-flappybird)"/>
-  <g transform="translate(40 44)">
-    <rect width="104" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
-    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">ARCADE</text>
-  </g>
-  
-  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Flappy Flap</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Flappy Flap icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#062033"/><stop offset="1" stop-color="#0c4a6e"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#5eead4" stop-opacity="0.42"/><stop offset="0.6" stop-color="#5eead4" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<rect x="332" y="70" width="92" height="150" rx="16" fill="#16a34a" /><rect x="316" y="200" width="124" height="36" rx="12" fill="#22c55e" /><rect x="332" y="332" width="92" height="130" rx="16" fill="#16a34a" /><rect x="316" y="312" width="124" height="36" rx="12" fill="#22c55e" /><rect x="350" y="86" width="16" height="112" rx="8" fill="#86efac" opacity=".55"/><rect x="92" y="124" width="132" height="42" rx="21" fill="#e0f2fe" opacity=".55"/><rect x="300" y="396" width="120" height="30" rx="15" fill="#e0f2fe" opacity=".4"/><ellipse cx="198" cy="250" rx="62" ry="50" fill="#fde047" /><path d="M148 232 Q104 210 104 256 Q132 274 158 262 Z" fill="#fef08a" /><circle cx="228" cy="228" r="20" fill="#ffffff" /><circle cx="233" cy="230" r="9" fill="#0f172a" /><path d="M248 250 L302 262 L250 276 Z" fill="#fb923c" /><path d="M196 292 L188 310" fill="none" stroke="#fb923c" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" /><path d="M214 292 L222 310" fill="none" stroke="#fb923c" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
 </svg>

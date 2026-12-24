@@ -1,16 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="Retro Bowl">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d1b31"/><stop offset="1" stop-color="#07090f"/></linearGradient>
-    <linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#818cf8"/><stop offset="1" stop-color="#60a5fa"/></linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#g)"/>
-  <circle cx="540" cy="60" r="150" fill="#818cf8" opacity=".18"/>
-  <circle cx="90" cy="310" r="120" fill="#60a5fa" opacity=".16"/>
-  <rect x="48" y="48" width="544" height="264" rx="26" fill="rgba(255,255,255,.04)" stroke="rgba(140,200,255,.28)"/>
-  <rect x="76" y="84" width="96" height="96" rx="24" fill="url(#a)"/>
-  <text x="124" y="147" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-weight="800" font-size="38" fill="#04101f">RB</text>
-  <text x="196" y="128" font-family="Segoe UI,Arial,sans-serif" font-weight="800" font-size="30" fill="#eef6ff">Retro Bowl</text>
-  <text x="196" y="163" font-family="Segoe UI,Arial,sans-serif" font-size="17" fill="#9db2d0">Sports · external launch</text>
-  <rect x="76" y="224" width="152" height="38" rx="19" fill="rgba(56,189,248,.16)" stroke="rgba(56,189,248,.5)"/>
-  <text x="152" y="249" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-weight="700" font-size="15" fill="#9fe9ff">External ↗</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Retro Bowl icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a1306"/><stop offset="1" stop-color="#7c3a0c"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#fde68a" stop-opacity="0.42"/><stop offset="0.6" stop-color="#fde68a" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<g transform="rotate(-24 256 256)"><ellipse cx="256" cy="256" rx="186" ry="108" fill="#9a3412" stroke="#f8fafc" stroke-width="12"/><path d="M94 220 Q256 202 418 220 L418 246 Q256 228 94 246 Z" fill="#7c2d12" opacity=".55"/><path d="M130 196 V316 M382 196 V316" fill="none" stroke="#f8fafc" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" /><path d="M226 232 V280" fill="none" stroke="#f8fafc" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" /><path d="M226 242 L238 256 L226 270" fill="none" stroke="#f8fafc" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" /><path d="M246 242 L258 256 L246 270" fill="none" stroke="#f8fafc" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" /><path d="M266 242 L278 256 L266 270" fill="none" stroke="#f8fafc" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" /><path d="M286 242 L298 256 L286 270" fill="none" stroke="#f8fafc" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" /><circle cx="150" cy="206" r="10" fill="#fdba74" opacity=".4"/></g><circle cx="372" cy="118" r="8" fill="#fde047" /><circle cx="112" cy="372" r="7" fill="#fde047" /><circle cx="404" cy="368" r="5" fill="#f8fafc" />
 </svg>

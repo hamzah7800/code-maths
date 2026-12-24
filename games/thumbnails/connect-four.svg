@@ -1,33 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Connect Four thumbnail">
-  <defs>
-    <linearGradient id="bg-connect-four" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(37 72% 34%)"/>
-      <stop offset="0.55" stop-color="hsl(73 62% 18%)"/>
-      <stop offset="1" stop-color="hsl(89 70% 8%)"/>
-    </linearGradient>
-    <radialGradient id="glow-connect-four" cx="0.72" cy="0.28" r="0.7">
-      <stop offset="0" stop-color="hsl(187 90% 68%)" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="hsl(187 90% 68%)" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid-connect-four" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade-connect-four" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#050914" stop-opacity="0"/>
-      <stop offset="1" stop-color="#050914" stop-opacity="0.8"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#bg-connect-four)"/>
-  <rect width="640" height="360" fill="url(#grid-connect-four)"/>
-  <rect width="640" height="360" fill="url(#glow-connect-four)"/>
-  <circle cx="566" cy="72" r="118" fill="#ffffff" opacity="0.06"/>
-  <circle cx="74" cy="300" r="150" fill="#000000" opacity="0.16"/>
-  <g transform="translate(350 180) scale(0.86) translate(-350 -180)"><path d="M250 232 H450 V252 H250 Z M272 224 V154 L312 184 L350 128 L388 184 L428 154 V224 Z" fill="#fff" opacity=".9"/></g>
-  <rect width="640" height="360" fill="url(#fade-connect-four)"/>
-  <g transform="translate(40 44)">
-    <rect width="122" height="30" rx="15" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.35"/>
-    <text x="17" y="20" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="700" font-size="13" fill="#ffffff" letter-spacing="1.4">STRATEGY</text>
-  </g>
-  
-  <text x="40" y="322" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="38" fill="#ffffff" letter-spacing="-0.5">Connect Four</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Connect Four icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a1733"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#facc15" stop-opacity="0.42"/><stop offset="0.6" stop-color="#facc15" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<rect x="104" y="128" width="304" height="268" rx="30" fill="#1d4ed8" stroke="#93c5fd" stroke-width="8"/><rect x="104" y="128" width="304" height="44" rx="22" fill="#2563eb" /><circle cx="177" cy="196" r="22" fill="#ef4444" /><circle cx="171" cy="189" r="7" fill="#ffffff" opacity=".35"/><circle cx="230" cy="196" r="22" fill="#0b1733" /><circle cx="283" cy="196" r="22" fill="#fbbf24" /><circle cx="277" cy="189" r="7" fill="#ffffff" opacity=".35"/><circle cx="336" cy="196" r="22" fill="#0b1733" /><circle cx="177" cy="248" r="22" fill="#0b1733" /><circle cx="230" cy="248" r="22" fill="#fbbf24" /><circle cx="224" cy="241" r="7" fill="#ffffff" opacity=".35"/><circle cx="283" cy="248" r="22" fill="#ef4444" /><circle cx="277" cy="241" r="7" fill="#ffffff" opacity=".35"/><circle cx="336" cy="248" r="22" fill="#0b1733" /><circle cx="177" cy="300" r="22" fill="#ef4444" /><circle cx="171" cy="293" r="7" fill="#ffffff" opacity=".35"/><circle cx="230" cy="300" r="22" fill="#ef4444" /><circle cx="224" cy="293" r="7" fill="#ffffff" opacity=".35"/><circle cx="283" cy="300" r="22" fill="#fbbf24" /><circle cx="277" cy="293" r="7" fill="#ffffff" opacity=".35"/><circle cx="336" cy="300" r="22" fill="#fbbf24" /><circle cx="330" cy="293" r="7" fill="#ffffff" opacity=".35"/><circle cx="177" cy="352" r="22" fill="#fbbf24" /><circle cx="171" cy="345" r="7" fill="#ffffff" opacity=".35"/><circle cx="230" cy="352" r="22" fill="#ef4444" /><circle cx="224" cy="345" r="7" fill="#ffffff" opacity=".35"/><circle cx="283" cy="352" r="22" fill="#ef4444" /><circle cx="277" cy="345" r="7" fill="#ffffff" opacity=".35"/><circle cx="336" cy="352" r="22" fill="#fbbf24" /><circle cx="330" cy="345" r="7" fill="#ffffff" opacity=".35"/><circle cx="283" cy="86" r="24" fill="#ef4444" /><circle cx="277" cy="79" r="7" fill="#ffffff" opacity=".35"/><path d="M283 116 V162" fill="none" stroke="#f8fbff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 10" opacity=".6"/><circle cx="126" cy="420" r="8" fill="#fde047" /><circle cx="394" cy="420" r="7" fill="#fde047" />
 </svg>

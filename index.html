@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="games/_shared/hub.css">
 </head>
 <body>
+<a class="skip-link" href="#gamesSection">Skip to the game catalogue</a>
 
 <header class="site-header liquid-glass">
   <button id="brandReset" class="brand" type="button" aria-label="Code Maths Arcade home">
@@ -84,7 +85,8 @@
           <path d="M13.2 13.2L17 17" stroke-linecap="round"></path>
         </svg>
         <label for="searchBox" class="sr-only">Search games and apps</label>
-        <input type="search" id="searchBox" placeholder="Search games and apps…" autocomplete="off" spellcheck="false" />
+        <input type="search" id="searchBox" placeholder="Search games, genres or apps…" autocomplete="off" spellcheck="false" />
+        <kbd class="search-kbd" aria-hidden="true">/</kbd>
         <button id="clearSearchBtn" class="clear-btn" type="button" aria-label="Clear search">&times;</button>
         <button id="searchButton" type="button" disabled>Web / Proxy ↗</button>
       </div>
@@ -143,6 +145,10 @@
         <h2 id="gamesTitle">All games</h2>
       </div>
       <div class="catalogue-head-actions">
+        <button id="favouritesFilterBtn" class="filter-toggle" type="button" aria-pressed="false" title="Show favourites only">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.4s-7.3-4.5-9.3-8.7C1 8 3.1 4.6 6.6 4.6c2 0 3.9 1.1 5.4 3 1.5-1.9 3.4-3 5.4-3 3.5 0 5.6 3.4 3.9 7.1-2 4.2-9.3 8.7-9.3 8.7Z"/></svg>
+          <span>Favourites</span>
+        </button>
         <label for="sortSelect" class="sr-only">Sort games</label>
         <select id="sortSelect" class="glass-select">
           <option value="popular">Most popular</option>
@@ -194,6 +200,7 @@ const RECENT_KEY = 'cmhub.recent.v1';
 
 let currentCategory = 'All';
 let currentSort = 'popular';
+let showFavouritesOnly = false;
 let renderedCount = 0;
 let isUnlocked = false;
 let toastTimer = null;
@@ -281,7 +288,9 @@ function matchesQuery(game, query) {
 function getFilteredEntries() {
   const rawQuery = document.getElementById('searchBox').value.trim();
   const pool = CATALOGUE.filter((game) => game.kind !== 'app' || rawQuery.length > 0);
-  const filtered = pool.filter((game) => matchesCategory(game, currentCategory) && matchesQuery(game, rawQuery));
+  const filtered = pool.filter((game) =>
+    matchesCategory(game, currentCategory) && matchesQuery(game, rawQuery) && (!showFavouritesOnly || favourites.has(game.id))
+  );
   filtered.sort((a, b) => {
     if (currentSort === 'az') return a.name.localeCompare(b.name);
     if (currentSort === 'newest') {
@@ -319,6 +328,7 @@ function toggleFavourite(id) {
   saveStoredJSON(FAVOURITES_KEY, [...favourites]);
   syncFavouriteButtons(id);
   renderShelves();
+  if (showFavouritesOnly) renderGames();
 }
 
 function syncFavouriteButtons(id) {
@@ -329,6 +339,8 @@ function syncFavouriteButtons(id) {
     btn.title = on ? 'Remove from favourites' : 'Add to favourites';
     const label = btn.querySelector('.fav-label');
     if (label) label.textContent = on ? 'Favourited' : 'Favourite';
+    const card = btn.closest('.game-card');
+    if (card) card.classList.toggle('is-favourite', on);
   });
 }
 
@@ -354,74 +366,102 @@ function removeRecent(id) {
 // ---------- rendering helpers ----------
 const HEART_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.4s-7.3-4.5-9.3-8.7C1 8 3.1 4.6 6.6 4.6c2 0 3.9 1.1 5.4 3 1.5-1.9 3.4-3 5.4-3 3.5 0 5.6 3.4 3.9 7.1-2 4.2-9.3 8.7-9.3 8.7Z"/></svg>';
 const PLAY_SVG = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1.2v9.6L10.5 6 2 1.2Z"/></svg>';
+const EMPTY_GAMEPAD_SVG = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M19 22h26c8 0 12 5 14 13l3 12c1 5-1 9-6 9-3 0-5-2-7-5l-3-5H18l-3 5c-2 3-4 5-7 5-5 0-7-4-6-9l3-12c2-8 6-13 14-13Z" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M22 31v12M16 37h12" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="42" cy="34" r="2.6" fill="currentColor"/><circle cx="49" cy="40" r="2.6" fill="currentColor"/></svg>';
+
+function initialsFor(name) {
+  const words = String(name || '').replace(/[^A-Za-z0-9 ]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return '? ';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return words.slice(0, 2).map((word) => word[0].toUpperCase()).join('');
+}
 
 function createThumb(game, className) {
   const img = document.createElement('img');
-  img.className = className || '';
-  img.src = game.thumbnail || '';
+  img.className = `game-icon${className ? ' ' + className : ''}`;
   img.alt = '';
-  img.width = 640;
-  img.height = 360;
+  img.width = 512;
+  img.height = 512;
   img.loading = 'lazy';
   img.decoding = 'async';
+  img.draggable = false;
   img.addEventListener('error', () => {
+    img.classList.add('is-broken');
     img.style.visibility = 'hidden';
+    const frame = img.closest('.icon-frame');
+    if (frame) frame.classList.add('icon-missing');
   }, { once: true });
+  img.addEventListener('load', () => {
+    if (img.parentElement) img.parentElement.classList.add('icon-ready');
+  }, { once: true });
+  if (game.thumbnail) img.src = game.thumbnail;
   return img;
+}
+
+function buildIconFrame(game, extraClass = '') {
+  const frame = document.createElement('div');
+  frame.className = `icon-frame${extraClass ? ' ' + extraClass : ''}`;
+  frame.dataset.tone = game.category || 'Arcade';
+  const fallback = document.createElement('span');
+  fallback.className = 'icon-fallback';
+  fallback.setAttribute('aria-hidden', 'true');
+  fallback.textContent = initialsFor(game.name).trim();
+  frame.appendChild(fallback);
+  frame.appendChild(createThumb(game));
+  return frame;
 }
 
 function buildGameCard(game) {
   const card = document.createElement('article');
   const unavailable = game.status === 'unavailable';
   const external = game.kind === 'external' || game.status === 'external';
-  card.className = `game-card${external ? ' is-external' : ''}${unavailable ? ' is-unavailable' : ''}`;
+  const on = isFavourite(game.id);
+  card.className = `game-card${external ? ' is-external' : ''}${unavailable ? ' is-unavailable' : ''}${on ? ' is-favourite' : ''}`;
   card.dataset.id = game.id;
+  card.dataset.tone = game.category || 'Arcade';
   card.tabIndex = 0;
   card.setAttribute('role', 'button');
   const actionWord = game.kind === 'app' ? 'Open' : external ? 'Open external site' : 'Play';
   card.setAttribute('aria-label', unavailable ? `${game.name} — currently unavailable` : `${actionWord} ${game.name}`);
 
-  const thumb = document.createElement('div');
-  thumb.className = 'card-thumb';
-  thumb.appendChild(createThumb(game));
-
-  const badge = document.createElement('span');
-  badge.className = 'card-badge';
-  badge.textContent = game.category || 'Game';
-  thumb.appendChild(badge);
-
-  if (external) {
-    const status = document.createElement('span');
-    status.className = `card-badge status${unavailable ? ' unavailable' : ''}`;
-    status.textContent = unavailable ? 'Unavailable' : 'External';
-    thumb.appendChild(status);
-  }
-
-  if (game.status !== 'unavailable') {
+  const head = document.createElement('div');
+  head.className = 'card-head';
+  head.appendChild(buildIconFrame(game, 'card-icon-frame'));
+  if (!unavailable) {
     const fav = document.createElement('button');
     fav.type = 'button';
     fav.className = 'fav-btn';
     fav.dataset.favId = game.id;
     fav.innerHTML = HEART_SVG;
-    const on = isFavourite(game.id);
     fav.setAttribute('aria-pressed', String(on));
     fav.setAttribute('aria-label', `${on ? 'Remove' : 'Add'} ${game.name} ${on ? 'from' : 'to'} favourites`);
     fav.title = on ? 'Remove from favourites' : 'Add to favourites';
-    thumb.appendChild(fav);
+    head.appendChild(fav);
   }
-  card.appendChild(thumb);
+  card.appendChild(head);
 
-  const body = document.createElement('div');
-  body.className = 'card-body';
+  const metaRow = document.createElement('div');
+  metaRow.className = 'card-meta-row';
+  const cat = document.createElement('span');
+  cat.className = 'card-cat';
+  cat.textContent = game.category || 'Game';
+  metaRow.appendChild(cat);
+  if (external) {
+    const status = document.createElement('span');
+    status.className = `card-status${unavailable ? ' unavailable' : ''}`;
+    status.textContent = unavailable ? 'Unavailable' : 'External site';
+    metaRow.appendChild(status);
+  }
+  card.appendChild(metaRow);
 
   const title = document.createElement('h3');
   title.textContent = game.name;
   title.title = game.name;
-  body.appendChild(title);
+  card.appendChild(title);
 
   const desc = document.createElement('p');
+  desc.className = 'card-desc';
   desc.textContent = game.description || '';
-  body.appendChild(desc);
+  card.appendChild(desc);
 
   const foot = document.createElement('div');
   foot.className = 'card-foot';
@@ -434,13 +474,12 @@ function buildGameCard(game) {
   if (unavailable) {
     play.textContent = 'Offline';
   } else if (external) {
-    play.textContent = 'Visit ↗';
+    play.textContent = 'Visit site ↗';
   } else {
     play.innerHTML = `${PLAY_SVG}<span>${game.kind === 'app' ? 'Open' : 'Play'}</span>`;
   }
   foot.appendChild(play);
-  body.appendChild(foot);
-  card.appendChild(body);
+  card.appendChild(foot);
   return card;
 }
 
@@ -448,6 +487,7 @@ function buildMiniCard(game, options = {}) {
   const wrap = document.createElement(options.removable ? 'div' : 'button');
   wrap.className = 'mini-card';
   wrap.dataset.openId = game.id;
+  wrap.dataset.tone = game.category || 'Arcade';
   wrap.setAttribute('aria-label', `Open ${game.name}`);
   if (options.removable) {
     wrap.dataset.recentId = game.id;
@@ -456,14 +496,20 @@ function buildMiniCard(game, options = {}) {
   } else {
     wrap.type = 'button';
   }
-  const img = createThumb(game);
-  wrap.appendChild(img);
+  wrap.appendChild(buildIconFrame(game, 'mini-icon-frame'));
   const meta = document.createElement('div');
   meta.className = 'mini-meta';
+  const text = document.createElement('div');
+  text.className = 'mini-text';
   const name = document.createElement('span');
   name.className = 'mini-name';
   name.textContent = game.name;
-  meta.appendChild(name);
+  text.appendChild(name);
+  const cat = document.createElement('span');
+  cat.className = 'mini-cat';
+  cat.textContent = game.category || '';
+  text.appendChild(cat);
+  meta.appendChild(text);
   if (options.removable) {
     const remove = document.createElement('button');
     remove.type = 'button';
@@ -473,11 +519,6 @@ function buildMiniCard(game, options = {}) {
     remove.title = 'Remove from recently played';
     remove.textContent = '×';
     meta.appendChild(remove);
-  } else {
-    const cat = document.createElement('span');
-    cat.className = 'mini-cat';
-    cat.textContent = game.category || '';
-    meta.appendChild(cat);
   }
   wrap.appendChild(meta);
   return wrap;
@@ -502,24 +543,37 @@ function renderFeaturedApps() {
     card.className = `feature-card feature-${app.id}`;
     card.dataset.appId = app.id;
     card.dataset.openId = app.id;
+    card.dataset.tone = app.category || 'Arcade';
     card.tabIndex = 0;
     card.setAttribute('role', 'button');
     card.setAttribute('aria-label', `Open ${app.name}`);
 
-    const art = createThumb(app, 'feature-art');
-    art.loading = 'eager';
-    card.appendChild(art);
+    const glow = document.createElement('span');
+    glow.className = 'feature-glow';
+    glow.setAttribute('aria-hidden', 'true');
+    card.appendChild(glow);
 
     const inner = document.createElement('div');
     inner.className = 'feature-inner';
+    const head = document.createElement('div');
+    head.className = 'feature-head';
+    const iconFrame = buildIconFrame(app, 'feature-icon-frame');
+    const iconImg = iconFrame.querySelector('img');
+    if (iconImg) iconImg.loading = 'eager';
+    head.appendChild(iconFrame);
+
+    const headText = document.createElement('div');
+    headText.className = 'feature-headtext';
     const tagRow = document.createElement('div');
     tagRow.className = 'feature-tag-row';
-    tagRow.innerHTML = `<span class="feature-tag hot">${isKoma ? 'Manga · Manhwa · Books' : 'TV series · Public-domain films'}</span><span class="feature-tag">${isKoma ? 'EPUB / PDF / CBZ / TXT' : 'Real video playback'}</span>`;
-    inner.appendChild(tagRow);
+    tagRow.innerHTML = `<span class="feature-tag hot">${isKoma ? 'Manga · Manhwa · Books' : 'TV series · Public-domain films'}</span><span class="feature-tag">${isKoma ? 'CBZ / ZIP / CBR' : 'Native video playback'}</span>`;
+    headText.appendChild(tagRow);
 
     const title = document.createElement('h3');
     title.textContent = app.name;
-    inner.appendChild(title);
+    headText.appendChild(title);
+    head.appendChild(headText);
+    inner.appendChild(head);
 
     const desc = document.createElement('p');
     desc.textContent = isKoma
@@ -533,7 +587,7 @@ function renderFeaturedApps() {
     open.type = 'button';
     open.className = 'btn btn-primary';
     open.dataset.openId = app.id;
-    open.textContent = isKoma ? 'Open Koma Reader' : 'Open Anix Player';
+    open.innerHTML = `${PLAY_SVG}<span>${isKoma ? 'Open Koma Reader' : 'Open Anix Player'}</span>`;
     actions.appendChild(open);
     inner.appendChild(actions);
 
@@ -615,6 +669,25 @@ function syncCategoryButtons() {
   });
 }
 
+function syncFavouritesFilter() {
+  const btn = document.getElementById('favouritesFilterBtn');
+  if (!btn) return;
+  btn.classList.toggle('active', showFavouritesOnly);
+  btn.setAttribute('aria-pressed', String(showFavouritesOnly));
+}
+
+function resetCatalogueFilters() {
+  const searchBox = document.getElementById('searchBox');
+  if (searchBox) searchBox.value = '';
+  currentCategory = 'All';
+  showFavouritesOnly = false;
+  const clearBtn = document.getElementById('clearSearchBtn');
+  if (clearBtn) clearBtn.classList.remove('visible');
+  const searchBtn = document.getElementById('searchButton');
+  if (searchBtn) searchBtn.disabled = true;
+  applyFilters();
+}
+
 function updateLoadMore(filtered) {
   const wrap = document.getElementById('loadMoreWrap');
   const btn = document.getElementById('loadMoreBtn');
@@ -653,17 +726,23 @@ function renderEmptyState() {
   const ico = document.createElement('div');
   ico.className = 'empty-ico';
   ico.setAttribute('aria-hidden', 'true');
-  ico.textContent = '🎮';
+  ico.innerHTML = EMPTY_GAMEPAD_SVG;
   empty.appendChild(ico);
 
   const title = document.createElement('h3');
-  title.textContent = 'No games match your search';
+  title.textContent = showFavouritesOnly && favourites.size === 0 ? 'No favourites yet' : 'No games match your search';
   empty.appendChild(title);
 
   const text = document.createElement('p');
-  text.textContent = query
-    ? `Nothing in the catalogue matched “${query}”. Try another word, or search the web for it.`
-    : 'Nothing matched this filter yet. Try another category.';
+  if (query) {
+    text.textContent = `Nothing in the catalogue matched “${query}”. Try another word, or search the web for it.`;
+  } else if (showFavouritesOnly) {
+    text.textContent = favourites.size === 0
+      ? 'Tap the heart on any game or app card to save it here for quick access.'
+      : 'No favourites match this category. Try another category or turn off the favourites filter.';
+  } else {
+    text.textContent = 'Nothing matched this filter yet. Try another category.';
+  }
   empty.appendChild(text);
 
   const actions = document.createElement('div');
@@ -693,9 +772,10 @@ function renderGames() {
   const filtered = getFilteredEntries();
   renderedCount = 0;
 
-  const countText = `${filtered.length} ${filtered.length === 1 ? 'item' : 'items'}${currentCategory !== 'All' ? ` · ${currentCategory}` : ''}${query ? ` · “${query}”` : ''}`;
+  const countText = `${filtered.length} ${filtered.length === 1 ? 'item' : 'items'}${showFavouritesOnly ? ' · favourites' : ''}${currentCategory !== 'All' ? ` · ${currentCategory}` : ''}${query ? ` · “${query}”` : ''}`;
   countEl.textContent = countText;
   syncCategoryButtons();
+  syncFavouritesFilter();
 
   if (!filtered.length) {
     renderEmptyState();
@@ -909,6 +989,19 @@ function bindHubInteractions() {
     applyFilters();
   });
 
+  document.getElementById('favouritesFilterBtn').addEventListener('click', () => {
+    showFavouritesOnly = !showFavouritesOnly;
+    applyFilters();
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!isUnlocked || event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    event.preventDefault();
+    searchBox.focus();
+    searchBox.select();
+  });
+
   document.getElementById('categoryFilterContainer').addEventListener('click', (event) => {
     const btn = event.target.closest('.category-btn');
     if (!btn || !btn.dataset.cat) return;
@@ -947,10 +1040,8 @@ function bindHubInteractions() {
       return;
     }
     if (event.target.closest('#emptyClearBtn')) {
-      searchBox.value = '';
-      currentCategory = 'All';
-      syncSearchControls();
-      applyFilters();
+      resetCatalogueFilters();
+      searchBox.focus();
       return;
     }
     if (event.target.closest('#emptyWebBtn')) {
@@ -1017,6 +1108,7 @@ function bindHubInteractions() {
     if (isUnlocked) {
       currentCategory = 'All';
       currentSort = 'popular';
+      showFavouritesOnly = false;
       const sortSelect = document.getElementById('sortSelect');
       if (sortSelect) sortSelect.value = 'popular';
       searchBox.value = '';
