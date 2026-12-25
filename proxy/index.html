@@ -274,6 +274,7 @@
     engine: CFG.defaultSearchEngine || 'duckduckgo',
     backendOnline: false,
     health: null,
+    remoteBackendUrlActive: false,
     history: [],
     index: -1,
     current: null,
@@ -330,12 +331,31 @@
       return u.href;
     } catch (e) { return ''; }
   }
+  function remoteFallbackEndpoint() {
+    var remote = String(CFG.remoteBackendUrl || '').trim();
+    if (!remote) return '';
+    try {
+      var u = new URL(remote, location.href);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+      if (u.origin === location.origin) return '';
+      return u.href;
+    } catch (e) { return ''; }
+  }
+  function prefersRemoteEndpoint() {
+    var host = String(location.hostname || '').toLowerCase();
+    return host === 'github.io' || /\.github\.io$/.test(host) || /\.githubusercontent\.com$/.test(host);
+  }
   function defaultEndpoint() {
     // Use same-origin /api/web first (Netlify, proxy-server on any port, same-origin hosting).
-    // Only static dev servers that cannot serve /api/web fall back to localBackendUrl after a failed health check.
+    // Static dev servers fall back to localBackendUrl after a failed health check; GitHub Pages
+    // and other static hosts fall back to remoteBackendUrl (deployed Netlify /api/web).
     if (state.localBackendUrlActive) {
       var fallback = localFallbackEndpoint();
       if (fallback) return fallback;
+    }
+    if (state.remoteBackendUrlActive || prefersRemoteEndpoint()) {
+      var remote = remoteFallbackEndpoint();
+      if (remote) return remote;
     }
     return sameOriginEndpoint();
   }
@@ -546,6 +566,10 @@
         // Fall back once to the local helper on port 8787 if it is configured and different.
         if (allowFallback !== false && !state.backend && !state.localBackendUrlActive && localFallbackEndpoint()) {
           state.localBackendUrlActive = true;
+          return checkBackend(silent, false);
+        }
+        if (allowFallback !== false && !state.backend && !state.remoteBackendUrlActive && remoteFallbackEndpoint()) {
+          state.remoteBackendUrlActive = true;
           return checkBackend(silent, false);
         }
         state.backendOnline = false;

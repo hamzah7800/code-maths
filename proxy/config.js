@@ -5,13 +5,15 @@
  * route. That route works on Netlify (netlify/functions/web.mjs) and with the
  * local helper (node proxy-server.mjs).
  *
- * For GitHub Pages or another static host, deploy this repository to Netlify
- * (or run proxy-server.mjs on a server) and set backendUrl to the full endpoint,
- * for example: "https://your-site.netlify.app/api/web".
- * You can also change the endpoint at runtime in the proxy Settings panel.
+ * Static hosts such as GitHub Pages automatically fall back to remoteBackendUrl
+ * (the deployed Netlify function) after the same-origin health check fails; known
+ * GitHub Pages hosts use it immediately. Set backendUrl to override both. You can
+ * also change the endpoint at runtime in the proxy Settings panel.
  */
 window.CM_WEB_PROXY_CONFIG = {
   backendUrl: '',
+  // Public Netlify backend used by the GitHub Pages front-end (and other static hosts).
+  remoteBackendUrl: 'https://koma-reader-hz.netlify.app/api/web',
   // When the page is opened with a static dev server (for example VS Code Live
   // Server on port 5500), that server cannot run /api/web. The proxy then uses
   // this local endpoint. Keep `npm run dev` running on port 8787. Same-origin
@@ -28,7 +30,7 @@ window.CM_WEB_PROXY_CONFIG = {
     { id: 'google', name: 'Google', url: 'https://www.google.com/', note: 'Search works partially; some scripts and sign-in stay limited' },
     { id: 'youtube', name: 'YouTube', url: 'https://www.youtube.com/', note: 'Video playback is not reliable in the proxy — use Open original for videos' },
     { id: 'crazygames', name: 'CrazyGames', url: 'https://www.crazygames.com/', note: 'HTML5 games can load; login and some embeds need Open original' },
-    { id: 'game2048', name: '2048 game', url: 'https://play2048.co/', note: 'Simple HTML5 game test' },
+    { id: 'game2048', name: '2048 game', url: 'https://2048game.com/', note: 'Simple HTML5 game — keyboard and New Game work through the proxy' },
     { id: 'webgl', name: 'WebGL demo', url: 'https://get.webgl.org/', note: 'Checks WebGL rendering inside the proxy' },
     { id: 'xbox', name: 'Xbox Cloud Gaming', url: 'https://www.xbox.com/play', note: 'Sign-in, WebRTC and controller streaming need the official site — Open original' },
     { id: 'geforce', name: 'GeForce NOW', url: 'https://play.geforcenow.com/', note: 'Login and low-latency WebRTC streaming need the official site — Open original' },
