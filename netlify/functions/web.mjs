@@ -46,7 +46,13 @@ export const DEFAULT_ALLOWED_HOSTS = Object.freeze([
   'gstatic.com',
   'googleapis.com',
   'duckduckgo.com',
-  'bing.com'
+  'bing.com',
+  // Anix approved embed providers. Used for endpoint availability checks
+  // (HEAD requests); video playback stays in the provider's own iframe.
+  'cinesrc.st',
+  'vidsrc.ir',
+  'vidsrc2.ru',
+  'vidsrc.sh'
 ]);
 
 function proxyEnabled() {
@@ -80,17 +86,18 @@ function corsHeaders(extra = {}) {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Accept, Range',
-    'Access-Control-Expose-Headers': 'Content-Type, Content-Length, Content-Range, Accept-Ranges, X-Code-Maths-Proxy',
+    'Access-Control-Expose-Headers': 'Content-Type, Content-Length, Content-Range, Accept-Ranges, X-Code-Maths-Proxy, X-Upstream-Status, X-Proxy-Error-Code',
     'Vary': 'Origin',
     ...extra
   };
 }
 
 function json(status, data, extra = {}) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: corsHeaders({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...extra })
-  });
+  const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...extra };
+  // Expose the structured error code as a header so HEAD responses (which have
+  // no body) can still report why the proxy refused a request.
+  if (data && typeof data === 'object' && data.code) headers['X-Proxy-Error-Code'] = String(data.code);
+  return new Response(JSON.stringify(data), { status, headers: corsHeaders(headers) });
 }
 
 function escapeHtml(value) {

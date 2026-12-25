@@ -158,7 +158,7 @@ check('AniList search API supports genre + sort options', /genre_in:\s*\$genres/
 
 /* ---------- Anix (v2: TMDB metadata via server function + approved embed providers) ---------- */
 const anix = read('games/anix/index.html');
-const ANIX_FILES = ['providers-config.js', 'providers.js', 'anix-store.js', 'anix-metadata.js', 'anix-player.js', 'anix-app.js', 'anix.css'];
+const ANIX_FILES = ['providers-config.js', 'anix-backend.js', 'providers.js', 'anix-store.js', 'anix-metadata.js', 'anix-player.js', 'anix-app.js', 'anix.css'];
 for (const file of ANIX_FILES) check(`Anix file ${file} exists`, exists('games/anix/' + file));
 check('Anix TMDB server function exists', exists('netlify/functions/anix.mjs'));
 const anixConfig = read('games/anix/providers-config.js');
@@ -167,6 +167,7 @@ const anixStore = read('games/anix/anix-store.js');
 const anixMetadata = read('games/anix/anix-metadata.js');
 const anixPlayer = read('games/anix/anix-player.js');
 const anixApp = read('games/anix/anix-app.js');
+const anixBackend = read('games/anix/anix-backend.js');
 const anixFn = read('netlify/functions/anix.mjs');
 const anixCss = read('games/anix/anix.css');
 const ANIX_REQUIRED = [
@@ -178,12 +179,12 @@ const ANIX_REQUIRED = [
 for (const needle of ANIX_REQUIRED) if (!anix.includes(needle)) check(`Anix contains "${needle}"`, false);
 check('Anix index provides the app shell, responsive navigation, search and player overlay', ANIX_REQUIRED.every((s) => anix.includes(s)));
 const anixScripts = [...anix.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
-check('Anix loads only local script files in module order', JSON.stringify(anixScripts) === JSON.stringify(['./providers-config.js', './providers.js', './anix-store.js', './anix-metadata.js', './anix-player.js', './anix-app.js']), JSON.stringify(anixScripts));
+check('Anix loads only local script files in module order', JSON.stringify(anixScripts) === JSON.stringify(['./providers-config.js', './anix-backend.js', './providers.js', './anix-store.js', './anix-metadata.js', './anix-player.js', './anix-app.js']), JSON.stringify(anixScripts));
 const anixInline = [...anix.matchAll(/<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).filter((src) => src.trim());
 check('Anix index has no inline script', anixInline.length === 0);
 check('Anix no longer loads TVMaze, Internet Archive, Google Drive or a native video element', !/tvmaze|archive\.org|drive\.js|playerVideo/i.test(anix) && !/<video\b/i.test(anix) && !anixScripts.some((src) => /drive\.js/.test(src)));
 let anixParseOk = true, anixParseErr = '';
-for (const file of ['providers-config.js', 'providers.js', 'anix-store.js', 'anix-metadata.js', 'anix-player.js', 'anix-app.js']) {
+for (const file of ['providers-config.js', 'anix-backend.js', 'providers.js', 'anix-store.js', 'anix-metadata.js', 'anix-player.js', 'anix-app.js']) {
   try { new vm.Script(read('games/anix/' + file), { filename: file }); } catch (e) { anixParseOk = false; anixParseErr = file + ': ' + e.message; }
 }
 check('Anix frontend scripts parse', anixParseOk, anixParseErr);
@@ -204,6 +205,15 @@ check('Anix TMDB server function reads env secrets and uses a fixed TMDB base', 
 check('Anix keeps metadata separate from playback providers', !/cinesrc|vidsrc/i.test(anixMetadata) && !/themoviedb\.org/i.test(anixConfig) && anixConfig.includes("remoteApiBase: 'https://koma-reader-hz.netlify.app/api/anix'") && anixConfig.includes('allowedEmbedHosts'));
 check('Anix uses lazy images, reduced-motion support and responsive CSS', anixApp.includes('loading="lazy"') && anixCss.includes('prefers-reduced-motion') && /@media \(max-width:\s*600px\)/.test(anixCss) && anix.includes('class="mobile-nav"'));
 check('Anix shows setup, error, empty and fallback states in the UI', ['TMDB metadata is not configured', 'Metadata could not load', 'Play on ', 'Playback sources', 'Recommended titles', 'Continue watching', 'Search movies and TV shows'].every((text) => anix.includes(text) || anixApp.includes(text) || anixFn.includes(text)));
+check('Anix backend config centralises the Netlify backend, /api/anix and /api/web', anixBackend.includes("REMOTE_BACKEND_ORIGIN = 'https://koma-reader-hz.netlify.app'") && anixBackend.includes("API_ANIX_PATH = '/api/anix'") && anixBackend.includes("API_WEB_PATH = '/api/web'") && anixBackend.includes('function resolveBackendOrigin()') && anixBackend.includes('function resolveWebProxyBase()') && anixBackend.includes('function fetchJson(') && anixMetadata.includes('AnixBackend') && !anixBackend.includes('TMDB_ACCESS_TOKEN') && !anixBackend.includes('TMDB_API_KEY'));
+check('Anix red design system uses the required palette', ['--bg:#090909', '--bg-2:#111111', '--surface:#181818', '--accent:#e50914', '--accent-2:#ff3038', '--text:#ffffff', '--muted:#a1a1aa'].every((token) => anixCss.includes(token)) && !/#1e2748|#0b0d12|#151922/.test(anixCss));
+check('Anix store upgrades safely and adds ratings + search history', anixStore.includes('DB_VERSION = 2') && anixStore.includes("'ratings'") && anixStore.includes('function setRating(') && anixStore.includes('function removeRating(') && anixStore.includes('function ratingsItems()') && anixStore.includes('function addSearchHistory(') && anixStore.includes('function clearSearchHistory(') && anixStore.includes('ratingsPreserved'));
+check('Anix episode drawer has seasons, episode search/filter, progress, highlight and pagination', anix.includes('id="episodeDrawer"') && anix.includes('id="playerEpisodesBtn"') && anixApp.includes('function renderEpisodeDrawer()') && anixApp.includes('function loadDrawerSeason(') && anixApp.includes('drawer-play-episode') && anixApp.includes('id="episodeSeasonSelect"') && anixApp.includes('id="episodeSearch"') && anixApp.includes('id="episodeFilter"') && anixApp.includes('aria-current=') && anixApp.includes('EPISODE_PAGE_SIZE') && anixApp.includes('episode-show-more') && anixApp.includes('Now playing'));
+check('Anix ratings UI separates TMDB ratings from personal ratings', anixApp.includes('TMDB rating') && anixApp.includes('Your rating') && anixApp.includes('data-action="set-rating"') && anixApp.includes('data-action="remove-rating"') && anixApp.includes('My ratings') && anixApp.includes('ratingFilter') && anixApp.includes('Not rated on TMDB yet'));
+check('Anix diagnostics route and screen cover every required check', anixFn.includes("type === 'diagnostics'") && anixFn.includes('export async function runDiagnostics') && anixFn.includes('tmdbAuth') && anixFn.includes('tmdbSearch') && anixFn.includes('tmdbDetails') && anixApp.includes('data-action="run-diagnostics"') && ['Backend availability', 'Anix API availability', 'TMDB authentication', 'TMDB search', 'TMDB details', 'Provider configuration', 'Provider availability', 'Proxy connectivity'].every((text) => anixApp.includes(text)));
+check('Anix provider health shows configured, working, unavailable and unsupported states', anixApp.includes('function checkProviderHealth(') && anixApp.includes('function blockedProviderIds()') && anixApp.includes('data-action="check-provider"') && anixApp.includes('Not checked') && anixApp.includes('Working') && anixApp.includes('Unavailable') && anixApp.includes('Unsupported') && anixPlayer.includes('blockedProviders') && anixPlayer.includes('state.blocked'));
+check('Anix search has suggestions, history and pagination without extra requests', anix.includes('id="searchSuggestions"') && anixApp.includes('renderSearchSuggestions') && anixApp.includes('rememberSearch') && anixApp.includes('load-more-search') && anixApp.includes('never adds extra TMDB requests'));
+check('Web proxy allowlist includes the approved Anix embed hosts for availability checks', ['cinesrc.st', 'vidsrc.ir', 'vidsrc2.ru', 'vidsrc.sh'].every((host) => read('netlify/functions/web.mjs').includes("'" + host + "'")) && read('netlify/functions/web.mjs').includes('X-Proxy-Error-Code'));
 
 /* ---------- summary ---------- */
 const total = passed + failures.length;

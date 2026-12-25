@@ -11,8 +11,14 @@
  *     list their hosts in allowedExtraHosts and stay disabled until an owner enables them.
  */
 window.ANIX_APP_CONFIG = Object.assign({
-  // Used by static hosts (for example GitHub Pages) that cannot run /api/anix themselves.
+  // Deployed backend used by static hosts (for example GitHub Pages).
+  // AnixBackend (anix-backend.js) centralises all URL resolution: Netlify
+  // deployments call same-origin /api/anix and /api/web, localhost calls the
+  // local dev server, and other hosts call this Netlify backend. Set
+  // window.ANIX_APP_CONFIG.backendOrigin / apiBase / webProxyBase before the
+  // scripts load to override the resolved addresses.
   remoteApiBase: 'https://koma-reader-hz.netlify.app/api/anix',
+  remoteWebProxyBase: 'https://koma-reader-hz.netlify.app/api/web',
   imageBase: 'https://image.tmdb.org/t/p',
   readyTimeoutMs: 15000,
   fallbackTimeoutMs: 20000,

@@ -88,6 +88,12 @@ globalThis.fetch = async (input, init = {}) => {
   if (url === 'https://archive.org/timeout') {
     throw Object.assign(new Error('aborted'), { name: 'AbortError' });
   }
+  if (url === 'https://cinesrc.st/embed/movie/603') {
+    return new Response(null, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+  }
+  if (url === 'https://vidsrc.ir/embed/movie/603') {
+    return new Response('upstream blocked', { status: 403, headers: { 'Content-Type': 'text/plain' } });
+  }
   throw new Error('Unexpected fetch in test: ' + url);
 };
 
@@ -99,11 +105,15 @@ try {
   assert.equal(healthBody.ok, true);
   assert.equal(healthBody.allowlist.custom, false);
   assert.ok(healthBody.allowlist.hosts.includes('archive.org'), 'built-in allowlist includes approved providers');
+  for (const host of ['cinesrc.st', 'vidsrc.ir', 'vidsrc2.ru', 'vidsrc.sh']) {
+    assert.ok(healthBody.allowlist.hosts.includes(host), `built-in allowlist includes ${host} for provider availability checks`);
+  }
   assert.equal(healthBody.features.streamingMedia, true);
 
   // Default strict allowlist blocks arbitrary public destinations without fetching them.
   const disallowed = await handler(new Request(BASE + '?url=' + encodeURIComponent('https://evil.example/page') + '&format=json'), { ip: '127.0.0.50' });
   assert.equal(disallowed.status, 403);
+  assert.equal(disallowed.headers.get('x-proxy-error-code'), 'HOST_NOT_ALLOWED');
   assert.equal((await disallowed.json()).code, 'HOST_NOT_ALLOWED');
   assert.equal(fetchCalls.length, 0, 'disallowed hosts must not trigger a network request');
 
@@ -230,6 +240,19 @@ try {
   const archiveOk = await handler(new Request(BASE + '?url=' + encodeURIComponent('https://archive.org/probe') + '&format=json'), { ip: '127.0.0.50' });
   assert.equal(archiveOk.status, 200, 'approved provider is allowed by the default allowlist');
   assert.equal((await archiveOk.json()).response.numFound, 1);
+
+  // Anix provider availability uses HEAD through the proxy with an approved host.
+  const beforeHead = fetchCalls.length;
+  const headRes = await handler(new Request(BASE + '?url=' + encodeURIComponent('https://cinesrc.st/embed/movie/603'), { method: 'HEAD' }), { ip: '127.0.0.50' });
+  assert.equal(headRes.status, 200, 'approved Anix embed host is allowed for availability checks');
+  assert.equal(headRes.headers.get('x-upstream-status'), '200');
+  assert.equal(fetchCalls[beforeHead].init.method, 'HEAD');
+  assert.equal(fetchCalls[beforeHead].url, 'https://cinesrc.st/embed/movie/603');
+
+  // An upstream non-2xx response still reports its real status to HEAD probes.
+  const headBlocked = await handler(new Request(BASE + '?url=' + encodeURIComponent('https://vidsrc.ir/embed/movie/603'), { method: 'HEAD' }), { ip: '127.0.0.50' });
+  assert.equal(headBlocked.headers.get('x-upstream-status'), '403');
+  assert.equal(headBlocked.status, 403);
 
   // Blocked targets and schemes
   process.env.WEB_PROXY_ALLOWED_HOSTS = '93.184.216.34';

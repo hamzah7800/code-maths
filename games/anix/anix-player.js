@@ -74,6 +74,10 @@
       ended: false,
       pending: new Map(),
       episodeBounds: null,
+      // Provider ids that failed their last explicit availability check.
+      // Automatic selection and fallback skip them; manual switching is refused
+      // with a notice so broken providers are not retried in a loop.
+      blocked: {},
       messageHandler: null
     };
 
@@ -531,6 +535,7 @@
       if (state.prefs.autoFallback !== false) {
         for (var i = 0; i < state.providers.length; i++) {
           var candidate = state.providers[i];
+          if (state.blocked[candidate.id]) continue;
           if (!state.tried.has(candidate.id)) { next = candidate; break; }
         }
       }
@@ -631,6 +636,10 @@
       var provider = chooseProvider(providerId);
       if (!provider) return false;
       if (state.provider && state.provider.id === provider.id && !o.force) return false;
+      if (state.blocked[provider.id] && !o.force) {
+        showNotice(provider.name + ' failed its last availability check. Re-check providers in settings.');
+        return false;
+      }
       flushProgress(true);
       state.tried = new Set([provider.id]);
       showNotice('');
@@ -781,8 +790,19 @@
         state.ended = false;
         state.episodeBounds = o.episodeBounds || null;
         state.pending = new Map();
+        state.blocked = {};
+        (Array.isArray(o.blockedProviders) ? o.blockedProviders : []).forEach(function (id) {
+          if (id) state.blocked[String(id)] = true;
+        });
         var wanted = o.providerId || state.prefs.preferredProvider || '';
-        var provider = chooseProvider(wanted) || list[0];
+        var provider = chooseProvider(wanted);
+        if (!provider || state.blocked[provider.id]) {
+          provider = null;
+          for (var i = 0; i < list.length; i++) {
+            if (!state.blocked[list[i].id]) { provider = list[i]; break; }
+          }
+        }
+        if (!provider) throw new Error('All playback providers failed their last availability check. Run diagnostics or re-check providers in settings.');
         buildShell();
         attachMessageListener();
         updateEpisodeNav();
@@ -839,7 +859,8 @@
           loading: state.loading,
           ready: state.ready,
           error: state.error,
-          tried: Array.from(state.tried)
+          tried: Array.from(state.tried),
+          blocked: Object.keys(state.blocked)
         };
       },
       getIframe: function () { return state.iframe; },

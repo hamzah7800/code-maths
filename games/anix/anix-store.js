@@ -1,9 +1,12 @@
 /* Anix on-device storage (IndexedDB).
  *
- * Stores: meta, watchlist, favourites, progress, history.
+ * Stores: meta, watchlist, favourites, progress, history, ratings.
  * - All user data stays in this browser.
+ * - Database version 2 adds the ratings store and upgrades version 1 in place
+ *   without touching existing watchlist, favourites, progress or history rows.
  * - Preferences include the CineSrc lastserver, autoplay, volume, quality,
  *   preferred provider and other player settings.
+ * - Search history lives in the meta store (bounded, newest first).
  * - Legacy Anix v1 localStorage data is migrated safely:
  *     * legacy keys are never deleted during migration,
  *     * a full backup (raw legacy values + a snapshot of v2 stores) is saved
@@ -15,10 +18,14 @@
   'use strict';
 
   var DB_NAME = 'anix.v2.db';
-  var DB_VERSION = 1;
-  var STORES = ['meta', 'watchlist', 'favourites', 'progress', 'history'];
+  var DB_VERSION = 2;
+  var STORES = ['meta', 'watchlist', 'favourites', 'progress', 'history', 'ratings'];
+  var USER_STORES = ['watchlist', 'favourites', 'progress', 'history', 'ratings'];
   var MAX_PROGRESS = 80;
   var MAX_HISTORY = 80;
+  var MAX_SEARCH_HISTORY = 10;
+  var RATING_MIN = 1;
+  var RATING_MAX = 10;
 
   var LEGACY_KEYS = {
     favourites: 'anix.v1.favourites',
@@ -255,7 +262,8 @@
 
   function listItems(name) {
     return getAll(listName(name)).then(function (rows) {
-      return rows.sort(function (a, b) { return (b.addedAt || 0) - (a.addedAt || 0); });
+      return rows.filter(function (row) { return row && typeof row === 'object' && row.key; })
+        .sort(function (a, b) { return (b.addedAt || 0) - (a.addedAt || 0); });
     });
   }
 
@@ -449,8 +457,106 @@
 
   function historyItems() {
     return getAll('history').then(function (rows) {
-      return rows.sort(function (a, b) { return (b.watchedAt || 0) - (a.watchedAt || 0); });
+      return rows.filter(function (row) { return row && typeof row === 'object' && row.key; })
+        .sort(function (a, b) { return (b.watchedAt || 0) - (a.watchedAt || 0); });
     });
+  }
+
+  /* ---------------- personal ratings (1-10) ---------------- */
+
+  function normalizeRatingScore(value) {
+    var num = Number(value);
+    if (!Number.isFinite(num)) return 0;
+    num = Math.round(num);
+    return num >= RATING_MIN && num <= RATING_MAX ? num : 0;
+  }
+
+  function buildRatingRecord(item, score) {
+    var key = itemKey(item);
+    if (!key) throw new Error('A title key is required.');
+    if (item.legacy || String(key).indexOf('legacy:') === 0) throw new Error('Legacy items cannot be rated.');
+    var value = normalizeRatingScore(score);
+    if (!value) throw new Error('Rating must be a whole number from 1 to 10.');
+    return {
+      key: key,
+      mediaType: normalizeMediaType(item.mediaType, 'movie'),
+      tmdbId: item.tmdbId != null && Number.isFinite(Number(item.tmdbId)) ? Number(item.tmdbId) : null,
+      title: String(item.title || 'Untitled'),
+      poster: String(item.poster || ''),
+      backdrop: String(item.backdrop || ''),
+      year: String(item.year || ''),
+      score: value,
+      ratedAt: Date.now()
+    };
+  }
+
+  function setRating(item, score) {
+    var record;
+    try { record = buildRatingRecord(item || {}, score); }
+    catch (error) { return Promise.reject(error); }
+    return putOne('ratings', record).then(function () { return record; });
+  }
+
+  function getRating(key) {
+    if (!key) return Promise.resolve(null);
+    return getOne('ratings', String(key)).then(function (row) {
+      if (!row || typeof row !== 'object') return null;
+      var score = normalizeRatingScore(row.score);
+      if (!score) return null;
+      return Object.assign({}, row, { score: score });
+    });
+  }
+
+  function removeRating(key) {
+    if (!key) return Promise.resolve({ removed: false, key: '' });
+    return deleteOne('ratings', String(key)).then(function () { return { removed: true, key: String(key) }; });
+  }
+
+  function ratingsItems() {
+    return getAll('ratings').then(function (rows) {
+      return rows.filter(function (row) {
+        return row && typeof row === 'object' && row.key && normalizeRatingScore(row.score) > 0;
+      }).map(function (row) {
+        return Object.assign({}, row, { score: normalizeRatingScore(row.score), ratedAt: Number(row.ratedAt) || 0 });
+      }).sort(function (a, b) { return (b.ratedAt || 0) - (a.ratedAt || 0); });
+    });
+  }
+
+  /* ---------------- search history ---------------- */
+
+  function normalizeSearchQuery(value) {
+    return String(value == null ? '' : value).replace(/\s+/g, ' ').trim().slice(0, 100);
+  }
+
+  function searchHistory() {
+    return getMeta('searchHistory').then(function (saved) {
+      if (!Array.isArray(saved)) return [];
+      var seen = new Set();
+      var out = [];
+      saved.forEach(function (entry) {
+        var query = normalizeSearchQuery(entry);
+        if (!query) return;
+        var lower = query.toLowerCase();
+        if (seen.has(lower)) return;
+        seen.add(lower);
+        out.push(query);
+      });
+      return out.slice(0, MAX_SEARCH_HISTORY);
+    });
+  }
+
+  function addSearchHistory(query) {
+    var clean = normalizeSearchQuery(query);
+    if (!clean) return searchHistory();
+    return searchHistory().then(function (list) {
+      var lower = clean.toLowerCase();
+      var next = [clean].concat(list.filter(function (entry) { return entry.toLowerCase() !== lower; })).slice(0, MAX_SEARCH_HISTORY);
+      return setMeta('searchHistory', next).then(function () { return next; });
+    });
+  }
+
+  function clearSearchHistory() {
+    return setMeta('searchHistory', []).then(function () { return []; });
   }
 
   function removeHistory(key) {
@@ -578,10 +684,12 @@
   }
 
   function snapshotUserStores() {
-    return Promise.all(['watchlist', 'favourites', 'progress', 'history'].map(function (name) {
+    return Promise.all(USER_STORES.map(function (name) {
       return getAll(name);
     })).then(function (rows) {
-      return { watchlist: rows[0], favourites: rows[1], progress: rows[2], history: rows[3] };
+      var snapshot = {};
+      USER_STORES.forEach(function (name, index) { snapshot[name] = rows[index]; });
+      return snapshot;
     });
   }
 
@@ -649,7 +757,7 @@
         if (!backup || backup.migrationId !== status.migrationId) {
           return { ok: false, error: 'The migration backup is missing. Nothing was changed.' };
         }
-        var names = ['watchlist', 'favourites', 'progress', 'history'];
+        var names = USER_STORES;
         return names.reduce(function (chain, name) {
           return chain.then(function () {
             return getAll(name).then(function (rows) {
@@ -657,7 +765,10 @@
               return migrated.reduce(function (delChain, row) {
                 return delChain.then(function () { return deleteOne(name, row.key); });
               }, Promise.resolve()).then(function () {
-                return putMany(name, Array.isArray(backup.snapshot && backup.snapshot[name]) ? backup.snapshot[name] : []);
+                // Restore the snapshot for this store when the backup has one.
+                // Older backups without a ratings snapshot must not erase ratings.
+                if (backup.snapshot && Array.isArray(backup.snapshot[name])) return putMany(name, backup.snapshot[name]);
+                return null;
               });
             });
           });
@@ -692,7 +803,9 @@
       listItems('favourites'),
       getAll('progress'),
       historyItems(),
-      migrationStatus()
+      migrationStatus(),
+      ratingsItems(),
+      searchHistory()
     ]).then(function (rows) {
       return {
         app: 'anix',
@@ -703,7 +816,9 @@
         favourites: rows[2],
         progress: rows[3],
         history: rows[4],
-        legacyMigration: rows[5] || null
+        legacyMigration: rows[5] || null,
+        ratings: rows[6],
+        searchHistory: rows[7]
       };
     });
   }
@@ -716,13 +831,30 @@
       return Array.isArray(data[name]) ? data[name].filter(function (row) { return row && typeof row === 'object' && row.key; }) : [];
     };
     var prefs = data.prefs && typeof data.prefs === 'object' && !Array.isArray(data.prefs) ? data.prefs : {};
+    var hasRatings = Array.isArray(data.ratings);
+    var ratingRows = hasRatings
+      ? rows('ratings').filter(function (row) { return normalizeRatingScore(row.score) > 0 && String(row.key).indexOf('legacy:') !== 0; })
+        .map(function (row) { return Object.assign({}, row, { score: normalizeRatingScore(row.score) }); })
+      : [];
     return setPrefs(prefs).then(function () {
-      var plan = [['watchlist', rows('watchlist')], ['favourites', rows('favourites')], ['progress', rows('progress')], ['history', rows('history')]];
+      var plan = [
+        ['watchlist', rows('watchlist')],
+        ['favourites', rows('favourites')],
+        ['progress', rows('progress')],
+        ['history', rows('history')]
+      ];
+      // Older backups have no ratings field. Keep existing personal ratings
+      // instead of erasing them when such a backup is imported.
+      if (hasRatings) plan.push(['ratings', ratingRows]);
       return plan.reduce(function (chain, pair) {
         return chain.then(function () {
           return clearStore(pair[0]).then(function () { return putMany(pair[0], pair[1]); });
         });
       }, Promise.resolve());
+    }).then(function () {
+      if (!Array.isArray(data.searchHistory)) return null;
+      var historyRows = data.searchHistory.map(normalizeSearchQuery).filter(Boolean);
+      return setMeta('searchHistory', historyRows).catch(function () { return null; });
     }).then(function () {
       return {
         ok: true,
@@ -730,7 +862,9 @@
           watchlist: rows('watchlist').length,
           favourites: rows('favourites').length,
           progress: rows('progress').length,
-          history: rows('history').length
+          history: rows('history').length,
+          ratings: hasRatings ? ratingRows.length : 0,
+          ratingsPreserved: !hasRatings
         }
       };
     });
@@ -743,7 +877,9 @@
       listItems('favourites'),
       getAll('progress'),
       historyItems(),
-      migrationStatus()
+      migrationStatus(),
+      ratingsItems(),
+      searchHistory()
     ]).then(function (rows) {
       return {
         prefs: rows[0],
@@ -751,7 +887,9 @@
         favourites: rows[2],
         progress: rows[3],
         history: rows[4],
-        migration: rows[5] || null
+        migration: rows[5] || null,
+        ratings: rows[6],
+        searchHistory: rows[7]
       };
     });
   }
@@ -764,6 +902,9 @@
     DEFAULT_PREFS: Object.assign({}, DEFAULT_PREFS),
     MAX_PROGRESS: MAX_PROGRESS,
     MAX_HISTORY: MAX_HISTORY,
+    MAX_SEARCH_HISTORY: MAX_SEARCH_HISTORY,
+    RATING_MIN: RATING_MIN,
+    RATING_MAX: RATING_MAX,
     open: open,
     close: close,
     getMeta: getMeta,
@@ -785,6 +926,13 @@
     historyItems: historyItems,
     removeHistory: removeHistory,
     clearHistory: clearHistory,
+    setRating: setRating,
+    getRating: getRating,
+    removeRating: removeRating,
+    ratingsItems: ratingsItems,
+    searchHistory: searchHistory,
+    addSearchHistory: addSearchHistory,
+    clearSearchHistory: clearSearchHistory,
     migrateLegacy: migrateLegacy,
     rollbackLegacyMigration: rollbackLegacyMigration,
     migrationStatus: migrationStatus,

@@ -10,7 +10,7 @@
 //   - Bounded in-memory response cache (no user data is stored).
 //
 // Routes (GET /api/anix?type=...)
-//   health | genres | list | search | discover | details | season | recommendations
+//   health | diagnostics | genres | lists | list | search | discover | details | season | recommendations
 //
 // Provider embed URLs and playback stay in the browser (games/anix/providers.js).
 // This function only returns TMDB metadata.
@@ -267,6 +267,89 @@ async function fetchCached(request, credentials) {
   return data;
 }
 
+/* ---------------- diagnostics ----------------
+ * Performs live TMDB checks and reports the real upstream HTTP status for
+ * each one. Credentials and tokens are never included in the response.
+ * The diagnostics route itself returns 200 even when an upstream check fails.
+ */
+async function probeUpstream(pathname, params, credentials) {
+  const url = buildUrl(pathname, params, credentials);
+  const headers = { Accept: 'application/json' };
+  if (credentials.mode === 'bearer') headers.Authorization = `Bearer ${credentials.token}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(url.href, { headers, signal: controller.signal });
+    let data = null;
+    try { data = await response.json(); } catch { data = null; }
+    if (!response.ok) {
+      let code = 'UPSTREAM_ERROR';
+      if (response.status === 401 || response.status === 403) code = 'TMDB_AUTH_ERROR';
+      else if (response.status === 404) code = 'NOT_FOUND';
+      else if (response.status === 429) code = 'RATE_LIMITED';
+      return { ok: false, status: response.status, code, error: `TMDB responded with HTTP ${response.status}.` };
+    }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      return { ok: false, status: response.status, code: 'INVALID_RESPONSE', error: 'TMDB returned an invalid response.' };
+    }
+    return { ok: true, status: response.status, data };
+  } catch (error) {
+    const aborted = error && (error.name === 'AbortError' || error.name === 'TimeoutError');
+    return {
+      ok: false,
+      status: 0,
+      code: aborted ? 'UPSTREAM_TIMEOUT' : 'UPSTREAM_ERROR',
+      error: aborted ? 'TMDB took too long to respond.' : 'Could not reach TMDB.'
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function runDiagnostics(env = process.env) {
+  const credentials = getCredentials(env);
+  const base = {
+    ok: true,
+    service: 'Anix TMDB API',
+    generatedAt: new Date().toISOString(),
+    credentials: { configured: Boolean(credentials), mode: credentials ? credentials.mode : 'none' }
+  };
+  if (!credentials) {
+    const notConfigured = {
+      ok: false,
+      status: 0,
+      code: 'TMDB_NOT_CONFIGURED',
+      error: 'TMDB metadata is not configured on the server. Set TMDB_API_KEY or TMDB_ACCESS_TOKEN.'
+    };
+    return Object.assign(base, {
+      checks: { tmdbAuth: notConfigured, tmdbSearch: notConfigured, tmdbDetails: notConfigured }
+    });
+  }
+  const language = new URLSearchParams({ language: 'en-US' });
+  const searchParams = new URLSearchParams({ language: 'en-US', query: 'matrix', page: '1', include_adult: 'false' });
+  const detailsParams = new URLSearchParams({ language: 'en-US' });
+  const [auth, search, details] = await Promise.all([
+    probeUpstream('/configuration', new URLSearchParams(language), credentials),
+    probeUpstream('/search/multi', searchParams, credentials),
+    probeUpstream('/movie/603', detailsParams, credentials)
+  ]);
+  const failed = (probe) => ({ ok: false, status: probe.status, code: probe.code, error: probe.error });
+  const tmdbAuth = auth.ok
+    ? { ok: true, status: auth.status, imagesConfigured: Boolean(auth.data.images && auth.data.images.secure_base_url) }
+    : failed(auth);
+  const tmdbSearch = search.ok
+    ? (Array.isArray(search.data.results)
+      ? { ok: true, status: search.status, results: search.data.results.length }
+      : { ok: false, status: search.status, code: 'INVALID_RESPONSE', error: 'TMDB search response was malformed.' })
+    : failed(search);
+  const tmdbDetails = details.ok
+    ? (Number(details.data.id) > 0
+      ? { ok: true, status: details.status, id: Number(details.data.id), title: String(details.data.title || '') }
+      : { ok: false, status: details.status, code: 'INVALID_RESPONSE', error: 'TMDB details response was malformed.' })
+    : failed(details);
+  return Object.assign(base, { checks: { tmdbAuth, tmdbSearch, tmdbDetails } });
+}
+
 async function handle(request, env) {
   const url = new URL(request.url);
   const method = (request.method || 'GET').toUpperCase();
@@ -283,8 +366,12 @@ async function handle(request, env) {
       ok: true,
       service: 'Anix TMDB API',
       configured: Boolean(credentials),
-      routes: ['health', 'genres', 'lists', 'list', 'search', 'discover', 'details', 'season', 'recommendations']
+      routes: ['health', 'diagnostics', 'genres', 'lists', 'list', 'search', 'discover', 'details', 'season', 'recommendations']
     }, { 'Cache-Control': 'no-store' });
+  }
+
+  if (type === 'diagnostics') {
+    return json(200, await runDiagnostics(env), { 'Cache-Control': 'no-store' });
   }
 
   if (!credentials) {

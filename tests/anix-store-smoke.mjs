@@ -21,7 +21,8 @@ let S = loadStore(idb, ls);
 // ----- open + defaults -----
 await S.open();
 assert.equal(S.DB_NAME, 'anix.v2.db');
-assert.deepEqual(Array.from(S.STORES).sort(), ['favourites', 'history', 'meta', 'progress', 'watchlist']);
+assert.equal(S.DB_VERSION, 2);
+assert.deepEqual(Array.from(S.STORES).sort(), ['favourites', 'history', 'meta', 'progress', 'ratings', 'watchlist']);
 let all = await S.loadAll();
 assert.equal(all.prefs.preferredProvider, 'cinesrc');
 assert.equal(all.prefs.seek, 10);
@@ -33,6 +34,8 @@ assert.equal(all.watchlist.length, 0);
 assert.equal(all.favourites.length, 0);
 assert.equal(all.progress.length, 0);
 assert.equal(all.history.length, 0);
+assert.equal(all.ratings.length, 0);
+assert.equal(all.searchHistory.length, 0);
 assert.equal(all.migration, null);
 
 // ----- preferences -----
@@ -80,6 +83,48 @@ await S.removeFromList('watchlist', 'movie:10');
 assert.deepEqual((await S.listItems('watchlist')).map((item) => item.key), ['tv:1399']);
 await assert.rejects(() => S.toggleList('bogus', movie), /Unknown list/);
 await assert.rejects(() => S.toggleList('watchlist', {}), /cannot be saved/);
+
+// ----- personal ratings (1-10) -----
+await assert.rejects(() => S.setRating(movie, 0), /whole number from 1 to 10/);
+await assert.rejects(() => S.setRating(movie, 11), /whole number from 1 to 10/);
+await assert.rejects(() => S.setRating(movie, 'abc'), /whole number from 1 to 10/);
+await assert.rejects(() => S.setRating({ legacy: true, legacyKey: 'film:x', key: 'legacy:film:x', title: 'Old' }, 8), /Legacy items cannot be rated/);
+let rating = await S.setRating(movie, 8);
+assert.equal(rating.key, 'movie:603');
+assert.equal(rating.score, 8);
+assert.equal(rating.title, 'The Matrix');
+assert.equal((await S.getRating('movie:603')).score, 8);
+await S.setRating(movie, 9);
+assert.equal((await S.getRating('movie:603')).score, 9, 'rating can be changed');
+assert.equal((await S.ratingsItems()).length, 1, 'changing a rating does not create duplicates');
+await S.setRating(tv, 10);
+let ratings = await S.ratingsItems();
+assert.equal(ratings.length, 2);
+assert.equal(ratings.find((row) => row.key === 'tv:1399').score, 10);
+await S.close();
+S = loadStore(idb, ls);
+assert.equal((await S.getRating('movie:603')).score, 9, 'ratings survive a reload');
+await S.removeRating('movie:603');
+assert.equal(await S.getRating('movie:603'), null);
+ratings = await S.ratingsItems();
+assert.equal(ratings.length, 1);
+assert.equal(ratings[0].key, 'tv:1399');
+await S.removeRating('tv:1399');
+assert.equal((await S.ratingsItems()).length, 0);
+
+// ----- search history -----
+let searchHistory = await S.addSearchHistory('  The   Matrix ');
+assert.deepEqual(Array.from(searchHistory), ['The Matrix']);
+searchHistory = await S.addSearchHistory('Dune');
+assert.deepEqual(Array.from(searchHistory), ['Dune', 'The Matrix']);
+searchHistory = await S.addSearchHistory('the matrix');
+assert.deepEqual(Array.from(searchHistory), ['the matrix', 'Dune'], 'search history is deduped case-insensitively');
+for (let i = 0; i < 15; i++) await S.addSearchHistory('query ' + i);
+searchHistory = await S.searchHistory();
+assert.equal(searchHistory.length, S.MAX_SEARCH_HISTORY);
+assert.equal(searchHistory[0], 'query 14');
+await S.clearSearchHistory();
+assert.deepEqual(Array.from(await S.searchHistory()), []);
 
 // ----- progress + Continue Watching -----
 let p = await S.saveProgress({ mediaType: 'movie', tmdbId: 603, title: 'The Matrix', poster: 'p.jpg', currentTime: 150, duration: 6000 });
@@ -278,21 +323,56 @@ assert.equal(recovered.counts.watchlist, 1);
 
 /* ---------- backup export / import ---------- */
 await L.setPrefs({ seek: 33, lastserver: 'srv-export' });
+await L.setRating({ mediaType: 'movie', tmdbId: 603, title: 'The Matrix', year: '1999' }, 8);
+await L.addSearchHistory('backup query');
 const backup = await L.exportBackup();
 assert.equal(backup.app, 'anix');
 assert.equal(backup.version, 2);
 assert.equal(backup.prefs.seek, 33);
 assert.ok(backup.watchlist.length >= 3);
+assert.equal(backup.ratings.length, 1);
+assert.equal(backup.ratings[0].key, 'movie:603');
+assert.equal(backup.ratings[0].score, 8);
+assert.deepEqual(Array.from(backup.searchHistory), ['backup query']);
 await assert.rejects(() => L.importBackup({ app: 'other', version: 2 }), /not an Anix v2 backup/);
 await assert.rejects(() => L.importBackup(null), /not an Anix v2 backup/);
 const imported = await L.importBackup(backup);
 assert.equal(imported.ok, true);
+assert.equal(imported.counts.ratings, 1);
 assert.equal((await L.listItems('watchlist')).length, backup.watchlist.length);
 assert.equal((await L.getPrefs()).seek, 33);
+assert.equal((await L.getRating('movie:603')).score, 8, 'ratings are restored from backup');
+assert.deepEqual(Array.from(await L.searchHistory()), ['backup query']);
 const cleared = await L.importBackup({ app: 'anix', version: 2, prefs: { seek: 12 }, watchlist: [], favourites: [], progress: [], history: [] });
 assert.equal(cleared.ok, true);
+assert.equal(cleared.counts.ratingsPreserved, true, 'older backups without ratings report that ratings were kept');
 assert.equal((await L.listItems('watchlist')).length, 0);
 assert.equal((await L.getPrefs()).seek, 12);
 assert.equal((await L.getPrefs()).quality, '1080', 'import merges preferences over defaults');
+assert.equal((await L.getRating('movie:603')).score, 8, 'importing an older backup does not erase personal ratings');
 
-console.log('Anix store smoke tests passed: IndexedDB stores, preferences, watchlist/favourites, Continue Watching, history, legacy migration, rollback and backup import/export.');
+/* ---------- version 1 -> version 2 upgrade keeps existing data ---------- */
+const upgradeIdb = createFakeIndexedDB();
+await new Promise((resolve, reject) => {
+  const request = upgradeIdb.open('anix.v2.db', 1);
+  request.onupgradeneeded = () => {
+    ['meta', 'watchlist', 'favourites', 'progress', 'history'].forEach((name) => request.result.createObjectStore(name, { keyPath: 'key' }));
+  };
+  request.onsuccess = () => {
+    const tx = request.result.transaction('watchlist', 'readwrite');
+    tx.objectStore('watchlist').put({ key: 'movie:1', mediaType: 'movie', tmdbId: 1, title: 'Old Save', addedAt: 1 });
+    tx.objectStore('watchlist').put({ key: 'movie:2', mediaType: 'movie', tmdbId: 2, title: 'Old Save 2', addedAt: 2 });
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  };
+  request.onerror = () => reject(request.error);
+});
+const U = loadStore(upgradeIdb, createFakeLocalStorage({}));
+await U.open();
+assert.equal(U.DB_VERSION, 2);
+assert.equal((await U.listItems('watchlist')).length, 2, 'version 1 rows survive the version 2 store upgrade');
+await U.setRating({ mediaType: 'movie', tmdbId: 2, title: 'Old Save 2' }, 7);
+assert.equal((await U.getRating('movie:2')).score, 7, 'new ratings store works after the upgrade');
+assert.equal((await U.exportBackup()).version, 2);
+
+console.log('Anix store smoke tests passed: IndexedDB stores, v1-v2 upgrade, preferences, watchlist/favourites, personal ratings, search history, Continue Watching, history, legacy migration, rollback and backup import/export.');

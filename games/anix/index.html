@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Anix — a fast movie and TV streaming platform with TMDB metadata, CineSrc primary playback, VidSrc fallbacks, watch history, watchlist, favourites and Continue Watching.">
-<meta name="theme-color" content="#0b0d12">
+<meta name="description" content="Anix 3.0 — a fast red-themed movie and TV streaming platform with TMDB metadata, CineSrc primary playback, VidSrc fallbacks, full episode browser, personal ratings, watch history, watchlist, favourites and Continue Watching.">
+<meta name="theme-color" content="#090909">
 <title>Anix — Film &amp; TV Streamer</title>
 <link rel="stylesheet" href="./anix.css">
 </head>
@@ -17,7 +17,7 @@
       <span class="brand-mark" aria-hidden="true">A</span>
       <span>
         <span class="brand-name">ANIX</span>
-        <span class="brand-tag">WATCH &amp; DISCOVER</span>
+        <span class="brand-tag">STREAM &amp; DISCOVER</span>
       </span>
     </a>
 
@@ -44,12 +44,18 @@
       <a class="nav-item" href="#/continue" data-nav="continue">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z"/></svg>Continue watching <span class="nav-count" id="navContinueCount" data-zero="true">0</span>
       </a>
+      <a class="nav-item" href="#/ratings" data-nav="ratings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/></svg>My ratings <span class="nav-count" id="navRatingsCount" data-zero="true">0</span>
+      </a>
       <a class="nav-item" href="#/history" data-nav="history">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1M3.5 4.5v3.8h3.8M12 7.5V12l3 1.8"/></svg>History
       </a>
       <div class="nav-label">SOURCES</div>
       <a class="nav-item" href="#/providers" data-nav="providers">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-2.9 8.2-7 10-4.1-1.8-7-5.4-7-10V6z"/><path d="M9 12l2.2 2.2L15 10.5"/></svg>Providers &amp; settings
+      </a>
+      <a class="nav-item" href="#/diagnostics" data-nav="diagnostics">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-7 4 14 2.5-7H21"/></svg>Diagnostics
       </a>
     </nav>
 
@@ -63,12 +69,15 @@
     <header class="topbar">
       <button class="menu-btn" type="button" id="menuBtn" aria-label="Open navigation" aria-expanded="false">☰</button>
       <a class="topbar-brand" href="#/home">ANIX</a>
-      <form class="search" id="searchForm" role="search">
-        <span class="search-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg></span>
-        <input id="searchInput" type="search" autocomplete="off" spellcheck="false" placeholder="Search movies and TV shows…" aria-label="Search movies and TV shows">
-        <span class="search-spinner hidden" id="searchSpinner" aria-hidden="true"></span>
-        <button class="search-clear hidden" type="button" id="searchClear" aria-label="Clear search">✕</button>
-      </form>
+      <div class="search-box">
+        <form class="search" id="searchForm" role="search">
+          <span class="search-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg></span>
+          <input id="searchInput" type="search" autocomplete="off" spellcheck="false" placeholder="Search movies and TV shows…" aria-label="Search movies and TV shows" aria-autocomplete="list" aria-controls="searchSuggestions">
+          <span class="search-spinner hidden" id="searchSpinner" aria-hidden="true"></span>
+          <button class="search-clear hidden" type="button" id="searchClear" aria-label="Clear search">✕</button>
+        </form>
+        <div class="search-suggest hidden" id="searchSuggestions" role="listbox" aria-label="Search suggestions"></div>
+      </div>
       <span class="net-pill" id="netPill" title="Network status">Online</span>
     </header>
 
@@ -92,16 +101,21 @@
   <div class="player-bar">
     <button class="icon-btn" type="button" id="playerClose" aria-label="Close player">←</button>
     <div class="p-title"><strong id="playerTitle">Now playing</strong><small id="playerSub"></small></div>
+    <button class="btn btn-ghost btn-sm hidden" type="button" id="playerEpisodesBtn" aria-pressed="false" aria-controls="episodeDrawer" aria-label="Toggle episode list">☰ <span>Episodes</span></button>
     <button class="btn btn-ghost btn-sm" type="button" id="playerFullscreenBtn" aria-label="Toggle fullscreen" aria-pressed="false">⛶ <span>Fullscreen</span></button>
   </div>
-  <div class="player-body">
-    <div id="playerMount" class="player-mount"></div>
+  <div class="player-main" id="playerMain">
+    <div class="player-body">
+      <div id="playerMount" class="player-mount"></div>
+    </div>
+    <aside class="episode-drawer hidden" id="episodeDrawer" aria-label="Episodes"></aside>
   </div>
 </div>
 
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="./providers-config.js"></script>
+<script src="./anix-backend.js"></script>
 <script src="./providers.js"></script>
 <script src="./anix-store.js"></script>
 <script src="./anix-metadata.js"></script>

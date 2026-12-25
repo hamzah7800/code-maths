@@ -12,8 +12,9 @@ UPLOAD THESE FILES TO THE ROOT OF THE EXISTING REPOSITORY, preserving folders:
 - games/koma/vendor/jszip.min.js
 - netlify/functions/proxy.mjs
 - netlify/functions/anix.mjs
-- games/anix/index.html, anix.css, providers-config.js, providers.js, anix-store.js, anix-metadata.js, anix-player.js, anix-app.js (replace the old Anix page; drive.js is no longer loaded)
-- tests/anix-providers-smoke.mjs, tests/anix-tmdb-smoke.mjs, tests/anix-store-smoke.mjs, tests/fake-indexeddb.mjs, tests/anix-browser-smoke.cjs
+- netlify/functions/web.mjs
+- games/anix/index.html, anix.css, providers-config.js, anix-backend.js, providers.js, anix-store.js, anix-metadata.js, anix-player.js, anix-app.js (replace the old Anix page; drive.js is no longer loaded)
+- tests/anix-providers-smoke.mjs, tests/anix-tmdb-smoke.mjs, tests/anix-store-smoke.mjs, tests/web-proxy-smoke.mjs, tests/fake-indexeddb.mjs, tests/anix-browser-smoke.cjs
 - netlify.toml
 - scripts/build-netlify.mjs
 - tests/netlify-function-smoke.mjs
@@ -47,7 +48,7 @@ https://koma-reader-hz.netlify.app/
 The Koma frontend automatically uses the same-origin Netlify API on *.netlify.app.
 The existing GitHub Pages copy continues to use the current Vercel API.
 
-ANIX v2 (TMDB METADATA + APPROVED EMBED PLAYBACK)
+ANIX 3.0 (TMDB METADATA + APPROVED EMBED PLAYBACK + RATINGS + EPISODE DRAWER + DIAGNOSTICS)
 After the Netlify deploy finishes, open:
 - Netlify: https://koma-reader-hz.netlify.app/games/anix/
 - GitHub Pages: https://hamzah7800.github.io/code-maths/games/anix/
@@ -57,15 +58,21 @@ Anix needs ONE TMDB credential on the server (never in GitHub, HTML or browser s
 - TMDB_ACCESS_TOKEN = TMDB v4 read access token (preferred when both are set).
 Add it under Netlify -> Site configuration -> Environment variables, then redeploy.
 
-Check the metadata endpoint first:
-https://koma-reader-hz.netlify.app/api/anix?type=health
-Expected JSON includes: "ok": true, "configured": true, "service": "Anix TMDB API".
-If "configured": false, the app loads but shows TMDB setup instructions instead of catalogues.
+Check the endpoints first:
+- https://koma-reader-hz.netlify.app/api/anix?type=health
+  Expected JSON includes: "ok": true, "configured": true, "service": "Anix TMDB API".
+  If "configured": false, the app loads but shows TMDB setup instructions instead of catalogues.
+- https://koma-reader-hz.netlify.app/api/anix?type=diagnostics
+  Runs live TMDB auth/search/details probes and returns real upstream statuses/codes without secrets.
+- https://koma-reader-hz.netlify.app/api/web?health=1
+  Expected JSON includes: "ok": true and "service": "Code Maths Web Proxy".
 
 Notes:
-- Metadata comes from TMDB through /api/anix. Playback uses CineSrc as primary and the VidSrc mirrors (vidsrc.ir, vidsrc2.ru, vidsrc.sh) as fallbacks. Only these hosts are allowlisted in games/anix/providers-config.js.
-- Library data (watchlist, favourites, Continue Watching, history, settings) is stored on-device in IndexedDB. Legacy anix.v1.* localStorage keys are copied without being deleted and can be rolled back from Providers & settings.
-- The static GitHub Pages copy calls the same public /api/anix endpoint on the Netlify site, so the TMDB env var must be set on Netlify for GitHub Pages metadata to work.
+- Backend URLs are centralised in games/anix/anix-backend.js. Netlify hosts use same-origin /api/anix and /api/web; GitHub Pages uses https://koma-reader-hz.netlify.app. Requests never silently bypass the proxy.
+- Metadata comes from TMDB through /api/anix. Playback uses CineSrc as primary and the VidSrc mirrors (vidsrc.ir, vidsrc2.ru, vidsrc.sh) as fallbacks. Only these hosts are allowlisted in games/anix/providers-config.js. The web proxy default allowlist also includes the four embed hosts so Anix can run HEAD availability checks through /api/web; playback itself stays in the provider iframe.
+- Library data (watchlist, favourites, Continue Watching, history, personal 1-10 ratings, search history and settings) is stored on-device in IndexedDB (anix.v2.db, store version 2). Legacy anix.v1.* localStorage keys are copied without being deleted and can be rolled back from Providers & settings. Older backups imported without ratings keep existing personal ratings.
+- The diagnostics screen separately checks backend availability, Anix API, TMDB auth, TMDB search, TMDB details, provider configuration, provider availability and web proxy connectivity, showing real HTTP statuses/errors. Providers that fail an availability check are shown as unavailable and skipped for playback. A provider is only checked when the user runs a check or diagnostics; nothing is invented.
+- The static GitHub Pages copy calls the same public /api/anix and /api/web endpoints on the Netlify site, so the TMDB env var must be set on Netlify for GitHub Pages metadata to work.
 - Playback availability depends on the embed providers. Anix does not proxy video streams or expose any TMDB key to the page.
 
 SAFETY

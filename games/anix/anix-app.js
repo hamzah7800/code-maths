@@ -8,6 +8,7 @@
   var Store = window.AnixStore;
   var Meta = window.AnixMetadata;
   var PlayerLib = window.AnixPlayer;
+  var Backend = window.AnixBackend;
 
   var MOVIE_SORTS = [
     { value: 'popular', label: 'Popular' },
@@ -26,6 +27,9 @@
   ];
   var QUALITY_OPTIONS = ['auto', '1080', '720', '480'];
   var RATE_OPTIONS = ['0.5', '0.75', '1', '1.25', '1.5', '2'];
+  var PROVIDER_HEALTH_TTL_MS = 10 * 60 * 1000;
+  var EPISODE_PAGE_SIZE = 40;
+  var RATING_SCORES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
   var state = {
     booted: false,
@@ -38,6 +42,9 @@
     favourites: [],
     progress: [],
     history: [],
+    ratings: [],
+    searchHistory: [],
+    ratingsFilter: 'all',
     migration: null,
     health: { configured: null, checked: false, error: '' },
     genres: { movie: null, tv: null },
@@ -46,8 +53,14 @@
       movie: { genre: '', sort: 'popular', page: 0, totalPages: 0, items: [], loading: false, error: '', token: 0 },
       tv: { genre: '', sort: 'popular', page: 0, totalPages: 0, items: [], loading: false, error: '', token: 0 }
     },
-    search: { query: '', loaded: false, items: [], total: 0, error: null, token: 0, timer: 0 },
+    search: { query: '', loaded: false, items: [], total: 0, totalPages: 0, page: 1, loadingMore: false, error: null, token: 0, timer: 0 },
     detail: { key: '', media: '', id: 0, data: null, seasonNumber: null, seasonData: null, seasonError: '', firstEpisode: 1 },
+    providerHealth: {},
+    diagnostics: { running: false, results: null, checkedAt: 0 },
+    episodes: {
+      open: false, tvId: 0, showTitle: '', seasons: [], seasonsLoading: false, seasonNumber: null, seasonData: null,
+      seasonLoading: false, seasonError: '', query: '', filter: 'all', limit: EPISODE_PAGE_SIZE, seasonToken: 0, lastPlayingKey: ''
+    },
     cardIndex: new Map(),
     activePlayer: null,
     pendingSaves: []
@@ -114,7 +127,7 @@
   }
   function artFallback(title, kind) {
     var label = initialsOf(title);
-    var bg = kind === 'tv' ? '#1e2748' : '#3a1c22';
+    var bg = kind === 'tv' ? '#341417' : '#2a1215';
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 450"><rect width="300" height="450" fill="' + bg + '"/><text x="150" y="248" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-weight="800" font-size="110" fill="rgba(255,255,255,.82)">' + label + '</text></svg>';
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
@@ -165,6 +178,35 @@
     }).sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
     return rows[0] || null;
   }
+
+  // Last watched episode of a show, including completed episodes, so reopening
+  // the show restores the episode the viewer reached last.
+  function lastWatchedEpisodeProgress(tmdbId) {
+    var id = Number(tmdbId);
+    var rows = state.progress.filter(function (p) {
+      return p && p.mediaType === 'tv' && Number(p.tmdbId) === id && p.season != null && p.episode != null;
+    }).sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
+    return rows[0] || null;
+  }
+
+  function ratingForKey(key) {
+    return (state.ratings || []).find(function (row) { return row && row.key === key; }) || null;
+  }
+
+  function providerHealthState(providerId) {
+    var health = state.providerHealth[providerId];
+    if (!health) return { status: 'unknown' };
+    if (health.status === 'reachable' && health.checkedAt && Date.now() - health.checkedAt > PROVIDER_HEALTH_TTL_MS) {
+      return { status: 'unknown', stale: true, checkedAt: health.checkedAt, httpStatus: health.httpStatus, message: 'Last check expired.' };
+    }
+    return health;
+  }
+
+  function blockedProviderIds() {
+    return P.embedProviders().filter(function (provider) {
+      return providerHealthState(provider.id).status === 'unreachable';
+    }).map(function (provider) { return provider.id; });
+  }
   function unfinishedMovieProgress(tmdbId) {
     var key = 'movie:' + Number(tmdbId);
     var row = state.progress.find(function (p) { return p && p.key === key && !p.completed && Number(p.currentTime) > 5; });
@@ -175,7 +217,8 @@
     var map = {
       navWatchlistCount: state.watchlist.length,
       navFavouritesCount: state.favourites.length,
-      navContinueCount: continueEntries().length
+      navContinueCount: continueEntries().length,
+      navRatingsCount: state.ratings.length
     };
     Object.keys(map).forEach(function (id) {
       var el = $(id);
@@ -192,6 +235,8 @@
       state.favourites = data.favourites || [];
       state.progress = data.progress || [];
       state.history = data.history || [];
+      state.ratings = data.ratings || [];
+      state.searchHistory = data.searchHistory || [];
       state.migration = data.migration || null;
       updateNavCounts();
       return data;
@@ -261,7 +306,7 @@
     if (first === 'legacy') {
       return { name: 'legacy', params: { key: q.get('key') || '' } };
     }
-    if (['watchlist', 'favourites', 'continue', 'history', 'providers'].indexOf(first) !== -1) {
+    if (['watchlist', 'favourites', 'continue', 'history', 'providers', 'ratings', 'diagnostics'].indexOf(first) !== -1) {
       return { name: first, params: {} };
     }
     return { name: 'home', params: {} };
@@ -283,6 +328,8 @@
     if (route.name === 'search') return 'search';
     if (route.name === 'movies' || route.name === 'tv') return route.name + ':' + (p.genre || '') + ':' + (p.sort || '');
     if (route.name === 'providers') return 'providers';
+    if (route.name === 'ratings') return 'ratings';
+    if (route.name === 'diagnostics') return 'diagnostics';
     if (route.name === 'legacy') return 'legacy:' + (p.key || '');
     return route.name;
   }
@@ -296,6 +343,7 @@
     state.route = route;
     var routeKey = JSON.stringify(route);
     state.routeKey = routeKey;
+    if (state.search.timer) { clearTimeout(state.search.timer); state.search.timer = 0; }
     closeSidebar();
     stopHeroRotation();
     updateActiveNav(route.name);
@@ -315,6 +363,8 @@
     else if (route.name === 'continue') { paintContinueView(root); promise = Promise.resolve(); }
     else if (route.name === 'history') { paintHistoryView(root); promise = Promise.resolve(); }
     else if (route.name === 'providers') { paintProvidersView(root); promise = Promise.resolve(); }
+    else if (route.name === 'ratings') { paintRatingsView(root); promise = Promise.resolve(); }
+    else if (route.name === 'diagnostics') { paintDiagnosticsView(root); promise = Promise.resolve(); }
     else if (route.name === 'legacy') { paintLegacyView(root, route.params.key); promise = Promise.resolve(); }
     else { window.location.hash = '#/home'; promise = Promise.resolve(); }
     syncSearchUi();
@@ -393,6 +443,7 @@
       '<img src="' + esc(poster) + '" data-fallback="' + esc(fallback) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' +
       '<span class="card-badge' + (isTv ? ' tv' : '') + '">' + (item.legacy ? 'LEGACY' : isTv ? 'TV' : 'MOVIE') + '</span>' +
       (rating ? '<span class="card-rate">★ ' + esc(rating) + '</span>' : '') +
+      (opts.userScore ? '<span class="card-user-rate">You: ' + esc(opts.userScore) + '/10</span>' : '') +
       (item.legacy ? '' : '<span class="card-play" aria-hidden="true">▶</span>') +
       '</a>' +
       '<div class="card-body">' +
@@ -457,11 +508,76 @@
       input.value = '';
     }
     if (clear) clear.classList.toggle('hidden', !input.value);
+    hideSearchSuggestions();
+  }
+
+  function hideSearchSuggestions() {
+    var box = $('searchSuggestions');
+    if (!box) return;
+    box.classList.add('hidden');
+    box.innerHTML = '';
+  }
+
+  function suggestTitleMatches(query) {
+    var needle = String(query || '').trim().toLowerCase();
+    if (!needle) return [];
+    var out = [];
+    var seen = new Set();
+    state.cardIndex.forEach(function (item) {
+      if (!item || !item.key || item.legacy || !item.tmdbId) return;
+      if (String(item.title || '').toLowerCase().indexOf(needle) === -1) return;
+      if (seen.has(item.key)) return;
+      seen.add(item.key);
+      out.push(item);
+    });
+    return out.slice(0, 5);
+  }
+
+  function renderSearchSuggestions() {
+    var box = $('searchSuggestions');
+    if (!box) return;
+    var input = $('searchInput');
+    var query = input ? input.value.trim() : '';
+    var needle = query.toLowerCase();
+    // Suggestions come from local data only (recent searches and titles that are
+    // already loaded in this session), so typing never adds extra TMDB requests.
+    var history = (state.searchHistory || []).filter(function (entry) {
+      return !needle || entry.toLowerCase().indexOf(needle) !== -1;
+    }).slice(0, 5);
+    var titles = suggestTitleMatches(query);
+    var html = '';
+    if (history.length) {
+      html += '<div class="suggest-label">Recent searches</div>' + history.map(function (entry) {
+        return '<button class="suggest-item" type="button" role="option" data-suggestion="history" data-query="' + esc(entry) + '">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1M3.5 4.5v3.8h3.8M12 7.5V12l3 1.8"/></svg>' + esc(entry) + '</button>';
+      }).join('');
+    }
+    if (titles.length) {
+      html += '<div class="suggest-label">Titles</div>' + titles.map(function (item) {
+        return '<button class="suggest-item" type="button" role="option" data-suggestion="title" data-key="' + esc(item.key) + '" data-href="' + esc(detailHref(item)) + '">' +
+          '<img src="' + esc(item.poster || artFallback(item.title, item.mediaType)) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span>' + esc(item.title) + '</span>' +
+          '<small>' + (item.mediaType === 'tv' ? 'TV' : 'Movie') + (item.year ? ' · ' + esc(item.year) : '') + '</small></button>';
+      }).join('');
+    }
+    if (!html) { hideSearchSuggestions(); return; }
+    box.innerHTML = html;
+    box.classList.remove('hidden');
+  }
+
+  function rememberSearch(query) {
+    var q = String(query || '').trim();
+    if (!q) return Promise.resolve();
+    return Store.addSearchHistory(q).then(function (list) {
+      state.searchHistory = list || [];
+      return list;
+    }).catch(function () { return state.searchHistory; });
   }
 
   function goSearch(query, media) {
     var q = String(query || '').trim();
     if (!q) return;
+    hideSearchSuggestions();
+    rememberSearch(q);
     var mediaPart = media && media !== 'all' ? '&media=' + encodeURIComponent(media) : '';
     var hash = '#/search?q=' + encodeURIComponent(q) + mediaPart;
     if (window.location.hash === hash) renderRoute();
@@ -476,10 +592,12 @@
     if (clear) clear.classList.toggle('hidden', !input.value);
     clearTimeout(state.search.timer);
     if (!value) {
+      hideSearchSuggestions();
       setSearchLoading(false);
       if (state.route.name === 'search') window.location.hash = '#/home';
       return;
     }
+    renderSearchSuggestions();
     var media = state.route.name === 'search' ? state.route.params.media : 'all';
     state.search.timer = setTimeout(function () { goSearch(value, media); }, Number(appConfig().searchDebounceMs) || 280);
   }
@@ -733,9 +851,19 @@
 
   /* ---------------- instant debounced search ---------------- */
 
+  function searchHistoryPanelHtml() {
+    if (!state.searchHistory || !state.searchHistory.length) return '';
+    return '<div class="settings-panel" style="margin-top:16px"><h2>Recent searches</h2>' +
+      '<div class="chips">' + state.searchHistory.map(function (entry) {
+        return '<button class="chip" type="button" data-suggestion="history" data-query="' + esc(entry) + '">' + esc(entry) + '</button>';
+      }).join('') + '</div>' +
+      '<div class="settings-actions"><button class="btn btn-ghost btn-sm" type="button" data-action="clear-search-history">Clear search history</button></div></div>';
+  }
+
   function searchLandingHtml() {
     return '<div class="view-head"><div><p class="eyebrow">Search</p><h1>Find something to watch</h1><p>Type a movie or TV show name in the search box. Results update as you type.</p></div></div>' +
-      '<div class="state-box"><strong>Start typing to search</strong><span>Search uses TMDB and covers movies and TV series.</span><div class="row"><a class="btn btn-primary btn-sm" href="#/movies">Browse movies</a><a class="btn btn-ghost btn-sm" href="#/tv">Browse TV shows</a></div></div>';
+      '<div class="state-box"><strong>Start typing to search</strong><span>Search uses TMDB and covers movies and TV series.</span><div class="row"><a class="btn btn-primary btn-sm" href="#/movies">Browse movies</a><a class="btn btn-ghost btn-sm" href="#/tv">Browse TV shows</a></div></div>' +
+      searchHistoryPanelHtml();
   }
 
   function searchLoadingHtml(query) {
@@ -763,7 +891,39 @@
     var body = shown.length
       ? '<div class="grid">' + shown.map(function (item) { return cardHtml(item); }).join('') + '</div>'
       : '<div class="state-box"><strong>No ' + (media === 'tv' ? 'TV shows' : media === 'movie' ? 'movies' : 'titles') + ' found</strong><span>Try a different spelling or a shorter search.</span></div>';
+    if (state.search.totalPages > state.search.page) {
+      body += '<div class="load-more"><button class="btn" type="button" data-action="load-more-search"' + (state.search.loadingMore ? ' disabled' : '') + '>' + (state.search.loadingMore ? 'Loading…' : 'Load more results') + '</button></div>';
+    }
     root.innerHTML = head + tabs + body;
+  }
+
+  function loadMoreSearch() {
+    var search = state.search;
+    if (!search || search.loadingMore || !search.totalPages || search.page >= search.totalPages) return Promise.resolve();
+    var query = state.route.name === 'search' ? state.route.params.q : search.query;
+    var media = state.route.name === 'search' ? state.route.params.media || 'all' : 'all';
+    if (!query) return Promise.resolve();
+    var token = ++search.token;
+    search.loadingMore = true;
+    paintSearch($('viewRoot'), query, media);
+    return Meta.search(query, search.page + 1, '').then(function (data) {
+      if (token !== state.search.token) return;
+      var seen = new Set(state.search.items.map(function (item) { return item.key; }));
+      (data.items || []).forEach(function (item) {
+        if (!seen.has(item.key)) { seen.add(item.key); state.search.items.push(item); }
+      });
+      state.search.page = data.page || (search.page + 1);
+      state.search.totalPages = data.totalPages || 0;
+      state.search.total = data.totalResults || state.search.items.length;
+      state.search.loadingMore = false;
+      registerCards(data.items || []);
+      if (state.route.name === 'search') paintSearch($('viewRoot'), state.route.params.q, state.route.params.media || 'all');
+    }).catch(function (error) {
+      if (token !== state.search.token) return;
+      state.search.loadingMore = false;
+      toast((error && error.message) || 'Could not load more results.');
+      if (state.route.name === 'search') paintSearch($('viewRoot'), state.route.params.q, state.route.params.media || 'all');
+    });
   }
 
   function renderSearch(root, route, token) {
@@ -780,6 +940,7 @@
       root.innerHTML = '<div class="view-head"><div><p class="eyebrow">Search</p><h1>Search</h1></div></div>' + metadataSetupHtml();
       return Promise.resolve();
     }
+    rememberSearch(query);
     if (state.search.query === query && state.search.loaded) {
       setSearchLoading(false);
       paintSearch(root, query, media);
@@ -790,12 +951,18 @@
     var searchToken = ++state.search.token;
     return Meta.search(query, 1, '').then(function (data) {
       if (token !== state.viewToken || searchToken !== state.search.token) return;
-      state.search = { query: query, loaded: true, items: data.items || [], total: data.totalResults || (data.items || []).length, error: null, token: searchToken, timer: 0 };
+      state.search = {
+        query: query, loaded: true, items: data.items || [], total: data.totalResults || (data.items || []).length,
+        totalPages: data.totalPages || 0, page: data.page || 1, loadingMore: false, error: null, token: searchToken, timer: 0
+      };
       setSearchLoading(false);
       paintSearch(root, query, media);
     }).catch(function (error) {
       if (token !== state.viewToken || searchToken !== state.search.token) return;
-      state.search = { query: query, loaded: true, items: [], total: 0, error: error, token: searchToken, timer: 0 };
+      state.search = {
+        query: query, loaded: true, items: [], total: 0, totalPages: 0, page: 1,
+        loadingMore: false, error: error, token: searchToken, timer: 0
+      };
       setSearchLoading(false);
       paintSearch(root, query, media);
     });
@@ -822,7 +989,10 @@
     if (rating) meta.push('★ ' + rating);
     var play = '<button class="btn btn-primary btn-sm" type="button" data-action="play-detail" data-season="' + ep.season + '" data-episode="' + ep.episode + '" data-name="' + esc(ep.name) + '">' + (resumable ? '▶ Resume' : '▶ Play') + '</button>';
     var restart = resumable ? '<button class="btn btn-ghost btn-sm" type="button" data-action="play-detail" data-season="' + ep.season + '" data-episode="' + ep.episode + '" data-name="' + esc(ep.name) + '" data-restart="1">↺ Start over</button>' : '';
-    var progressLine = resumable ? '<div class="episode-meta">Resume at ' + esc(fmtTime(saved.currentTime)) + (saved.duration ? ' of ' + esc(fmtTime(saved.duration)) : '') + ' · ' + pct + '% watched</div>' : '';
+    var completed = Boolean(saved && saved.completed);
+    var progressLine = resumable
+      ? '<div class="episode-meta">Resume at ' + esc(fmtTime(saved.currentTime)) + (saved.duration ? ' of ' + esc(fmtTime(saved.duration)) : '') + ' · ' + pct + '% watched</div>'
+      : completed ? '<div class="episode-meta">✓ Watched</div>' : '';
     return '<article class="episode-card" data-episode-key="' + esc(ep.key) + '">' +
       '<button class="episode-thumb" type="button" data-action="play-detail" data-season="' + ep.season + '" data-episode="' + ep.episode + '" data-name="' + esc(ep.name) + '" aria-label="Play episode ' + ep.episode + ': ' + esc(ep.name) + '">' +
       '<img src="' + esc(ep.still || fallback) + '" data-fallback="' + esc(fallback) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' +
@@ -834,13 +1004,54 @@
       (ep.overview ? '<p class="episode-overview">' + esc(ep.overview) + '</p>' : '') +
       progressLine +
       (resumable ? '<span class="progress-track"><span class="progress-fill" style="width:' + pct + '%"></span></span>' : '') +
+      (completed ? '<span class="progress-track"><span class="progress-fill" style="width:100%"></span></span>' : '') +
       '<div class="episode-actions">' + play + restart + '</div>' +
       '</div></article>';
+  }
+
+  function tmdbStarsHtml(rating) {
+    var value = Math.max(0, Math.min(10, Number(rating) || 0));
+    var full = Math.round(value / 2);
+    var stars = '';
+    for (var i = 0; i < 5; i++) stars += '<span class="' + (i < full ? '' : 'off') + '">★</span>';
+    return '<div class="star-row" role="img" aria-label="TMDB rating ' + esc(fmtRating(value)) + ' out of 10">' + stars + '</div>';
+  }
+
+  function personalStarsHtml(data, myRating) {
+    var score = myRating ? Number(myRating.score) : 0;
+    var stars = RATING_SCORES.map(function (n) {
+      var on = n <= score;
+      return '<button type="button" class="star-btn' + (on ? ' on' : '') + '" data-action="set-rating" data-key="' + esc(data.key) + '" data-score="' + n + '" aria-label="Rate ' + n + ' out of 10" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + n + ' / 10">★</button>';
+    }).join('');
+    return '<div class="star-rate" role="group" aria-label="Your rating from 1 to 10">' + stars + '</div>';
+  }
+
+  function ratingSectionHtml(data, myRating) {
+    var tmdbRating = Number(data.rating) || 0;
+    var votes = Number(data.voteCount) || 0;
+    var tmdbBlock;
+    if (tmdbRating > 0) {
+      tmdbBlock = '<div class="rating-score">' + esc(fmtRating(tmdbRating)) + '<small>/10</small></div>' + tmdbStarsHtml(tmdbRating) +
+        '<span class="rating-count">' + (votes > 0 ? votes.toLocaleString() + ' TMDB vote' + (votes === 1 ? '' : 's') : 'No vote count available') + '</span>';
+    } else {
+      tmdbBlock = '<div class="rating-unavailable">Not rated on TMDB yet. No score or vote count is shown.</div>';
+    }
+    var personalBlock = personalStarsHtml(data, myRating) +
+      '<div class="rating-actions"><span class="rating-value">' + (myRating ? 'Your rating: ' + myRating.score + '/10' : 'Not rated yet') + '</span>' +
+      (myRating ? '<button class="btn btn-ghost tiny" type="button" data-action="remove-rating" data-key="' + esc(data.key) + '">Remove rating</button>' : '') + '</div>' +
+      '<span class="rating-count">Personal ratings stay in this browser (IndexedDB) and stay separate from TMDB ratings.</span>';
+    return '<section class="detail-section" id="ratingsSection"><div class="detail-section-head"><h2>Ratings</h2><span class="muted">TMDB vs your rating</span></div>' +
+      '<div class="rating-grid">' +
+      '<div class="rating-panel tmdb-rating"><span class="rating-panel-label">TMDB rating</span>' + tmdbBlock + '</div>' +
+      '<div class="rating-panel personal"><span class="rating-panel-label">Your rating</span>' + personalBlock + '</div>' +
+      '</div></section>';
   }
 
   function detailHtml(data, seasonNumber, seasonData, seasonError, firstEpisode) {
     var isTv = data.mediaType === 'tv';
     var latest = isTv ? latestShowProgress(data.tmdbId) : unfinishedMovieProgress(data.tmdbId);
+    var lastWatched = isTv ? lastWatchedEpisodeProgress(data.tmdbId) : null;
+    var myRating = ratingForKey(data.key);
     var inWatchlist = state.watchlist.some(function (w) { return w.key === data.key; });
     var inFav = state.favourites.some(function (f) { return f.key === data.key; });
     var fallback = artFallback(data.title, data.mediaType);
@@ -849,6 +1060,7 @@
     var rating = fmtRating(data.rating);
     var meta = [];
     if (rating) meta.push('<span class="pill star">★ ' + esc(rating) + '</span>');
+    if (myRating) meta.push('<span class="pill user">Your rating: ' + esc(myRating.score) + '/10</span>');
     if (data.year) meta.push('<span class="pill">' + esc(data.year) + '</span>');
     if (isTv) {
       if (data.numberOfSeasons) meta.push('<span class="pill">' + data.numberOfSeasons + ' season' + (data.numberOfSeasons === 1 ? '' : 's') + '</span>');
@@ -860,12 +1072,17 @@
 
     var playLabel, playAttrs = ' data-auto="1"';
     if (isTv) {
-      playLabel = latest ? '▶ Resume S' + latest.season + ' E' + latest.episode : '▶ Play S' + seasonNumber + ' E' + firstEpisode;
-      playAttrs += ' data-season="' + seasonNumber + '" data-episode="' + firstEpisode + '"';
+      var target = latest
+        ? { season: latest.season, episode: latest.episode, title: latest.episodeTitle || '', resumable: true }
+        : lastWatched
+          ? { season: lastWatched.season, episode: lastWatched.episode, title: lastWatched.episodeTitle || '', resumable: false }
+          : { season: seasonNumber, episode: firstEpisode, title: '', resumable: false };
+      playLabel = (target.resumable ? '▶ Resume S' : '▶ Play S') + target.season + ' E' + target.episode;
+      playAttrs += ' data-season="' + target.season + '" data-episode="' + target.episode + '" data-name="' + esc(target.title) + '"';
     } else {
       playLabel = latest ? '▶ Resume from ' + fmtTime(latest.currentTime) : '▶ Play';
     }
-    var restartBtn = latest ? '<button class="btn" type="button" data-action="play-detail"' + playAttrs + ' data-restart="1">↺ Start over</button>' : '';
+    var restartBtn = (latest || lastWatched) ? '<button class="btn" type="button" data-action="play-detail"' + playAttrs + ' data-restart="1">↺ Start over</button>' : '';
     var actions = '<div class="detail-actions">' +
       '<button class="btn btn-primary" type="button" data-action="play-detail"' + playAttrs + '>' + esc(playLabel) + '</button>' +
       restartBtn +
@@ -904,7 +1121,8 @@
       (meta.length ? '<div class="detail-meta">' + meta.join('') + '</div>' : '') +
       '<p class="detail-overview">' + esc(data.overview || 'No overview is available for this title yet.') + '</p>' +
       actions + '</div></div></section>' +
-      '<section class="detail-section"><div class="detail-section-head"><h2>Details</h2></div>' + factsHtml + '</section>';
+      '<section class="detail-section"><div class="detail-section-head"><h2>Details</h2></div>' + factsHtml + '</section>' +
+      ratingSectionHtml(data, myRating);
 
     if (isTv) {
       var seasons = data.seasons || [];
@@ -972,7 +1190,7 @@
       var seasonPromise;
       if (media === 'tv') {
         var validNumbers = new Set((data.seasons || []).map(function (s) { return s.seasonNumber; }));
-        var progress = latestShowProgress(id);
+        var progress = latestShowProgress(id) || lastWatchedEpisodeProgress(id);
         var requested = route.params.season != null ? Number(route.params.season) : null;
         if (requested != null && validNumbers.has(requested)) seasonNumber = requested;
         else if (progress && validNumbers.has(progress.season)) seasonNumber = progress.season;
@@ -1060,6 +1278,29 @@
     root.innerHTML = html;
   }
 
+  function paintRatingsView(root) {
+    var items = state.ratings || [];
+    var filter = String(state.ratingsFilter || 'all');
+    var shown = filter === 'all' ? items : items.filter(function (row) { return Number(row.score) === Number(filter); });
+    registerCards(items);
+    var options = '<option value="all"' + (filter === 'all' ? ' selected' : '') + '>All ratings</option>' + RATING_SCORES.slice().reverse().map(function (n) {
+      return '<option value="' + n + '"' + (filter === String(n) ? ' selected' : '') + '>' + n + ' / 10</option>';
+    }).join('');
+    var html = '<div class="view-head"><div><p class="eyebrow">Your space</p><h1>My ratings</h1><p>Personal ratings you saved from 1 to 10. Stored on this device and kept separate from TMDB ratings.</p></div></div>';
+    if (!items.length) {
+      html += '<div class="state-box"><strong>No personal ratings yet</strong><span>Open any movie or TV show and use the rating stars to score it from 1 to 10.</span><div class="row"><a class="btn btn-primary btn-sm" href="#/movies">Browse movies</a><a class="btn btn-ghost btn-sm" href="#/tv">Browse TV shows</a></div></div>';
+    } else {
+      html += '<div class="rating-filter"><label class="field">Filter by rating <select id="ratingFilter" aria-label="Filter by personal rating">' + options + '</select></label>' +
+        '<span class="muted">' + shown.length + ' of ' + items.length + ' rated title' + (items.length === 1 ? '' : 's') + '</span></div>';
+      if (!shown.length) {
+        html += '<div class="state-box"><strong>No titles rated ' + esc(filter) + '/10</strong><span>Choose another filter or rate more titles.</span></div>';
+      } else {
+        html += '<div class="grid">' + shown.map(function (item) { return cardHtml(item, { removeAction: 'remove-rating', userScore: item.score }); }).join('') + '</div>';
+      }
+    }
+    root.innerHTML = html;
+  }
+
   function findLegacyRecord(key) {
     var fullKey = key.indexOf('legacy:') === 0 ? key : 'legacy:' + key;
     var pools = [state.watchlist, state.favourites, state.progress, state.history];
@@ -1122,6 +1363,289 @@
     }).join('') + '</select></label>';
   }
 
+  /* ---------------- provider availability + diagnostics ---------------- */
+
+  function describeProviderHealth(provider) {
+    var supports = provider.supports || {};
+    var supportsAny = supports.movie !== false || supports.tv !== false;
+    if (!supportsAny) return { status: 'unsupported', label: 'Unsupported', cls: 'warn', detail: 'This provider supports no media types.' };
+    var health = providerHealthState(provider.id);
+    if (health.status === 'checking') return { status: 'checking', label: 'Checking…', cls: 'neutral', detail: 'Testing the endpoint through the backend web proxy.' };
+    if (health.status === 'reachable') {
+      return { status: 'reachable', label: 'Working', cls: 'good', detail: 'Reachable' + (health.httpStatus ? ' · HTTP ' + health.httpStatus : '') + (health.checkedAt ? ' · ' + timeAgo(health.checkedAt) : '') };
+    }
+    if (health.status === 'unreachable') {
+      return { status: 'unreachable', label: 'Unavailable', cls: 'bad', detail: (health.httpStatus ? 'HTTP ' + health.httpStatus + ' · ' : '') + (health.message || 'The endpoint failed its last availability check.') };
+    }
+    return { status: 'unknown', label: 'Not checked', cls: 'neutral', detail: 'Check reachability to test the embed endpoint through the backend proxy.' };
+  }
+
+  function providerProbeUrl(provider) {
+    if (!provider || !provider.embedBase) return '';
+    return String(provider.embedBase).replace(/\/+$/, '') + '/movie/603';
+  }
+
+  function checkProviderHealth(provider, options) {
+    var opts = options || {};
+    if (!provider) return Promise.resolve({ status: 'unknown' });
+    var existing = providerHealthState(provider.id);
+    if (existing.status === 'checking' && !opts.force) return Promise.resolve(existing);
+    state.providerHealth[provider.id] = { status: 'checking', httpStatus: null, checkedAt: Date.now(), message: '' };
+    if (!opts.silent) {
+      if (state.route.name === 'providers') paintProvidersView($('viewRoot'));
+      else if (state.route.name === 'diagnostics') paintDiagnosticsView($('viewRoot'));
+    }
+    var target = providerProbeUrl(provider);
+    if (!target) {
+      var missing = { status: 'unreachable', httpStatus: null, checkedAt: Date.now(), message: 'Provider has no embed endpoint.' };
+      state.providerHealth[provider.id] = missing;
+      return Promise.resolve(missing);
+    }
+    function finish(record) {
+      state.providerHealth[provider.id] = record;
+      if (!opts.silent) {
+        if (state.route.name === 'providers') paintProvidersView($('viewRoot'));
+        else if (state.route.name === 'diagnostics') paintDiagnosticsView($('viewRoot'));
+      }
+      return record;
+    }
+    return Backend.proxyHead(target, { timeoutMs: 10000 }).then(function (result) {
+      if (result.hasUpstreamStatus) {
+        var status = Number(result.upstreamStatus) || 0;
+        var reachable = status >= 200 && status < 400;
+        return finish({
+          status: reachable ? 'reachable' : 'unreachable',
+          httpStatus: status,
+          checkedAt: Date.now(),
+          message: reachable ? '' : ((result.data && result.data.error) || result.error || ('The provider endpoint responded with HTTP ' + status + '.'))
+        });
+      }
+      var message = result.error || (result.data && result.data.error) || (result.code ? 'Web proxy error: ' + result.code : 'The web proxy could not reach the provider.');
+      return finish({ status: 'unreachable', httpStatus: null, checkedAt: Date.now(), message: message });
+    }).catch(function (error) {
+      return finish({ status: 'unreachable', httpStatus: null, checkedAt: Date.now(), message: (error && error.message) || 'Availability check failed.' });
+    });
+  }
+
+  function checkProviderById(providerId) {
+    var provider = P.embedProviders().find(function (entry) { return entry.id === providerId; }) || null;
+    if (!provider) { toast('Unknown provider.'); return Promise.resolve(null); }
+    return checkProviderHealth(provider, {}).then(function (record) {
+      var health = providerHealthState(providerId);
+      if (record && record.status === 'reachable') toast(provider.name + ' is reachable' + (record.httpStatus ? ' (HTTP ' + record.httpStatus + ')' : '') + '.');
+      else toast(provider.name + ' is unavailable: ' + ((health && health.message) || (record && record.httpStatus ? 'HTTP ' + record.httpStatus : 'check failed')));
+      return record;
+    });
+  }
+
+  function checkAllProviders() {
+    var providers = P.embedProviders();
+    if (!providers.length) return Promise.resolve([]);
+    providers.forEach(function (provider) {
+      state.providerHealth[provider.id] = { status: 'checking', httpStatus: null, checkedAt: Date.now(), message: '' };
+    });
+    if (state.route.name === 'providers') paintProvidersView($('viewRoot'));
+    else if (state.route.name === 'diagnostics') paintDiagnosticsView($('viewRoot'));
+    return Promise.all(providers.map(function (provider) {
+      return checkProviderHealth(provider, { silent: true, force: true });
+    })).then(function (rows) {
+      if (state.route.name === 'providers') paintProvidersView($('viewRoot'));
+      else if (state.route.name === 'diagnostics') paintDiagnosticsView($('viewRoot'));
+      var working = rows.filter(function (row) { return row && row.status === 'reachable'; }).length;
+      toast(working + ' of ' + rows.length + ' provider endpoints reachable.');
+      return rows;
+    });
+  }
+
+  function diagResult(ok, status, message, extra) {
+    return Object.assign({ ok: ok, status: status == null ? null : Number(status), message: message || '' }, extra || {});
+  }
+
+  function runBackendCheck() {
+    var url = Backend.resolveBackendOrigin() + '/api/anix?type=health';
+    return Backend.fetchRaw(url, { method: 'HEAD', timeoutMs: 8000, accept: 'application/json' }).then(function (result) {
+      if (result.status >= 200 && result.status < 500) {
+        return diagResult(true, result.status, 'Backend responded to a HEAD request at ' + url + '.');
+      }
+      return diagResult(false, result.status || null, result.error || 'The backend is not reachable.');
+    });
+  }
+
+  function runAnixApiCheck() {
+    var url = Backend.resolveApiBase() + '?type=health';
+    return Backend.probeJson(url, { timeoutMs: 8000 }).then(function (probe) {
+      if (!probe.httpOk) {
+        var err = (probe.data && probe.data.error) || probe.error || ('Anix API returned HTTP ' + probe.status + '.');
+        return diagResult(false, probe.status || null, err);
+      }
+      if (!probe.jsonOk || !probe.data) return diagResult(false, probe.status, 'Anix API returned invalid JSON.');
+      var data = probe.data;
+      var valid = data.ok === true && data.service === 'Anix TMDB API';
+      return diagResult(Boolean(valid), probe.status, valid
+        ? 'Anix API is online. TMDB configured: ' + (data.configured ? 'yes' : 'no') + '.'
+        : 'The Anix API returned an unexpected response.', { configured: Boolean(data.configured) });
+    });
+  }
+
+  function runProxyCheck() {
+    var url = Backend.resolveWebProxyHealthUrl();
+    return Backend.probeJson(url, { timeoutMs: 8000 }).then(function (probe) {
+      if (!probe.httpOk) {
+        var err = (probe.data && probe.data.error) || probe.error || ('Web proxy returned HTTP ' + probe.status + '.');
+        return diagResult(false, probe.status || null, err);
+      }
+      if (!probe.jsonOk || !probe.data) return diagResult(false, probe.status, 'The web proxy returned invalid JSON.');
+      var data = probe.data;
+      var valid = data.ok === true && data.service === 'Code Maths Web Proxy';
+      var hosts = data.allowlist && Array.isArray(data.allowlist.hosts) ? data.allowlist.hosts.length : 0;
+      return diagResult(Boolean(valid), probe.status, valid
+        ? 'Web proxy is online. ' + (data.enabled === false ? 'Proxy is disabled on this deployment. ' : '') + 'Allowlisted hosts: ' + hosts + '.'
+        : 'The web proxy returned an unexpected response.', { allowlistCount: hosts, enabled: data.enabled !== false });
+    });
+  }
+
+  function runTmdbDiagnostics() {
+    return Backend.fetchRaw(Backend.resolveApiBase() + '?type=diagnostics', { timeoutMs: 32000 }).then(function (result) {
+      if (!result.ok) {
+        var msg = (result.data && result.data.error) || result.error || ('Diagnostics endpoint returned HTTP ' + result.status + '.');
+        return { error: diagResult(false, result.status || null, msg) };
+      }
+      if (!result.jsonOk || !result.data || typeof result.data.checks !== 'object' || !result.data.checks) {
+        return { error: diagResult(false, result.status, 'The diagnostics endpoint returned invalid JSON.') };
+      }
+      var checks = result.data.checks;
+      function row(label, entry) {
+        var probe = entry && typeof entry === 'object' ? entry : {};
+        var tmdbStatus = Number(probe.status) > 0 ? Number(probe.status) : 0;
+        if (probe.ok) {
+          var extra = '';
+          if (label === 'auth') extra = ' · TMDB accepted the server credentials';
+          else if (label === 'search') extra = ' · ' + (probe.results != null ? probe.results + ' result' + (probe.results === 1 ? '' : 's') : 'response received');
+          else if (label === 'details') extra = ' · ' + (probe.title || ('TMDB id ' + probe.id));
+          return diagResult(true, result.status, 'TMDB responded with HTTP ' + (tmdbStatus || result.status) + extra + '.', { tmdbStatus: tmdbStatus });
+        }
+        return diagResult(false, tmdbStatus > 0 ? result.status : null, (probe.error || 'TMDB check failed.') + (probe.code ? ' (' + probe.code + ')' : ''), { tmdbStatus: tmdbStatus, code: probe.code });
+      }
+      return {
+        tmdbAuth: row('auth', checks.tmdbAuth),
+        tmdbSearch: row('search', checks.tmdbSearch),
+        tmdbDetails: row('details', checks.tmdbDetails)
+      };
+    });
+  }
+
+  function runProviderConfigCheck() {
+    var providers = P.embedProviders();
+    var invalid = P.getInvalidConfigs();
+    var allowlist = P.getAllowedHosts();
+    var allAllowed = providers.every(function (provider) {
+      return provider.hosts.every(function (host) { return allowlist.indexOf(host) !== -1; });
+    });
+    var configured = providers.every(function (provider) { return Boolean(provider.configured); });
+    var ok = providers.length > 0 && invalid.length === 0 && allAllowed && configured;
+    return diagResult(ok, 200,
+      providers.length + ' provider' + (providers.length === 1 ? '' : 's') + ' configured, ' + invalid.length + ' rejected, ' + allowlist.length + ' allowlisted host' + (allowlist.length === 1 ? '' : 's') + '.',
+      { providerIds: providers.map(function (provider) { return provider.id; }), invalid: invalid.length });
+  }
+
+  function runProviderAvailabilityCheck() {
+    var providers = P.embedProviders();
+    return Promise.all(providers.map(function (provider) {
+      return checkProviderHealth(provider, { silent: true, force: true }).then(function (record) {
+        return { id: provider.id, name: provider.name, status: record.status, httpStatus: record.httpStatus || null, message: record.message || '' };
+      });
+    })).then(function (rows) {
+      var working = rows.filter(function (row) { return row.status === 'reachable'; }).length;
+      return diagResult(working > 0, null, working + ' of ' + rows.length + ' provider endpoint' + (rows.length === 1 ? '' : 's') + ' reachable through the proxy.', { providers: rows });
+    });
+  }
+
+  function runDiagnostics() {
+    if (state.diagnostics.running) return Promise.resolve(state.diagnostics);
+    state.diagnostics = { running: true, checkedAt: 0, results: {} };
+    var results = {};
+    if (state.route.name === 'diagnostics') paintDiagnosticsView($('viewRoot'));
+    function update(key, value) {
+      results[key] = value;
+      state.diagnostics.results = Object.assign({}, results);
+      if (state.route.name === 'diagnostics') paintDiagnosticsView($('viewRoot'));
+    }
+    return runBackendCheck().then(function (r) { update('backend', r); return runAnixApiCheck(); })
+      .then(function (r) { update('anixApi', r); return runProxyCheck(); })
+      .then(function (r) { update('proxy', r); return runTmdbDiagnostics(); })
+      .then(function (tmdb) {
+        if (tmdb && tmdb.error) {
+          update('tmdbAuth', tmdb.error); update('tmdbSearch', tmdb.error); update('tmdbDetails', tmdb.error);
+        } else {
+          update('tmdbAuth', tmdb.tmdbAuth); update('tmdbSearch', tmdb.tmdbSearch); update('tmdbDetails', tmdb.tmdbDetails);
+        }
+        update('providerConfig', runProviderConfigCheck());
+        var pendingRows = P.embedProviders().map(function (provider) {
+          return { id: provider.id, name: provider.name, status: 'checking', httpStatus: null, message: '' };
+        });
+        update('providers', diagResult(null, null, 'Checking provider endpoints through the web proxy…', { providers: pendingRows }));
+        return runProviderAvailabilityCheck();
+      })
+      .then(function (providers) { update('providers', providers); })
+      .catch(function (error) { update('providers', diagResult(false, null, (error && error.message) || 'Diagnostics failed.')); })
+      .then(function () {
+        state.diagnostics.running = false;
+        state.diagnostics.checkedAt = Date.now();
+        state.diagnostics.results = Object.assign({}, results);
+        if (state.route.name === 'diagnostics') paintDiagnosticsView($('viewRoot'));
+        return state.diagnostics;
+      });
+  }
+
+  function diagCard(id, label, result) {
+    var stateClass = 'pending';
+    var badge = '<span class="badge neutral">Not run</span>';
+    if (result) {
+      if (result.pending) { badge = '<span class="badge neutral">Checking…</span>'; }
+      else if (result.ok === true) { stateClass = 'ok'; badge = '<span class="badge good">Working</span>'; }
+      else if (result.ok === false) { stateClass = 'fail'; badge = '<span class="badge bad">Failed</span>'; }
+      else { badge = '<span class="badge neutral">Info</span>'; }
+    }
+    var http = '';
+    if (result) {
+      if (result.status) http = '<span class="diag-http">HTTP ' + esc(result.status) + '</span>';
+      if (result.tmdbStatus > 0) http = '<span class="diag-http">' + (result.status ? 'Anix HTTP ' + esc(result.status) + ' · ' : '') + 'TMDB HTTP ' + esc(result.tmdbStatus) + '</span>';
+    }
+    var message = result ? esc(result.message || '') : 'Run diagnostics to test this check.';
+    var sub = '';
+    if (result && Array.isArray(result.providers)) {
+      sub = '<div class="diag-sub">' + result.providers.map(function (row) {
+        var rowCls = row.status === 'reachable' ? 'good' : row.status === 'unreachable' ? 'bad' : 'neutral';
+        var rowLabel = row.status === 'reachable' ? 'Working' : row.status === 'checking' ? 'Checking…' : row.status === 'unreachable' ? 'Unavailable' : 'Not checked';
+        var detail = (row.httpStatus ? ' HTTP ' + row.httpStatus : '') + (row.status === 'unreachable' && row.message ? ' · ' + row.message : '');
+        return '<div class="diag-sub-row"><span>' + esc(row.name || row.id || 'Provider') + '</span><span><span class="badge ' + rowCls + '">' + rowLabel + '</span>' + esc(detail) + '</span></div>';
+      }).join('') + '</div>';
+    }
+    return '<article class="diag-card ' + stateClass + '" data-diag="' + esc(id) + '"><div class="diag-head"><strong>' + esc(label) + '</strong>' + badge + '</div>' +
+      (http ? '<div>' + http + '</div>' : '') + '<p>' + message + '</p>' + sub + '</article>';
+  }
+
+  function paintDiagnosticsView(root) {
+    if (!root) return;
+    var diag = state.diagnostics;
+    var results = diag.results || {};
+    var html = '<div class="view-head"><div><p class="eyebrow">System checks</p><h1>Diagnostics</h1><p>Live checks for the backend, Anix API, TMDB credentials, provider configuration, provider endpoints and the web proxy. Every card shows the real HTTP status or error.</p></div></div>' +
+      '<div class="diag-actions"><button class="btn btn-primary btn-sm" type="button" data-action="run-diagnostics"' + (diag.running ? ' disabled' : '') + '>' + (diag.running ? 'Running checks…' : 'Run diagnostics') + '</button>' +
+      '<span class="muted">' + (diag.checkedAt ? 'Last run ' + esc(timeAgo(diag.checkedAt)) : 'Not run yet') + '</span></div>' +
+      '<div class="status-line"><span><strong>Backend</strong> <code>' + esc(Backend.resolveBackendOrigin()) + '</code></span><span><strong>Anix API</strong> <code>' + esc(Backend.resolveApiBase()) + '</code></span><span><strong>Web proxy</strong> <code>' + esc(Backend.resolveWebProxyBase()) + '</code></span></div>' +
+      '<div class="diag-grid">' +
+      diagCard('backend', 'Backend availability', results.backend) +
+      diagCard('anixApi', 'Anix API availability', results.anixApi) +
+      diagCard('tmdbAuth', 'TMDB authentication', results.tmdbAuth) +
+      diagCard('tmdbSearch', 'TMDB search', results.tmdbSearch) +
+      diagCard('tmdbDetails', 'TMDB details', results.tmdbDetails) +
+      diagCard('providerConfig', 'Provider configuration', results.providerConfig) +
+      diagCard('providers', 'Provider availability', results.providers) +
+      diagCard('proxy', 'Proxy connectivity', results.proxy) +
+      '</div>';
+    root.innerHTML = html;
+  }
+
   function paintProvidersView(root) {
     var prefs = state.prefs || Store.DEFAULT_PREFS;
     var providers = P.embedProviders();
@@ -1147,11 +1671,17 @@
       var allowedHosts = P.getAllowedHosts();
       var allowed = provider.hosts.every(function (host) { return allowedHosts.indexOf(host) !== -1; });
       var supports = provider.supports || {};
-      return '<article class="provider-card"><div class="provider-top"><h3>' + esc(provider.name) + '</h3><span class="badge ' + (index === 0 ? 'good' : 'neutral') + '">' + esc(provider.role || (index === 0 ? 'Primary' : 'Fallback')) + '</span></div>' +
+      var health = describeProviderHealth(provider);
+      var checking = health.status === 'checking';
+      return '<article class="provider-card" data-provider-card="' + esc(provider.id) + '"><div class="provider-top"><h3>' + esc(provider.name) + '</h3><span class="badge ' + (index === 0 ? 'good' : 'neutral') + '">' + esc(provider.role || (index === 0 ? 'Primary' : 'Fallback')) + '</span></div>' +
         '<p>' + esc(provider.note || 'Embed playback provider.') + '</p>' +
-        '<div class="chips"><span class="badge neutral">' + esc(provider.kind) + '</span><span class="badge neutral">' + (provider.protocol === 'cinesrc' ? 'CineSrc postMessage' : 'Manual episode controls') + '</span><span class="badge ' + (allowed ? 'good' : 'bad') + '">' + (allowed ? 'Allowlisted' : 'Not allowlisted') + '</span></div>' +
+        '<div class="chips"><span class="badge neutral">' + esc(provider.kind) + '</span><span class="badge neutral">' + (provider.protocol === 'cinesrc' ? 'CineSrc postMessage' : 'Manual episode controls') + '</span><span class="badge ' + (allowed ? 'good' : 'bad') + '">' + (allowed ? 'Allowlisted' : 'Not allowlisted') + '</span>' +
+        '<span class="badge ' + (provider.configured ? 'good' : 'bad') + '">' + (provider.configured ? 'Configured' : 'Not configured') + '</span></div>' +
+        '<div class="provider-health"><span class="badge ' + health.cls + '">' + esc(health.label) + '</span><span class="provider-health-text">' + esc(health.detail) + '</span>' +
+        '<button class="btn btn-ghost tiny" type="button" data-action="check-provider" data-provider="' + esc(provider.id) + '"' + (checking ? ' disabled' : '') + '>' + (checking ? 'Checking…' : 'Check') + '</button></div>' +
         '<div class="provider-foot">' + esc(provider.hosts.join(', ')) + ' · priority ' + esc(provider.priority) + ' · ' + (supports.movie ? 'movies' : '') + (supports.movie && supports.tv ? ' + ' : '') + (supports.tv ? 'TV' : '') + '</div></article>';
     }).join('') + '</div>';
+    html += '<div class="settings-actions"><button class="btn btn-ghost btn-sm" type="button" data-action="check-providers">Check all provider endpoints</button><a class="btn btn-ghost btn-sm" href="#/diagnostics">Open diagnostics</a></div>';
     html += '<p class="muted" style="margin-top:12px">Global allowlist: ' + P.getAllowedHosts().map(function (host) { return '<code>' + esc(host) + '</code>'; }).join(' ') + '. Extra provider hosts must be added to <code>allowedExtraHosts</code> in configuration. TMDB image files load from <code>image.tmdb.org</code>.</p></div>';
 
     var providerOptions = providers.map(function (provider) { return { value: provider.id, label: provider.name + (provider.role ? ' · ' + provider.role : '') }; });
@@ -1241,6 +1771,38 @@
         if (state.route.name === 'history' || state.route.name === 'providers') renderRoute();
       });
     }).catch(function (error) { toast(error.message || 'Could not remove history entry.'); });
+  }
+
+  function setRatingFor(key, score) {
+    var item = findItemByKey(key);
+    if (!item) item = (state.ratings || []).find(function (row) { return row && row.key === key; }) || null;
+    if (!item) { toast('Could not find this title.'); return Promise.resolve(); }
+    if (item.legacy) { toast('Legacy items cannot be rated.'); return Promise.resolve(); }
+    return Store.setRating(item, Number(score)).then(function (record) {
+      return refreshUserData().then(function () {
+        toast('Your rating: ' + record.score + '/10');
+        if (state.route.name === 'detail' || state.route.name === 'ratings') renderRoute();
+        else syncToggleButtons();
+      });
+    }).catch(function (error) { toast((error && error.message) || 'Could not save your rating.'); });
+  }
+
+  function removeRatingEntry(key) {
+    return Store.removeRating(key).then(function () {
+      return refreshUserData().then(function () {
+        toast('Rating removed');
+        if (state.route.name === 'detail' || state.route.name === 'ratings') renderRoute();
+      });
+    }).catch(function (error) { toast((error && error.message) || 'Could not remove your rating.'); });
+  }
+
+  function clearSearchHistoryNow() {
+    return Store.clearSearchHistory().then(function () {
+      state.searchHistory = [];
+      hideSearchSuggestions();
+      toast('Search history cleared');
+      if (state.route.name === 'search') renderRoute();
+    }).catch(function (error) { toast((error && error.message) || 'Could not clear search history.'); });
   }
 
   function clearHistory() {
@@ -1374,6 +1936,300 @@
     else window.location.hash = '#/home';
   }
 
+  /* ---------------- episode drawer ---------------- */
+
+  function episodeRowFor(tvId, season, episode) {
+    var row = state.progress.find(function (p) {
+      return p && p.mediaType === 'tv' && Number(p.tmdbId) === Number(tvId) && Number(p.season) === Number(season) && Number(p.episode) === Number(episode);
+    });
+    return row || null;
+  }
+
+  function drawerListHtml(ap) {
+    if (!ap) return '';
+    if (state.episodes.seasonLoading || state.episodes.seasonsLoading) {
+      return '<div class="drawer-empty"><div class="spinner" style="margin:0 auto 8px"></div>Loading episodes…</div>';
+    }
+    if (state.episodes.seasonError) {
+      return '<div class="drawer-empty">Episodes could not load: ' + esc(state.episodes.seasonError) +
+        '<div style="margin-top:8px"><button class="btn btn-ghost btn-sm" type="button" data-action="drawer-retry-season">Try again</button></div></div>';
+    }
+    var data = state.episodes.seasonData;
+    if (!data || !Array.isArray(data.episodes) || !data.episodes.length) {
+      return '<div class="drawer-empty">TMDB lists no episodes for this season.</div>';
+    }
+    var tvId = Number(state.episodes.tvId);
+    var query = String(state.episodes.query || '').trim().toLowerCase();
+    var filter = String(state.episodes.filter || 'all');
+    var filtered = data.episodes.filter(function (ep) {
+      if (query && String(ep.name || '').toLowerCase().indexOf(query) === -1 && String(ep.episode) !== query) return false;
+      if (filter === 'all') return true;
+      var saved = episodeRowFor(tvId, ep.season, ep.episode);
+      var completed = Boolean(saved && saved.completed);
+      var inProgress = Boolean(saved && !saved.completed && Number(saved.currentTime) > 5);
+      if (filter === 'completed') return completed;
+      if (filter === 'inprogress') return inProgress;
+      if (filter === 'unwatched') return !completed && !inProgress;
+      return true;
+    });
+    if (!filtered.length) return '<div class="drawer-empty">No episodes match this search or filter.</div>';
+    var limit = Math.max(EPISODE_PAGE_SIZE, Number(state.episodes.limit) || EPISODE_PAGE_SIZE);
+    var shown = filtered.slice(0, limit);
+    var html = shown.map(function (ep) {
+      var saved = episodeRowFor(tvId, ep.season, ep.episode);
+      var completed = Boolean(saved && saved.completed);
+      var resumable = Boolean(saved && !saved.completed && Number(saved.currentTime) > 5);
+      var pct = completed ? 100 : resumable ? progressPct(saved.currentTime, saved.duration) : 0;
+      var isPlaying = Number(ap.media.tmdbId) === tvId && Number(ap.media.season) === Number(ep.season) && Number(ap.media.episode) === Number(ep.episode);
+      var fallback = artFallback(ep.name, 'movie');
+      var meta = [];
+      if (ep.runtime) meta.push(fmtRuntime(ep.runtime));
+      if (ep.airDate) meta.push(String(ep.airDate).slice(0, 4));
+      var epRating = fmtRating(ep.rating);
+      if (epRating) meta.push('★ ' + epRating);
+      if (resumable) meta.push(pct + '% watched');
+      if (completed) meta.push('Completed');
+      var tag = (isPlaying ? '<span class="drawer-tag">Now playing</span>' : '') + (completed ? '<span class="drawer-tag done">Watched</span>' : '');
+      return '<button type="button" class="drawer-episode' + (isPlaying ? ' playing' : '') + '" data-action="drawer-play-episode" data-season="' + esc(ep.season) + '" data-episode="' + esc(ep.episode) + '" data-name="' + esc(ep.name) + '" aria-current="' + (isPlaying ? 'true' : 'false') + '" aria-label="' + (isPlaying ? 'Currently playing: ' : 'Play ') + 'S' + esc(ep.season) + ' E' + esc(ep.episode) + ' ' + esc(ep.name) + '">' +
+        '<span class="drawer-thumb"><img src="' + esc(ep.still || fallback) + '" data-fallback="' + esc(fallback) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>' +
+        '<span class="drawer-info"><span class="drawer-ep-num">S' + esc(ep.season) + ' E' + esc(ep.episode) + tag + '</span>' +
+        '<span class="drawer-ep-name">' + esc(ep.name) + '</span>' +
+        (ep.overview ? '<span class="drawer-ep-desc">' + esc(truncate(ep.overview, 160)) + '</span>' : '') +
+        (meta.length ? '<span class="drawer-ep-meta">' + esc(meta.join(' · ')) + '</span>' : '') +
+        (pct > 0 ? '<span class="drawer-progress"><span style="width:' + pct + '%"></span></span>' : '') +
+        '</span></button>';
+    }).join('');
+    if (filtered.length > shown.length) {
+      html += '<div class="drawer-foot"><button class="btn btn-ghost btn-sm" type="button" data-action="episode-show-more">Show more episodes (' + (filtered.length - shown.length) + ' left)</button></div>';
+    }
+    return html;
+  }
+
+  function renderEpisodeDrawer() {
+    var drawer = $('episodeDrawer');
+    var btn = $('playerEpisodesBtn');
+    if (!drawer) return;
+    var ap = state.activePlayer;
+    var isTv = Boolean(ap && ap.media.type === 'tv');
+    if (btn) {
+      btn.classList.toggle('hidden', !isTv);
+      btn.setAttribute('aria-pressed', state.episodes.open && isTv ? 'true' : 'false');
+    }
+    if (!isTv || !state.episodes.open) {
+      drawer.classList.add('hidden');
+      return;
+    }
+    drawer.classList.remove('hidden');
+    var playingLabel = 'S' + ap.media.season + ' E' + ap.media.episode + (ap.episodeTitle ? ' · ' + ap.episodeTitle : '');
+    var seasons = state.episodes.seasons || [];
+    var seasonsHtml = seasons.length
+      ? seasons.map(function (season) {
+        var number = Number(season.seasonNumber);
+        var label = (season.name || (number === 0 ? 'Specials' : 'Season ' + number)) + ' · ' + (Number(season.episodeCount) || 0) + ' episode' + ((Number(season.episodeCount) || 0) === 1 ? '' : 's');
+        return '<option value="' + esc(number) + '"' + (number === Number(state.episodes.seasonNumber) ? ' selected' : '') + '>' + esc(label) + '</option>';
+      }).join('')
+      : '<option value="">' + (state.episodes.seasonsLoading ? 'Loading seasons…' : 'No seasons listed') + '</option>';
+    var data = state.episodes.seasonData;
+    var quickOptions;
+    if (data && Array.isArray(data.episodes) && data.episodes.length) {
+      quickOptions = data.episodes.map(function (ep) {
+        var selected = Number(ap.media.season) === Number(ep.season) && Number(ap.media.episode) === Number(ep.episode);
+        return '<option value="' + esc(ep.season + ':' + ep.episode) + '"' + (selected ? ' selected' : '') + '>S' + esc(ep.season) + ' E' + esc(ep.episode) + ' · ' + esc(truncate(ep.name, 30)) + '</option>';
+      }).join('');
+    } else {
+      quickOptions = '<option value="">No episodes loaded</option>';
+    }
+    var filterOptions = [
+      ['all', 'All episodes'], ['unwatched', 'Unwatched'], ['inprogress', 'In progress'], ['completed', 'Completed']
+    ].map(function (pair) {
+      return '<option value="' + pair[0] + '"' + (String(state.episodes.filter) === pair[0] ? ' selected' : '') + '>' + pair[1] + '</option>';
+    }).join('');
+    drawer.innerHTML =
+      '<div class="drawer-head"><div><strong>Episodes</strong><small>' + esc(ap.media.title || '') + ' · ' + esc(playingLabel) + '</small></div>' +
+      '<button class="icon-btn" type="button" id="drawerClose" aria-label="Close episode list" data-action="drawer-close">✕</button></div>' +
+      '<div class="drawer-controls">' +
+      '<select id="episodeSeasonSelect" aria-label="Select season"' + (seasons.length ? '' : ' disabled') + '>' + seasonsHtml + '</select>' +
+      '<select id="episodeQuickSelect" aria-label="Select episode"' + (data && data.episodes && data.episodes.length ? '' : ' disabled') + '>' + quickOptions + '</select>' +
+      '<input id="episodeSearch" class="drawer-search" type="search" placeholder="Search episodes…" aria-label="Search episodes" value="' + esc(state.episodes.query || '') + '" autocomplete="off" spellcheck="false">' +
+      '<select id="episodeFilter" aria-label="Filter episodes">' + filterOptions + '</select>' +
+      '</div>' +
+      '<div class="drawer-list" id="episodeDrawerList">' + drawerListHtml(ap) + '</div>';
+  }
+
+  function updateDrawerList() {
+    var list = $('episodeDrawerList');
+    var ap = state.activePlayer;
+    if (!list || !ap) return;
+    list.innerHTML = drawerListHtml(ap);
+  }
+
+  function ensureDrawerSeasons(ap) {
+    var tvId = Number(ap.media.tmdbId);
+    if (state.episodes.tvId !== tvId) {
+      state.episodes.tvId = tvId;
+      state.episodes.seasons = (ap.item && Array.isArray(ap.item.seasons) && ap.item.seasons.length) ? ap.item.seasons.slice() : [];
+      state.episodes.seasonData = null;
+      state.episodes.seasonNumber = null;
+      state.episodes.seasonError = '';
+      state.episodes.query = '';
+      state.episodes.filter = 'all';
+      state.episodes.limit = EPISODE_PAGE_SIZE;
+    }
+    if (state.episodes.seasons.length) return Promise.resolve(state.episodes.seasons);
+    if (state.episodes.seasonsLoading) return state.episodes.seasonsLoading;
+    state.episodes.seasonsLoading = true;
+    renderEpisodeDrawer();
+    var detailPromise = (state.detail.data && state.detail.data.mediaType === 'tv' && Number(state.detail.data.tmdbId) === tvId)
+      ? Promise.resolve(state.detail.data)
+      : Meta.getDetails('tv', tvId);
+    state.episodes.seasonsLoading = detailPromise.then(function (data) {
+      if (state.episodes.tvId !== tvId) return [];
+      var seasons = Array.isArray(data.seasons) ? data.seasons.slice() : [];
+      state.episodes.seasons = seasons;
+      if (ap.item && typeof ap.item === 'object' && !Array.isArray(ap.item.seasons)) ap.item.seasons = seasons;
+      return seasons;
+    }).catch(function () {
+      if (state.episodes.tvId === tvId) state.episodes.seasons = [];
+      return [];
+    }).then(function (list) {
+      state.episodes.seasonsLoading = false;
+      return list;
+    });
+    return state.episodes.seasonsLoading;
+  }
+
+  function loadDrawerSeason(seasonNumber, options) {
+    var opts = options || {};
+    var ap = state.activePlayer;
+    if (!ap || ap.media.type !== 'tv') return Promise.resolve(null);
+    var tvId = Number(ap.media.tmdbId);
+    var number = Number(seasonNumber);
+    if (!Number.isInteger(number) || number < 0) return Promise.resolve(null);
+    if (opts.resetLimit !== false) state.episodes.limit = EPISODE_PAGE_SIZE;
+    if (state.episodes.seasonData && Number(state.episodes.seasonData.seasonNumber) === number) {
+      state.episodes.seasonNumber = number;
+      state.episodes.seasonError = '';
+      state.episodes.seasonLoading = false;
+      renderEpisodeDrawer();
+      return Promise.resolve(state.episodes.seasonData);
+    }
+    var token = ++state.episodes.seasonToken;
+    state.episodes.seasonNumber = number;
+    state.episodes.seasonLoading = true;
+    state.episodes.seasonError = '';
+    state.episodes.seasonData = null;
+    renderEpisodeDrawer();
+    return Meta.getSeason(tvId, number).then(function (data) {
+      if (token !== state.episodes.seasonToken || state.episodes.tvId !== tvId) return null;
+      state.episodes.seasonLoading = false;
+      state.episodes.seasonData = data;
+      state.episodes.seasonError = '';
+      renderEpisodeDrawer();
+      return data;
+    }).catch(function (error) {
+      if (token !== state.episodes.seasonToken) return null;
+      state.episodes.seasonLoading = false;
+      state.episodes.seasonData = null;
+      state.episodes.seasonError = (error && error.message) || 'Could not load episodes.';
+      renderEpisodeDrawer();
+      return null;
+    });
+  }
+
+  function setEpisodeDrawerOpen(open) {
+    var ap = state.activePlayer;
+    if (!ap || ap.media.type !== 'tv') {
+      state.episodes.open = false;
+      renderEpisodeDrawer();
+      return;
+    }
+    state.episodes.open = Boolean(open);
+    if (!state.episodes.open) {
+      renderEpisodeDrawer();
+      return;
+    }
+    var playingSeason = Number(ap.media.season);
+    renderEpisodeDrawer();
+    ensureDrawerSeasons(ap).then(function (seasons) {
+      if (!state.episodes.open) return null;
+      var list = seasons || [];
+      if (list.length && !list.some(function (season) { return Number(season.seasonNumber) === playingSeason; })) return null;
+      return loadDrawerSeason(playingSeason, { resetLimit: true });
+    });
+  }
+
+  function toggleEpisodeDrawer() {
+    setEpisodeDrawerOpen(!state.episodes.open);
+  }
+
+  // Keep the drawer button and (when open) the episode highlight in step with
+  // the active player: initial play, manual episode switch and CineSrc internal
+  // next episode all call this.
+  function syncDrawerToPlayingEpisode() {
+    var ap = state.activePlayer;
+    if (!ap) {
+      state.episodes.open = false;
+      renderEpisodeDrawer();
+      return;
+    }
+    var isTv = ap.media.type === 'tv';
+    if (!isTv) {
+      state.episodes.open = false;
+      renderEpisodeDrawer();
+      return;
+    }
+    var tvId = Number(ap.media.tmdbId);
+    if (state.episodes.tvId !== tvId) {
+      state.episodes.tvId = tvId;
+      state.episodes.seasons = (ap.item && Array.isArray(ap.item.seasons)) ? ap.item.seasons.slice() : [];
+      state.episodes.seasonNumber = null;
+      state.episodes.seasonData = null;
+      state.episodes.seasonError = '';
+      state.episodes.seasonLoading = false;
+      state.episodes.seasonsLoading = false;
+      state.episodes.query = '';
+      state.episodes.filter = 'all';
+      state.episodes.limit = EPISODE_PAGE_SIZE;
+      state.episodes.seasonToken += 1;
+      state.episodes.lastPlayingKey = '';
+    }
+    var playingKey = tvId + ':s' + ap.media.season + ':e' + ap.media.episode;
+    var changed = state.episodes.lastPlayingKey !== playingKey;
+    state.episodes.lastPlayingKey = playingKey;
+    if (state.episodes.open && (changed || state.episodes.seasonNumber == null)) {
+      var playingSeason = Number(ap.media.season);
+      ensureDrawerSeasons(ap).then(function (seasons) {
+        if (!state.episodes.open) return null;
+        var list = seasons || [];
+        if (list.length && !list.some(function (season) { return Number(season.seasonNumber) === playingSeason; })) return null;
+        return loadDrawerSeason(playingSeason, { resetLimit: changed });
+      });
+      return;
+    }
+    renderEpisodeDrawer();
+  }
+
+  function playEpisodeFromDrawer(season, episode, name) {
+    var ap = state.activePlayer;
+    if (!ap || ap.media.type !== 'tv') return Promise.resolve();
+    var s = Number(season);
+    var e = Number(episode);
+    if (!Number.isInteger(s) || !Number.isInteger(e)) return Promise.resolve();
+    var closeOnMobile = function () {
+      if (window.matchMedia && window.matchMedia('(max-width: 700px)').matches) setEpisodeDrawerOpen(false);
+    };
+    if (Number(ap.media.season) === s && Number(ap.media.episode) === e) {
+      closeOnMobile();
+      return Promise.resolve();
+    }
+    var title = name || '';
+    if (state.episodes.seasonData && Number(state.episodes.seasonData.seasonNumber) === s && Array.isArray(state.episodes.seasonData.episodes)) {
+      var found = state.episodes.seasonData.episodes.find(function (row) { return Number(row.episode) === e; });
+      if (found) title = found.name || title;
+    }
+    return switchToEpisode({ season: s, episode: e, name: title }).then(closeOnMobile);
+  }
+
   /* ---------------- playback orchestration ---------------- */
 
   function trackPendingSave(promise) {
@@ -1489,22 +2345,32 @@
     player.setEpisodeInfo({ season: payload.season, episode: payload.episode, name: name });
     updatePlayerBar();
     recordActiveHistory();
+    syncDrawerToPlayingEpisode();
     toast('Now playing S' + payload.season + ' E' + payload.episode + (name ? ' · ' + name : ''), 3200);
   }
 
   function switchToEpisode(ep) {
     var ap = state.activePlayer;
-    if (!ap) return;
-    var media = {
-      type: 'tv', tmdbId: ap.media.tmdbId, season: ep.season, episode: ep.episode,
-      title: ap.media.title, poster: ap.media.poster, backdrop: ap.media.backdrop, year: ap.media.year, episodeTitle: ep.name
-    };
-    ap.media = media;
-    ap.episodeTitle = ep.name;
-    player.loadMedia(media, { resumeTime: 0 });
-    player.setEpisodeInfo({ season: ep.season, episode: ep.episode, name: ep.name });
-    updatePlayerBar();
-    recordActiveHistory();
+    if (!ap) return Promise.resolve();
+    var tmdbId = Number(ap.media.tmdbId);
+    var key = 'tv:' + tmdbId + ':s' + ep.season + ':e' + ep.episode;
+    // Flush the current episode first, then restore the saved position of the
+    // episode being switched to (when it has an unfinished resume point).
+    return Store.getProgress(key).catch(function () { return null; }).then(function (saved) {
+      if (!state.activePlayer) return;
+      var resumeTime = saved && !saved.completed && Number(saved.currentTime) > 5 ? Number(saved.currentTime) : 0;
+      var media = {
+        type: 'tv', tmdbId: tmdbId, season: ep.season, episode: ep.episode,
+        title: ap.media.title, poster: ap.media.poster, backdrop: ap.media.backdrop, year: ap.media.year, episodeTitle: ep.name || ''
+      };
+      ap.media = media;
+      ap.episodeTitle = ep.name || '';
+      player.loadMedia(media, { resumeTime: resumeTime });
+      player.setEpisodeInfo({ season: ep.season, episode: ep.episode, name: ep.name || '' });
+      updatePlayerBar();
+      recordActiveHistory();
+      syncDrawerToPlayingEpisode();
+    });
   }
 
   function stepEpisode(delta) {
@@ -1516,7 +2382,7 @@
       var index = episodes.findIndex(function (ep) { return ep.episode === episodeNumber; });
       var target = index >= 0 ? episodes[index + delta] : null;
       if (target) { switchToEpisode(target); return; }
-      var seasons = ((ap.item && ap.item.seasons) || (state.detail.data && state.detail.data.seasons) || []).filter(function (s) { return s.episodeCount > 0; }).slice().sort(function (a, b) { return a.seasonNumber - b.seasonNumber; });
+      var seasons = ((ap.item && ap.item.seasons) || (state.detail.data && state.detail.data.seasons) || state.episodes.seasons || []).filter(function (s) { return s.episodeCount > 0; }).slice().sort(function (a, b) { return a.seasonNumber - b.seasonNumber; });
       var sIndex = seasons.findIndex(function (s) { return s.seasonNumber === seasonNumber; });
       if (delta > 0) {
         var nextSeason = seasons[sIndex + 1];
@@ -1547,6 +2413,12 @@
     }
     var providers = P.providersFor(type);
     if (!providers.length) { toast('No playback providers are enabled.'); return Promise.resolve(); }
+    var blocked = blockedProviderIds();
+    var healthyProviders = providers.filter(function (provider) { return blocked.indexOf(provider.id) === -1; });
+    if (!healthyProviders.length) {
+      toast('All playback providers failed their last availability check. Run diagnostics or re-check providers in settings.', 4200);
+      return Promise.resolve();
+    }
     var loadSaved = Promise.resolve(null);
     var key = '';
     var season = null, episode = null, episodeTitle = opts.episodeTitle || '', resumeTime = 0;
@@ -1577,9 +2449,17 @@
           episodeTitle = episodeTitle || latest.episodeTitle || '';
           resumeTime = opts.restart ? 0 : (opts.resumeTime != null ? (Number(opts.resumeTime) || 0) : (Number(latest.currentTime) || 0));
         } else {
-          season = opts.season != null ? Number(opts.season) : 1;
-          episode = opts.episode != null ? Number(opts.episode) : 1;
-          resumeTime = opts.restart ? 0 : (Number(opts.resumeTime) || 0);
+          var lastWatched = lastWatchedEpisodeProgress(tmdbId);
+          if (lastWatched) {
+            season = Number(lastWatched.season);
+            episode = Number(lastWatched.episode);
+            episodeTitle = episodeTitle || lastWatched.episodeTitle || '';
+            resumeTime = opts.restart || lastWatched.completed ? 0 : (Number(lastWatched.currentTime) || 0);
+          } else {
+            season = opts.season != null ? Number(opts.season) : 1;
+            episode = opts.episode != null ? Number(opts.episode) : 1;
+            resumeTime = opts.restart ? 0 : (Number(opts.resumeTime) || 0);
+          }
         }
         if (!Number.isInteger(season) || season < 0) season = 1;
         if (!Number.isInteger(episode) || episode < 1) episode = 1;
@@ -1590,8 +2470,8 @@
       } else if (saved && !saved.completed && Number(saved.currentTime) > 5) {
         resumeTime = Number(saved.currentTime) || 0;
       }
-      var providerId = opts.providerId || (state.prefs && state.prefs.preferredProvider) || providers[0].id;
-      if (!providers.some(function (p) { return p.id === providerId; })) providerId = providers[0].id;
+      var providerId = opts.providerId || (state.prefs && state.prefs.preferredProvider) || healthyProviders[0].id;
+      if (!healthyProviders.some(function (p) { return p.id === providerId; })) providerId = healthyProviders[0].id;
       var media = {
         type: type, tmdbId: tmdbId, title: item.title || 'Untitled', poster: item.poster || '', backdrop: item.backdrop || '', year: item.year || '',
         season: type === 'tv' ? season : null, episode: type === 'tv' ? episode : null, episodeTitle: type === 'tv' ? episodeTitle : ''
@@ -1602,16 +2482,18 @@
       document.body.classList.add('modal-open');
       updatePlayerBar();
       try {
-        player.open({ media: media, providers: providers, prefs: state.prefs, resumeTime: resumeTime, providerId: providerId });
+        player.open({ media: media, providers: providers, prefs: state.prefs, resumeTime: resumeTime, providerId: providerId, blockedProviders: blocked });
       } catch (error) {
         overlay.classList.remove('show');
         document.body.classList.remove('modal-open');
         state.activePlayer = null;
         updatePlayerBar();
+        renderEpisodeDrawer();
         toast((error && error.message) || 'Could not start playback.');
         return;
       }
       recordActiveHistory();
+      syncDrawerToPlayingEpisode();
     });
   }
 
@@ -1630,7 +2512,7 @@
       if (latest) return startPlayback(data, { providerId: providerId, restart: restart });
       var autoSeason = btn.dataset.season != null ? Number(btn.dataset.season) : (state.detail.seasonNumber != null ? state.detail.seasonNumber : 1);
       var autoEpisode = btn.dataset.episode != null ? Number(btn.dataset.episode) : (state.detail.firstEpisode || 1);
-      return startPlayback(data, { providerId: providerId, season: autoSeason, episode: autoEpisode, restart: false });
+      return startPlayback(data, { providerId: providerId, season: autoSeason, episode: autoEpisode, episodeTitle: btn.dataset.name || '', restart: Boolean(restart) });
     }
     return startPlayback(data, { providerId: providerId, restart: restart });
   }
@@ -1650,12 +2532,15 @@
     var overlay = $('playerOverlay');
     if (!overlay || !overlay.classList.contains('show')) return Promise.resolve();
     try { player.close(); } catch (e) {}
+    state.episodes.open = false;
+    try { renderEpisodeDrawer(); } catch (e) {}
     return Promise.allSettled(state.pendingSaves.slice()).then(function () {
       state.pendingSaves.length = 0;
       overlay.classList.remove('show');
       document.body.classList.remove('modal-open');
       state.activePlayer = null;
       updatePlayerBar();
+      try { renderEpisodeDrawer(); } catch (e) {}
       try { if (document.fullscreenElement === overlay && document.exitFullscreen) document.exitFullscreen(); } catch (e) {}
       return refreshUserData().catch(function () {});
     }).then(function () {
@@ -1733,11 +2618,51 @@
   function handleClick(event) {
     var navLink = event.target.closest('.sidebar .nav-item, .mobile-nav a, .sidebar .brand, .topbar-brand');
     if (navLink) closeSidebar();
+    var suggestion = event.target.closest('[data-suggestion]');
+    if (suggestion) {
+      if (state.search.timer) { clearTimeout(state.search.timer); state.search.timer = 0; }
+      var suggestionType = suggestion.dataset.suggestion;
+      if (suggestionType === 'history') {
+        var suggestionQuery = suggestion.dataset.query || '';
+        var searchInput = $('searchInput');
+        if (searchInput) searchInput.value = suggestionQuery;
+        goSearch(suggestionQuery, 'all');
+      } else if (suggestionType === 'title') {
+        hideSearchSuggestions();
+        var href = suggestion.dataset.href || '#/home';
+        if (window.location.hash === href) renderRoute(); else window.location.hash = href;
+      }
+      return;
+    }
+    if (!event.target.closest('.search-box')) hideSearchSuggestions();
     var target = event.target.closest('[data-action]');
     if (!target) return;
     var action = target.dataset.action;
     var key = target.dataset.key || '';
     switch (action) {
+      case 'load-more-search': loadMoreSearch(); break;
+      case 'set-rating': setRatingFor(key, target.dataset.score); break;
+      case 'remove-rating': removeRatingEntry(key); break;
+      case 'clear-search-history': clearSearchHistoryNow(); break;
+      case 'check-provider': checkProviderById(target.dataset.provider || ''); break;
+      case 'check-providers': checkAllProviders(); break;
+      case 'run-diagnostics': runDiagnostics(); break;
+      case 'toggle-episodes': toggleEpisodeDrawer(); break;
+      case 'drawer-close': setEpisodeDrawerOpen(false); break;
+      case 'drawer-refresh': if (state.activePlayer) syncDrawerToPlayingEpisode(); break;
+      case 'drawer-retry-season':
+        if (state.episodes.seasonNumber != null) {
+          state.episodes.seasonData = null;
+          loadDrawerSeason(state.episodes.seasonNumber, { resetLimit: true });
+        }
+        break;
+      case 'episode-show-more':
+        state.episodes.limit = (Number(state.episodes.limit) || EPISODE_PAGE_SIZE) + EPISODE_PAGE_SIZE;
+        updateDrawerList();
+        break;
+      case 'drawer-play-episode':
+        playEpisodeFromDrawer(target.dataset.season, target.dataset.episode, target.dataset.name || '');
+        break;
       case 'toggle-watchlist':
         event.preventDefault();
         toggleUserList('watchlist', key);
@@ -1805,6 +2730,29 @@
       if (window.location.hash === hash) renderRoute(); else window.location.hash = hash;
       return;
     }
+    if (target.id === 'ratingFilter') {
+      state.ratingsFilter = target.value || 'all';
+      if (state.route.name === 'ratings') paintRatingsView($('viewRoot'));
+      return;
+    }
+    if (target.id === 'episodeSeasonSelect') {
+      state.episodes.query = '';
+      state.episodes.filter = 'all';
+      state.episodes.limit = EPISODE_PAGE_SIZE;
+      loadDrawerSeason(Number(target.value), { resetLimit: true });
+      return;
+    }
+    if (target.id === 'episodeQuickSelect') {
+      var parts = String(target.value || '').split(':');
+      if (parts.length === 2) playEpisodeFromDrawer(parts[0], parts[1], '');
+      return;
+    }
+    if (target.id === 'episodeFilter') {
+      state.episodes.filter = target.value || 'all';
+      state.episodes.limit = EPISODE_PAGE_SIZE;
+      updateDrawerList();
+      return;
+    }
     var prefEl = target.closest('[data-pref]');
     if (prefEl) { savePrefFromInput(prefEl); return; }
     if (target.id === 'importBackupInput') {
@@ -1834,6 +2782,19 @@
       goSearch(value, state.route.name === 'search' ? state.route.params.media : 'all');
     });
     if (searchInput) searchInput.addEventListener('input', onSearchInput);
+    if (searchInput) searchInput.addEventListener('focus', renderSearchSuggestions);
+    if (searchInput) searchInput.addEventListener('click', renderSearchSuggestions);
+    var episodeDrawer = $('episodeDrawer');
+    if (episodeDrawer) episodeDrawer.addEventListener('input', function (event) {
+      var target = event.target;
+      if (target && target.id === 'episodeSearch') {
+        state.episodes.query = target.value || '';
+        state.episodes.limit = EPISODE_PAGE_SIZE;
+        updateDrawerList();
+      }
+    });
+    var episodesBtn = $('playerEpisodesBtn');
+    if (episodesBtn) episodesBtn.addEventListener('click', toggleEpisodeDrawer);
     if (searchClear) searchClear.addEventListener('click', function () {
       if (searchInput) { searchInput.value = ''; searchInput.focus(); }
       if (searchClear) searchClear.classList.add('hidden');
@@ -1863,13 +2824,58 @@
       renderRoute();
     });
 
+    function isCineSrcPlayer() {
+      try {
+        var playerState = player && player.getState ? player.getState() : null;
+        return Boolean(playerState && playerState.active && playerState.protocol === 'cinesrc');
+      } catch (e) { return false; }
+    }
+
     document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape') {
-        var overlay = $('playerOverlay');
-        if (overlay && overlay.classList.contains('show')) {
+      var overlay = $('playerOverlay');
+      if (overlay && overlay.classList.contains('show')) {
+        if (event.key === 'Escape') {
+          if (state.episodes.open) { setEpisodeDrawerOpen(false); return; }
           if (!document.fullscreenElement) closePlayer();
           return;
         }
+        var tag = event.target && event.target.tagName ? String(event.target.tagName).toLowerCase() : '';
+        if (tag === 'input' || tag === 'select' || tag === 'textarea' || (event.target && event.target.isContentEditable)) return;
+        var key = String(event.key || '').toLowerCase();
+        if (key === 'f') { event.preventDefault(); toggleFullscreen(); return; }
+        if (key === 'e') {
+          event.preventDefault();
+          if (state.activePlayer && state.activePlayer.media.type === 'tv') toggleEpisodeDrawer();
+          return;
+        }
+        if (key === ' ' || key === 'spacebar') {
+          if (!isCineSrcPlayer()) return;
+          event.preventDefault();
+          player.getPaused().then(function (paused) { return paused ? player.play() : player.pause(); }).catch(function () {});
+          return;
+        }
+        if (key === 'arrowleft' || key === 'arrowright') {
+          if (!isCineSrcPlayer()) return;
+          event.preventDefault();
+          var step = Math.abs(Number((state.prefs && state.prefs.seek) || 10)) * (key === 'arrowleft' ? -1 : 1);
+          player.getCurrentTime().then(function (time) {
+            var current = Number(time);
+            if (!Number.isFinite(current)) current = 0;
+            return player.seek(Math.max(0, current + step));
+          }).catch(function () {});
+          return;
+        }
+        if (key === 'm') {
+          if (!isCineSrcPlayer()) return;
+          event.preventDefault();
+          player.getMuted().then(function (muted) { return player.setMuted(!muted); }).catch(function () {});
+          return;
+        }
+        return;
+      }
+      if (event.key === 'Escape') {
+        var suggest = $('searchSuggestions');
+        if (suggest && !suggest.classList.contains('hidden')) { hideSearchSuggestions(); return; }
         closeSidebar();
       } else if ((event.ctrlKey || event.metaKey) && String(event.key).toLowerCase() === 'k') {
         if (searchInput) { event.preventDefault(); searchInput.focus(); searchInput.select(); }
@@ -1899,6 +2905,9 @@
       state.favourites = [];
       state.progress = [];
       state.history = [];
+      state.ratings = [];
+      state.searchHistory = [];
+      updateNavCounts();
     }).then(function () {
       return checkHealth();
     }).then(function () {
@@ -1913,7 +2922,7 @@
   }
 
   window.AnixApp = {
-    version: '2.0',
+    version: '3.0',
     boot: boot,
     getPlayer: function () { return player; },
     openPlayback: startPlayback,

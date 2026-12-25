@@ -57,8 +57,23 @@ try {
   assert.equal(healthOff.ok, true);
   assert.equal(healthOff.configured, false);
   assert.equal(healthOff.service, 'Anix TMDB API');
-  for (const route of ['health', 'genres', 'lists', 'list', 'search', 'discover', 'details', 'season', 'recommendations']) assert.ok(healthOff.routes.includes(route), `health routes include ${route}`);
+  for (const route of ['health', 'diagnostics', 'genres', 'lists', 'list', 'search', 'discover', 'details', 'season', 'recommendations']) assert.ok(healthOff.routes.includes(route), `health routes include ${route}`);
   assert.equal(fetchCalls.length, 0, 'health must not call TMDB');
+
+  /* ---------- diagnostics without credentials ---------- */
+  const diagOffRes = await call('type=diagnostics');
+  const diagOffCache = diagOffRes.headers.get('cache-control') || '';
+  assert.match(diagOffCache, /no-store/, 'diagnostics are not cached');
+  const diagOff = await expectJson(diagOffRes, 200);
+  assert.equal(diagOff.ok, true);
+  assert.equal(diagOff.credentials.configured, false);
+  assert.equal(diagOff.credentials.mode, 'none');
+  for (const key of ['tmdbAuth', 'tmdbSearch', 'tmdbDetails']) {
+    assert.equal(diagOff.checks[key].ok, false, `${key} reports failure when unconfigured`);
+    assert.equal(diagOff.checks[key].status, 0);
+    assert.equal(diagOff.checks[key].code, 'TMDB_NOT_CONFIGURED');
+  }
+  assert.equal(fetchCalls.length, 0, 'unconfigured diagnostics must not call TMDB');
 
   const notConfigured = await expectJson(await call('type=list&media=movie&category=popular'), 503);
   assert.equal(notConfigured.ok, false);
@@ -200,6 +215,57 @@ try {
   assert.equal(url.searchParams.get('append_to_response'), 'credits,videos,recommendations,similar,external_ids');
   assert.ok(!url.searchParams.has('url'));
 
+  /* ---------- diagnostics with credentials (mock upstream) ---------- */
+  setEnv({ TMDB_ACCESS_TOKEN: 'test-bearer-secret', TMDB_API_KEY: 'ignored-key' });
+  clearCache();
+  mockFetch((requestUrl) => {
+    const path = new URL(requestUrl).pathname;
+    if (path === '/3/configuration') return jsonResponse({ images: { secure_base_url: 'https://image.tmdb.org/t/p/' } });
+    if (path === '/3/search/multi') return jsonResponse({ results: [{ id: 603 }, { id: 2 }] });
+    if (path === '/3/movie/603') return jsonResponse({ id: 603, title: 'The Matrix' });
+    return jsonResponse({ status_message: 'Unexpected path' }, 500);
+  });
+  const diagOn = await expectJson(await call('type=diagnostics'), 200);
+  assert.equal(diagOn.ok, true);
+  assert.equal(diagOn.credentials.configured, true);
+  assert.equal(diagOn.credentials.mode, 'bearer');
+  assert.equal(diagOn.checks.tmdbAuth.ok, true);
+  assert.equal(diagOn.checks.tmdbAuth.status, 200);
+  assert.equal(diagOn.checks.tmdbAuth.imagesConfigured, true);
+  assert.equal(diagOn.checks.tmdbSearch.ok, true);
+  assert.equal(diagOn.checks.tmdbSearch.status, 200);
+  assert.equal(diagOn.checks.tmdbSearch.results, 2);
+  assert.equal(diagOn.checks.tmdbDetails.ok, true);
+  assert.equal(diagOn.checks.tmdbDetails.status, 200);
+  assert.equal(diagOn.checks.tmdbDetails.id, 603);
+  assert.equal(diagOn.checks.tmdbDetails.title, 'The Matrix');
+  assert.ok(!JSON.stringify(diagOn).includes('test-bearer-secret'), 'diagnostics must not leak the token');
+  assert.ok(!JSON.stringify(diagOn).includes('ignored-key'), 'diagnostics must not leak the API key');
+  assert.equal(fetchCalls.length, 3, 'diagnostics performs exactly the three live probes');
+  assert.ok(fetchCalls.every((entry) => entry.init.headers.Authorization === 'Bearer test-bearer-secret'));
+  assert.ok(fetchCalls.every((entry) => !new URL(entry.url).searchParams.has('api_key')), 'bearer probes never add api_key');
+
+  clearCache();
+  mockFetch((requestUrl) => {
+    const path = new URL(requestUrl).pathname;
+    if (path === '/3/configuration') return jsonResponse({ status_message: 'Invalid token' }, 401);
+    if (path === '/3/search/multi') return jsonResponse({ unexpected: true });
+    if (path === '/3/movie/603') return jsonResponse({ status_message: 'Server down' }, 500);
+    return jsonResponse({}, 500);
+  });
+  const diagFail = await expectJson(await call('type=diagnostics'), 200);
+  assert.equal(diagFail.ok, true, 'diagnostics route itself still succeeds');
+  assert.equal(diagFail.checks.tmdbAuth.ok, false);
+  assert.equal(diagFail.checks.tmdbAuth.status, 401);
+  assert.equal(diagFail.checks.tmdbAuth.code, 'TMDB_AUTH_ERROR');
+  assert.equal(diagFail.checks.tmdbSearch.ok, false);
+  assert.equal(diagFail.checks.tmdbSearch.status, 200);
+  assert.equal(diagFail.checks.tmdbSearch.code, 'INVALID_RESPONSE');
+  assert.equal(diagFail.checks.tmdbDetails.ok, false);
+  assert.equal(diagFail.checks.tmdbDetails.status, 500);
+  assert.equal(diagFail.checks.tmdbDetails.code, 'UPSTREAM_ERROR');
+  assert.ok(!JSON.stringify(diagFail).includes('test-bearer-secret'));
+
   /* ---------- bearer token mode ---------- */
   setEnv({ TMDB_ACCESS_TOKEN: 'test-bearer-secret', TMDB_API_KEY: 'ignored-key' });
   clearCache();
@@ -290,7 +356,7 @@ try {
   assert.throws(() => buildUpstreamRequest({ type: 'search', q: '' }), /query is required/);
   assert.throws(() => buildUpstreamRequest({ type: 'details', media: 'movie', id: 'abc' }), /numeric TMDB id/);
 
-  console.log('Anix TMDB API smoke tests passed: health, credentials, fixed routes, validation, caching and error mapping.');
+  console.log('Anix TMDB API smoke tests passed: health, diagnostics, credentials, fixed routes, validation, caching and error mapping.');
 } finally {
   globalThis.fetch = realFetch;
   restoreEnv();

@@ -33,6 +33,9 @@
 
   function resolveApiBase() {
     if (apiBaseOverride) return apiBaseOverride.replace(/\/+$/, '');
+    if (global.AnixBackend && typeof global.AnixBackend.resolveApiBase === 'function') {
+      return global.AnixBackend.resolveApiBase();
+    }
     var cfg = appConfig();
     if (cfg.apiBase) return String(cfg.apiBase).replace(/\/+$/, '');
     var loc = global.location || {};
@@ -110,6 +113,7 @@
       date: String(date || ''),
       year: date ? String(date).slice(0, 4) : '',
       rating: round1(raw.vote_average),
+      voteCount: Number(raw.vote_count) || 0,
       popularity: Number(raw.popularity) || 0,
       genreIds: Array.isArray(raw.genre_ids) ? raw.genre_ids.map(Number).filter(Number.isInteger) : []
     };
@@ -292,7 +296,8 @@
         still: stillUrl(ep.still_path),
         airDate: String(ep.air_date || ''),
         runtime: Number(ep.runtime) || 0,
-        rating: round1(ep.vote_average)
+        rating: round1(ep.vote_average),
+        voteCount: Number(ep.vote_count) || 0
       };
     }).filter(Boolean).sort(function (a, b) { return a.episode - b.episode; });
     return {
@@ -348,22 +353,16 @@
       if (inflight.has(cacheKey)) { stats.deduped++; return inflight.get(cacheKey); }
     }
     stats.misses++;
-    var controller = typeof AbortController === 'function' ? new AbortController() : null;
-    var timer = controller ? setTimeout(function () { controller.abort(); }, opts.timeout || REQUEST_TIMEOUT_MS) : 0;
-    var task = fetch(url, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      signal: controller ? controller.signal : undefined
-    }).then(function (response) {
-      return response.text().then(function (text) {
-        var data = null;
-        try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
-        if (!response.ok) {
-          var error = new Error((data && data.error) || ('Metadata request failed (HTTP ' + response.status + ').'));
-          error.code = (data && data.code) || (response.status === 503 ? 'TMDB_NOT_CONFIGURED' : 'REQUEST_FAILED');
-          error.status = response.status;
-          throw error;
-        }
+    var backend = global.AnixBackend;
+    var task;
+    if (backend && typeof backend.fetchJson === 'function') {
+      // AnixBackend adds timeouts, bounded retries and real status errors without
+      // ever switching to a different host when the proxy API fails.
+      task = backend.fetchJson(url, {
+        timeoutMs: opts.timeout || REQUEST_TIMEOUT_MS,
+        retries: opts.retries != null ? opts.retries : (opts.noRetry ? 0 : 1)
+      }).then(function (result) {
+        var data = result.data;
         if (!data || typeof data !== 'object') {
           var invalid = new Error('The metadata service returned an invalid response.');
           invalid.code = 'INVALID_RESPONSE';
@@ -371,21 +370,54 @@
         }
         if (opts.cache !== false) cacheSet(cacheKey, data, ttl);
         return data;
+      }).catch(function (error) {
+        if (error && error.code) throw error;
+        var networkError = new Error('Could not reach the metadata service. Check your connection and try again.');
+        networkError.code = 'NETWORK_ERROR';
+        throw networkError;
+      }).finally(function () {
+        inflight.delete(cacheKey);
       });
-    }).catch(function (error) {
-      if (error && error.name === 'AbortError') {
-        var timeoutError = new Error('The metadata service took too long to respond.');
-        timeoutError.code = 'TIMEOUT';
-        throw timeoutError;
-      }
-      if (error && error.code) throw error;
-      var networkError = new Error('Could not reach the metadata service. Check your connection and try again.');
-      networkError.code = 'NETWORK_ERROR';
-      throw networkError;
-    }).finally(function () {
-      if (timer) clearTimeout(timer);
-      inflight.delete(cacheKey);
-    });
+    } else {
+      var controller = typeof AbortController === 'function' ? new AbortController() : null;
+      var timer = controller ? setTimeout(function () { controller.abort(); }, opts.timeout || REQUEST_TIMEOUT_MS) : 0;
+      task = fetch(url, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        signal: controller ? controller.signal : undefined
+      }).then(function (response) {
+        return response.text().then(function (text) {
+          var data = null;
+          try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+          if (!response.ok) {
+            var error = new Error((data && data.error) || ('Metadata request failed (HTTP ' + response.status + ').'));
+            error.code = (data && data.code) || (response.status === 503 ? 'TMDB_NOT_CONFIGURED' : 'REQUEST_FAILED');
+            error.status = response.status;
+            throw error;
+          }
+          if (!data || typeof data !== 'object') {
+            var invalid = new Error('The metadata service returned an invalid response.');
+            invalid.code = 'INVALID_RESPONSE';
+            throw invalid;
+          }
+          if (opts.cache !== false) cacheSet(cacheKey, data, ttl);
+          return data;
+        });
+      }).catch(function (error) {
+        if (error && error.name === 'AbortError') {
+          var timeoutError = new Error('The metadata service took too long to respond.');
+          timeoutError.code = 'TIMEOUT';
+          throw timeoutError;
+        }
+        if (error && error.code) throw error;
+        var networkError = new Error('Could not reach the metadata service. Check your connection and try again.');
+        networkError.code = 'NETWORK_ERROR';
+        throw networkError;
+      }).finally(function () {
+        if (timer) clearTimeout(timer);
+        inflight.delete(cacheKey);
+      });
+    }
     if (opts.cache !== false) inflight.set(cacheKey, task);
     return task;
   }
@@ -393,7 +425,11 @@
   /* ---------------- public API ---------------- */
 
   function health() {
-    return request({ type: 'health' }, { cache: false });
+    return request({ type: 'health' }, { cache: false, noRetry: true, timeout: 8000 });
+  }
+
+  function diagnostics() {
+    return request({ type: 'diagnostics' }, { cache: false, noRetry: true, timeout: 30000 });
   }
 
   function getGenres() {
@@ -476,6 +512,7 @@
     resolveApiBase: resolveApiBase,
     configure: configure,
     health: health,
+    diagnostics: diagnostics,
     getGenres: getGenres,
     getLists: getLists,
     getList: getList,
