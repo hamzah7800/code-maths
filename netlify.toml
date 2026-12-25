@@ -12,6 +12,13 @@
   status = 200
   force = true
 
+# Anix TMDB metadata endpoint (server-side TMDB_API_KEY / TMDB_ACCESS_TOKEN).
+[[redirects]]
+  from = "/api/anix"
+  to = "/.netlify/functions/anix"
+  status = 200
+  force = true
+
 # Public web proxy endpoint used by /proxy/. Disable with WEB_PROXY_ENABLED=false.
 [[redirects]]
   from = "/api/web"

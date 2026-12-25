@@ -1,36 +1,104 @@
-/* Anix — optional licensed provider configuration.
+/* Anix configuration. Loaded before the Anix application scripts.
  *
- * This file is loaded BEFORE providers.js / the Anix application. It is empty
- * by default on purpose: Anix only ships sources that work without invented
- * endpoints (Internet Archive playback, TVMaze metadata and your own
- * authorised Google Drive library).
+ * No secrets belong in this file. TMDB credentials live only on the server
+ * (TMDB_API_KEY / TMDB_ACCESS_TOKEN for the /api/anix function).
  *
- * If you have written permission / a licence to embed a streaming provider,
- * add it here. Anix will validate the URL and only accept https:// URLs on the
- * hosts you list. Never put API secrets in this file — anything here is public
- * to every visitor. Use a server-side function for secret-bearing APIs.
- *
- * Provider object fields:
- *   id:        short unique id (a-z, 0-9, dot, dash, underscore)
- *   name:      display name
- *   enabled:   set true only for providers you are authorised to use
- *   hosts:     array of allowed embed hostnames (HTTPS only; no wildcards)
- *   licenceNote: short human-readable note about your permission
- *   resolve:   optional function ({ film }) => embed URL string or null
- *              (or use buildUrl / urlTemplate — see providers.js)
- *
- * Example (disabled — not a real endpoint):
- * {
- *   id: 'my-licensed-provider',
- *   name: 'My Licensed Provider',
- *   enabled: false,
- *   hosts: ['player.example.com'],
- *   licenceNote: 'Licensed embed; keep agreement reference here.',
- *   resolve: function (context) {
- *     return 'https://player.example.com/embed/' + encodeURIComponent(context.film.id);
- *   }
- * }
+ * Embed security:
+ *   - allowedEmbedHosts is the complete allowlist for every enabled embed provider.
+ *   - A provider whose hosts are not listed in the allowlist is rejected by providers.js.
+ *   - Wildcards, localhost, bare IPs and non-HTTPS URLs are rejected.
+ *   - Extra provider kinds (official trailer embeds, self-hosted direct media) must also
+ *     list their hosts in allowedExtraHosts and stay disabled until an owner enables them.
  */
+window.ANIX_APP_CONFIG = Object.assign({
+  // Used by static hosts (for example GitHub Pages) that cannot run /api/anix themselves.
+  remoteApiBase: 'https://koma-reader-hz.netlify.app/api/anix',
+  imageBase: 'https://image.tmdb.org/t/p',
+  readyTimeoutMs: 15000,
+  fallbackTimeoutMs: 20000,
+  searchDebounceMs: 280
+}, window.ANIX_APP_CONFIG || {});
+
 window.ANIX_PROVIDER_CONFIG = {
-  embedProviders: []
+  // The single source of truth for hosts that may ever be loaded in the player iframe.
+  allowedEmbedHosts: ['cinesrc.st', 'vidsrc.ir', 'vidsrc2.ru', 'vidsrc.sh'],
+  // Hosts for optional future providers (trailer / direct stream). Empty by default.
+  allowedExtraHosts: [],
+
+  embedProviders: [
+    {
+      id: 'cinesrc',
+      name: 'CineSrc',
+      role: 'Primary',
+      kind: 'embed',
+      enabled: true,
+      priority: 1,
+      hosts: ['cinesrc.st'],
+      origin: 'https://cinesrc.st',
+      embedBase: 'https://cinesrc.st/embed',
+      urlPattern: 'cinesrc',
+      protocol: 'cinesrc',
+      supports: { movie: true, tv: true, postMessage: true, internalNavigation: true },
+      note: 'Primary player with postMessage controls, resume time, server memory and internal next-episode navigation.'
+    },
+    {
+      id: 'vidsrc-ir',
+      name: 'VidSrc (ir)',
+      role: 'Fallback',
+      kind: 'embed',
+      enabled: true,
+      priority: 2,
+      hosts: ['vidsrc.ir'],
+      origin: 'https://vidsrc.ir',
+      embedBase: 'https://vidsrc.ir/embed',
+      urlPattern: 'vidsrc',
+      protocol: 'none',
+      supports: { movie: true, tv: true, postMessage: false, internalNavigation: false },
+      note: 'Fallback embed. No CineSrc postMessage protocol; use the manual episode controls.'
+    },
+    {
+      id: 'vidsrc2-ru',
+      name: 'VidSrc (ru)',
+      role: 'Fallback',
+      kind: 'embed',
+      enabled: true,
+      priority: 3,
+      hosts: ['vidsrc2.ru'],
+      origin: 'https://vidsrc2.ru',
+      embedBase: 'https://vidsrc2.ru/embed',
+      urlPattern: 'vidsrc',
+      protocol: 'none',
+      supports: { movie: true, tv: true, postMessage: false, internalNavigation: false },
+      note: 'Fallback embed. No CineSrc postMessage protocol; use the manual episode controls.'
+    },
+    {
+      id: 'vidsrc-sh',
+      name: 'VidSrc (sh)',
+      role: 'Fallback',
+      kind: 'embed',
+      enabled: true,
+      priority: 4,
+      hosts: ['vidsrc.sh'],
+      origin: 'https://vidsrc.sh',
+      embedBase: 'https://vidsrc.sh/embed',
+      urlPattern: 'vidsrc',
+      protocol: 'none',
+      supports: { movie: true, tv: true, postMessage: false, internalNavigation: false },
+      note: 'Fallback embed. No CineSrc postMessage protocol; use the manual episode controls.'
+    }
+  ],
+
+  // Optional providers for later. Disabled by default and never loaded unless enabled here.
+  // Examples (also add the exact host to allowedExtraHosts above):
+  // {
+  //   id: 'official-trailer', name: 'Official trailer', kind: 'trailer', enabled: true, priority: 20,
+  //   hosts: ['www.youtube-nocookie.com'],
+  //   urlTemplate: 'https://www.youtube-nocookie.com/embed/{key}?rel=0'
+  // },
+  // {
+  //   id: 'self-hosted', name: 'Self-hosted media', kind: 'direct', enabled: true, priority: 30,
+  //   hosts: ['media.example.com'],
+  //   urlTemplate: 'https://media.example.com/{type}/{tmdbId}.mp4'
+  // }
+  futureProviders: []
 };

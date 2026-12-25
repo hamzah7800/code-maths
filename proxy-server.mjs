@@ -8,6 +8,7 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleWebProxy } from './netlify/functions/web.mjs';
+import anixApiHandler from './netlify/functions/anix.mjs';
 import komaApiHandler from './api/proxy.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)));
@@ -107,6 +108,16 @@ const server = createServer(async (req, res) => {
       stream.pipe(res);
       return;
     }
+    if (url.pathname === '/api/anix') {
+      const request = new Request(url.href, { method: req.method });
+      const response = await anixApiHandler(request, { ip: req.socket.remoteAddress || 'local' });
+      const outHeaders = {};
+      response.headers.forEach((value, key) => { outHeaders[key] = value; });
+      const body = req.method === 'HEAD' ? undefined : await response.text();
+      res.writeHead(response.status, outHeaders);
+      res.end(body);
+      return;
+    }
     if (url.pathname === '/api/proxy') {
       const reqObj = {
         method: req.method,
@@ -146,5 +157,6 @@ server.listen(PORT, HOST, () => {
   console.log(`Code Maths local server: http://localhost:${PORT}/`);
   console.log(`Koma page:             http://localhost:${PORT}/games/koma/`);
   console.log(`Koma API endpoint:     http://localhost:${PORT}/api/proxy`);
+  console.log(`Anix TMDB endpoint:    http://localhost:${PORT}/api/anix`);
   console.log(`Web proxy endpoint:    http://localhost:${PORT}/api/web`);
 });

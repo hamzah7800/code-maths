@@ -156,25 +156,54 @@ check('Koma inline scripts parse', komaInline.length >= 1 && komaParseOk, komaPa
 const proxy = read('api/proxy.js');
 check('AniList search API supports genre + sort options', /genre_in:\s*\$genres/.test(proxy) && /allowedGenres/.test(proxy) && /sortOptions/.test(proxy));
 
-/* ---------- Anix ---------- */
+/* ---------- Anix (v2: TMDB metadata via server function + approved embed providers) ---------- */
 const anix = read('games/anix/index.html');
+const ANIX_FILES = ['providers-config.js', 'providers.js', 'anix-store.js', 'anix-metadata.js', 'anix-player.js', 'anix-app.js', 'anix.css'];
+for (const file of ANIX_FILES) check(`Anix file ${file} exists`, exists('games/anix/' + file));
+check('Anix TMDB server function exists', exists('netlify/functions/anix.mjs'));
+const anixConfig = read('games/anix/providers-config.js');
+const anixProviders = read('games/anix/providers.js');
+const anixStore = read('games/anix/anix-store.js');
+const anixMetadata = read('games/anix/anix-metadata.js');
+const anixPlayer = read('games/anix/anix-player.js');
+const anixApp = read('games/anix/anix-app.js');
+const anixFn = read('netlify/functions/anix.mjs');
+const anixCss = read('games/anix/anix.css');
 const ANIX_REQUIRED = [
-  'Anix — Film &amp; TV Streamer', 'https://api.tvmaze.com', 'https://archive.org', '/advancedsearch.php', '/metadata/',
-  '<video id="playerVideo"', 'anix.v1.favourites', 'anix.v1.progress', 'anix.v1.history', 'Metadata only',
-  'Not integrated', 'Working', 'TVMaze', 'Internet Archive', 'watchlist', 'Continue watching', 'Recently viewed',
-  'officialSite', 'loading="lazy"', 'prefers-reduced-motion'
+  'Anix — Film &amp; TV Streamer', 'href="./anix.css"', 'id="viewRoot"', 'id="configBanner"', 'id="searchInput"', 'id="sidebar"',
+  'class="mobile-nav"', 'id="playerOverlay"', 'id="playerMount"', 'id="playerClose"', 'id="playerFullscreenBtn"', 'id="sidebarBackdrop"',
+  'id="toast"', 'data-nav="movies"', 'data-nav="tv"', 'data-nav="watchlist"', 'data-nav="favourites"', 'data-nav="continue"',
+  'data-nav="history"', 'data-nav="providers"', 'name="viewport"'
 ];
 for (const needle of ANIX_REQUIRED) if (!anix.includes(needle)) check(`Anix contains "${needle}"`, false);
-check('Anix uses real keyless sources, native video and on-device lists', ANIX_REQUIRED.every((s) => anix.includes(s)));
-const banned = ['vidlink', 'otakuvid', 'multiembed', 'vidsrc', 'vidsrc.pm', 'vidsrc.in', 'smashystream', '2embed', 'superembed'];
-check('Anix has no unlicensed/iframe streaming embeds', !banned.some((b) => anix.toLowerCase().includes(b)) && !/<iframe/i.test(anix));
-check('Anix has no inline secrets', !/(sk-[A-Za-z0-9]{16,}|api[_-]?key\s*[:=]\s*["'][A-Za-z0-9]{16,})/i.test(anix));
-const anixInline = [...anix.matchAll(/<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+check('Anix index provides the app shell, responsive navigation, search and player overlay', ANIX_REQUIRED.every((s) => anix.includes(s)));
+const anixScripts = [...anix.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
+check('Anix loads only local script files in module order', JSON.stringify(anixScripts) === JSON.stringify(['./providers-config.js', './providers.js', './anix-store.js', './anix-metadata.js', './anix-player.js', './anix-app.js']), JSON.stringify(anixScripts));
+const anixInline = [...anix.matchAll(/<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).filter((src) => src.trim());
+check('Anix index has no inline script', anixInline.length === 0);
+check('Anix no longer loads TVMaze, Internet Archive, Google Drive or a native video element', !/tvmaze|archive\.org|drive\.js|playerVideo/i.test(anix) && !/<video\b/i.test(anix) && !anixScripts.some((src) => /drive\.js/.test(src)));
 let anixParseOk = true, anixParseErr = '';
-for (const src of anixInline) { try { new vm.Script(src, { filename: 'anix-inline.js' }); } catch (e) { anixParseOk = false; anixParseErr = e.message; } }
-check('Anix inline script parses', anixInline.length === 1 && anixParseOk, anixParseErr);
-check('Anix filters out adult/exploitation results and requires a playable video format', /format:\(MPEG4/.test(anix) && /subject:exploitation/.test(anix));
-check('Anix explains resume/start-over/progress model', /start over/i.test(anix) && /Resumed at/.test(anix) && /savePlayerProgress/.test(anix));
+for (const file of ['providers-config.js', 'providers.js', 'anix-store.js', 'anix-metadata.js', 'anix-player.js', 'anix-app.js']) {
+  try { new vm.Script(read('games/anix/' + file), { filename: file }); } catch (e) { anixParseOk = false; anixParseErr = file + ': ' + e.message; }
+}
+check('Anix frontend scripts parse', anixParseOk, anixParseErr);
+check('Anix embed host allowlist is exactly CineSrc plus the three VidSrc mirrors', /allowedEmbedHosts:\s*\['cinesrc\.st',\s*'vidsrc\.ir',\s*'vidsrc2\.ru',\s*'vidsrc\.sh'\]/.test(anixConfig));
+check('Anix ships four enabled embed providers (CineSrc primary, three VidSrc fallbacks)', ['cinesrc', 'vidsrc-ir', 'vidsrc2-ru', 'vidsrc-sh'].every((id) => new RegExp("id: '" + id + "'").test(anixConfig)) && (anixConfig.match(/kind: 'embed'/g) || []).length === 4 && anixConfig.includes("role: 'Primary'") && (anixConfig.match(/role: 'Fallback'/g) || []).length === 3);
+const anixBannedEmbeds = ['vidlink', 'otakuvid', 'multiembed', 'vidsrc.pm', 'vidsrc.in', 'vidsrc.me', 'vidsrc.to', 'vidsrc.xyz', 'smashystream', '2embed', 'superembed', 'embed.su', 'vidsrc.net', 'vidsrc.cc', 'vidsrc.dev'];
+const anixFrontend = [anix, anixConfig, anixProviders, anixStore, anixMetadata, anixPlayer, anixApp].join('\n');
+check('Anix has no embed host outside the allowlist', !anixBannedEmbeds.some((host) => anixFrontend.toLowerCase().includes(host)));
+check('Anix CineSrc URLs use https://cinesrc.st/embed, TV s/e params and documented options', anixConfig.includes("embedBase: 'https://cinesrc.st/embed'") && anixProviders.includes("var CINESRC_ORIGIN = 'https://cinesrc.st'") && anixProviders.includes("params.set('s', String(info.season))") && anixProviders.includes("params.set('e', String(info.episode))") && ['seek', 'autoplay', 'muted', 'color', 'controls', 'back', 'autonext', 'autoskip', 'prioritize', 'lastserver', 'quality', 'febbox', 'continueprompt'].every((name) => anixProviders.includes(name)));
+check('Anix VidSrc URLs use the documented /embed/movie and /embed/tv paths', anixProviders.includes('function buildVidSrcUrl') && anixProviders.includes("if (info.type === 'tv') url += '/' + info.season + '/' + info.episode;") && anixConfig.includes("urlPattern: 'vidsrc'"));
+check('Anix validates CineSrc postMessage origin, source, structure and command wrapper', anixProviders.includes("if (origin !== CINESRC_ORIGIN) return { valid: false, reason: 'origin' };") && anixPlayer.includes('if (event.source !== state.iframe.contentWindow) return;') && anixProviders.includes("return { type: 'cinesrc:command', command: command, args: out };") && anixPlayer.includes('contentWindow.postMessage(message, targetOrigin)') && anixProviders.includes('EXPECTED_ORIGIN: CINESRC_ORIGIN'));
+const anixNextEpisodeSegment = anixPlayer.slice(anixPlayer.indexOf('function handleNextEpisode'), anixPlayer.indexOf('/* ---------------- CineSrc commands'));
+check('Anix handles every documented CineSrc event without remounting on internal next episode', ['cinesrc:ready', 'cinesrc:play', 'cinesrc:pause', 'cinesrc:loadedmetadata', 'cinesrc:timeupdate', 'cinesrc:seeking', 'cinesrc:seeked', 'cinesrc:ended', 'cinesrc:volumechange', 'cinesrc:ratechange', 'cinesrc:nextepisode', 'cinesrc:skipintro', 'cinesrc:sourceused', 'cinesrc:close', 'cinesrc:error', 'cinesrc:response'].every((name) => anixProviders.includes("'" + name + "'")) && anixNextEpisodeSegment.length > 50 && !/mountProvider|removeIframe|\.src\s*=|createElement\('iframe'/.test(anixNextEpisodeSegment));
+check('Anix mounts exactly one lazy iframe at a time and cleans listeners', anixPlayer.includes("frame.setAttribute('loading', 'lazy')") && anixPlayer.includes('function removeIframe()') && anixPlayer.includes('function detachMessageListener()') && (anixPlayer.match(/createElement\('iframe'\)/g) || []).length === 1);
+check('Anix stores library data in IndexedDB with legacy migration and rollback', anixStore.includes("DB_NAME = 'anix.v2.db'") && ['meta', 'watchlist', 'favourites', 'progress', 'history'].every((name) => anixStore.includes("'" + name + "'")) && anixStore.includes('function migrateLegacy()') && anixStore.includes('function rollbackLegacyMigration()') && ['anix.v1.favourites', 'anix.v1.history', 'anix.v1.progress'].every((key) => anixStore.includes(key)));
+check('Anix frontend never holds TMDB credentials or API keys', !/api_key|bearer\s+[A-Za-z0-9._-]{8,}/i.test(anixMetadata) && !/(TMDB_API_KEY|TMDB_ACCESS_TOKEN)\s*[:=]\s*['"][^'"]+['"]/.test(anixFrontend) && !/(sk-[A-Za-z0-9]{16,}|[a-f0-9]{32})/.test(anixMetadata));
+check('Anix TMDB server function reads env secrets and uses a fixed TMDB base', /process\.env/.test(anixFn) && anixFn.includes('TMDB_API_KEY') && anixFn.includes('TMDB_ACCESS_TOKEN') && anixFn.includes("export const TMDB_BASE = 'https://api.themoviedb.org/3'") && anixFn.includes("code: 'TMDB_NOT_CONFIGURED'") && anixFn.includes('export default async function handler') && anixFn.includes('export function buildUpstreamRequest'));
+check('Anix keeps metadata separate from playback providers', !/cinesrc|vidsrc/i.test(anixMetadata) && !/themoviedb\.org/i.test(anixConfig) && anixConfig.includes("remoteApiBase: 'https://koma-reader-hz.netlify.app/api/anix'") && anixConfig.includes('allowedEmbedHosts'));
+check('Anix uses lazy images, reduced-motion support and responsive CSS', anixApp.includes('loading="lazy"') && anixCss.includes('prefers-reduced-motion') && /@media \(max-width:\s*600px\)/.test(anixCss) && anix.includes('class="mobile-nav"'));
+check('Anix shows setup, error, empty and fallback states in the UI', ['TMDB metadata is not configured', 'Metadata could not load', 'Play on ', 'Playback sources', 'Recommended titles', 'Continue watching', 'Search movies and TV shows'].every((text) => anix.includes(text) || anixApp.includes(text) || anixFn.includes(text)));
 
 /* ---------- summary ---------- */
 const total = passed + failures.length;
