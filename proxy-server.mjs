@@ -73,6 +73,9 @@ const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', `http://${req.headers.host || `${HOST}:${PORT}`}`);
     if (url.pathname === '/api/web') {
+      // Cancel the upstream request when the browser abandons the response.
+      const abortController = new AbortController();
+      res.on('close', () => { if (!res.writableEnded) abortController.abort(); });
       const headers = new Headers();
       const blocked = new Set(['host', 'connection', 'cookie', 'authorization', 'proxy-authorization', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip']);
       for (const [key, value] of Object.entries(req.headers)) {
@@ -94,6 +97,7 @@ const server = createServer(async (req, res) => {
       const request = new Request(url.href, {
         method: req.method,
         headers,
+        signal: abortController.signal,
         body: ['GET', 'HEAD'].includes(req.method || 'GET') ? undefined : body
       });
       const response = await handleWebProxy(request, { ip: req.socket.remoteAddress || 'local' });

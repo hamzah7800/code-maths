@@ -24,14 +24,30 @@ window.CM_WEB_PROXY_CONFIG = {
     bing: { name: 'Bing', url: 'https://www.bing.com/search?q=' }
   },
   quickLinks: [
-    { id: 'youtube', name: 'YouTube', url: 'https://www.youtube.com/', note: 'Video site — heavy scripts may need Open original' },
-    { id: 'tiktok', name: 'TikTok', url: 'https://www.tiktok.com/', note: 'Short video site — login may not work in proxy' },
-    { id: 'discord', name: 'Discord', url: 'https://discord.com/channels/@me', note: 'Login and voice need Open original' },
-    { id: 'wikipedia', name: 'Wikipedia', url: 'https://en.wikipedia.org/', note: 'Mostly plain pages, works well through the proxy' },
-    { id: 'google', name: 'Google', url: 'https://www.google.com/', note: 'Search page may challenge proxied requests' },
-    { id: 'archive', name: 'Internet Archive', url: 'https://archive.org/', note: 'Public catalogue and media' },
+    { id: 'wikipedia', name: 'Wikipedia', url: 'https://en.wikipedia.org/', note: 'Articles, images and styles work through the proxy' },
+    { id: 'google', name: 'Google', url: 'https://www.google.com/', note: 'Search works partially; some scripts and sign-in stay limited' },
+    { id: 'youtube', name: 'YouTube', url: 'https://www.youtube.com/', note: 'Video playback is not reliable in the proxy — use Open original for videos' },
+    { id: 'crazygames', name: 'CrazyGames', url: 'https://www.crazygames.com/', note: 'HTML5 games can load; login and some embeds need Open original' },
+    { id: 'game2048', name: '2048 game', url: 'https://play2048.co/', note: 'Simple HTML5 game test' },
+    { id: 'webgl', name: 'WebGL demo', url: 'https://get.webgl.org/', note: 'Checks WebGL rendering inside the proxy' },
+    { id: 'xbox', name: 'Xbox Cloud Gaming', url: 'https://www.xbox.com/play', note: 'Sign-in, WebRTC and controller streaming need the official site — Open original' },
+    { id: 'geforce', name: 'GeForce NOW', url: 'https://play.geforcenow.com/', note: 'Login and low-latency WebRTC streaming need the official site — Open original' },
+    { id: 'archive', name: 'Internet Archive', url: 'https://archive.org/', note: 'Public catalogue and media (large media may be limited on Netlify)' },
     { id: 'koma', name: 'Koma Reader', url: '../games/koma/index.html', internal: true },
     { id: 'anix', name: 'Anix Player', url: '../games/anix/index.html', internal: true },
     { id: 'hub', name: 'Games Hub', url: '../index.html', internal: true }
+  ],
+  // Live targets for the Diagnostics page. Replace with other permitted public URLs if needed.
+  diagnosticsTargets: [
+    { id: 'html', label: 'HTML', url: 'https://en.wikipedia.org/wiki/Web_browser', expect: 'text/html' },
+    { id: 'css', label: 'CSS', url: 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css', expect: 'text/css' },
+    { id: 'js', label: 'JavaScript', url: 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js', expect: 'javascript' },
+    { id: 'image', label: 'Image', url: 'https://en.wikipedia.org/static/images/icons/wikipedia.png', expect: 'image/' },
+    { id: 'font', label: 'Font', url: 'https://fonts.gstatic.com/s/roboto/v30/KFOmCnqEu92Fr1Mu4mxK.woff2', expect: 'font' },
+    { id: 'json', label: 'JSON', url: 'https://httpbin.org/json', expect: 'json' },
+    { id: 'binary', label: 'Binary download', url: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf', expect: 'pdf' },
+    { id: 'range', label: 'Range request', url: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf', range: 'bytes=0-99', expect: '206' },
+    { id: 'redirect', label: 'Redirect', url: 'https://httpbin.org/redirect/2', expect: 'json' },
+    { id: 'cookies', label: 'Cookies (not forwarded)', url: 'https://httpbin.org/cookies/set?cm_proxy_test=1', expect: 'not forwarded' }
   ]
 };

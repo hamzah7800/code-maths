@@ -15,7 +15,8 @@
     "test:providers": "node tests/anix-providers-smoke.mjs",
     "test:tmdb": "node tests/anix-tmdb-smoke.mjs",
     "test:store": "node tests/anix-store-smoke.mjs",
-    "test:browser": "node tests/anix-browser-smoke.cjs",
+    "test:browser": "node tests/anix-browser-smoke.cjs && node tests/web-proxy-browser.cjs",
+    "test:proxy-browser": "node tests/web-proxy-browser.cjs",
     "test:all": "npm test && npm run test:browser"
   },
   "devDependencies": {

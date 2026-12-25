@@ -14,7 +14,8 @@ UPLOAD THESE FILES TO THE ROOT OF THE EXISTING REPOSITORY, preserving folders:
 - netlify/functions/anix.mjs
 - netlify/functions/web.mjs
 - games/anix/index.html, anix.css, providers-config.js, anix-backend.js, providers.js, anix-store.js, anix-metadata.js, anix-player.js, anix-app.js (replace the old Anix page; drive.js is no longer loaded)
-- tests/anix-providers-smoke.mjs, tests/anix-tmdb-smoke.mjs, tests/anix-store-smoke.mjs, tests/web-proxy-smoke.mjs, tests/fake-indexeddb.mjs, tests/anix-browser-smoke.cjs
+- tests/anix-providers-smoke.mjs, tests/anix-tmdb-smoke.mjs, tests/anix-store-smoke.mjs, tests/web-proxy-smoke.mjs, tests/web-proxy-browser.cjs, tests/fake-indexeddb.mjs, tests/anix-browser-smoke.cjs
+- proxy/index.html, proxy/config.js (Web Proxy 3.0 front-end)
 - netlify.toml
 - scripts/build-netlify.mjs
 - tests/netlify-function-smoke.mjs
@@ -69,11 +70,26 @@ Check the endpoints first:
 
 Notes:
 - Backend URLs are centralised in games/anix/anix-backend.js. Netlify hosts use same-origin /api/anix and /api/web; GitHub Pages uses https://koma-reader-hz.netlify.app. Requests never silently bypass the proxy.
-- Metadata comes from TMDB through /api/anix. Playback uses CineSrc as primary and the VidSrc mirrors (vidsrc.ir, vidsrc2.ru, vidsrc.sh) as fallbacks. Only these hosts are allowlisted in games/anix/providers-config.js. The web proxy default allowlist also includes the four embed hosts so Anix can run HEAD availability checks through /api/web; playback itself stays in the provider iframe.
+- Metadata comes from TMDB through /api/anix. Playback uses CineSrc as primary and the VidSrc mirrors (vidsrc.ir, vidsrc2.ru, vidsrc.sh) as fallbacks. Only these hosts are allowlisted in games/anix/providers-config.js. Web Proxy 3.0 allows ordinary public websites by default, so Anix can still run HEAD availability checks through /api/web; restricted allowlist mode remains available with WEB_PROXY_ALLOWED_HOSTS or WEB_PROXY_CONTENT_POLICY=allowlist. Playback itself stays in the provider iframe.
 - Library data (watchlist, favourites, Continue Watching, history, personal 1-10 ratings, search history and settings) is stored on-device in IndexedDB (anix.v2.db, store version 2). Legacy anix.v1.* localStorage keys are copied without being deleted and can be rolled back from Providers & settings. Older backups imported without ratings keep existing personal ratings.
 - The diagnostics screen separately checks backend availability, Anix API, TMDB auth, TMDB search, TMDB details, provider configuration, provider availability and web proxy connectivity, showing real HTTP statuses/errors. Providers that fail an availability check are shown as unavailable and skipped for playback. A provider is only checked when the user runs a check or diagnostics; nothing is invented.
 - The static GitHub Pages copy calls the same public /api/anix and /api/web endpoints on the Netlify site, so the TMDB env var must be set on Netlify for GitHub Pages metadata to work.
 - Playback availability depends on the embed providers. Anix does not proxy video streams or expose any TMDB key to the page.
+
+WEB PROXY 3.0 (GENERAL WEBSITE PROXY + DIAGNOSTICS)
+After the Netlify deploy finishes, check:
+- https://koma-reader-hz.netlify.app/api/web?health=1
+  Expected JSON includes: "ok": true, "version": "3.0" and "service": "Code Maths Web Proxy".
+- https://koma-reader-hz.netlify.app/proxy/
+  Browser-like proxy UI. Open Diagnostics (▤) and run all tests to see live request rows.
+- GitHub Pages front-end: https://hamzah7800.github.io/code-maths/proxy/
+  It calls the deployed Netlify /api/web endpoint. Live requests need the Netlify backend to be up.
+
+Notes:
+- Default policy allows ordinary public sites and blocks private/local/metadata IPs, localhost, non-http(s), dangerous ports, unusual/encoded IPs, adult heuristics, known malicious test domains and executable downloads. Content filters are heuristic and cannot perfectly classify every site.
+- Env vars: WEB_PROXY_ENABLED=false, WEB_PROXY_USER_AGENT, WEB_PROXY_ALLOWED_HOSTS / WEB_PROXY_CONTENT_POLICY=allowlist, WEB_PROXY_CONTENT_POLICY=off (keeps SSRF controls), WEB_PROXY_BLOCKED_HOSTS, WEB_PROXY_BLOCK_DANGEROUS_DOWNLOADS=false, WEB_PROXY_TIMEOUT_MS.
+- Netlify Functions are serverless per-instance and have execution/response-size/time limits; keep-alive and caches are per warm instance. Streaming rewritten HTML is not implemented. Login sessions, cookies, service workers, IndexedDB, DRM/anti-bot video playback, YouTube playback, Xbox Cloud Gaming and GeForce NOW do not work through this HTTP proxy; the UI offers one-click official-open links.
+- Tests: npm test, npm run build, npm run test:browser (includes web-proxy-browser.cjs). Mocked browser tests are separate from live diagnostics.
 
 SAFETY
 - Do not add API keys to GitHub or HTML.
