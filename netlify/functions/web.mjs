@@ -55,8 +55,8 @@ const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 200;
 const RETRY_DELAY_MAX_MS = 1500;
 const ALLOWED_PORTS = new Set(['80', '443']);
-const PROXY_VERSION = '9.0';
-const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36 CodeMathsProxy/9.0';
+const PROXY_VERSION = '10.0';
+const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36 CodeMathsProxy/10.0';
 const SUGGEST_ENDPOINT = 'https://duckduckgo.com/ac/';
 const SUGGEST_TIMEOUT_MS = 5000;
 const SUGGEST_MAX_RESPONSE_BYTES = 200000;
@@ -278,7 +278,7 @@ function corsHeaders(extra = {}, origin = '') {
     ...(safe ? { 'Access-Control-Allow-Credentials': 'true' } : {}),
     'Access-Control-Allow-Methods': 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Accept, Range, X-Requested-With',
-          'Access-Control-Expose-Headers': 'Content-Type, Content-Length, Content-Range, Accept-Ranges, Content-Disposition, ETag, Last-Modified, X-Code-Maths-Proxy, X-Upstream-Status, X-Proxy-Error-Code, X-Proxy-Cache, X-Proxy-Redirects, X-Proxy-Time-Ms, X-Proxy-Resolved-Ip, X-Proxy-Response-Size, X-Proxy-Policy, X-Proxy-Final-Url, X-Proxy-Rewrite, X-Proxy-Compatibility, X-Inspect-Cache',
+          'Access-Control-Expose-Headers': 'Content-Type, Content-Length, Content-Range, Accept-Ranges, Content-Disposition, ETag, Last-Modified, X-Code-Maths-Proxy, X-Upstream-Status, X-Proxy-Error-Code, X-Proxy-Cache, X-Proxy-Redirects, X-Proxy-Time-Ms, X-Proxy-Resolved-Ip, X-Proxy-Response-Size, X-Proxy-Policy, X-Proxy-Final-Url, X-Proxy-Rewrite, X-Proxy-Compatibility, X-Proxy-Mime-Source, X-Inspect-Cache',
     'Vary': 'Origin',
     ...extra
   };
@@ -812,19 +812,96 @@ function absolutize(baseUrl, value) {
   }
 }
 
+// Scan CSS without corrupting comments, quoted strings or unrelated text. Only url(...)
+// functions, @import string targets and their URLs are changed. Comments and string literals
+// outside those positions stay byte-for-byte so content: "url(x)" and /* url(x) */ never change.
 function rewriteCss(css, baseUrl, endpoint) {
-  let out = css.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi, (match, quote, value) => {
-    if (shouldSkipUrl(value)) return match;
-    const abs = absolutize(baseUrl, value.trim());
-    if (!abs) return match;
-    return `url("${makeProxyUrl(endpoint, abs)}")`;
-  });
-  out = out.replace(/@import\s+(['"])([^'"]+)\1/gi, (match, quote, value) => {
-    if (shouldSkipUrl(value)) return match;
-    const abs = absolutize(baseUrl, value.trim());
-    if (!abs) return match;
-    return `@import "${makeProxyUrl(endpoint, abs)}"`;
-  });
+  const text = String(css || '');
+  const n = text.length;
+  let out = '';
+  let i = 0;
+  const readString = (start) => {
+    const quote = text[start];
+    let j = start + 1;
+    while (j < n) {
+      const ch = text[j];
+      if (ch === '\\') { j += 2; continue; }
+      if (ch === quote) return j + 1;
+      if (ch === '\n' || ch === '\r') return j;
+      j += 1;
+    }
+    return n;
+  };
+  const rewriteTarget = (raw) => {
+    const value = String(raw || '').trim();
+    if (shouldSkipUrl(value)) return null;
+    const abs = absolutize(baseUrl, value);
+    if (!abs) return null;
+    return makeProxyUrl(endpoint, abs);
+  };
+  while (i < n) {
+    const c = text[i];
+    if (c === '/' && text[i + 1] === '*') {
+      const end = text.indexOf('*/', i + 2);
+      const stop = end === -1 ? n : end + 2;
+      out += text.slice(i, stop);
+      i = stop;
+      continue;
+    }
+    if (c === '"' || c === "'") {
+      const stop = readString(i);
+      out += text.slice(i, stop);
+      i = stop;
+      continue;
+    }
+    if (c === '@' && /^@import\b/i.test(text.slice(i, i + 8))) {
+      const keywordEnd = i + 7;
+      out += text.slice(i, keywordEnd);
+      let j = keywordEnd;
+      while (j < n && /\s/.test(text[j])) { out += text[j]; j += 1; }
+      if (text[j] === '"' || text[j] === "'") {
+        const stop = readString(j);
+        const closed = stop > j + 1 && text[stop - 1] === text[j];
+        const raw = closed ? text.slice(j + 1, stop - 1) : '';
+        const mapped = closed ? rewriteTarget(raw) : null;
+        out += mapped ? '"' + mapped + '"' : text.slice(j, stop);
+        i = stop;
+        continue;
+      }
+      i = j;
+      continue;
+    }
+    if ((c === 'u' || c === 'U') && /^url\(/i.test(text.slice(i, i + 4)) && !/[A-Za-z0-9_-]/.test(text[i - 1] || '')) {
+      let j = i + 4;
+      let pre = '';
+      while (j < n && /\s/.test(text[j])) { pre += text[j]; j += 1; }
+      let raw = '';
+      let post = '';
+      let stop;
+      if (text[j] === '"' || text[j] === "'") {
+        const quote = text[j];
+        const strEnd = readString(j);
+        const closed = strEnd > j + 1 && text[strEnd - 1] === quote;
+        raw = closed ? text.slice(j + 1, strEnd - 1) : text.slice(j + 1, strEnd);
+        j = strEnd;
+        while (j < n && /\s/.test(text[j])) { post += text[j]; j += 1; }
+        stop = text[j] === ')' ? j + 1 : j;
+      } else {
+        const start = j;
+        while (j < n && text[j] !== ')' && !/\s/.test(text[j])) j += 1;
+        raw = text.slice(start, j);
+        while (j < n && /\s/.test(text[j])) { post += text[j]; j += 1; }
+        stop = text[j] === ')' ? j + 1 : j;
+      }
+      const mapped = rewriteTarget(raw);
+      if (mapped) out += 'url("' + mapped + '")';
+      else out += text.slice(i, stop);
+      i = stop;
+      continue;
+    }
+    out += c;
+    i += 1;
+  }
   return out;
 }
 
@@ -952,7 +1029,7 @@ function rewriteJsImports(code, baseUrl, endpoint, state) {
   const sig = [];
   const out = [];
   const importState = state || {};
-  const dynamicHelperName = '__cmProxyResolveDynamicImport_9_0';
+  const dynamicHelperName = '__cmProxyResolveDynamicImport_10_0';
 
   function skipString(start) {
     let j = start + 1;
@@ -1019,7 +1096,7 @@ function rewriteJsImports(code, baseUrl, endpoint, state) {
         const exprEnd = findTemplateExpressionEnd(exprStart);
         const closed = exprEnd > exprStart && code[exprEnd - 1] === '}';
         const expr = closed ? code.slice(exprStart, exprEnd - 1) : code.slice(exprStart);
-        result += '${' + rewriteJsImports(expr, baseUrl, endpoint) + (closed ? '}' : '');
+        result += '${' + rewriteJsImports(expr, baseUrl, endpoint, importState) + (closed ? '}' : '');
         j = exprEnd;
         continue;
       }
@@ -1060,6 +1137,25 @@ function rewriteJsImports(code, baseUrl, endpoint, state) {
   // non-literal specifiers: the expression is evaluated by the browser and then resolved
   // against the upstream module URL at runtime. Literal specifiers keep the existing direct
   // rewrite so import maps, comments and plain template text stay unchanged.
+  // True when the current string literal is an argument of importScripts(...). Token history is
+  // used so every literal argument is rewritten, while unrelated strings stay untouched.
+  function inImportScriptsCall() {
+    let depth = 0;
+    for (let k = sig.length - 1; k >= 0; k--) {
+      const tok = sig[k];
+      if (tok.type !== 'punct') continue;
+      if (tok.value === ')' || tok.value === ']' || tok.value === '}') { depth += 1; continue; }
+      if (tok.value === '(' || tok.value === '[' || tok.value === '{') {
+        if (depth === 0) {
+          if (tok.value !== '(') return false;
+          const before = sig[k - 1];
+          return Boolean(before && before.type === 'word' && before.value === 'importScripts');
+        }
+        depth -= 1;
+      }
+    }
+    return false;
+  }
   function findDynamicImportArgEnd(start) {
     let depth = 0;
     let j = start;
@@ -1112,7 +1208,7 @@ function rewriteJsImports(code, baseUrl, endpoint, state) {
       const prev = sig[sig.length - 1];
       const prev2 = sig[sig.length - 2];
       const prev3 = sig[sig.length - 3];
-      const staticImport = Boolean(prev && prev.type === 'word' && (prev.value === 'from' || prev.value === 'import'));
+      const staticImport = Boolean(prev && prev.type === 'word' && (prev.value === 'from' || prev.value === 'import')) || inImportScriptsCall();
       const dynamicImport = Boolean(prev && prev.type === 'punct' && prev.value === '(' && prev2 && prev2.type === 'word' && prev2.value === 'import' && !(prev3 && prev3.type === 'punct' && prev3.value === '.'));
       if (closed && (staticImport || dynamicImport)) {
         const rewritten = proxySpecifier(inner, baseUrl, endpoint);
@@ -1227,7 +1323,16 @@ function dynamicImportHelper(endpoint) {
   // Prepended only to JavaScript that actually contains a computed dynamic import.
   // Bare specifiers are left for the page's import map; relative/absolute URLs are resolved
   // against the upstream module URL and sent back through the proxy.
-  return `var __cmProxyResolveDynamicImport_9_0=function(s,b){try{if(s==null)return s;var v=String(s);if(!v||/^(?:#|data:|blob:|javascript:|about:|mailto:|tel:)/i.test(v))return v;if(v===${JSON.stringify(endpoint)}||v.indexOf(${JSON.stringify(endpoint)}+'?')===0)return v;if(!/^(?:\\.{1,2}\\/|\\/|https?:)/i.test(v))return v;var u=new URL(v,b||self.location.href).href;return ${JSON.stringify(endpoint)}+'?url='+encodeURIComponent(u);}catch(e){return s;}};\n`;
+  return `var __cmProxyResolveDynamicImport_10_0=function(s,b){try{if(s==null)return s;var v=String(s);if(!v||/^(?:#|data:|blob:|javascript:|about:|mailto:|tel:)/i.test(v))return v;if(v===${JSON.stringify(endpoint)}||v.indexOf(${JSON.stringify(endpoint)}+'?')===0)return v;if(!/^(?:\\.{1,2}\\/|\\/|https?:)/i.test(v))return v;var u=new URL(v,b||self.location.href).href;return ${JSON.stringify(endpoint)}+'?url='+encodeURIComponent(u);}catch(e){return s;}};\n`;
+}
+
+// Insert a helper without breaking a leading "use strict" / "use asm" directive prologue.
+function prependHelper(code, helper) {
+  const text = String(code || '');
+  const prologue = /^(\s*(?:(?:'use strict'|"use strict"|'use asm'|"use asm")\s*;?\s*)*)/.exec(text);
+  const head = prologue ? prologue[1] : '';
+  const rest = text.slice(head.length);
+  return head + helper + rest;
 }
 
 function sniffCharset(buffer, contentType, isHtml) {
@@ -1448,6 +1553,30 @@ function rewriteHtml(html, finalUrl, endpoint) {
         }
         continue;
       }
+      if (name === 'script') {
+        // Inline JavaScript: rewrite import specifiers only (tokenizer-based, never blind text
+        // replacement). Inline classic and module scripts both support dynamic import(), and
+        // inline module scripts contain static imports that would otherwise resolve against the
+        // upstream origin and bypass the proxy. Non-JavaScript script data (JSON, templates) is
+        // left byte-for-byte.
+        const typeMatch = /\btype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(rawOpenTag);
+        const scriptType = String(typeMatch ? (typeMatch[1] ?? typeMatch[2] ?? typeMatch[3]) : '').trim().toLowerCase();
+        const isJs = !scriptType || scriptType === 'module' || /^(?:text|application)\/(?:x-)?(?:java|ecma)script$/.test(scriptType);
+        if (isJs) {
+          const content = closeMatch ? rest.slice(0, closeMatch.index) : rest;
+          const importState = { dynamicImport: false };
+          let rewritten = rewriteJsImports(content, state.baseHref, endpoint, importState);
+          if (importState.dynamicImport) rewritten = prependHelper(rewritten, dynamicImportHelper(endpoint));
+          out.push(openTag, rewritten);
+          if (closeMatch) {
+            out.push(rest.slice(closeMatch.index, closeMatch.index + closeMatch[0].length));
+            i = openEnd + closeMatch.index + closeMatch[0].length;
+          } else {
+            i = n;
+          }
+          continue;
+        }
+      }
       if (name === 'script' || name === 'textarea' || name === 'title') {
         out.push(openTag);
         if (closeMatch) {
@@ -1519,6 +1648,12 @@ try {
       if (!realParent || realParent === window) return;
       realParent.postMessage(message, '*');
     } catch(e){}
+  }
+  var reportedErrors = 0;
+  function reportProxyError(message, source, line){
+    if (reportedErrors >= 12) return;
+    reportedErrors += 1;
+    notify({ source: 'cm-proxy', type: 'cm-proxy-error', message: String(message || 'Script error').slice(0, 500), source: String(source || '').slice(0, 300), line: Number(line) || 0 });
   }
   function pageUrl(){
     var current = virtualUrl || finalUrlMeta;
@@ -1662,6 +1797,18 @@ try {
       };
       ProxiedWorker.prototype = NativeWorker.prototype;
       window.Worker = ProxiedWorker;
+    } catch(e){}
+  }
+  if (window.SharedWorker) {
+    var NativeSharedWorker = window.SharedWorker;
+    try {
+      var ProxiedSharedWorker = function SharedWorker(url, options){
+        var mappedSharedUrl = url;
+        try { if (typeof url === 'string' || (typeof URL !== 'undefined' && url instanceof URL)) mappedSharedUrl = proxify(url); } catch(e){}
+        return new NativeSharedWorker(mappedSharedUrl, options);
+      };
+      ProxiedSharedWorker.prototype = NativeSharedWorker.prototype;
+      window.SharedWorker = ProxiedSharedWorker;
     } catch(e){}
   }
   if (window.EventSource) {
@@ -1890,10 +2037,23 @@ try {
     } catch(err){}
   }, false);
   try { if (typeof DOMContentLoaded !== 'undefined') {} } catch(e){}
+  function notifyRendered(){
+    try {
+      var bodyEl = document.body;
+      var textLength = 0;
+      if (bodyEl) textLength = String(bodyEl.innerText || bodyEl.textContent || '').length;
+      notify({ source: 'cm-proxy', type: 'cm-proxy-rendered', url: pageUrl(), title: String(document.title || '').slice(0, 200), readyState: String(document.readyState || ''), bodyTextLength: textLength, elementCount: document.getElementsByTagName('*').length, scripts: document.scripts ? document.scripts.length : 0, images: document.images ? document.images.length : 0 });
+    } catch(e){}
+  }
   try {
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', notifyUrl);
-    else notifyUrl();
-    window.addEventListener('load', notifyUrl);
+    window.addEventListener('error', function(e){ try { reportProxyError((e && e.message) || 'Script error', (e && e.filename) || '', (e && e.lineno) || 0); } catch(err){} });
+    window.addEventListener('unhandledrejection', function(e){ try { var r = e && e.reason; reportProxyError('Unhandled rejection: ' + ((r && (r.message || r)) || 'unknown'), '', 0); } catch(err){} });
+  } catch(e){}
+  try {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ notifyUrl(); notifyRendered(); });
+    else { notifyUrl(); notifyRendered(); }
+    window.addEventListener('load', function(){ notifyUrl(); notifyRendered(); setTimeout(notifyRendered, 250); });
+    setTimeout(notifyRendered, 600);
   } catch(e){}
 
   // Forms created dynamically or submitted by script.
@@ -2248,6 +2408,37 @@ function limitedStream(body, maxBytes, label) {
   }));
 }
 
+const MIME_BY_EXT = Object.freeze({
+  html: 'text/html', htm: 'text/html', xhtml: 'application/xhtml+xml',
+  css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', cjs: 'text/javascript',
+  json: 'application/json', map: 'application/json', webmanifest: 'application/manifest+json',
+  wasm: 'application/wasm', xml: 'application/xml', txt: 'text/plain', csv: 'text/csv',
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp',
+  avif: 'image/avif', svg: 'image/svg+xml', ico: 'image/x-icon', bmp: 'image/bmp',
+  woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf', otf: 'font/otf', eot: 'application/vnd.ms-fontobject',
+  mp4: 'video/mp4', webm: 'video/webm', ogv: 'video/ogg', mov: 'video/quicktime',
+  mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', flac: 'audio/flac',
+  pdf: 'application/pdf', zip: 'application/zip', gz: 'application/gzip',
+  vtt: 'text/vtt', srt: 'text/plain', m3u8: 'application/vnd.apple.mpegurl', mpd: 'application/dash+xml'
+});
+
+function inferMimeFromPath(pathname) {
+  try {
+    const ext = /\.([a-z0-9]+)$/i.exec(String(pathname || '').split('?')[0].split('#')[0]);
+    return ext ? (MIME_BY_EXT[ext[1].toLowerCase()] || '') : '';
+  } catch { return ''; }
+}
+
+// Pick the effective MIME type. A real declared type wins; a missing or generic octet-stream
+// type is inferred from the URL path extension so rewritten text and media still work.
+function effectiveMime(declared, pathname) {
+  const raw = String(declared || '').split(';')[0].toLowerCase().trim();
+  if (raw && raw !== 'application/octet-stream' && raw !== 'binary/octet-stream') return { mime: raw, source: 'header' };
+  const inferred = inferMimeFromPath(pathname);
+  if (inferred) return { mime: inferred, source: 'inferred' };
+  return { mime: raw || 'application/octet-stream', source: raw ? 'header' : 'default' };
+}
+
 function classifyMime(mime) {
   return {
     isHtml: mime === 'text/html' || mime === 'application/xhtml+xml',
@@ -2296,7 +2487,9 @@ async function acquireUpstream(key, tryFetch, options, allowJoin = true) {
   const task = (async () => {
     const { response, finalUrl, redirects, address } = await tryFetch();
     const status = response.status;
-    const mime = (response.headers.get('content-type') || 'application/octet-stream').split(';')[0].toLowerCase().trim() || 'application/octet-stream';
+    const mimeInfo = effectiveMime(response.headers.get('content-type') || 'application/octet-stream', finalUrl.pathname);
+    const mime = mimeInfo.mime;
+    const mimeSource = mimeInfo.source;
     const types = classifyMime(mime);
     const noBody = status === 204 || status === 205 || status === 304 || options.method === 'HEAD';
     if (noBody) {
@@ -2341,6 +2534,7 @@ async function acquireUpstream(key, tryFetch, options, allowJoin = true) {
         headers,
         body,
         mime,
+        mimeSource,
         finalUrl,
         redirects,
         address,
@@ -2371,6 +2565,7 @@ async function acquireUpstream(key, tryFetch, options, allowJoin = true) {
       status,
       headers: new Headers(response.headers),
       mime,
+      mimeSource,
       finalUrl,
       redirects,
       address,
@@ -2972,7 +3167,8 @@ async function inspectPublicTarget(targetUrl, clientSignal) {
     const response = fetched.response;
     const status = response.status;
     const contentType = safeHeaderValue(response.headers.get('content-type') || 'application/octet-stream');
-    const mime = contentType.split(';')[0].toLowerCase().trim() || 'application/octet-stream';
+    const mimeInfo = effectiveMime(contentType, fetched.finalUrl.pathname);
+    const mime = mimeInfo.mime || contentType.split(';')[0].toLowerCase().trim() || 'application/octet-stream';
     const types = classifyMime(mime);
     const declaredLength = Number(response.headers.get('content-length'));
     const declaredSize = Number.isFinite(declaredLength) && declaredLength >= 0 ? declaredLength : null;
@@ -3101,7 +3297,10 @@ async function handleProxyFetch(request, targetUrl, context, initialTarget = nul
   const upstreamStatus = result.status;
   const upstreamHeaders = result.headers;
   const upstreamType = safeHeaderValue(upstreamHeaders.get('content-type') || 'application/octet-stream');
-  const mime = result.mime || upstreamType.split(';')[0].toLowerCase().trim() || 'application/octet-stream';
+  const mimeInfo = result.mime ? { mime: result.mime, source: result.mimeSource || 'header' } : effectiveMime(upstreamType, result.finalUrl && result.finalUrl.pathname);
+  const mime = mimeInfo.mime || upstreamType.split(';')[0].toLowerCase().trim() || 'application/octet-stream';
+  const mimeSource = mimeInfo.source || 'header';
+  const effectiveUpstreamType = mimeSource === 'inferred' ? mime : upstreamType;
   const types = classifyMime(mime);
   const finalUrl = result.finalUrl;
   const version = context && context.version;
@@ -3114,7 +3313,8 @@ async function handleProxyFetch(request, targetUrl, context, initialTarget = nul
     'X-Proxy-Time-Ms': String(elapsed),
     'X-Proxy-Resolved-Ip': result.address && result.address.address ? safeHeaderValue(result.address.address) : '',
     'X-Proxy-Policy': `${policy.mode}${policy.blockAdult ? ';adult-filter=on' : ''}${policy.blockMalicious ? ';malicious-filter=on' : ''}`,
-    'X-Proxy-Final-Url': safeHeaderValue(finalUrl.href).slice(0, 2048)
+    'X-Proxy-Final-Url': safeHeaderValue(finalUrl.href).slice(0, 2048),
+    'X-Proxy-Mime-Source': mimeSource
   };
 
   // Dangerous executable downloads are blocked by policy unless disabled.
@@ -3165,13 +3365,13 @@ async function handleProxyFetch(request, targetUrl, context, initialTarget = nul
     try { if (result.response && result.response.body) await result.response.body.cancel(); } catch {}
     const upstreamLength = upstreamHeaders.get('content-length');
     if (upstreamLength && !upstreamHeaders.get('content-encoding')) outHeaders['Content-Length'] = safeHeaderValue(upstreamLength);
-    outHeaders['Content-Type'] = upstreamType;
+    outHeaders['Content-Type'] = effectiveUpstreamType;
     return new Response(null, { status: upstreamStatus, headers: outHeaders });
   }
 
   if (result.buffered) {
     let outputBuffer = result.body;
-    let contentType = upstreamType;
+    let contentType = effectiveUpstreamType;
     if (types.isHtml || types.isCss || types.isJs) {
       const text = decodeBody(outputBuffer, upstreamType, types.isHtml);
       let rewritten;
@@ -3180,7 +3380,7 @@ async function handleProxyFetch(request, targetUrl, context, initialTarget = nul
       else {
         const importState = { dynamicImport: false };
         rewritten = rewriteJsImports(text, finalUrl.href, endpoint, importState);
-        if (importState.dynamicImport) rewritten = dynamicImportHelper(endpoint) + rewritten;
+        if (importState.dynamicImport) rewritten = prependHelper(rewritten, dynamicImportHelper(endpoint));
       }
       outputBuffer = Buffer.from(rewritten, 'utf8');
       contentType = `${mime}; charset=utf-8`;
@@ -3214,7 +3414,7 @@ async function handleProxyFetch(request, targetUrl, context, initialTarget = nul
     if (wantsJson) return json(502, { ok: false, error: message, code: 'TOO_LARGE' }, baseDiag, origin);
     return errorPage(502, 'Response too large', message, finalUrl.href, 'TOO_LARGE', origin);
   }
-  outHeaders['Content-Type'] = upstreamType;
+  outHeaders['Content-Type'] = effectiveUpstreamType;
   if (types.isMedia) outHeaders['Cache-Control'] = 'public, max-age=300, no-transform';
   else if (types.isImage || types.isFont) outHeaders['Cache-Control'] = 'public, max-age=600';
   else outHeaders['Cache-Control'] = 'private, max-age=60';
@@ -3317,8 +3517,14 @@ export async function handleWebProxy(request, context = {}) {
         tlsErrorClassification: true,
         dynamicImportRewrite: true,
         workerRewrite: true,
+        sharedWorkerRewrite: true,
         eventSourceRewrite: true,
         lazySrcsetRewrite: true,
+        inlineScriptImportRewrite: true,
+        cssCommentSafeRewrite: true,
+        mimeInference: true,
+        shimErrorReporting: true,
+        shimRenderReporting: true,
         duckDuckGoSuggestions: true,
         cookieJar: false,
         loginSessions: false,
@@ -3333,12 +3539,15 @@ export async function handleWebProxy(request, context = {}) {
       },
       warp: {
         supportedOnThisHost: false,
+        states: ['not-configured', 'gateway-offline', 'gateway-online', 'connected', 'connection-failed', 'unsupported'],
         note: 'Netlify Functions are short-lived and cannot run a persistent Cloudflare WARP tunnel. WARP needs a separate long-running gateway (warp-gateway.mjs) on a host with the WARP client in local proxy mode. This backend remains the normal proxy fallback.'
       },
       limitations: [
         { feature: 'websocket', supported: false, note: 'WebSocket upgrades are not relayed by this HTTP proxy.' },
         { feature: 'webRtc', supported: false, note: 'WebRTC media and UDP are not carried by this HTTP proxy.' },
         { feature: 'serviceWorkers', supported: false, note: 'Service workers cannot register inside the sandboxed proxied iframe; a small compatibility shim prevents page crashes.' },
+        { feature: 'workerSubresources', supported: false, note: 'Worker and SharedWorker scripts load through the proxy, and literal importScripts() calls are rewritten. Relative URLs built at runtime inside a worker can still resolve against the proxy worker URL; use absolute URLs or Open original.' },
+        { feature: 'sharedWorkers', supported: true, note: 'SharedWorker constructor URLs are routed through the proxy by the compatibility shim; worker network requests have the same limitations as normal workers.' },
         { feature: 'cookies', supported: false, note: 'Cookies, Authorization headers and login sessions are never forwarded to upstream sites.' },
         { feature: 'drm', supported: false, note: 'DRM/EME protected media is not decrypted or bypassed; use Open original for protected video.' },
         { feature: 'schoolNetworkBypass', supported: false, note: 'The proxy does not bypass MDM, Securly, LGfL, DNS filtering, DPI or other school network controls. Use the diagnostics allowlist report and ask the network administrator.' }

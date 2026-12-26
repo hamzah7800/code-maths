@@ -246,7 +246,7 @@
   }
 </style>
 <style id="proxy9-ui">
-  /* Web Proxy 9.0: clean, flat browser chrome with safe-area and touch support. */
+  /* Web Proxy 10.0: clean, flat browser chrome with safe-area and touch support. */
   :root{
     color-scheme:light dark;
     --p-bg:#f3f6fa;--p-surface:#ffffff;--p-surface-2:#edf2f8;--p-surface-3:#e3eaf3;
@@ -433,6 +433,53 @@
     .progress span{width:100%;transform:none}
   }
 </style>
+<style id="proxy10-ui">
+  /* Web Proxy 10.0: page tabs, compatibility lab, comparison view and light transitions. */
+  .page-tabs{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
+  .page-tab-list{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;padding:1px}
+  .page-tab-list::-webkit-scrollbar{display:none}
+  .page-tab{display:inline-flex;align-items:center;gap:5px;max-width:230px;padding:5px 6px 5px 10px;border:1px solid var(--p-border);border-radius:9px;background:var(--p-surface);color:var(--p-muted);font:inherit;font-size:11px;font-weight:700;cursor:pointer;animation:cm-tab-in .18s ease}
+  .page-tab .page-tab-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .page-tab[aria-selected="true"]{background:var(--p-accent-soft);border-color:var(--p-accent);color:var(--p-text)}
+  .page-tab:hover{border-color:var(--p-border-strong)}
+  .page-tab.closing{animation:cm-tab-out .15s ease forwards}
+  .page-tab-close{border:0;background:transparent;color:var(--p-dim);font:inherit;font-size:13px;line-height:1;padding:1px 4px;border-radius:5px;cursor:pointer}
+  .page-tab-close:hover{background:var(--p-surface-3);color:var(--p-text)}
+  .page-tab-actions{display:flex;gap:4px;flex:0 0 auto}
+  .page-tab-action{padding:5px 9px;border:1px solid var(--p-border);border-radius:8px;background:var(--p-surface);color:var(--p-muted);font:inherit;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+  .page-tab-action:hover:not(:disabled){background:var(--p-surface-2);color:var(--p-text);border-color:var(--p-border-strong)}
+  .page-tab-action:disabled{opacity:.4;cursor:not-allowed}
+  @keyframes cm-tab-in{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+  @keyframes cm-tab-out{to{opacity:0;transform:scale(.96)}}
+  @keyframes cm-frame-in{from{opacity:.35}to{opacity:1}}
+  @keyframes cm-suggest-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+  @keyframes cm-card-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  #frame.show{animation:cm-frame-in .16s ease}
+  #suggestPanel.show{animation:cm-suggest-in .14s ease}
+  .error-card{animation:cm-card-in .18s ease}
+  .app-panel.show{animation:cm-frame-in .16s ease}
+  .icon-btn,.app-tab,.page-tab,.page-tab-action,.page-tab-close,.cm-btn,.diag-group-btn,.suggest-item,.quick-chip,.warp-pill{touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background-color .14s ease,border-color .14s ease,color .14s ease,transform .1s ease}
+  .icon-btn:active:not(:disabled),.page-tab-action:active:not(:disabled),.cm-btn:active,.app-tab:active,.page-tab:active{transform:scale(.97)}
+  .page-tab-action:focus-visible,.page-tab:focus-visible,.page-tab-close:focus-visible,.diag-group-btn:focus-visible{outline:2px solid var(--p-accent);outline-offset:2px}
+  .proof-badge[data-proof="live"]{color:var(--p-good);border-color:rgba(34,160,100,.42)}
+  .proof-badge[data-proof="mocked"]{color:var(--p-warn);border-color:rgba(214,148,30,.42)}
+  .proof-badge[data-proof="capability"],.proof-badge[data-proof="inferred"]{color:var(--p-accent);border-color:var(--p-border-strong)}
+  .proof-badge[data-proof="unsupported"]{color:var(--p-bad);border-color:rgba(220,60,80,.42)}
+  .diag-compare-box,.compat-lab-box{max-height:260px}
+  .compat-state-passed{color:var(--p-good)}
+  .compat-state-partial{color:var(--p-warn)}
+  .compat-state-failed{color:var(--p-bad)}
+  .page-tabs[hidden]{display:none!important}
+  .storage-quota-bar{height:5px;border-radius:99px;background:var(--p-surface-3);overflow:hidden;margin-top:5px}
+  .storage-quota-bar span{display:block;height:100%;background:var(--p-accent);border-radius:99px}
+  @media (max-width:900px){
+    .page-tab{max-width:150px;padding:6px 6px 6px 9px}
+    .page-tab-action{padding:6px 8px;min-height:36px}
+  }
+  @media (hover:none) and (pointer:coarse){
+    .page-tab,.page-tab-action,.page-tab-close{min-height:38px}
+  }
+</style>
 </head>
 <body>
 <div class="app" id="appShell">
@@ -478,6 +525,15 @@
     <button class="app-tab" type="button" role="tab" data-app-tab="xbox" aria-selected="false">Xbox Cloud Gaming</button>
   </nav>
 
+  <nav class="page-tabs" id="pageTabs" aria-label="Page tabs" hidden>
+    <div class="page-tab-list" id="pageTabList" role="tablist" aria-label="Open page tabs"></div>
+    <div class="page-tab-actions">
+      <button id="newPageTabBtn" class="page-tab-action" type="button" title="Open a new blank page tab">+ New tab</button>
+      <button id="duplicatePageTabBtn" class="page-tab-action" type="button" title="Duplicate the active page tab">Duplicate</button>
+      <button id="restorePageTabBtn" class="page-tab-action" type="button" title="Restore the last closed page tab" disabled>Restore</button>
+    </div>
+  </nav>
+
   <div class="player-bar" id="playerBar" aria-label="External game player controls">
     <strong id="playerTitle">Game player</strong>
     <span class="player-route" id="playerRoute">Routed through Web Proxy</span>
@@ -511,7 +567,7 @@
 
     <div class="stage" id="stage">
       <div class="home" id="home">
-        <span class="cm-pill">Omnibox · Web Proxy 9.0</span>
+        <span class="cm-pill">Omnibox · Web Proxy 10.0</span>
         <h1>Browse ordinary websites in <span>one clean window.</span></h1>
         <p>Type a web address to open a public website through the proxy, or type words to search. Private networks and dangerous destinations are blocked, cookies and logins are never forwarded, and protected media services should be opened directly. Managed school network controls are never bypassed.</p>
         <form class="home-form" id="homeForm">
@@ -532,6 +588,10 @@
           <span id="homeHistoryChips" style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:center"></span>
           <button class="home-history-clear" id="clearHomeHistoryBtn" type="button">Clear</button>
         </div>
+        <div class="home-history" id="homeRecent" hidden>
+          <span>Recent sites</span>
+          <span id="homeRecentChips" style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:center"></span>
+        </div>
         <p class="note">DuckDuckGo is the default search engine. Type at least two characters for suggestions; your search history stays in this browser until you clear it.</p>
         <div id="homeCards" class="home-cards"></div>
         <p class="note" id="homeNote"></p>
@@ -545,8 +605,10 @@
 
     <section class="diag-panel hidden" id="diagnosticsPanel" aria-label="Proxy diagnostics">
       <div class="diag-head">
-        <h2>Proxy diagnostics</h2>
+        <h2>Proxy diagnostics 10.0</h2>
         <button id="runDiagBtn" class="cm-btn cm-btn-primary" type="button">Run all tests</button>
+        <button id="runGroupBtn" class="cm-btn" type="button">Run selected group</button>
+        <button id="compatLabBtn" class="cm-btn" type="button">Run compatibility lab</button>
         <button id="probePageBtn" class="cm-btn" type="button">Probe current page</button>
         <button id="inspectPageBtn" class="cm-btn" type="button">Inspect current page</button>
         <button id="allowlistBtn" class="cm-btn" type="button">School allowlist</button>
@@ -554,6 +616,7 @@
         <button id="copyDiagBtn" class="cm-btn" type="button">Copy diagnostics</button>
         <button id="clearDiagBtn" class="cm-btn" type="button">Clear logs</button>
         <button id="exportDiagBtn" class="cm-btn" type="button">Export diagnostics</button>
+        <button id="compareDiagBtn" class="cm-btn" type="button">Compare runs</button>
         <button id="closeDiagBtn" class="cm-btn" type="button">Close</button>
       </div>
       <div class="diag-status" id="diagStatus">Run the tests to measure real requests. Mocked unit tests are separate from these live checks.</div>
@@ -564,11 +627,15 @@
             <button class="diag-group-btn" type="button" data-diag-group="all" aria-pressed="true">All</button>
             <button class="diag-group-btn" type="button" data-diag-group="application" aria-pressed="false">Application</button>
             <button class="diag-group-btn" type="button" data-diag-group="backend" aria-pressed="false">Backend</button>
-            <button class="diag-group-btn" type="button" data-diag-group="network" aria-pressed="false">Network</button>
+            <button class="diag-group-btn" type="button" data-diag-group="proxy" aria-pressed="false">Proxy</button>
             <button class="diag-group-btn" type="button" data-diag-group="browser" aria-pressed="false">Browser</button>
+            <button class="diag-group-btn" type="button" data-diag-group="network" aria-pressed="false">Network</button>
+            <button class="diag-group-btn" type="button" data-diag-group="compatibility" aria-pressed="false">Website compatibility</button>
+            <button class="diag-group-btn" type="button" data-diag-group="storage" aria-pressed="false">Storage</button>
             <button class="diag-group-btn" type="button" data-diag-group="warp" aria-pressed="false">WARP</button>
+            <button class="diag-group-btn" type="button" data-diag-group="security" aria-pressed="false">Security</button>
           </div>
-          <span class="note" style="margin:0">Groups: Application · Backend · Network · Browser · WARP</span>
+          <span class="note" style="margin:0">Groups: Application · Backend · Proxy · Browser · Network · Website compatibility · Storage · WARP · Security</span>
         </div>
         <div class="diag-summary" id="diagSummary" aria-live="polite"></div>
         <table class="diag-table" id="diagTable">
@@ -577,6 +644,15 @@
           </tr></thead>
           <tbody id="diagnosticsBody"></tbody>
         </table>
+        <div class="inspect-box hidden diag-compare-box" id="diagCompareBox">
+          <h3>Compare latest run with previous run</h3>
+          <pre id="diagCompareOutput"></pre>
+        </div>
+        <div class="inspect-box hidden compat-lab-box" id="compatLabBox">
+          <h3>Website compatibility lab</h3>
+          <p class="diag-note" style="margin:0 0 6px">Each controlled destination reports the requested route, actual final URL, proxy/upstream status, MIME type, response time, cache status, whether content rendered, JavaScript errors and a compatibility state. HTTP 200 alone never counts as passed.</p>
+          <pre id="compatLabOutput"></pre>
+        </div>
         <div class="inspect-box hidden" id="allowlistBox">
           <h3>School or managed-network allowlist report</h3>
           <p class="diag-note" style="margin:0 0 6px">Give this report to the network administrator. It lists the legitimate hosts Code Maths uses when the administrator permits them. It does not bypass MDM, Securly, LGfL, DPI, filtering or certificate controls.</p>
@@ -649,6 +725,7 @@
             <div class="warp-status-card"><span>WARP availability</span><strong id="warpAvailability">Not configured</strong></div>
             <div class="warp-status-card"><span>Connection status</span><strong id="warpConnection">Not connected</strong></div>
             <div class="warp-status-card"><span>Gateway status</span><strong id="warpGatewayStatus">Not checked</strong></div>
+            <div class="warp-status-card"><span>Integration state</span><strong id="warpIntegrationState">Not configured</strong></div>
             <div class="warp-status-card"><span>Current routing mode</span><strong id="warpRoutingMode">Normal proxy</strong></div>
             <div class="warp-status-card"><span>Last health check</span><strong id="warpLastCheck">Never</strong></div>
             <div class="warp-status-card"><span>Latency</span><strong id="warpLatency">Not measured</strong></div>
@@ -704,7 +781,16 @@
   var BOOKMARKS_MAX = 40;
   var THEME_KEY = 'cm.proxy.theme.v1';
   var SUGGEST_CACHE_KEY = 'cm.proxy.suggestCache.v1';
-  var DIAG_GROUPS = ['application', 'backend', 'network', 'browser', 'warp'];
+  var TABS_KEY = 'cm.proxy.tabs.v1';
+  var TABS_MAX = 8;
+  var TABS_HISTORY_MAX = 50;
+  var CLOSED_TABS_MAX = 3;
+  var DIAG_GROUPS = ['application', 'backend', 'proxy', 'browser', 'network', 'compatibility', 'storage', 'warp', 'security'];
+  var DIAG_SNAPSHOT_KEY = 'cm.proxy.diagSnapshots.v1';
+  var DIAG_SNAPSHOTS_MAX = 5;
+  var DIAG_ROWS_MAX = 120;
+  var RECENT_KEY = 'cm.proxy.recent.v1';
+  var RECENT_MAX = 12;
   var ERROR_MESSAGES = {
     MISSING_URL: 'No address was given to the proxy.',
     INVALID_URL: 'That is not a valid web address.',
@@ -742,6 +828,7 @@
     history: [],
     index: -1,
     current: null,
+    recentSites: [],
     loading: false,
     loadTimer: 0,
     pendingOriginal: '',
@@ -768,6 +855,16 @@
     activeTab: 'browse',
     appFrames: {},
     playerMode: null,
+    pageTabs: [],
+    activePageTabId: '',
+    closedPageTabs: [],
+    pageTabSeq: 0,
+    diagSnapshots: [],
+    compatLabRunning: false,
+    compatLabFrame: null,
+    lastRenderReport: null,
+    frameErrors: [],
+    resizeRaf: 0,
     warp: createWarpState()
   };
   var $ = function (id) { return document.getElementById(id); };
@@ -780,6 +877,7 @@
       token: '',
       checkSeq: 0,
       gatewayOk: false,
+      reachedGateway: false,
       warp: null,
       checking: false,
       checkPromise: null,
@@ -849,18 +947,286 @@
       else sessionStorage.removeItem(WARP_TOKEN_KEY);
     } catch (e) {}
   }
-  function loadSession() {
+  /* ---------- independent page tabs (bounded state, inactive iframe released) ---------- */
+  function makePageTabId() {
+    state.pageTabSeq += 1;
+    return 'ptab-' + Date.now().toString(36) + '-' + state.pageTabSeq;
+  }
+  function sanitizeTabHistory(list) {
+    if (!Array.isArray(list)) return [];
+    var out = [];
+    list.forEach(function (item) {
+      if (!item || typeof item.url !== 'string' || !isValidHttpUrl(item.url)) return;
+      var url = item.url.slice(0, 2048);
+      out.push({ url: url, display: typeof item.display === 'string' ? item.display.slice(0, 2048) : url });
+    });
+    return out.length > TABS_HISTORY_MAX ? out.slice(-TABS_HISTORY_MAX) : out;
+  }
+  function normalizePageTab(raw, fallbackId) {
+    var id = raw && typeof raw.id === 'string' && raw.id ? raw.id.slice(0, 60) : (fallbackId || makePageTabId());
+    var history = sanitizeTabHistory(raw && raw.history);
+    var index = Math.max(-1, Math.min(Number(raw && raw.index) || -1, history.length - 1));
+    if (history.length && index < 0) index = history.length - 1;
+    var current = index >= 0 ? { url: history[index].url, display: history[index].display } : null;
+    if (current && raw && raw.current && typeof raw.current.title === 'string') current.title = raw.current.title.slice(0, 140);
+    return { id: id, history: history, index: index, current: current };
+  }
+  function blankPageTab(id) {
+    return { id: id || makePageTabId(), history: [], index: -1, current: null };
+  }
+  function activePageTab() {
+    for (var i = 0; i < state.pageTabs.length; i++) {
+      if (state.pageTabs[i].id === state.activePageTabId) return state.pageTabs[i];
+    }
+    if (!state.pageTabs.length) {
+      var blank = blankPageTab();
+      state.pageTabs.push(blank);
+      state.activePageTabId = blank.id;
+    }
+    state.activePageTabId = state.pageTabs[0].id;
+    return state.pageTabs[0];
+  }
+  function syncStateFromActiveTab() {
+    var tab = activePageTab();
+    state.history = tab.history.slice();
+    state.index = tab.index;
+    state.current = tab.current ? { url: tab.current.url, display: tab.current.display, title: tab.current.title || '' } : null;
+  }
+  function syncActiveTabFromState() {
+    var tab = activePageTab();
+    tab.history = sanitizeTabHistory(state.history);
+    tab.index = Math.max(-1, Math.min(Number(state.index) || -1, tab.history.length - 1));
+    if (tab.history.length && tab.index < 0) tab.index = tab.history.length - 1;
+    tab.current = tab.index >= 0 && tab.history[tab.index] ? { url: tab.history[tab.index].url, display: tab.history[tab.index].display } : null;
+    if (tab.current && state.current && state.current.url === tab.current.url && state.current.title) tab.current.title = String(state.current.title).slice(0, 140);
+  }
+  function persistPageTabs() {
     try {
-      var saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
-      if (saved && Array.isArray(saved.history)) {
-        state.history = saved.history.filter(function (item) { return item && typeof item.url === 'string' && /^https?:\/\//i.test(item.url); }).slice(-50);
-        state.index = Math.max(-1, Math.min(Number(saved.index) || -1, state.history.length - 1));
-      }
+      sessionStorage.setItem(TABS_KEY, JSON.stringify({
+        active: state.activePageTabId,
+        tabs: state.pageTabs.slice(0, TABS_MAX).map(function (tab) {
+          return { id: tab.id, history: tab.history.slice(-TABS_HISTORY_MAX), index: tab.index, current: tab.current };
+        }),
+        closed: state.closedPageTabs.slice(0, CLOSED_TABS_MAX)
+      }));
     } catch (e) {}
-    if (state.index >= 0 && state.history[state.index]) state.current = state.history[state.index];
+  }
+  function tabTitle(tab) {
+    if (tab && tab.current && tab.current.url) {
+      if (tab.current.title) return String(tab.current.title).slice(0, 48);
+      try {
+        var u = new URL(tab.current.url);
+        var label = u.hostname.replace(/^www\./, '');
+        if (u.pathname && u.pathname !== '/') label += u.pathname.slice(0, 24);
+        return label.slice(0, 48) || 'Page';
+      } catch (e) { return 'Page'; }
+    }
+    return 'New tab';
+  }
+  function renderPageTabs() {
+    var wrap = $('pageTabs');
+    var list = $('pageTabList');
+    if (!wrap || !list) return;
+    wrap.hidden = false;
+    list.innerHTML = '';
+    state.pageTabs.forEach(function (tab) {
+      var active = tab.id === state.activePageTabId;
+      var el = document.createElement('div');
+      el.className = 'page-tab';
+      el.setAttribute('role', 'tab');
+      el.setAttribute('aria-selected', active ? 'true' : 'false');
+      el.setAttribute('tabindex', active ? '0' : '-1');
+      el.setAttribute('data-page-tab', tab.id);
+      el.title = tabTitle(tab) + (tab.current ? ' — ' + tab.current.url : '');
+      var title = document.createElement('span');
+      title.className = 'page-tab-title';
+      title.textContent = tabTitle(tab);
+      el.appendChild(title);
+      var close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'page-tab-close';
+      close.setAttribute('aria-label', 'Close tab ' + tabTitle(tab));
+      close.setAttribute('data-close-tab', tab.id);
+      close.title = 'Close tab';
+      close.textContent = '×';
+      close.addEventListener('click', function (e) { e.stopPropagation(); closePageTab(tab.id); });
+      el.appendChild(close);
+      if (active) el.setAttribute('aria-current', 'page');
+      el.addEventListener('click', function () { switchPageTab(tab.id); });
+      el.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); switchPageTab(tab.id); }
+      });
+      list.appendChild(el);
+    });
+    if ($('restorePageTabBtn')) $('restorePageTabBtn').disabled = !state.closedPageTabs.length;
+    if ($('duplicatePageTabBtn')) $('duplicatePageTabBtn').disabled = false;
+  }
+  function resetNavigationView() {
+    state.loadSeq += 1;
+    clearTimeout(state.loadTimer);
+    state.loading = false;
+    setProgress(false);
+    hideError();
+    hideSuggestPanel();
+    hideCompatBanner();
+    state.compatSeq += 1;
+    state.lastProbe = null;
+    $('loader').classList.add('hidden');
+    $('frame').classList.remove('show');
+    $('frame').src = 'about:blank';
+  }
+  function activatePageTabView() {
+    syncStateFromActiveTab();
+    if (state.diagnosticsOpen) {
+      state.diagnosticsOpen = false;
+      $('diagnosticsPanel').classList.add('hidden');
+      $('diagnosticsBtn').classList.remove('active');
+    }
+    if (state.activeTab !== 'browse') deactivateAppTab();
+    resetNavigationView();
+    if (state.current && state.current.url) {
+      $('addressInput').value = state.current.url;
+      setSecurity(state.current.url);
+      updateHistoryButtons();
+      loadTarget(state.current.url, false);
+    } else {
+      $('addressInput').value = '';
+      setSecurity('');
+      updateHistoryButtons();
+      showHome();
+    }
+    syncActiveTabFromState();
+    persistPageTabs();
+    renderPageTabs();
+  }
+  function switchPageTab(id) {
+    if (!id || id === state.activePageTabId) return;
+    var next = null;
+    for (var i = 0; i < state.pageTabs.length; i++) if (state.pageTabs[i].id === id) next = state.pageTabs[i];
+    if (!next) return;
+    syncActiveTabFromState();
+    state.activePageTabId = id;
+    activatePageTabView();
+    saveSession();
+  }
+  function newPageTab(url) {
+    if (state.pageTabs.length >= TABS_MAX) { showToast('Tab limit reached (' + TABS_MAX + '). Close a tab first.'); return false; }
+    syncActiveTabFromState();
+    var tab = blankPageTab();
+    if (url && isValidHttpUrl(url)) {
+      tab.history = [{ url: url, display: url }];
+      tab.index = 0;
+      tab.current = { url: url, display: url };
+    }
+    state.pageTabs.push(tab);
+    state.activePageTabId = tab.id;
+    activatePageTabView();
+    saveSession();
+    return true;
+  }
+  function duplicatePageTab() {
+    if (state.pageTabs.length >= TABS_MAX) { showToast('Tab limit reached (' + TABS_MAX + '). Close a tab first.'); return; }
+    syncActiveTabFromState();
+    var source = activePageTab();
+    var copy = normalizePageTab({ history: source.history.slice(), index: source.index, current: source.current ? { url: source.current.url, display: source.current.display, title: source.current.title || '' } : null });
+    state.pageTabs.push(copy);
+    state.activePageTabId = copy.id;
+    activatePageTabView();
+    saveSession();
+    showToast('Tab duplicated');
+  }
+  function closePageTab(id) {
+    syncActiveTabFromState();
+    var idx = -1;
+    for (var i = 0; i < state.pageTabs.length; i++) if (state.pageTabs[i].id === id) idx = i;
+    if (idx < 0) return;
+    var closing = state.pageTabs[idx];
+    if (closing.current || closing.history.length) {
+      state.closedPageTabs.unshift({ history: closing.history.slice(), index: closing.index, current: closing.current ? { url: closing.current.url, display: closing.current.display, title: closing.current.title || '' } : null });
+      state.closedPageTabs = state.closedPageTabs.slice(0, CLOSED_TABS_MAX);
+    }
+    if (state.pageTabs.length <= 1) {
+      var only = state.pageTabs[0];
+      only.history = [];
+      only.index = -1;
+      only.current = null;
+      syncStateFromActiveTab();
+      if (state.activeTab !== 'browse') deactivateAppTab();
+      resetNavigationView();
+      showHome();
+      saveSession();
+      renderPageTabs();
+      showToast('Tab closed');
+      return;
+    }
+    var wasActive = closing.id === state.activePageTabId;
+    state.pageTabs.splice(idx, 1);
+    if (wasActive) {
+      var nextTab = state.pageTabs[Math.min(idx, state.pageTabs.length - 1)];
+      state.activePageTabId = nextTab.id;
+      activatePageTabView();
+      saveSession();
+    } else {
+      persistPageTabs();
+      renderPageTabs();
+    }
+    showToast('Tab closed');
+  }
+  function restoreClosedPageTab() {
+    if (!state.closedPageTabs.length) { showToast('No closed tab to restore.'); return; }
+    if (state.pageTabs.length >= TABS_MAX) { showToast('Tab limit reached (' + TABS_MAX + '). Close a tab first.'); return; }
+    syncActiveTabFromState();
+    var saved = state.closedPageTabs.shift();
+    var tab = normalizePageTab(saved);
+    state.pageTabs.push(tab);
+    state.activePageTabId = tab.id;
+    activatePageTabView();
+    saveSession();
+    showToast('Tab restored');
+  }
+  function loadSession() {
+    var loadedTabs = [];
+    var loadedActive = '';
+    var loadedClosed = [];
+    try {
+      var savedTabs = JSON.parse(sessionStorage.getItem(TABS_KEY) || 'null');
+      if (savedTabs && Array.isArray(savedTabs.tabs)) {
+        savedTabs.tabs.slice(0, TABS_MAX).forEach(function (raw) {
+          var tab = normalizePageTab(raw);
+          if (tab) loadedTabs.push(tab);
+        });
+        loadedActive = typeof savedTabs.active === 'string' ? savedTabs.active : '';
+        if (Array.isArray(savedTabs.closed)) {
+          savedTabs.closed.slice(0, CLOSED_TABS_MAX).forEach(function (raw) { var c = normalizePageTab(raw); if (c) loadedClosed.push(c); });
+        }
+      }
+    } catch (e) { loadedTabs = []; }
+    if (!loadedTabs.length) {
+      var legacy = null;
+      try { legacy = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { legacy = null; }
+      var first = blankPageTab('ptab-default');
+      if (legacy && Array.isArray(legacy.history)) {
+        var hist = sanitizeTabHistory(legacy.history);
+        if (hist.length) {
+          first.history = hist;
+          first.index = Math.max(0, Math.min(Number(legacy.index) || 0, hist.length - 1));
+          first.current = { url: hist[first.index].url, display: hist[first.index].display };
+        }
+      }
+      loadedTabs = [first];
+      loadedActive = first.id;
+    }
+    state.pageTabs = loadedTabs;
+    state.closedPageTabs = loadedClosed;
+    state.activePageTabId = loadedTabs.some(function (tab) { return tab.id === loadedActive; }) ? loadedActive : loadedTabs[0].id;
+    syncStateFromActiveTab();
+    renderPageTabs();
   }
   function saveSession() {
+    syncActiveTabFromState();
     try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ history: state.history.slice(-50), index: state.index })); } catch (e) {}
+    persistPageTabs();
+    try { renderHomeRecent(); } catch (e) {}
   }
 
   function sameOriginEndpoint() {
@@ -949,6 +1315,24 @@
   function formatCheckedTime(ts) {
     if (!ts) return 'Never';
     try { return new Date(ts).toLocaleTimeString(); } catch (e) { return 'Just now'; }
+  }
+
+  // One of the six honest WARP states: not-configured, gateway-offline, gateway-online,
+  // connected, connection-failed, unsupported. Never reports connected without confirmation.
+  function warpIntegrationState() {
+    var w = state.warp;
+    if (typeof fetch !== 'function' || typeof AbortController !== 'function') {
+      return { kind: 'unsupported', label: 'Unsupported environment', tone: 'bad' };
+    }
+    if (!w.enabled || !gatewayBase()) {
+      return { kind: 'not-configured', label: 'Not configured', tone: '' };
+    }
+    if (w.checking) return { kind: 'checking', label: 'Checking gateway…', tone: 'warn' };
+    if (warpRouteUsable()) return { kind: 'connected', label: 'Connected', tone: 'ok' };
+    if (w.gatewayOk) return { kind: 'gateway-online', label: 'Gateway online', tone: 'warn' };
+    if (w.lastChecked && w.reachedGateway) return { kind: 'connection-failed', label: 'Connection failed', tone: 'bad' };
+    if (w.lastChecked) return { kind: 'gateway-offline', label: 'Gateway offline', tone: 'bad' };
+    return { kind: 'not-configured', label: 'Not configured — not checked', tone: '' };
   }
 
   function routingModeLabel() {
@@ -1170,6 +1554,13 @@
       else if (w.lastChecked) { gw.textContent = 'Offline — ' + gatewayHostLabel(); gw.className = 'bad'; }
       else { gw.textContent = 'Not checked'; gw.className = ''; }
     }
+    var integ = $('warpIntegrationState');
+    if (integ) {
+      var is = warpIntegrationState();
+      integ.textContent = is.label;
+      integ.className = is.tone;
+      integ.setAttribute('data-warp-state', is.kind);
+    }
 
     var routing = $('warpRoutingMode');
     if (routing) {
@@ -1275,6 +1666,8 @@
     state.warp.checking = true;
     state.warp.lastError = '';
     var checkSeq = ++state.warp.checkSeq;
+    var gotGatewayResponse = false;
+    state.warp.reachedGateway = false;
     showWarpNotice('checking', 'Checking the WARP gateway and confirming WARP through Cloudflare…');
     renderWarpUi();
     var started = performance.now();
@@ -1290,6 +1683,8 @@
     })
       .then(function (res) {
         clearTimeout(timer);
+        gotGatewayResponse = true;
+        state.warp.reachedGateway = true;
         return res.text().then(function (text) {
           var data = null;
           try { data = JSON.parse(text); } catch (e) {}
@@ -1336,6 +1731,7 @@
         state.warp.clientLatencyMs = Math.round(performance.now() - started);
         state.warp.status = null;
         state.warp.gatewayOk = false;
+        state.warp.reachedGateway = gotGatewayResponse;
         state.warp.warp = null;
         state.warp.proxyBase = '';
         state.warp.sessionExpiresAt = 0;
@@ -1414,6 +1810,37 @@
     hideSuggestPanel();
     renderHomeHistory();
     showToast('Search history cleared');
+  }
+  function loadRecentSites() {
+    try {
+      var saved = JSON.parse(sessionStorage.getItem(RECENT_KEY) || '[]');
+      state.recentSites = Array.isArray(saved) ? saved.filter(function (u) { return typeof u === 'string' && isValidHttpUrl(u); }).slice(0, RECENT_MAX) : [];
+    } catch (e) { state.recentSites = []; }
+  }
+  function recordRecentSite(url) {
+    if (!isValidHttpUrl(url)) return;
+    state.recentSites = [url].concat(state.recentSites.filter(function (u) { return u !== url; })).slice(0, RECENT_MAX);
+    try { sessionStorage.setItem(RECENT_KEY, JSON.stringify(state.recentSites)); } catch (e) {}
+  }
+  function renderHomeRecent() {
+    var wrap = $('homeRecent');
+    var chips = $('homeRecentChips');
+    if (!wrap || !chips) return;
+    chips.innerHTML = '';
+    var items = state.recentSites.slice(0, 8);
+    if (!items.length) { wrap.hidden = true; return; }
+    items.forEach(function (url) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'home-history-chip';
+      var label = url;
+      try { var u = new URL(url); label = u.hostname.replace(/^www\./, '') + (u.pathname === '/' ? '' : u.pathname.slice(0, 26)); } catch (e) {}
+      b.textContent = label;
+      b.title = 'Open recent site: ' + url;
+      b.addEventListener('click', function () { loadTarget(url); });
+      chips.appendChild(b);
+    });
+    wrap.hidden = false;
   }
   function renderHomeHistory() {
     var wrap = $('homeHistory');
@@ -1924,6 +2351,7 @@
     state.compatSeq += 1;
     hideError();
     updateHistoryButtons();
+    renderHomeRecent();
     if (!state.backendOnline) setStatus('offline', 'Backend offline');
   }
 
@@ -2093,7 +2521,7 @@
 
   function recordDiagRow(row) {
     state.diagRows.push(row);
-    if (state.diagRows.length > 60) state.diagRows = state.diagRows.slice(-60);
+    if (state.diagRows.length > DIAG_ROWS_MAX) state.diagRows = state.diagRows.slice(-DIAG_ROWS_MAX);
     renderDiagnostics();
   }
 
@@ -2140,11 +2568,14 @@
     if (pushHistory !== false) {
       state.history = state.history.slice(0, state.index + 1);
       state.history.push({ url: target, display: target });
-      if (state.history.length > 50) state.history = state.history.slice(-50);
+      if (state.history.length > TABS_HISTORY_MAX) state.history = state.history.slice(-TABS_HISTORY_MAX);
       state.index = state.history.length - 1;
-      saveSession();
-    }    state.current = { url: target, display: target };
+    }
+    state.current = { url: target, display: target, title: '' };
+    recordRecentSite(target);
     updateHistoryButtons();
+    saveSession();
+    renderPageTabs();
     $('addressInput').value = target;
     $('homeInput').value = '';
     setSecurity(target);
@@ -2225,37 +2656,64 @@
 
   window.addEventListener('message', function (event) {
     var frame = $('frame');
-    if (!event.data || event.data.source !== 'cm-proxy') return;
-    if (!frame.contentWindow || event.source !== frame.contentWindow) return;
-    var newUrl = typeof event.data.url === 'string' ? event.data.url : '';
+    var data = event.data;
+    if (!data || data.source !== 'cm-proxy') return;
+    var fromMainFrame = Boolean(frame.contentWindow && event.source === frame.contentWindow);
+    var fromLabFrame = Boolean(state.compatLabFrame && state.compatLabFrame.contentWindow && event.source === state.compatLabFrame.contentWindow);
+    if (!fromMainFrame && !fromLabFrame) return;
+    if (data.type === 'cm-proxy-error') {
+      var eSource = '';
+      try { eSource = new URL(String(data.source || '')).pathname; } catch (err) { eSource = String(data.source || ''); }
+      state.frameErrors.push({ at: Date.now(), message: String(data.message || 'Script error').slice(0, 300), source: eSource.slice(0, 160), line: Number(data.line) || 0, lab: fromLabFrame });
+      if (state.frameErrors.length > 20) state.frameErrors = state.frameErrors.slice(-20);
+      return;
+    }
+    if (data.type === 'cm-proxy-rendered') {
+      state.lastRenderReport = {
+        at: Date.now(),
+        url: typeof data.url === 'string' ? data.url.slice(0, 2048) : '',
+        title: typeof data.title === 'string' ? data.title.slice(0, 200) : '',
+        readyState: typeof data.readyState === 'string' ? data.readyState : '',
+        bodyTextLength: Number(data.bodyTextLength) || 0,
+        elementCount: Number(data.elementCount) || 0,
+        scripts: Number(data.scripts) || 0,
+        images: Number(data.images) || 0,
+        lab: fromLabFrame
+      };
+      return;
+    }
+    if (!fromMainFrame) return;
+    var newUrl = typeof data.url === 'string' ? data.url : '';
     if (!/^https?:\/\//i.test(newUrl)) return;
-    if (event.data.type === 'cm-proxy-nav-start') {
+    if (data.type === 'cm-proxy-nav-start') {
       setProgress(true);
       return;
     }
-    if (event.data.type !== 'cm-proxy-url') return;
+    if (data.type !== 'cm-proxy-url') return;
     setProgress(false);
     var currentUrl = state.current && state.current.url;
     if (currentUrl === newUrl) { $('addressInput').value = newUrl; setSecurity(newUrl); return; }
-    if (event.data.replace && state.index >= 0 && state.history[state.index]) {
+    if (data.replace && state.index >= 0 && state.history[state.index]) {
       state.history[state.index] = { url: newUrl, display: newUrl };
       state.current = { url: newUrl, display: newUrl };
       $('addressInput').value = newUrl;
       setSecurity(newUrl);
       updateHistoryButtons();
       saveSession();
+      renderPageTabs();
       probeNavigation(newUrl);
       return;
     }
     state.history = state.history.slice(0, state.index + 1);
     state.history.push({ url: newUrl, display: newUrl });
-    if (state.history.length > 50) state.history = state.history.slice(-50);
+    if (state.history.length > TABS_HISTORY_MAX) state.history = state.history.slice(-TABS_HISTORY_MAX);
     state.index = state.history.length - 1;
     state.current = { url: newUrl, display: newUrl };
     $('addressInput').value = newUrl;
     setSecurity(newUrl);
     updateHistoryButtons();
     saveSession();
+    renderPageTabs();
     probeNavigation(newUrl);
   });
 
@@ -2354,9 +2812,16 @@
     state.pendingOriginal = '';
     state.diagRows = [];
     state.diagDescriptors = {};
+    state.diagSnapshots = [];
     state.inspectCache = {};
     state.lastInspect = null;
     state.compatDismissed = {};
+    state.pageTabs = [blankPageTab('ptab-default')];
+    state.activePageTabId = state.pageTabs[0].id;
+    state.closedPageTabs = [];
+    state.recentSites = [];
+    state.frameErrors = [];
+    state.lastRenderReport = null;
     state.compatSeq += 1;
     hideCompatBanner();
     var inspectBoxClear = $('inspectBox');
@@ -2369,20 +2834,34 @@
     if (allowOutClear) allowOutClear.textContent = '';
     state.warp.token = '';
     resetWarpRuntime();
-    try { sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(WARP_TOKEN_KEY); } catch (e) {}
+    try { sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(TABS_KEY); sessionStorage.removeItem(DIAG_SNAPSHOT_KEY); sessionStorage.removeItem(WARP_TOKEN_KEY); sessionStorage.removeItem(RECENT_KEY); } catch (e) {}
+    var compareBoxClear = $('diagCompareBox');
+    if (compareBoxClear) compareBoxClear.classList.add('hidden');
+    var labBoxClear = $('compatLabBox');
+    if (labBoxClear) labBoxClear.classList.add('hidden');
     closeDiagnostics();
     hideError();
     showHome();
     renderDiagnostics();
     renderWarpUi();
+    renderPageTabs();
     showToast('Browsing session cleared');
   }
 
   function toggleFullscreen() {
     var el = $('appShell');
-    if (document.fullscreenElement) { document.exitFullscreen().catch(function () {}); }
-    else if (el.requestFullscreen) el.requestFullscreen().catch(function () { showToast('Fullscreen was not allowed.'); });
-    else showToast('Fullscreen is not supported here.');
+    var active = document.fullscreenElement || document.webkitFullscreenElement;
+    if (active) {
+      var exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) { try { var ep = exit.call(document); if (ep && ep.catch) ep.catch(function () {}); } catch (e) {} }
+      return;
+    }
+    var request = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!request) { showToast('Fullscreen is not supported here. On iPad, use Safari fullscreen or Add to Home Screen.'); return; }
+    try {
+      var result = request.call(el);
+      if (result && result.catch) result.catch(function () { showToast('Fullscreen was not allowed.'); });
+    } catch (e) { showToast('Fullscreen was not allowed.'); }
   }
 
   function renderQuickLinks() {
@@ -2496,6 +2975,7 @@
   function resetWarpRuntime() {
     state.warp.checkSeq = (state.warp.checkSeq || 0) + 1;
     state.warp.gatewayOk = false;
+    state.warp.reachedGateway = false;
     state.warp.warp = null;
     state.warp.status = null;
     state.warp.checking = false;
@@ -2726,6 +3206,12 @@
       if (seq !== state.compatSeq) return;
       if (!state.current || state.current.url !== target) return;
       state.lastInspect = info;
+      if (info && info.metadata && info.metadata.title && state.current && state.current.url === target) {
+        state.current.title = String(info.metadata.title).slice(0, 140);
+        syncActiveTabFromState();
+        persistPageTabs();
+        renderPageTabs();
+      }
       setCompatBanner(info, target);
     }).catch(function () {
       if (seq !== state.compatSeq) return;
@@ -2881,7 +3367,7 @@
   }
 
   function webglRow() {
-    var row = { component: 'component:webgl', retestable: true, test: 'WebGL (browser)', requested: 'local canvas', resolved: 'this browser', status: '', ms: 0, mime: '', size: '', cache: '', redirects: '', error: '', ok: false, group: 'browser', proof: 'live', fix: 'If WebGL is unavailable, enable hardware acceleration or use a browser/device with WebGL. School policy can disable WebGL.' };
+    var row = { component: 'component:webgl', retestable: true, test: 'WebGL (browser)', requested: 'local canvas', resolved: 'this browser', status: '', ms: 0, mime: '', size: '', cache: '', redirects: '', error: '', ok: false, group: 'browser', proof: 'capability', fix: 'If WebGL is unavailable, enable hardware acceleration or use a browser/device with WebGL. School policy can disable WebGL.' };
     try {
       var canvas = document.createElement('canvas');
       var gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
@@ -2906,7 +3392,7 @@
   }
 
   function webrtcRow() {
-    var row = { component: 'component:webrtc', retestable: false, tone: 'note', test: 'WebRTC (browser)', requested: 'local RTCPeerConnection', resolved: 'this browser', status: '', ms: 0, mime: '', size: '', cache: '', redirects: '', error: '', ok: false, group: 'browser', proof: 'live', fix: 'WebRTC is not tunnelled by this HTTP proxy. Use the official site for video calls and cloud gaming.' };
+    var row = { component: 'component:webrtc', retestable: false, tone: 'note', test: 'WebRTC (browser)', requested: 'local RTCPeerConnection', resolved: 'this browser', status: '', ms: 0, mime: '', size: '', cache: '', redirects: '', error: '', ok: false, group: 'browser', proof: 'capability', fix: 'WebRTC is not tunnelled by this HTTP proxy. Use the official site for video calls and cloud gaming.' };
     return new Promise(function (resolve) {
       if (typeof RTCPeerConnection === 'undefined') {
         row.test = 'WebRTC (browser) ✗';
@@ -2947,7 +3433,7 @@
         retestable: false,
         test: 'WARP gateway · not configured',
         requested: 'WARP integration disabled or gateway URL missing',
-        resolved: 'Normal proxy active',
+        resolved: 'Normal proxy active · integration state: ' + warpIntegrationState().label,
         status: 'not configured',
         ms: 0,
         mime: '',
@@ -2973,7 +3459,7 @@
         retestable: true,
         test: 'WARP gateway ' + (ok ? '✓' : '✗'),
         requested: gatewayUrlFor('/api/warp/health'),
-        resolved: ok ? ('WARP confirmed' + (verified ? ' · ' + verified : '') + ' · ' + routeNote) : (w.gatewayOk ? (warp.available ? 'WARP proxy reachable, not confirmed' : 'WARP gateway online, WARP unavailable') : 'WARP gateway unreachable'),
+        resolved: (ok ? ('WARP confirmed' + (verified ? ' · ' + verified : '') + ' · ' + routeNote) : (w.gatewayOk ? (warp.available ? 'WARP proxy reachable, not confirmed' : 'WARP gateway online, WARP unavailable') : 'WARP gateway unreachable')) + ' · integration state: ' + warpIntegrationState().label,
         status: ok ? 'gateway online · WARP connected (confirmed)' : (w.gatewayOk ? 'gateway online · WARP not confirmed' : 'gateway unreachable'),
         ms: w.clientLatencyMs == null ? 0 : w.clientLatencyMs,
         mime: 'application/json',
@@ -3133,7 +3619,7 @@
               cache: c1 + ' → ' + c2, redirects: res2.headers.get('x-proxy-redirects') || '',
               error: ok ? '' : ('The second identical request did not return a cache HIT (got ' + c2 + '). The upstream may forbid caching or this route may not cache responses. First request was ' + c1 + '.'),
               ok: ok,
-              group: 'backend',
+              group: 'proxy',
               proof: 'live',
               fix: ok ? 'No action needed for this check.' : 'The upstream may forbid caching. On Netlify, cache is per warm function instance; retry on the same instance.'
             };
@@ -3145,7 +3631,7 @@
         component: 'component:cache', retestable: true, tone: 'fail',
         test: 'Cache reuse ✗', requested: target, resolved: '', status: 'network error',
         ms: Math.round(performance.now() - started), mime: '', size: '', cache: '', redirects: '',
-        error: 'Cache check failed: ' + (err && err.message ? err.message : 'network error') + ' — Likely cause: ' + browserReachFailureMeta().cause, ok: false, tone: 'fail', group: 'backend', proof: 'inferred', fix: browserReachFailureMeta().fix
+        error: 'Cache check failed: ' + (err && err.message ? err.message : 'network error') + ' — Likely cause: ' + browserReachFailureMeta().cause, ok: false, tone: 'fail', group: 'proxy', proof: 'inferred', fix: browserReachFailureMeta().fix
       };
     });
   }
@@ -3161,7 +3647,7 @@
       error: 'WebSocket upgrades cannot pass through an HTTP proxy. Real-time or WebSocket-dependent sites need Open original.',
       ok: false,
       group: 'browser',
-      proof: 'inferred',
+      proof: 'unsupported',
       fix: 'Use Open original in a supported browser for WebSocket-dependent sites.'
     };
   }
@@ -3191,7 +3677,7 @@
       status: 'localStorage ' + (st.local ? 'works' : 'blocked') + ' · sessionStorage ' + (st.session ? 'works' : 'blocked') + ' · IndexedDB ' + (st.indexedDB ? 'present' : 'unavailable'),
       ms: 0, mime: '', size: '', cache: '', redirects: '',
       error: ok ? '' : st.note,
-      ok: ok, tone: ok ? 'ok' : 'fail', group: 'application', proof: 'live',
+      ok: ok, tone: ok ? 'ok' : 'fail', group: 'storage', proof: 'live',
       fix: ok ? 'No action needed for this check.' : 'Allow site data or leave private browsing. On a managed iPad, ask the administrator to permit browser storage for this site.'
     };
   }
@@ -3251,7 +3737,7 @@
   }
   function indexedDbDiagRow() {
     return new Promise(function (resolve) {
-      var base = { component: 'component:indexeddb', retestable: true, test: 'IndexedDB (browser)', requested: 'open/delete test database', resolved: 'this browser', ms: 0, mime: '', size: '', cache: '', redirects: '', error: '', ok: false, group: 'browser', proof: 'live', fix: 'Allow site data, leave private browsing, or use a browser that supports IndexedDB. Some managed iPad policies disable it.' };
+      var base = { component: 'component:indexeddb', retestable: true, test: 'IndexedDB (browser)', requested: 'open/delete test database', resolved: 'this browser', ms: 0, mime: '', size: '', cache: '', redirects: '', error: '', ok: false, group: 'storage', proof: 'live', fix: 'Allow site data, leave private browsing, or use a browser that supports IndexedDB. Some managed iPad policies disable it.' };
       var done = false;
       var finish = function (ok, status, error) {
         if (done) return; done = true; clearTimeout(timer);
@@ -3276,13 +3762,13 @@
     });
   }
   function fullscreenDiagRow() {
-    var available = Boolean(document.fullscreenEnabled && document.documentElement && document.documentElement.requestFullscreen);
+    var available = Boolean(document.documentElement && (document.fullscreenEnabled && document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen));
     return {
       component: 'component:fullscreen', retestable: false, tone: 'note', test: 'Fullscreen capability' + (available ? ' (inferred)' : ' ✗'),
       requested: 'document.fullscreenEnabled + requestFullscreen', resolved: 'this browser',
       status: available ? 'API present — not entered during diagnostics' : 'unavailable', ms: 0, mime: '', size: '', cache: '', redirects: '',
-      error: available ? 'Inferred only: the diagnostics do not enter fullscreen because it requires a user gesture. This row is not counted as a pass.' : 'The Fullscreen API is not available in this browser or embedded context.',
-      ok: false, group: 'browser', proof: 'inferred', fix: available ? 'Use the Fullscreen button on a page; managed iPad/MDM policies can still block fullscreen.' : 'Use a browser that supports fullscreen, or open the site in a normal top-level tab.'
+      error: available ? 'Capability detected only: the diagnostics do not enter fullscreen because it requires a user gesture. This row is not counted as a pass.' : 'The Fullscreen API is not available in this browser or embedded context.',
+      ok: false, group: 'browser', proof: 'capability', fix: available ? 'Use the Fullscreen button on a page; managed iPad/MDM policies can still block fullscreen.' : 'Use a browser that supports fullscreen, or open the site in a normal top-level tab.'
     };
   }
   function gamepadDiagRow() {
@@ -3294,8 +3780,8 @@
       requested: 'navigator.getGamepads()', resolved: 'this browser',
       status: api ? ('API present · ' + pads.length + ' controller' + (pads.length === 1 ? '' : 's') + ' detected') : 'unavailable',
       ms: 0, mime: '', size: '', cache: '', redirects: '',
-      error: api ? 'Inferred only: button and gameplay input were not tested. No game or cloud stream is started by diagnostics.' : 'The Gamepad API is not available in this browser.',
-      ok: false, group: 'browser', proof: 'inferred', fix: api ? 'Connect a controller and test input inside the game or official cloud gaming site.' : 'Use a browser that supports the Gamepad API, or use keyboard/touch controls.'
+      error: api ? 'Capability detected only: button and gameplay input were not tested. No game or cloud stream is started by diagnostics.' : 'The Gamepad API is not available in this browser.',
+      ok: false, group: 'browser', proof: 'capability', fix: api ? 'Connect a controller and test input inside the game or official cloud gaming site.' : 'Use a browser that supports the Gamepad API, or use keyboard/touch controls.'
     };
   }
   function mediaDiagRow() {
@@ -3314,7 +3800,7 @@
       status: 'MP4/H.264 ' + (mp4 || 'no') + ' · WebM/VP9 ' + (webm || 'no') + ' · HLS ' + (hls || 'no') + ' · MSE ' + (mse ? 'yes' : 'no'),
       ms: 0, mime: '', size: '', cache: '', redirects: '',
       error: ok ? '' : 'This browser reports no MP4/H.264 playback support.',
-      ok: ok, group: 'browser', proof: 'inferred', fix: ok ? 'Actual playback still depends on format, DRM, autoplay permission and network policy. Use Open original for protected video.' : 'Use a browser/device with MP4/H.264 support; protected DRM video needs the official site.'
+      ok: ok, group: 'browser', proof: 'capability', fix: ok ? 'Actual playback still depends on format, DRM, autoplay permission and network policy. Use Open original for protected video.' : 'Use a browser/device with MP4/H.264 support; protected DRM video needs the official site.'
     };
   }
   function serviceWorkerDiagRow() {
@@ -3324,8 +3810,8 @@
       requested: 'navigator.serviceWorker', resolved: 'this browser',
       status: api ? 'API present — proxied iframe sandbox does not permit registration' : 'unavailable',
       ms: 0, mime: '', size: '', cache: '', redirects: '',
-      error: api ? 'Inferred only: the proxy sandbox blocks service worker registration and offline caching. The compatibility shim prevents page crashes.' : 'Service workers are not available in this browser or context.',
-      ok: false, group: 'browser', proof: 'inferred', fix: 'Use Open original or the app\'s own top-level page for offline/PWA features.'
+      error: api ? 'Unsupported feature: the proxy sandbox blocks service worker registration and offline caching. The compatibility shim prevents page crashes.' : 'Service workers are not available in this browser or context.',
+      ok: false, group: 'browser', proof: 'unsupported', fix: 'Use Open original or the app\'s own top-level page for offline/PWA features.'
     };
   }
   function browserCompatDiagRow() {
@@ -3337,28 +3823,407 @@
     var checks = {
       fetch: typeof fetch === 'function', promise: typeof Promise === 'function', URL: typeof URL === 'function',
       abortController: typeof AbortController === 'function', visualViewport: Boolean(window.visualViewport),
-      safeAreaCss: false, flexGap: false
+      safeAreaCss: false, flexGap: false, dynamicViewport: false, pointerEvents: typeof window.PointerEvent === 'function',
+      touchInput: ('ontouchstart' in window) || Number(navigator.maxTouchPoints) > 0,
+      downloadAttribute: 'download' in document.createElement('a'),
+      clipboardApi: Boolean(navigator.clipboard && navigator.clipboard.writeText),
+      indexedDB: typeof indexedDB !== 'undefined',
+      fullscreen: Boolean((document.fullscreenEnabled && document.documentElement.requestFullscreen) || document.documentElement.webkitRequestFullscreen),
+      storageEstimate: Boolean(navigator.storage && typeof navigator.storage.estimate === 'function')
     };
     try { checks.safeAreaCss = Boolean(window.CSS && CSS.supports && CSS.supports('padding-top', 'max(0px, env(safe-area-inset-top))')); } catch (e) {}
     try { checks.flexGap = Boolean(window.CSS && CSS.supports && CSS.supports('gap', '1px')); } catch (e) {}
+    try { checks.dynamicViewport = Boolean(window.CSS && CSS.supports && CSS.supports('height', '100dvh')); } catch (e) {}
     var critical = ['fetch', 'promise', 'URL', 'abortController'];
     var missing = critical.filter(function (k) { return !checks[k]; });
     var ok = missing.length === 0;
     var supported = Object.keys(checks).filter(function (k) { return checks[k]; });
     return {
       component: 'component:browser-compat', retestable: false, tone: ok ? 'ok' : 'fail', test: 'Safari/iPad compatibility ' + (ok ? '✓' : '✗'),
-      requested: 'feature detection (inferred)', resolved: label + ' · touch points ' + (Number(navigator.maxTouchPoints) || 0),
-      status: supported.length + '/' + Object.keys(checks).length + ' compatibility features detected' + (iOS ? ' · iOS/iPadOS mode' : ''),
+      requested: 'browser feature detection (capability check)', resolved: label + ' · touch points ' + (Number(navigator.maxTouchPoints) || 0),
+      status: supported.length + '/' + Object.keys(checks).length + ' compatibility features detected' + (checks.dynamicViewport ? ' · dvh' : '') + (checks.safeAreaCss ? ' · safe-area' : '') + (checks.downloadAttribute ? ' · downloads' : '') + (iOS ? ' · iOS/iPadOS mode' : ''),
       ms: 0, mime: '', size: '', cache: '', redirects: '',
       error: ok ? '' : 'Missing required browser features: ' + missing.join(', '),
-      ok: ok, group: 'browser', proof: 'inferred', fix: ok ? 'Touch controls and safe-area layout are enabled. If a school MDM policy restricts Safari, ask the administrator.' : 'Update iPadOS/Safari or use a supported Chromium browser.'
+      ok: ok, group: 'browser', proof: 'capability', fix: ok ? 'Touch controls and safe-area layout are enabled. If a school MDM policy restricts Safari, ask the administrator.' : 'Update iPadOS/Safari or use a supported Chromium browser.'
     };
   }
+
+  /* ---------- Web Proxy 10.0 diagnostic groups: proxy, compatibility, storage, security ---------- */
+  function routeBaseFor(target) {
+    var route = resolvedProxyBase(target);
+    var base = '';
+    if (route.base) base = (state.activeProxyBase && state.activeRoute === route.mode) ? state.activeProxyBase : route.base;
+    return { route: route, base: base };
+  }
+  function compatibilityTargets() {
+    var list = CFG.compatibilityTargets;
+    if (!Array.isArray(list)) return [];
+    return list.filter(function (t) { return t && typeof t.url === 'string' && /^https?:\/\//i.test(t.url); });
+  }
+  function classifyCompatibilityResult(info, err) {
+    if (err) {
+      var code = err.code || '';
+      if (err.name === 'AbortError' || code === 'TIMEOUT' || /timed out/i.test(err.message || '')) return { state: 'timed_out', label: 'Timed out', reason: err.message || 'The request timed out.' };
+      if (/PRIVATE_IP|LOCAL_HOST|BAD_PORT|CREDENTIALS|BLOCKED|RATE_LIMITED|HOST_NOT_ALLOWED/.test(code)) return { state: 'blocked_upstream', label: 'Blocked upstream', reason: (err.message || 'Blocked by proxy policy or address policy.') };
+      if (code === 'CONTENT_BLOCKED_ADULT' || code === 'CONTENT_BLOCKED_MALICIOUS') return { state: 'blocked_upstream', label: 'Blocked upstream', reason: (err.message || 'Blocked by content policy.') };
+      if (code === 'DNS_FAILED' || code === 'NETWORK' || code === 'TLS_FAILED' || err.name === 'TypeError') return { state: 'network_failure', label: 'Network failure', reason: err.message || 'Network request failed.' };
+      return { state: 'network_failure', label: 'Network failure', reason: err.message || String(err) };
+    }
+    if (!info) return { state: 'not_tested', label: 'Not tested', reason: 'No inspection result.' };
+    var compat = info.compatibility || null;
+    var status = Number(info.status) || 0;
+    if (status === 0) return { state: 'network_failure', label: 'Network failure', reason: 'No upstream status was returned.' };
+    if (compat && compat.primary === 'restricted') return { state: 'blocked_upstream', label: 'Blocked upstream', reason: (compat.limitations && compat.limitations[0]) || 'CAPTCHA, anti-bot challenge or access restriction detected.' };
+    if ([401, 403, 429, 503].indexOf(status) !== -1) return { state: 'blocked_upstream', label: 'Blocked upstream', reason: 'Upstream returned HTTP ' + status + ' (login, anti-bot, CAPTCHA, rate limit or access restriction).' };
+    if (compat && compat.status === 'unsupported') return { state: 'unsupported', label: 'Unsupported', reason: (compat.limitations && compat.limitations[0]) || 'Unsupported feature detected.' };
+    if (status >= 400) return { state: 'blocked_upstream', label: 'Blocked upstream', reason: 'Upstream returned HTTP ' + status + '.' };
+    if (compat && compat.status === 'limited') return { state: 'partial', label: 'Partially compatible', reason: (compat.limitations && compat.limitations[0]) || 'Limited compatibility.' };
+    if (info.kind === 'html') {
+      var title = info.metadata && info.metadata.title ? String(info.metadata.title).trim() : '';
+      var a = info.analysis || {};
+      var hasContent = Boolean(title) || Number(a.linkCount) > 0 || Number(a.imageCount) > 0 || Number(a.scriptCount) > 0 || Number(a.formCount) > 0;
+      if (!hasContent) return { state: 'partial', label: 'Partially compatible', reason: 'HTTP 200 received, but the inspected page has no title, links, images, scripts or forms to confirm content.' };
+    }
+    if (info.kind === 'resource') {
+      var mime = String(info.mime || '');
+      if (!mime || mime === 'application/octet-stream') return { state: 'partial', label: 'Partially compatible', reason: 'HTTP 200 received with a generic or missing MIME type.' };
+    }
+    return { state: 'passed', label: 'Passed', reason: '' };
+  }
+  function compatibilityDiagRow(test) {
+    var started = performance.now();
+    return fetchInspection(test.url, true).then(function (info) {
+      var cls = classifyCompatibilityResult(info, null);
+      var ms = info.timing && info.timing.totalMs != null ? info.timing.totalMs : Math.round(performance.now() - started);
+      var extent = info.compatibility ? info.compatibility.primary + ' · ' + info.compatibility.status : (info.kind || 'resource');
+      var ok = cls.state === 'passed';
+      return {
+        component: 'compat:' + test.id,
+        retestable: cls.state !== 'blocked_upstream' && cls.state !== 'unsupported',
+        tone: ok ? 'ok' : (cls.state === 'unsupported' || cls.state === 'blocked_upstream' || cls.state === 'partial' ? 'note' : 'fail'),
+        test: 'Compatibility: ' + test.label + ' ' + (cls.state === 'passed' ? '✓' : cls.state === 'partial' ? '◐' : '✗'),
+        requested: test.url,
+        resolved: info.finalUrl || test.url,
+        status: 'compat ' + cls.state + ' (' + cls.label + ')' + (info.status ? ' · upstream HTTP ' + info.status : '') + ' · ' + extent + ' · rendered: not tested (run lab)',
+        ms: ms,
+        mime: info.mime || '',
+        size: info.sizeBytes != null ? info.sizeBytes + ' B' : '',
+        cache: info.cached ? 'HIT' : 'MISS',
+        redirects: info.redirects ? String(info.redirects.length) : '0',
+        error: cls.reason || '',
+        ok: ok,
+        compatibilityState: cls.state,
+        rendered: 'not tested (run compatibility lab)',
+        jsErrors: 'not tested (run compatibility lab)',
+        group: 'compatibility',
+        proof: 'live',
+        fix: cls.state === 'passed' ? 'No action needed for this check.' : cls.state === 'unsupported' ? 'Use Open original in a supported browser for unsupported features.' : cls.state === 'partial' ? 'Some features may not work. Read the limitation and use Open original if needed.' : 'Check the failure reason. Upstream blocks, CAPTCHA, sign-in and network blocks cannot be bypassed.'
+      };
+    }).catch(function (err) {
+      var cls = classifyCompatibilityResult(null, err);
+      var liveError = Boolean(err && err.code && ['NETWORK', 'DNS_FAILED', 'TIMEOUT'].indexOf(err.code) === -1);
+      return {
+        component: 'compat:' + test.id, retestable: cls.state !== 'blocked_upstream' && cls.state !== 'unsupported',
+        tone: cls.state === 'blocked_upstream' ? 'note' : 'fail',
+        test: 'Compatibility: ' + test.label + ' ✗', requested: test.url, resolved: '',
+        status: 'compat ' + cls.state + ' (' + cls.label + ')', ms: Math.round(performance.now() - started),
+        mime: '', size: '', cache: '', redirects: '', error: cls.reason || '', ok: false,
+        compatibilityState: cls.state, rendered: 'not tested', jsErrors: 'not tested',
+        group: 'compatibility', proof: liveError ? 'live' : 'inferred',
+        fix: cls.state === 'timed_out' ? 'Retry; large or slow pages may time out. Use Open original for protected video.' : cls.state === 'blocked_upstream' ? 'Review the proxy error code; upstream blocks and policy blocks are intentional.' : 'Check the backend route and retry. Run the compatibility lab to separate network failures from page issues.'
+      };
+    });
+  }
+  function proxyPolicyDiagRow() {
+    var target = 'https://example.com/';
+    var route = routeBaseFor(target);
+    if (!route.base) return Promise.resolve({ component: 'component:proxy-policy', retestable: true, tone: 'fail', test: 'Proxy policy headers ✗', requested: target, resolved: '', status: 'route unavailable', ms: 0, mime: '', size: '', cache: '', redirects: '', error: 'No proxy route is available for the policy header check.', ok: false, group: 'proxy', proof: 'inferred', fix: 'Check the backend URL or WARP routing mode in Settings.' });
+    var started = performance.now();
+    return fetch(buildProxyUrl(route.base, target), { method: 'HEAD', cache: 'no-store', mode: 'cors', credentials: 'omit' }).then(function (res) {
+      var policy = res.headers.get('x-proxy-policy') || '';
+      var code = res.headers.get('x-proxy-error-code') || '';
+      var ok = res.ok && !code && Boolean(policy) && res.headers.get('x-code-maths-proxy') === '1';
+      return {
+        component: 'component:proxy-policy', retestable: true, tone: ok ? 'ok' : 'fail',
+        test: 'Proxy policy headers ' + (ok ? '✓' : '✗'), requested: target,
+        resolved: res.headers.get('x-proxy-final-url') || target,
+        status: 'proxy ' + res.status + (policy ? ' · policy ' + policy.split(';')[0] : ' · missing policy header'),
+        ms: Math.round(performance.now() - started), mime: res.headers.get('content-type') || '',
+        size: res.headers.get('x-proxy-response-size') || res.headers.get('content-length') || '',
+        cache: res.headers.get('x-proxy-cache') || '', redirects: res.headers.get('x-proxy-redirects') || '',
+        error: ok ? '' : (code ? 'Proxy error ' + code : 'Missing X-Code-Maths-Proxy or X-Proxy-Policy header; the backend may be outdated or a different service.'),
+        ok: ok, group: 'proxy', proof: 'live',
+        fix: ok ? 'No action needed for this check.' : 'Check the backend URL in Settings and confirm the deployed backend reports Web Proxy 10.0.'
+      };
+    }).catch(function (err) {
+      return { component: 'component:proxy-policy', retestable: true, tone: 'fail', test: 'Proxy policy headers ✗', requested: target, resolved: '', status: 'network error', ms: Math.round(performance.now() - started), mime: '', size: '', cache: '', redirects: '', error: 'Policy header request failed: ' + (err && err.message ? err.message : 'network error') + ' — Likely cause: ' + browserReachFailureMeta().cause, ok: false, group: 'proxy', proof: 'inferred', fix: browserReachFailureMeta().fix };
+    });
+  }
+  function proxyShimDiagRow() {
+    var ep = endpoint();
+    var url = ep + (ep.indexOf('?') === -1 ? '?' : '&') + '__proxy_shim=1';
+    var started = performance.now();
+    return fetch(url, { cache: 'no-store', mode: 'cors', credentials: 'omit' }).then(function (res) {
+      return res.text().then(function (text) {
+        var hasCore = text.indexOf('__cmProxyShim') !== -1 && text.indexOf('XMLHttpRequest') !== -1;
+        var hasV10 = text.indexOf('SharedWorker') !== -1 && text.indexOf('cm-proxy-rendered') !== -1 && text.indexOf('cm-proxy-error') !== -1;
+        var ok = res.ok && hasCore && hasV10;
+        return {
+          component: 'component:proxy-shim', retestable: true, tone: ok ? 'ok' : 'fail',
+          test: 'Compatibility shim ' + (ok ? '✓' : '✗'), requested: url, resolved: state.health && state.health.service ? state.health.service : 'proxy backend',
+          status: 'HTTP ' + res.status + ' · ' + text.length + ' B · ' + (hasCore ? 'core shim' : 'missing shim') + (hasV10 ? ' · v10 hooks' : ' · v10 hooks missing'),
+          ms: Math.round(performance.now() - started), mime: res.headers.get('content-type') || '', size: text.length + ' B',
+          cache: res.headers.get('x-proxy-cache') || '', redirects: '',
+          error: ok ? '' : 'The compatibility shim endpoint did not return the expected Web Proxy 10.0 shim.', ok: ok, group: 'proxy', proof: 'live',
+          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Code Maths Web Proxy 10.0 and the shim endpoint is not blocked by the network.'
+        };
+      });
+    }).catch(function (err) {
+      return { component: 'component:proxy-shim', retestable: true, tone: 'fail', test: 'Compatibility shim ✗', requested: url, resolved: '', status: 'network error', ms: Math.round(performance.now() - started), mime: '', size: '', cache: '', redirects: '', error: 'Shim request failed: ' + (err && err.message ? err.message : 'network error') + ' — Likely cause: ' + browserReachFailureMeta().cause, ok: false, group: 'proxy', proof: 'inferred', fix: browserReachFailureMeta().fix };
+    });
+  }
+  function proxyRewriteDiagRow() {
+    var target = 'https://example.com/';
+    var route = routeBaseFor(target);
+    if (!route.base) return Promise.resolve({ component: 'component:proxy-rewrite', retestable: true, tone: 'fail', test: 'HTML rewrite header ✗', requested: target, resolved: '', status: 'route unavailable', ms: 0, mime: '', size: '', cache: '', redirects: '', error: 'No proxy route is available for the rewrite check.', ok: false, group: 'proxy', proof: 'inferred', fix: 'Check the backend URL or WARP routing mode in Settings.' });
+    var started = performance.now();
+    return fetch(buildProxyUrl(route.base, target), { cache: 'no-store', mode: 'cors', credentials: 'omit' }).then(function (res) {
+      return res.arrayBuffer().then(function (buf) {
+        var rewrite = res.headers.get('x-proxy-rewrite') || '';
+        var code = res.headers.get('x-proxy-error-code') || '';
+        var ok = res.ok && !code && /^html;rewrites=\d+/.test(rewrite);
+        return {
+          component: 'component:proxy-rewrite', retestable: true, tone: ok ? 'ok' : 'fail',
+          test: 'HTML rewrite header ' + (ok ? '✓' : '✗'), requested: target, resolved: res.headers.get('x-proxy-final-url') || target,
+          status: 'proxy ' + res.status + (rewrite ? ' · ' + rewrite : ' · no rewrite header'),
+          ms: Math.round(performance.now() - started), mime: res.headers.get('content-type') || '', size: buf.byteLength + ' B',
+          cache: res.headers.get('x-proxy-cache') || '', redirects: res.headers.get('x-proxy-redirects') || '',
+          error: ok ? '' : 'The backend did not report an HTML rewrite (header: ' + (rewrite || 'none') + ').', ok: ok, group: 'proxy', proof: 'live',
+          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Web Proxy 10.0 and the requested page returns HTML.'
+        };
+      });
+    }).catch(function (err) {
+      return { component: 'component:proxy-rewrite', retestable: true, tone: 'fail', test: 'HTML rewrite header ✗', requested: target, resolved: '', status: 'network error', ms: Math.round(performance.now() - started), mime: '', size: '', cache: '', redirects: '', error: 'Rewrite check failed: ' + (err && err.message ? err.message : 'network error') + ' — Likely cause: ' + browserReachFailureMeta().cause, ok: false, group: 'proxy', proof: 'inferred', fix: browserReachFailureMeta().fix };
+    });
+  }
+  function storageQuotaDiagRow() {
+    return new Promise(function (resolve) {
+      var row = { component: 'component:storage-quota', retestable: true, test: 'Storage quota', requested: 'navigator.storage.estimate()', resolved: 'this browser', status: '', ms: 0, mime: '', size: '', cache: '', redirects: '', error: '', ok: false, group: 'storage', proof: 'capability', fix: '' };
+      if (!navigator.storage || typeof navigator.storage.estimate !== 'function') {
+        row.status = 'unavailable'; row.tone = 'note'; row.error = 'The Storage Quota API is not available in this browser.';
+        row.fix = 'Storage may still work; check the Browser storage row and use a normal tab.';
+        resolve(row); return;
+      }
+      var started = performance.now();
+      try {
+        navigator.storage.estimate().then(function (est) {
+          row.ms = Math.round(performance.now() - started);
+          var usage = Number(est && est.usage) || 0;
+          var quota = Number(est && est.quota) || 0;
+          row.status = 'usage ' + Math.round(usage / 1024) + ' KB of ' + Math.round(quota / 1024) + ' KB quota';
+          row.resolved = 'this browser · ' + (quota > 0 ? Math.round(Math.min(1, usage / quota) * 100) + '% used' : 'quota unknown');
+          row.ok = quota > 0; row.tone = quota > 0 ? 'ok' : 'note';
+          row.error = quota > 0 ? '' : 'The browser did not report a storage quota.';
+          row.fix = quota > 0 ? 'No action needed. Clear the browsing session if storage becomes full.' : 'Storage quota is unavailable; save work before closing the tab.';
+          resolve(row);
+        }, function (err) {
+          row.status = 'error'; row.tone = 'note'; row.error = 'Storage quota check failed: ' + (err && err.message ? err.message : 'unknown error');
+          row.fix = 'Check browser storage settings.';
+          resolve(row);
+        });
+      } catch (e) {
+        row.status = 'error'; row.tone = 'note'; row.error = 'Storage quota check failed: ' + (e && e.message ? e.message : 'unknown error');
+        row.fix = 'Check browser storage settings.';
+        resolve(row);
+      }
+    });
+  }
+  function securityBlockDiagRow(spec) {
+    var target = spec.url;
+    var route = routeBaseFor(target);
+    if (!route.base) return Promise.resolve({ component: spec.component, retestable: true, tone: 'fail', test: spec.label + ' ✗', requested: target, resolved: '', status: 'route unavailable', ms: 0, mime: '', size: '', cache: '', redirects: '', error: 'No proxy route is available for the security check.', ok: false, group: 'security', proof: 'inferred', fix: 'Check the backend URL in Settings.' });
+    var started = performance.now();
+    return fetch(buildProxyUrl(route.base, target), { method: 'HEAD', cache: 'no-store', mode: 'cors', credentials: 'omit' }).then(function (res) {
+      var code = res.headers.get('x-proxy-error-code') || '';
+      var ok = res.status >= 400 && code === spec.expect;
+      return {
+        component: spec.component, retestable: true, tone: ok ? 'ok' : 'fail',
+        test: spec.label + (ok ? ' ✓' : ' ✗'), requested: target, resolved: 'blocked before fetch',
+        status: 'proxy ' + res.status + ' · ' + (code || 'no error code'),
+        ms: Math.round(performance.now() - started), mime: res.headers.get('content-type') || '',
+        size: '', cache: '', redirects: '',
+        error: ok ? '' : 'Expected X-Proxy-Error-Code ' + spec.expect + ', got ' + (code || 'none') + ' (HTTP ' + res.status + '). The request may not have been blocked by the proxy policy.',
+        ok: ok, group: 'security', proof: 'live',
+        fix: ok ? 'No action needed. This destination is blocked by design.' : 'Check the backend version and security policy. Do not bypass network or certificate controls.'
+      };
+    }).catch(function (err) {
+      return { component: spec.component, retestable: true, tone: 'fail', test: spec.label + ' ✗', requested: target, resolved: '', status: 'network error', ms: Math.round(performance.now() - started), mime: '', size: '', cache: '', redirects: '', error: 'Security check request failed: ' + (err && err.message ? err.message : 'network error') + ' — Likely cause: ' + browserReachFailureMeta().cause, ok: false, group: 'security', proof: 'inferred', fix: browserReachFailureMeta().fix };
+    });
+  }
+  function securityDiagSpecs() {
+    return [
+      { component: 'component:security-private', label: 'Security: private address blocked', url: 'http://127.0.0.1/security-probe', expect: 'PRIVATE_IP' },
+      { component: 'component:security-metadata', label: 'Security: metadata address blocked', url: 'http://169.254.169.254/latest/meta-data/', expect: 'PRIVATE_IP' },
+      { component: 'component:security-port', label: 'Security: non-standard port blocked', url: 'https://example.com:8443/', expect: 'BAD_PORT' },
+      { component: 'component:security-credentials', label: 'Security: credentials rejected', url: 'https://user:pass@example.com/', expect: 'CREDENTIALS_IN_URL' }
+    ];
+  }
+  function renderCompatibilityProbe(target, base) {
+    return new Promise(function (resolve) {
+      if (!base) { resolve({ attempted: false, loaded: false, report: null, errors: [], reason: 'no route' }); return; }
+      state.frameErrors = state.frameErrors.filter(function (e) { return !e.lab; });
+      var previousReport = state.lastRenderReport;
+      var iframe = document.createElement('iframe');
+      iframe.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-downloads');
+      iframe.setAttribute('aria-hidden', 'true');
+      iframe.tabIndex = -1;
+      iframe.style.cssText = 'position:fixed;left:-10000px;top:0;width:900px;height:640px;border:0;opacity:0;pointer-events:none';
+      iframe.title = 'Compatibility lab render probe';
+      state.compatLabFrame = iframe;
+      var done = false;
+      var loaded = false;
+      var timer = 0;
+      function finish(reason) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        try { iframe.removeEventListener('load', onLoad); } catch (e) {}
+        var errors = state.frameErrors.filter(function (e) { return e.lab; });
+        var report = state.lastRenderReport && state.lastRenderReport !== previousReport ? state.lastRenderReport : null;
+        try { iframe.src = 'about:blank'; } catch (e) {}
+        try { iframe.remove(); } catch (e) {}
+        if (state.compatLabFrame === iframe) state.compatLabFrame = null;
+        resolve({ attempted: true, loaded: loaded, report: report, errors: errors, reason: reason });
+      }
+      function onLoad() { loaded = true; setTimeout(function () { finish('load'); }, 700); }
+      iframe.addEventListener('load', onLoad);
+      timer = setTimeout(function () { finish('timeout'); }, 12000);
+      document.body.appendChild(iframe);
+      iframe.src = buildProxyUrl(base, target);
+    });
+  }
+  function runCompatibilityLab() {
+    if (state.compatLabRunning) return;
+    if (state.diagRunning) { showToast('Diagnostics are still running. Wait for the current run.'); return; }
+    var tests = compatibilityTargets();
+    if (!tests.length) { showToast('No compatibility targets are configured.'); return; }
+    state.compatLabRunning = true;
+    if ($('compatLabBtn')) $('compatLabBtn').disabled = true;
+    var box = $('compatLabBox');
+    var out = $('compatLabOutput');
+    if (box) box.classList.remove('hidden');
+    if (out) out.textContent = 'Running compatibility lab for ' + tests.length + ' controlled destinations…\nEach destination is inspected and HTML pages are loaded in an isolated sandboxed frame.';
+    $('diagStatus').textContent = 'Running the website compatibility laboratory…';
+    if (state.diagnosticsOpen && box && box.scrollIntoView) { try { box.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
+    var reports = [];
+    var chain = Promise.resolve();
+    tests.forEach(function (test) {
+      chain = chain.then(function () {
+        var route = routeBaseFor(test.url);
+        return fetchInspection(test.url, true).then(function (info) {
+          return { test: test, info: info, cls: classifyCompatibilityResult(info, null), error: null, route: route };
+        }, function (err) {
+          return { test: test, info: null, cls: classifyCompatibilityResult(null, err), error: err, route: route };
+        }).then(function (item) {
+          var kind = item.info ? item.info.kind : 'unknown';
+          if (kind === 'html' && item.route.base) {
+            return renderCompatibilityProbe(test.url, item.route.base).then(function (render) { item.render = render; return item; });
+          }
+          item.render = { attempted: false, loaded: false, report: null, errors: [], reason: 'not applicable' };
+          return item;
+        });
+      }).then(function (item) { reports.push(item); });
+    });
+    chain.then(function () {
+      var lines = [];
+      var passed = 0, partial = 0, failed = 0;
+      reports.forEach(function (item) {
+        var info = item.info;
+        var cls = item.cls;
+        var render = item.render || {};
+        var stateName = cls.state;
+        var reason = cls.reason || '';
+        var rendered = 'not applicable';
+        var jsErrors = 'not applicable';
+        if (render.attempted) {
+          if (render.report) {
+            rendered = (render.report.bodyTextLength > 0 || render.report.elementCount > 1) ? ('yes (' + render.report.bodyTextLength + ' text chars, ' + render.report.elementCount + ' elements, title: ' + (render.report.title || 'none') + ')') : 'empty document';
+            if (render.report.bodyTextLength <= 0 && render.report.elementCount <= 1) {
+              rendered = 'empty document';
+            }
+          } else if (render.loaded) {
+            rendered = 'not confirmed (load event fired, no shim report)';
+          } else {
+            rendered = 'no (' + (render.reason || 'no load event') + ')';
+          }
+          jsErrors = render.errors && render.errors.length ? (render.errors.length + ' (first: ' + render.errors[0].message + (render.errors[0].line ? ' line ' + render.errors[0].line : '') + ')') : '0';
+          if (stateName === 'passed' && rendered.indexOf('yes (') !== 0) {
+            stateName = 'partial';
+            reason = 'Inspection passed, but content rendering was not confirmed in the sandbox frame (' + rendered + ').';
+            item.cls = { state: stateName, label: 'Partially compatible', reason: reason };
+          }
+        } else if (render.reason && render.reason !== 'not applicable') {
+          rendered = 'no (' + render.reason + ')';
+        }
+        if (stateName === 'passed') passed += 1;
+        else if (stateName === 'partial' || stateName === 'unsupported' || stateName === 'blocked_upstream') partial += 1;
+        else failed += 1;
+        var actualRoute = info ? (info.finalUrl || item.test.url) : 'not reached';
+        var cacheStatus = info ? (info.cached ? 'HIT' : 'MISS') : 'n/a';
+        var elapsed = info && info.timing && info.timing.totalMs != null ? info.timing.totalMs : (info && info.__clientMs != null ? info.__clientMs : 0);
+        var mime = info ? (info.mime || '') : '';
+        var status = info ? ('upstream HTTP ' + info.status) : 'no response';
+        lines.push('[' + item.test.label + '] ' + stateName.toUpperCase() + ' (' + (item.cls.label || stateName) + ')');
+        lines.push('  Destination: ' + item.test.url);
+        lines.push('  Requested route: ' + (item.route.base ? item.route.route.mode + ' proxy ' + item.route.base : 'unavailable'));
+        lines.push('  Actual final URL: ' + actualRoute);
+        lines.push('  Proxy status: ' + (item.error ? ((item.error.code || 'client error') + (item.error.message ? ' — ' + item.error.message : '')) : 'ok · inspection through proxy'));
+        lines.push('  Upstream status: ' + status);
+        lines.push('  MIME type: ' + (mime || 'unknown'));
+        lines.push('  Response time: ' + elapsed + ' ms');
+        lines.push('  Cache status: ' + cacheStatus);
+        lines.push('  Rendered: ' + rendered);
+        lines.push('  JavaScript errors: ' + jsErrors);
+        lines.push('  Failure reason: ' + (reason || 'none'));
+        lines.push('  Compatibility: ' + (info && info.compatibility ? info.compatibility.primary + ' / ' + info.compatibility.status : (info ? info.kind : 'unknown')));
+        lines.push('');
+        var row = {
+          component: 'compat-lab:' + item.test.id, retestable: false,
+          tone: stateName === 'passed' ? 'ok' : (stateName === 'partial' || stateName === 'unsupported' || stateName === 'blocked_upstream' ? 'note' : 'fail'),
+          test: 'Lab: ' + item.test.label + ' ' + (stateName === 'passed' ? '✓' : stateName === 'partial' ? '◐' : '✗'),
+          requested: item.test.url, resolved: actualRoute,
+          status: 'lab ' + stateName + ' (' + (item.cls.label || stateName) + ') · ' + status + ' · rendered: ' + rendered + ' · JS errors: ' + (render.attempted && render.errors ? render.errors.length : 'n/a'),
+          ms: elapsed, mime: mime, size: info && info.sizeBytes != null ? info.sizeBytes + ' B' : '',
+          cache: cacheStatus, redirects: info && info.redirects ? String(info.redirects.length) : '0',
+          error: (reason || '') + (render.attempted && render.errors && render.errors.length ? (reason ? ' — ' : '') + 'JS errors: ' + render.errors.map(function (e) { return e.message; }).join('; ') : ''),
+          ok: stateName === 'passed', compatibilityState: stateName,
+          rendered: rendered, jsErrors: render.attempted && render.errors ? render.errors.length : 'not tested',
+          group: 'compatibility', proof: 'live',
+          fix: stateName === 'passed' ? 'No action needed for this check.' : stateName === 'unsupported' ? 'Use Open original for unsupported features.' : stateName === 'partial' ? 'Read the render result and limitation; use Open original if content is missing.' : 'Check the failure reason and network route. Upstream blocks and CAPTCHA cannot be bypassed.'
+        };
+        state.diagRows.push(row);
+      });
+      if (state.diagRows.length > DIAG_ROWS_MAX) state.diagRows = state.diagRows.slice(-DIAG_ROWS_MAX);
+      if (out) out.textContent = lines.join('\n') + 'Summary: ' + reports.length + ' destinations — ' + passed + ' passed, ' + partial + ' partial/unsupported/blocked, ' + failed + ' failed. HTTP 200 alone never counts as passed. Render and JS error checks are sandbox-frame measurements.';
+      state.compatLabRunning = false;
+      if ($('compatLabBtn')) $('compatLabBtn').disabled = false;
+      $('diagStatus').textContent = 'Compatibility lab completed: ' + reports.length + ' destinations (' + passed + ' passed, ' + partial + ' partial/unsupported/blocked, ' + failed + ' failed). Rows were added to the Website compatibility group.';
+      renderDiagnostics();
+      showToast('Compatibility lab finished');
+    }).catch(function (err) {
+      state.compatLabRunning = false;
+      if ($('compatLabBtn')) $('compatLabBtn').disabled = false;
+      if (out) out.textContent = 'Compatibility lab failed: ' + (err && err.message ? err.message : 'unknown error');
+      $('diagStatus').textContent = 'Compatibility lab failed: ' + (err && err.message ? err.message : 'unknown error');
+      showToast('Compatibility lab failed');
+    });
+  }
+
   function buildDiagnosticDescriptors() {
     var tests = normalizeDiagTargets();
     var list = [];
     tests.forEach(function (test) {
-      list.push({ key: 'target:' + test.id, run: function () {
+      list.push({ key: 'target:' + test.id, group: 'network', run: function () {
         return fetchDiagnostic(test).then(function (row) {
           if (!row.component) row.component = 'target:' + test.id;
           if (row.retestable === undefined) row.retestable = true;
@@ -3366,29 +4231,41 @@
         });
       } });
     });
-    list.push({ key: 'component:app-shell', run: function () { return Promise.resolve(appShellDiagRow()); } });
-    list.push({ key: 'component:storage', run: function () { return Promise.resolve(storageDiagRow()); } });
-    list.push({ key: 'component:navigation', run: function () { return Promise.resolve(navigationDiagRow()); } });
-    list.push({ key: 'component:backend', run: function () { return backendDiagRow(); } });
-    list.push({ key: 'component:suggest', run: function () { return suggestDiagRow(); } });
-    list.push({ key: 'component:dns', run: function () { return dnsDiagRow(); } });
-    list.push({ key: 'component:cache', run: function () { return cacheDiagRow(); } });
-    list.push({ key: 'component:websocket', run: function () { return Promise.resolve(websocketDiagRow()); } });
-    list.push({ key: 'component:webgl', run: function () { return Promise.resolve(webglRow()); } });
-    list.push({ key: 'component:webrtc', run: function () { return webrtcRow(); } });
-    list.push({ key: 'component:indexeddb', run: function () { return indexedDbDiagRow(); } });
-    list.push({ key: 'component:fullscreen', run: function () { return Promise.resolve(fullscreenDiagRow()); } });
-    list.push({ key: 'component:gamepad', run: function () { return Promise.resolve(gamepadDiagRow()); } });
-    list.push({ key: 'component:media', run: function () { return Promise.resolve(mediaDiagRow()); } });
-    list.push({ key: 'component:serviceworker', run: function () { return Promise.resolve(serviceWorkerDiagRow()); } });
-    list.push({ key: 'component:browser-compat', run: function () { return Promise.resolve(browserCompatDiagRow()); } });
-    list.push({ key: 'component:warp', run: function () { return warpDiagRow(); } });
+    list.push({ key: 'component:app-shell', group: 'application', run: function () { return Promise.resolve(appShellDiagRow()); } });
+    list.push({ key: 'component:storage', group: 'storage', run: function () { return Promise.resolve(storageDiagRow()); } });
+    list.push({ key: 'component:storage-quota', group: 'storage', run: function () { return storageQuotaDiagRow(); } });
+    list.push({ key: 'component:navigation', group: 'application', run: function () { return Promise.resolve(navigationDiagRow()); } });
+    list.push({ key: 'component:backend', group: 'backend', run: function () { return backendDiagRow(); } });
+    list.push({ key: 'component:suggest', group: 'backend', run: function () { return suggestDiagRow(); } });
+    list.push({ key: 'component:dns', group: 'network', run: function () { return dnsDiagRow(); } });
+    list.push({ key: 'component:cache', group: 'proxy', run: function () { return cacheDiagRow(); } });
+    list.push({ key: 'component:proxy-policy', group: 'proxy', run: function () { return proxyPolicyDiagRow(); } });
+    list.push({ key: 'component:proxy-shim', group: 'proxy', run: function () { return proxyShimDiagRow(); } });
+    list.push({ key: 'component:proxy-rewrite', group: 'proxy', run: function () { return proxyRewriteDiagRow(); } });
+    list.push({ key: 'component:websocket', group: 'browser', run: function () { return Promise.resolve(websocketDiagRow()); } });
+    list.push({ key: 'component:webgl', group: 'browser', run: function () { return Promise.resolve(webglRow()); } });
+    list.push({ key: 'component:webrtc', group: 'browser', run: function () { return webrtcRow(); } });
+    list.push({ key: 'component:indexeddb', group: 'storage', run: function () { return indexedDbDiagRow(); } });
+    list.push({ key: 'component:fullscreen', group: 'browser', run: function () { return Promise.resolve(fullscreenDiagRow()); } });
+    list.push({ key: 'component:gamepad', group: 'browser', run: function () { return Promise.resolve(gamepadDiagRow()); } });
+    list.push({ key: 'component:media', group: 'browser', run: function () { return Promise.resolve(mediaDiagRow()); } });
+    list.push({ key: 'component:serviceworker', group: 'browser', run: function () { return Promise.resolve(serviceWorkerDiagRow()); } });
+    list.push({ key: 'component:browser-compat', group: 'browser', run: function () { return Promise.resolve(browserCompatDiagRow()); } });
+    list.push({ key: 'component:warp', group: 'warp', run: function () { return warpDiagRow(); } });
+    compatibilityTargets().forEach(function (test) {
+      list.push({ key: 'compat:' + test.id, group: 'compatibility', run: function () { return compatibilityDiagRow(test); } });
+    });
+    securityDiagSpecs().forEach(function (spec) {
+      list.push({ key: spec.component, group: 'security', run: function () { return securityBlockDiagRow(spec); } });
+    });
     return list;
   }
 
   function diagnosticsLogText() {
     var lines = [];
     lines.push('Code Maths Web Proxy diagnostics');
+    lines.push('Proxy version: ' + ((state.health && state.health.version) || 'unknown') + ' · groups: ' + DIAG_GROUPS.length);
+    lines.push('Proof labels: live = measured request; mocked = deterministic test fixture; inferred = capability/indirect evidence; capability = browser API detection only; unsupported = feature not supported by this proxy.');
     lines.push('Log exported: ' + new Date().toISOString());
     lines.push('Backend: ' + endpoint() + ' · ' + (state.backendOnline ? 'online' : 'offline'));
     if (state.health) lines.push('Backend version: ' + (state.health.version || 'unknown') + ' · policy=' + ((state.health.policy && state.health.policy.mode) || 'unknown') + ' · rateLimit=' + ((state.health.rateLimit && state.health.rateLimit.limitPerMinute) || 'unknown/minute'));
@@ -3413,7 +4290,7 @@
     if (backendHost && !localHost(backendHost) && !services.some(function (s) { return (s.hosts || []).indexOf(backendHost) !== -1; })) {
       services.unshift({ service: 'Current proxy backend', hosts: [backendHost], reason: 'Backend endpoint: ' + endpoint(), required: true });
     }
-    lines.push('CODE MATHS — WEB PROXY 9.0 SCHOOL / MANAGED-NETWORK ALLOWLIST REPORT');
+    lines.push('CODE MATHS — WEB PROXY 10.0 SCHOOL / MANAGED-NETWORK ALLOWLIST REPORT');
     lines.push('Generated: ' + new Date().toISOString());
     lines.push('Page: ' + location.origin + location.pathname);
     lines.push('Proxy backend: ' + endpoint() + ' (' + (state.backendOnline ? 'online' : 'offline') + ')');
@@ -3523,11 +4400,19 @@
   function clearDiagnosticsLogs() {
     state.diagRows = [];
     state.diagDescriptors = {};
+    state.diagSnapshots = [];
+    try { sessionStorage.removeItem(DIAG_SNAPSHOT_KEY); } catch (e) {}
     renderDiagnostics();
     var box = $('inspectBox');
     if (box) box.classList.add('hidden');
     var out = $('inspectOutput');
     if (out) out.textContent = '';
+    var compareBox = $('diagCompareBox');
+    if (compareBox) compareBox.classList.add('hidden');
+    var labBox = $('compatLabBox');
+    if (labBox) labBox.classList.add('hidden');
+    var labOut = $('compatLabOutput');
+    if (labOut) labOut.textContent = '';
     $('diagStatus').textContent = 'Diagnostics logs cleared.';
     showToast('Diagnostics logs cleared');
   }
@@ -3543,6 +4428,10 @@
       health: state.health,
       lastInspection: state.lastInspect || null,
       allowlistReport: allowlistReportText(),
+      warpIntegration: warpIntegrationState(),
+      lastRenderReport: state.lastRenderReport || null,
+      frameErrors: state.frameErrors.slice(),
+      snapshots: state.diagSnapshots.slice(),
       rows: state.diagRows,
       groups: DIAG_GROUPS.slice()
     };
@@ -3595,7 +4484,7 @@
         return row;
       });
       rows.forEach(function (row) { if (!used[row.component]) state.diagRows.push(row); });
-      if (state.diagRows.length > 60) state.diagRows = state.diagRows.slice(-60);
+      if (state.diagRows.length > DIAG_ROWS_MAX) state.diagRows = state.diagRows.slice(-DIAG_ROWS_MAX);
       var passed = rows.filter(function (r) { return r.ok; }).length;
       state.diagRunning = false;
       $('runDiagBtn').disabled = false;
@@ -3611,28 +4500,31 @@
   }
 
   function rowClass(row) {
-    return row.tone === 'ok' ? 'ok' : row.tone === 'fail' ? 'fail' : row.tone === 'note' ? 'note' : (row.ok ? 'ok' : (/design limit|Upstream website|Inferred only:/.test(row.error || '') ? 'note' : 'fail'));
+    return row.tone === 'ok' ? 'ok' : row.tone === 'fail' ? 'fail' : row.tone === 'note' ? 'note' : (row.ok ? 'ok' : (/design limit|Upstream website|Inferred only:|Capability detected only:|not tested/i.test(row.error || '') ? 'note' : 'fail'));
   }
   function renderDiagSummary() {
     var el = $('diagSummary');
     if (!el) return;
-    var counts = { ok: 0, fail: 0, note: 0, live: 0, inferred: 0, mocked: 0 };
+    var counts = { ok: 0, fail: 0, note: 0, live: 0, inferred: 0, mocked: 0, capability: 0, unsupported: 0 };
     state.diagRows.forEach(function (row) {
       var cls = rowClass(row);
       counts[cls] = (counts[cls] || 0) + 1;
       var proof = row.proof || 'inferred';
       counts[proof] = (counts[proof] || 0) + 1;
     });
+    var groupLabels = { application: 'Application', backend: 'Backend', proxy: 'Proxy', browser: 'Browser', network: 'Network', compatibility: 'Compatibility', storage: 'Storage', warp: 'WARP', security: 'Security' };
     var groupText = DIAG_GROUPS.map(function (g) {
       var n = state.diagRows.filter(function (row) { return (row.group || 'network') === g; }).length;
-      return '<span class="diag-summary-card"><strong>' + n + '</strong>' + g.charAt(0).toUpperCase() + g.slice(1) + '</span>';
+      return '<span class="diag-summary-card"><strong>' + n + '</strong>' + (groupLabels[g] || g) + '</span>';
     }).join('');
     el.innerHTML = '<span class="diag-summary-card ok"><strong>' + counts.ok + '</strong>passed</span>' +
       '<span class="diag-summary-card fail"><strong>' + counts.fail + '</strong>failed</span>' +
       '<span class="diag-summary-card note"><strong>' + counts.note + '</strong>notes / limits</span>' +
       '<span class="diag-summary-card"><strong>' + counts.live + '</strong>live</span>' +
       '<span class="diag-summary-card"><strong>' + counts.inferred + '</strong>inferred</span>' +
-      '<span class="diag-summary-card"><strong>' + counts.mocked + '</strong>mocked</span>' + groupText;
+      '<span class="diag-summary-card"><strong>' + counts.mocked + '</strong>mocked</span>' +
+      '<span class="diag-summary-card"><strong>' + counts.capability + '</strong>capability</span>' +
+      '<span class="diag-summary-card"><strong>' + counts.unsupported + '</strong>unsupported</span>' + groupText;
     var buttons = document.querySelectorAll('#diagGroups [data-diag-group]');
     for (var i = 0; i < buttons.length; i++) buttons[i].setAttribute('aria-pressed', buttons[i].getAttribute('data-diag-group') === state.diagFilter ? 'true' : 'false');
   }
@@ -3655,7 +4547,7 @@
       var proof = String(row.proof || 'inferred').toLowerCase();
       var group = String(row.group || 'network').toLowerCase();
       var fix = row.fix || (cls === 'ok' ? 'No action needed for this check.' : 'Review the error details and retry.');
-      return '<tr data-group="' + escAttr(group) + '" data-proof="' + escAttr(proof) + '">' +
+      return '<tr data-group="' + escAttr(group) + '" data-proof="' + escAttr(proof) + '" data-compat-state="' + escAttr(row.compatibilityState || '') + '">' +
         '<td class="' + cls + '">' + esc(row.test) + '</td>' +
         '<td>' + esc(row.requested) + '</td>' +
         '<td>' + esc(row.resolved) + '</td>' +
@@ -3666,39 +4558,114 @@
         '<td>' + esc(row.cache) + '</td>' +
         '<td>' + esc(row.redirects) + '</td>' +
         '<td class="' + cls + '">' + esc(row.error) + '</td>' +
-        '<td><span class="proof-badge">' + esc(proof) + '</span></td>' +
+        '<td><span class="proof-badge" data-proof="' + escAttr(proof) + '">' + esc(proof) + '</span></td>' +
         '<td>' + esc(group) + '</td>' +
         '<td>' + esc(fix) + '</td>' +
       '</tr>';
     }).join('');
   }
 
-  function runDiagnostics() {
+  function loadDiagSnapshots() {
+    try {
+      var saved = JSON.parse(sessionStorage.getItem(DIAG_SNAPSHOT_KEY) || '[]');
+      if (Array.isArray(saved)) {
+        state.diagSnapshots = saved.filter(function (s) { return s && Array.isArray(s.rows); }).slice(-DIAG_SNAPSHOTS_MAX);
+      }
+    } catch (e) { state.diagSnapshots = []; }
+  }
+  function saveDiagSnapshots() {
+    try { sessionStorage.setItem(DIAG_SNAPSHOT_KEY, JSON.stringify(state.diagSnapshots.slice(-DIAG_SNAPSHOTS_MAX))); } catch (e) {}
+  }
+  function snapshotRows(rows, group) {
+    var snap = {
+      at: Date.now(),
+      group: group || 'all',
+      rows: rows.map(function (row) {
+        return {
+          component: row.component || row.test || '',
+          test: row.test || '',
+          ok: Boolean(row.ok),
+          group: row.group || 'network',
+          proof: row.proof || 'inferred',
+          status: row.status || '',
+          error: String(row.error || '').slice(0, 240)
+        };
+      })
+    };
+    state.diagSnapshots.push(snap);
+    if (state.diagSnapshots.length > DIAG_SNAPSHOTS_MAX) state.diagSnapshots = state.diagSnapshots.slice(-DIAG_SNAPSHOTS_MAX);
+    saveDiagSnapshots();
+  }
+  function renderDiagCompare() {
+    var box = $('diagCompareBox');
+    var out = $('diagCompareOutput');
+    if (!box || !out) return;
+    box.classList.remove('hidden');
+    var snaps = state.diagSnapshots;
+    if (snaps.length < 2) {
+      out.textContent = 'Need two completed runs to compare. Completed runs stored: ' + snaps.length + ' of ' + DIAG_SNAPSHOTS_MAX + '. Run all tests (or a group) again and select Compare runs.';
+      return;
+    }
+    var prev = snaps[snaps.length - 2];
+    var latest = snaps[snaps.length - 1];
+    var prevMap = {};
+    prev.rows.forEach(function (r) { prevMap[r.component] = r; });
+    var latestMap = {};
+    latest.rows.forEach(function (r) { latestMap[r.component] = r; });
+    var lines = [];
+    lines.push('Comparing latest run ' + new Date(latest.at).toLocaleString() + ' (' + latest.group + ', ' + latest.rows.length + ' checks) with previous run ' + new Date(prev.at).toLocaleString() + ' (' + prev.group + ', ' + prev.rows.length + ' checks).');
+    var changed = 0, added = 0, removed = 0;
+    latest.rows.forEach(function (r) {
+      var old = prevMap[r.component];
+      if (!old) { added += 1; lines.push('+ NEW     ' + r.test + ' · ' + r.status); return; }
+      if (old.ok !== r.ok) {
+        changed += 1;
+        lines.push((r.ok ? '↑ FIXED   ' : '↓ BROKE   ') + r.test + ' · ' + (old.ok ? 'passed' : 'failed') + ' → ' + (r.ok ? 'passed' : 'failed') + (r.status ? ' · ' + r.status : ''));
+      }
+    });
+    prev.rows.forEach(function (r) {
+      if (!latestMap[r.component]) { removed += 1; lines.push('- REMOVED ' + r.test); }
+    });
+    lines.push('Summary: ' + changed + ' status change' + (changed === 1 ? '' : 's') + ', ' + added + ' new, ' + removed + ' removed. ' + (changed === 0 && added === 0 && removed === 0 ? 'No pass/fail changes between these runs.' : ''));
+    if (changed === 0 && added === 0 && removed === 0) lines.push('Identical pass/fail results. Compare status text or error details in the table for slower timing or new error text.');
+    out.textContent = lines.join('\n');
+  }
+  function runDiagnostics(group) {
     if (state.diagRunning) return;
     var tests = normalizeDiagTargets();
     if (!tests.length) { showToast('No diagnostic targets are configured.'); return; }
-    var descriptors = buildDiagnosticDescriptors();
+    var allDescriptors = buildDiagnosticDescriptors();
+    var selectedGroup = group && group !== 'all' ? group : '';
+    var descriptors = selectedGroup ? allDescriptors.filter(function (d) { return d.group === selectedGroup; }) : allDescriptors;
+    if (!descriptors.length) { showToast('No checks are available in the ' + selectedGroup + ' group.'); return; }
     state.diagDescriptors = {};
-    descriptors.forEach(function (d) { state.diagDescriptors[d.key] = d; });
+    allDescriptors.forEach(function (d) { state.diagDescriptors[d.key] = d; });
     state.diagRunning = true;
     $('runDiagBtn').disabled = true;
     $('retestFailedBtn').disabled = true;
-    $('diagStatus').textContent = 'Running ' + descriptors.length + ' checks in 5 groups: ' + tests.length + ' live proxy targets, application shell/storage/navigation, backend health/suggestions/cache, DNS/inspection, browser capabilities and a WARP gateway check…';
+    $('runGroupBtn').disabled = true;
+    $('diagStatus').textContent = 'Running ' + descriptors.length + ' checks' + (selectedGroup ? ' in the ' + selectedGroup + ' group' : ' in 9 groups: ' + tests.length + ' live proxy targets, application shell, backend health/suggestions, proxy headers/shim/rewrite/cache, DNS/inspection, browser capabilities, website compatibility, storage, security checks and a WARP gateway check') + '…';
     Promise.all(descriptors.map(function (d) { return d.run(); })).then(function (rows) {
-      rows.forEach(function (row) { if (!row.component) row.component = ''; state.diagRows.push(row); });
-      if (state.diagRows.length > 80) state.diagRows = state.diagRows.slice(-80);
+      rows.forEach(function (row) {
+        if (!row.component) row.component = '';
+        state.diagRows.push(row);
+      });
+      if (state.diagRows.length > DIAG_ROWS_MAX) state.diagRows = state.diagRows.slice(-DIAG_ROWS_MAX);
+      snapshotRows(rows, selectedGroup || 'all');
       var passed = rows.filter(function (r) { return r.ok; }).length;
       var browserChecks = rows.filter(function (r) { return r.group === 'browser'; }).length;
       var appChecks = rows.filter(function (r) { return r.group === 'application'; }).length;
-      $('diagStatus').textContent = 'Completed ' + rows.length + ' checks (' + passed + ' passed). ' + (tests.length + 1) + ' were live HTTP requests through the selected proxy route; the rest were backend, DNS/inspection, cache, ' + browserChecks + ' browser capability checks, ' + appChecks + ' application checks and 1 WARP gateway health check. Proof labels show live, mocked or inferred; review each row for proxy errors versus upstream website restrictions.';
+      $('diagStatus').textContent = 'Completed ' + rows.length + ' checks' + (selectedGroup ? ' in the ' + selectedGroup + ' group' : '') + ' (' + passed + ' passed). ' + (tests.length + 1) + ' were live HTTP requests through the selected proxy route; the rest were backend, DNS/inspection, cache, ' + browserChecks + ' browser capability checks, ' + appChecks + ' application checks and 1 WARP gateway health check. Proof labels show live, mocked, inferred, capability or unsupported; review each row for proxy errors versus upstream website restrictions.';
       state.diagRunning = false;
       $('runDiagBtn').disabled = false;
       $('retestFailedBtn').disabled = false;
+      $('runGroupBtn').disabled = false;
       renderDiagnostics();
     }).catch(function (err) {
       state.diagRunning = false;
       $('runDiagBtn').disabled = false;
       $('retestFailedBtn').disabled = false;
+      $('runGroupBtn').disabled = false;
       $('diagStatus').textContent = 'Diagnostics run failed: ' + (err && err.message ? err.message : 'unknown error');
       showToast('Diagnostics run failed');
     });
@@ -3717,7 +4684,7 @@
         row.component = 'component:probe';
         row.retestable = false;
         state.diagRows.push(row);
-        if (state.diagRows.length > 60) state.diagRows = state.diagRows.slice(-60);
+        if (state.diagRows.length > DIAG_ROWS_MAX) state.diagRows = state.diagRows.slice(-DIAG_ROWS_MAX);
         $('diagStatus').textContent = 'Probed ' + current + ' with a HEAD request.';
         renderDiagnostics();
       })
@@ -3771,7 +4738,21 @@
     else if (e.key === 'ArrowDown') {
       var first = document.querySelector('#suggestPanel .suggest-item');
       if (first) { e.preventDefault(); first.focus(); }
+    } else if (e.key === 'ArrowUp') {
+      var items = document.querySelectorAll('#suggestPanel .suggest-item');
+      if (items.length) { e.preventDefault(); items[items.length - 1].focus(); }
     }
+  });
+  $('pageTabList').addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('#pageTabList .page-tab'));
+    if (!tabs.length) return;
+    var idx = tabs.indexOf(document.activeElement);
+    if (idx === -1) return;
+    e.preventDefault();
+    var next = e.key === 'ArrowRight' ? (idx + 1) % tabs.length : (idx - 1 + tabs.length) % tabs.length;
+    tabs[next].focus();
+    switchPageTab(tabs[next].getAttribute('data-page-tab'));
   });
   $('suggestPanel').addEventListener('mousedown', function (e) { e.preventDefault(); });
   $('suggestPanel').addEventListener('click', function (e) {
@@ -3800,6 +4781,9 @@
       selectAppTab(name);
     });
   }
+  $('newPageTabBtn').addEventListener('click', function () { newPageTab(''); });
+  $('duplicatePageTabBtn').addEventListener('click', duplicatePageTab);
+  $('restorePageTabBtn').addEventListener('click', restoreClosedPageTab);
   $('appReloadBtn').addEventListener('click', reloadActiveApp);
   $('appDuplicateBtn').addEventListener('click', duplicateActiveApp);
   $('appCloseBtn').addEventListener('click', closeAppPanel);
@@ -3835,7 +4819,13 @@
   $('clearSessionBtn').addEventListener('click', clearSession);
   $('diagnosticsBtn').addEventListener('click', function () { if (state.diagnosticsOpen) closeDiagnostics(); else openDiagnostics(); });
   $('closeDiagBtn').addEventListener('click', closeDiagnostics);
-  $('runDiagBtn').addEventListener('click', runDiagnostics);
+  $('runDiagBtn').addEventListener('click', function () { runDiagnostics('all'); });
+  $('runGroupBtn').addEventListener('click', function () {
+    if (state.diagFilter === 'all') { runDiagnostics('all'); return; }
+    runDiagnostics(state.diagFilter);
+  });
+  $('compatLabBtn').addEventListener('click', runCompatibilityLab);
+  $('compareDiagBtn').addEventListener('click', renderDiagCompare);
   $('probePageBtn').addEventListener('click', probeCurrentPage);
   $('inspectPageBtn').addEventListener('click', inspectCurrentPage);
   $('allowlistBtn').addEventListener('click', showAllowlistReport);
@@ -3845,6 +4835,7 @@
   for (var dgi = 0; dgi < diagGroupButtons.length; dgi++) {
     diagGroupButtons[dgi].addEventListener('click', function () {
       state.diagFilter = this.getAttribute('data-diag-group') || 'all';
+      if ($('runGroupBtn')) $('runGroupBtn').textContent = state.diagFilter === 'all' ? 'Run all tests' : 'Run ' + state.diagFilter + ' group';
       renderDiagnostics();
     });
   }
@@ -3963,14 +4954,32 @@
     if (!Number.isFinite(height) || height < 200) return;
     document.documentElement.style.setProperty('--cm-app-height', Math.round(height) + 'px');
   }
-  window.addEventListener('resize', syncViewportHeight, { passive: true });
+  function scheduleViewportSync() {
+    if (state.resizeRaf) return;
+    var raf = window.requestAnimationFrame || function (fn) { return setTimeout(fn, 60); };
+    state.resizeRaf = raf(function () { state.resizeRaf = 0; syncViewportHeight(); });
+  }
+  window.addEventListener('resize', scheduleViewportSync, { passive: true });
   window.addEventListener('orientationchange', function () { setTimeout(syncViewportHeight, 80); }, { passive: true });
   if (window.visualViewport) {
     try {
-      window.visualViewport.addEventListener('resize', syncViewportHeight, { passive: true });
-      window.visualViewport.addEventListener('scroll', syncViewportHeight, { passive: true });
+      window.visualViewport.addEventListener('resize', scheduleViewportSync, { passive: true });
+      window.visualViewport.addEventListener('scroll', scheduleViewportSync, { passive: true });
     } catch (e) {}
   }
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) return;
+    if (state.suggest.timer) { clearTimeout(state.suggest.timer); state.suggest.timer = 0; }
+    if (state.suggest.controller) { try { state.suggest.controller.abort(); } catch (e) {} state.suggest.controller = null; }
+    state.suggest.loading = false;
+  });
+  window.addEventListener('pagehide', function () {
+    clearTimeout(state.loadTimer);
+    if (state.suggest.timer) { clearTimeout(state.suggest.timer); state.suggest.timer = 0; }
+    if (state.suggest.controller) { try { state.suggest.controller.abort(); } catch (e) {} state.suggest.controller = null; }
+    releaseAppFrames('');
+    if (state.compatLabFrame) { try { state.compatLabFrame.src = 'about:blank'; } catch (e) {} state.compatLabFrame = null; }
+  });
   document.addEventListener('focusin', function (e) {
     var el = e.target;
     if (!el || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName || '')) return;
@@ -4001,11 +5010,14 @@
     $('playerRoute').textContent = 'Routed through Web Proxy';
     showLoading('Loading game…', 'Opening the external game in the proxy player.');
   } else {
+    loadDiagSnapshots();
+    loadRecentSites();
     loadSession();
     renderQuickLinks();
     renderDiagnostics();
     renderWarpUi();
     renderHomeHistory();
+    renderHomeRecent();
     renderHomeBookmarks();
     if (state.current) {
       updateHistoryButtons();

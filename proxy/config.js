@@ -43,7 +43,7 @@ window.CM_WEB_PROXY_CONFIG = {
   // list to show administrators which legitimate hosts Code Maths needs. It never attempts to
   // bypass MDM, Securly, LGfL, DPI, DNS filtering or any other network control.
   allowlistServices: [
-    { service: 'Code Maths site and Web Proxy 9.0 backend', hosts: ['koma-reader-hz.netlify.app'], reason: 'Hosts the static Code Maths site and the /api/web, /api/proxy and /api/anix backend functions (HTTPS 443).', required: true },
+    { service: 'Code Maths site and Web Proxy 10.0 backend', hosts: ['koma-reader-hz.netlify.app'], reason: 'Hosts the static Code Maths site and the /api/web, /api/proxy and /api/anix backend functions (HTTPS 443).', required: true },
     { service: 'DuckDuckGo search and suggestions', hosts: ['duckduckgo.com', 'html.duckduckgo.com'], reason: 'Search results and the fixed-host autocomplete endpoint used by the address bar.', required: false },
     { service: 'Public diagnostic targets', hosts: ['en.wikipedia.org', 'example.com', 'cdn.jsdelivr.net', 'fonts.gstatic.com', 'httpbin.org', 'www.w3.org'], reason: 'Live HTML, HTTP, CSS, JavaScript, image, font, JSON, PDF/download, Range and redirect checks in Diagnostics.', required: false },
     { service: 'Koma reader provider relay', hosts: ['api.mangadex.org', 'uploads.mangadex.org', 'mangafire.to', '1manga.co', 'api.asurascans.com', 'mangakatana.com', 'mangaread.org', 'mangapill.com', 'graphql.anilist.co', 'kitsu.io', 'api.tenrai.org', 'api.mangabaka.org', 'api.mangaupdates.com', 'api.myanimelist.net'], reason: 'Server-side fixed-route providers used by the Koma tab. Traffic goes from the backend, not the iPad.', required: false },
@@ -63,5 +63,19 @@ window.CM_WEB_PROXY_CONFIG = {
     { id: 'range', label: 'Range request', url: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf', range: 'bytes=0-99', expect: '206' },
     { id: 'redirect', label: 'Redirect', url: 'https://httpbin.org/redirect/2', expect: 'json' },
     { id: 'cookies', label: 'Cookies (not forwarded)', url: 'https://httpbin.org/cookies/set?cm_proxy_test=1', expect: 'not forwarded' }
+  ],
+  // Controlled destinations for the Website compatibility lab. Each one gets an inspection
+  // (status, MIME, classification) and HTML pages are also loaded in a sandboxed frame to
+  // check whether content rendered and whether page JavaScript reported errors. HTTP 200 alone
+  // is never treated as passed.
+  compatibilityTargets: [
+    { id: 'static-html', label: 'Static HTML', url: 'https://example.com/' },
+    { id: 'rich-html', label: 'HTML + CSS + images (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Web_browser' },
+    { id: 'stylesheet', label: 'Stylesheet (CSS)', url: 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css' },
+    { id: 'script', label: 'JavaScript bundle', url: 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js' },
+    { id: 'json-api', label: 'JSON API', url: 'https://httpbin.org/json' },
+    { id: 'redirect', label: 'Redirect chain', url: 'https://httpbin.org/redirect/2' },
+    { id: 'form-html', label: 'HTML form page', url: 'https://httpbin.org/forms/post' },
+    { id: 'error-http', label: 'Upstream HTTP error', url: 'https://httpbin.org/status/404' }
   ]
 };

@@ -6,7 +6,7 @@ import handler, {
   __resetProxyInternalState
 } from '../netlify/functions/web.mjs';
 
-// Offline tests for the Web Proxy 9.0 backend. No real network or DNS requests are made:
+// Offline tests for the Web Proxy 10.0 backend. No real network or DNS requests are made:
 // the network transport and DNS lookup are replaced with deterministic mocks.
 const REAL_FETCH = globalThis.fetch.bind(globalThis);
 const suggestFetchLog = [];
@@ -247,7 +247,7 @@ try {
   assert.equal(health.status, 200);
   const healthBody = await health.json();
   assert.equal(healthBody.ok, true);
-  assert.equal(healthBody.version, '9.0');
+  assert.equal(healthBody.version, '10.0');
   assert.equal(healthBody.policy.mode, 'general');
   assert.equal(healthBody.policy.blockAdult, true);
   assert.equal(healthBody.policy.blockMalicious, true);
@@ -542,10 +542,10 @@ try {
   const dynamicRes = await handler(req('?url=' + encodeURIComponent('https://example.com/dynamic.js')), { ip: '127.0.0.50' });
   assert.equal(dynamicRes.status, 200);
   const dynamicJs = await dynamicRes.text();
-  assert.ok(dynamicJs.includes('__cmProxyResolveDynamicImport_9_0'), 'computed dynamic import gets the resolver helper');
+  assert.ok(dynamicJs.includes('__cmProxyResolveDynamicImport_10_0'), 'computed dynamic import gets the resolver helper');
   assert.ok(dynamicJs.includes('"https://example.com/dynamic.js"'), 'helper base URL is the upstream module URL');
   assert.ok(dynamicJs.includes("import('" + BASE + '?url=' + encodeURIComponent('https://example.com/plain.js') + "')"), 'literal dynamic import stays directly rewritten');
-  assert.ok(dynamicJs.includes('import(__cmProxyResolveDynamicImport_9_0((`./tpl-${id}.js`), "https://example.com/dynamic.js"), { with: { type: \'javascript\' } })'), 'template dynamic import is resolved at runtime with options preserved');
+  assert.ok(dynamicJs.includes('import(__cmProxyResolveDynamicImport_10_0((`./tpl-${id}.js`), "https://example.com/dynamic.js"), { with: { type: \'javascript\' } })'), 'template dynamic import is resolved at runtime with options preserved');
   assert.match(dynamicRes.headers.get('x-proxy-rewrite') || '', /^js;rewrites=/);
 
   // TLS failures are reported separately, and certificate checks are never bypassed.

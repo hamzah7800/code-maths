@@ -9,7 +9,7 @@ import handler, {
   __resetProxyInternalState
 } from '../netlify/functions/web.mjs';
 
-// Regression tests for Web Proxy 9.0 reliability, compatibility, inspection and safety.
+// Regression tests for Web Proxy 10.0 reliability, compatibility, inspection and safety.
 // The normal network is replaced with deterministic mocks. One local socket test at the end
 // verifies idle-response cancellation through the real Node transport.
 const BASE = 'https://koma-reader-hz.netlify.app/api/web';
@@ -99,6 +99,30 @@ const mockTransport = async (spec) => {
 
   if (host === 'example.com' && path === '/complex.js') {
     return new Response(complexJs, { status: 200, headers: { 'Content-Type': 'application/javascript', 'Cache-Control': 'no-store' } });
+  }
+  if (host === 'example.com' && path === '/inline.html') {
+    return new Response(`<!doctype html><html><head>
+<style>/* url(/comment.png) */ .a{background:url('/a.png')} .b::after{content:"url(/text.png)"}</style>
+<link rel="stylesheet" href="/octet.css"></head><body>
+<script type="application/json">{"import":"./data.js"}</script>
+<script type="module">'use strict'; import x from './m.js'; const p = import('./lazy-'+id+'.js');</script>
+<script>const s = "from './fake.js'"; const y = import('./dyn.js');</script>
+</body></html>`, {
+      status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
+    });
+  }
+  if (host === 'example.com' && path === '/octet.css') {
+    return new Response('.x{background:url(\'/img.png\')}\n@import "more.css";', {
+      status: 200, headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' }
+    });
+  }
+  if (host === 'example.com' && path === '/font.woff2') {
+    return new Response(new Uint8Array([119, 79, 70, 50]), { status: 200, headers: { 'Cache-Control': 'no-store' } });
+  }
+  if (host === 'example.com' && path === '/worker.js') {
+    return new Response("importScripts('./w1.js', './w2.js');\nfetch('./data.json');", {
+      status: 200, headers: { 'Content-Type': 'application/javascript', 'Cache-Control': 'no-store' }
+    });
   }
   if (host === 'example.com' && path === '/importmap.html') {
     const map = '{"imports":{"app":"./app.js","vue":"https://cdn.test/vue.js","/lib.js":"/lib.js"},"scopes":{"https://example.com/scope/":{"./x.js":"/y.js"}}}';
@@ -237,20 +261,71 @@ try {
   const healthRes = await handler(req('?health=1'), { ip: '127.0.0.60' });
   assert.equal(healthRes.status, 200);
   const health = await healthRes.json();
-  assert.equal(health.version, '9.0');
+  assert.equal(health.version, '10.0');
   assert.equal(health.features.inspectionEngine, true);
   assert.equal(health.features.rateLimiting, true);
   assert.equal(health.features.contentNegotiationCache, true);
   assert.equal(health.features.importMapRewrite, true);
+  assert.equal(health.features.inlineScriptImportRewrite, true);
+  assert.equal(health.features.cssCommentSafeRewrite, true);
+  assert.equal(health.features.mimeInference, true);
+  assert.equal(health.features.sharedWorkerRewrite, true);
+  assert.equal(health.features.shimErrorReporting, true);
+  assert.equal(health.features.shimRenderReporting, true);
   assert.equal(health.features.idleTimeout, true);
   assert.equal(health.features.duckDuckGoSuggestions, true);
   assert.ok(health.rateLimit.limitPerMinute > 0);
+  assert.ok(health.limitations.some((item) => item.feature === 'workerSubresources' && item.supported === false), 'worker subresource limitation is reported honestly');
+  assert.ok(health.warp.states.includes('gateway-offline') && health.warp.states.includes('unsupported'), 'WARP states are listed in health');
+
+  // ---------- Web Proxy 10.0 reliability regressions ----------
+  const enc = (u) => encodeURIComponent(u);
+  resetAll();
+  const inlineRes = await handler(req('?url=' + encodeURIComponent('https://example.com/inline.html')), { ip: '127.0.0.60' });
+  assert.equal(inlineRes.status, 200);
+  const inlineHtml = await inlineRes.text();
+  assert.ok(inlineHtml.includes(`import x from '${BASE}?url=${enc('https://example.com/m.js')}'`), 'inline module static import is rewritten through the proxy');
+  assert.ok(inlineHtml.includes("'use strict';") && inlineHtml.includes('__cmProxyResolveDynamicImport_10_0'), 'inline module dynamic import gets the v10 resolver helper');
+  assert.ok(inlineHtml.includes("'use strict';\nvar __cmProxyResolveDynamicImport_10_0") || inlineHtml.indexOf("'use strict'") < inlineHtml.indexOf('__cmProxyResolveDynamicImport_10_0'), 'helper is inserted after the use strict directive so strict mode stays active');
+  assert.ok(inlineHtml.includes(`const y = import('${BASE}?url=${enc('https://example.com/dyn.js')}');`), 'inline classic dynamic import is rewritten');
+  assert.ok(inlineHtml.includes("const s = \"from './fake.js'\";"), 'unrelated strings inside inline scripts are not rewritten');
+  assert.ok(inlineHtml.includes('{"import":"./data.js"}'), 'application/json script data is not rewritten as JavaScript');
+  assert.ok(inlineHtml.includes('/* url(/comment.png) */'), 'CSS comments are not rewritten');
+  assert.ok(inlineHtml.includes('content:"url(/text.png)"'), 'CSS string literals are not rewritten');
+  assert.ok(inlineHtml.includes(`.a{background:url("${BASE}?url=${enc('https://example.com/a.png')}")}`), 'CSS url() in a style block is rewritten');
+  assert.ok(!inlineHtml.includes('cmProxy') || !inlineHtml.includes('comment.png%29'), 'commented CSS URL never becomes a proxy URL');
+
+  const octetRes = await handler(req('?url=' + encodeURIComponent('https://example.com/octet.css')), { ip: '127.0.0.60' });
+  assert.equal(octetRes.status, 200);
+  assert.match(octetRes.headers.get('content-type') || '', /^text\/css/, 'octet-stream CSS is served as text/css using path inference');
+  assert.equal(octetRes.headers.get('x-proxy-mime-source'), 'inferred');
+  assert.match(octetRes.headers.get('x-proxy-rewrite') || '', /^css;rewrites=/);
+  const octetCss = await octetRes.text();
+  assert.ok(octetCss.includes(`url("${BASE}?url=${enc('https://example.com/img.png')}")`), 'inferred CSS rewrites url()');
+  assert.ok(octetCss.includes(`@import "${BASE}?url=${enc('https://example.com/more.css')}"`), 'inferred CSS rewrites @import');
+
+  const fontRes = await handler(req('?url=' + encodeURIComponent('https://example.com/font.woff2')), { ip: '127.0.0.60' });
+  assert.equal(fontRes.status, 200);
+  assert.equal(fontRes.headers.get('content-type'), 'font/woff2', 'missing MIME type is inferred for fonts');
+  assert.equal(fontRes.headers.get('x-proxy-mime-source'), 'inferred');
+
+  const workerRes = await handler(req('?url=' + encodeURIComponent('https://example.com/worker.js')), { ip: '127.0.0.60' });
+  assert.equal(workerRes.status, 200);
+  const workerJs = await workerRes.text();
+  assert.ok(workerJs.includes(`importScripts('${BASE}?url=${enc('https://example.com/w1.js')}', '${BASE}?url=${enc('https://example.com/w2.js')}')`), 'every literal importScripts() argument is routed through the proxy');
+  assert.ok(workerJs.includes("fetch('./data.json')"), 'worker runtime fetch is left intact (documented worker limitation)');
+
+  const shimRes = await handler(req('?__proxy_shim=1'), { ip: '127.0.0.60' });
+  assert.equal(shimRes.status, 200);
+  const shimText = await shimRes.text();
+  for (const marker of ['ProxiedSharedWorker', 'cm-proxy-error', 'cm-proxy-rendered', 'unhandledrejection']) {
+    assert.ok(shimText.includes(marker), 'v10 shim includes ' + marker);
+  }
 
   // ---------- JavaScript template expressions, import.meta.url, regex context ----------
   const complexRes = await handler(req('?url=' + encodeURIComponent('https://example.com/complex.js')), { ip: '127.0.0.60' });
   assert.equal(complexRes.status, 200);
   const complexRewritten = await complexRes.text();
-  const enc = (u) => encodeURIComponent(u);
   assert.ok(complexRewritten.includes(`import('${BASE}?url=${enc('https://example.com/inside-template.js')}')`), 'dynamic import inside a template expression is rewritten');
   assert.ok(complexRewritten.includes('import.meta.url') === false, 'import.meta.url is replaced with the upstream module URL');
   assert.ok(complexRewritten.includes('"https://example.com/complex.js"'), 'import.meta.url becomes the final upstream URL');
@@ -526,7 +601,7 @@ try {
   const otherIp = await handler(req('?url=' + encodeURIComponent('https://example.com/general')), { ip: '127.0.0.78' });
   assert.equal(otherIp.status, 200, 'rate limiting is per client IP');
 
-  console.log('Web proxy reliability tests passed: health metadata, JS templates/import.meta/import maps, srcset commas, cache variation, safe dedupe, raw deflate, HEAD 303, q=0 compression, body/stream limits, inspection/scraping engine, compatibility classification, concurrency and rate limiting.');
+  console.log('Web proxy reliability tests passed: health metadata, inline module/classic import rewrite, importScripts, CSS comment/string safety, MIME inference, JS templates/import.meta/import maps, srcset commas, cache variation, safe dedupe, raw deflate, HEAD 303, q=0 compression, body/stream limits, inspection/scraping engine, compatibility classification, concurrency and rate limiting.');
 } finally {
   __setTransportForTests(null);
   __setAgentProviderForGateway(null);
