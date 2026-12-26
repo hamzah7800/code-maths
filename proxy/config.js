@@ -39,6 +39,17 @@ window.CM_WEB_PROXY_CONFIG = {
     { id: 'anix', name: 'Anix Player', url: '../games/anix/index.html', internal: true, tab: 'anix' },
     { id: 'hub', name: 'Games Hub', url: '../index.html', internal: true, tab: 'games' }
   ],
+  // School/managed-network allowlist manifest. The Allowlist Report in Diagnostics uses this
+  // list to show administrators which legitimate hosts Code Maths needs. It never attempts to
+  // bypass MDM, Securly, LGfL, DPI, DNS filtering or any other network control.
+  allowlistServices: [
+    { service: 'Code Maths site and Web Proxy 9.0 backend', hosts: ['koma-reader-hz.netlify.app'], reason: 'Hosts the static Code Maths site and the /api/web, /api/proxy and /api/anix backend functions (HTTPS 443).', required: true },
+    { service: 'DuckDuckGo search and suggestions', hosts: ['duckduckgo.com', 'html.duckduckgo.com'], reason: 'Search results and the fixed-host autocomplete endpoint used by the address bar.', required: false },
+    { service: 'Public diagnostic targets', hosts: ['en.wikipedia.org', 'example.com', 'cdn.jsdelivr.net', 'fonts.gstatic.com', 'httpbin.org', 'www.w3.org'], reason: 'Live HTML, HTTP, CSS, JavaScript, image, font, JSON, PDF/download, Range and redirect checks in Diagnostics.', required: false },
+    { service: 'Koma reader provider relay', hosts: ['api.mangadex.org', 'uploads.mangadex.org', 'mangafire.to', '1manga.co', 'api.asurascans.com', 'mangakatana.com', 'mangaread.org', 'mangapill.com', 'graphql.anilist.co', 'kitsu.io', 'api.tenrai.org', 'api.mangabaka.org', 'api.mangaupdates.com', 'api.myanimelist.net'], reason: 'Server-side fixed-route providers used by the Koma tab. Traffic goes from the backend, not the iPad.', required: false },
+    { service: 'Anix metadata and video providers', hosts: ['api.themoviedb.org', 'image.tmdb.org', 'cinesrc.st', 'vidsrc.ir', 'vidsrc2.ru', 'vidsrc.sh'], reason: 'TMDB metadata is fetched by /api/anix. Provider availability checks use /api/web. Playback opens directly in the provider iframe, so these hosts must be allowed on the device for video.', required: false },
+    { service: 'Xbox Cloud Gaming (official site only)', hosts: ['www.xbox.com', 'xbox.com'], reason: 'Xbox Cloud Gaming is not embedded. The official site needs direct device access and is not tunnelled by the proxy.', required: false }
+  ],
   // Live targets for the Diagnostics page. Replace with other permitted public URLs if needed.
   diagnosticsTargets: [
     { id: 'html', label: 'HTML', url: 'https://en.wikipedia.org/wiki/Web_browser', expect: 'text/html' },

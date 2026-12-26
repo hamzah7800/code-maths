@@ -3,7 +3,7 @@ KOMA — GITHUB WEB + NETLIFY ONLY
 This is an OVERLAY for the existing hamzah7800/code-maths repository.
 Do not replace the repository or delete index.html, auth.js, favicon.png, or other games.
 
-OVERHAUL 8.0 UPLOAD LIST (CODE MATHS)
+WEB PROXY 9.0 UPLOAD LIST (CODE MATHS)
 Upload the full repository changes to GitHub, preserving folders:
 - index.html (hub: central routing policy loaded; external games open in the proxy player; Street Fighter remains direct)
 - games/_shared/routing.js (NEW central routing policy used by hub, proxy, Koma and Anix)
@@ -11,12 +11,13 @@ Upload the full repository changes to GitHub, preserving folders:
 - games/{star-battle,classic-pool,chrome-dino,wordpluck,anti-pacman,bullet-hell,factorish,strider,gomoku,xonix,jezzball,pixel-leap,factors-game,javascript-racer,astray}/ (15 new locally hosted GitHub games, each with LICENSE and SOURCE.md)
 - games/thumbnails/star-battle.svg ... astray.svg (15 new SVG thumbnails; run node scripts/build-game-icons.mjs to regenerate all icons)
 - scripts/build-game-icons.mjs and scripts/icons/glyphs-github.mjs
-- proxy/index.html, proxy/config.js (Web Proxy 8.0: lazy app tabs, proxy player mode, DuckDuckGo suggestions/history, Xbox panel)
-- netlify/functions/web.mjs (Web Proxy 8.0 backend with fixed-host DuckDuckGo suggestions endpoint)
+- knowledge.md, NETLIFY-GITHUB-WEB-ONLY.txt (Web Proxy 9.0 notes)
+- proxy/index.html, proxy/config.js (Web Proxy 9.0: UI overhaul, iPad touch layout, Stop, bookmarks, theme, 28-check grouped diagnostics, allowlist report, app tab bar, allowlist manifest; keeps 8.0 app tabs, player mode, suggestions/history, Xbox panel)
+- netlify/functions/web.mjs (Web Proxy 9.0 backend: TLS_FAILED classification, lazy srcset, computed dynamic import resolver, Worker/EventSource shim, honest limitations)
 - api/proxy.js (Koma provider diagnostics routing metadata)
 - games/koma/index.html and games/koma/service-worker.js (cache koma-shell-v26, provider diagnostic details)
 - games/anix/index.html, anix-backend.js, anix-app.js (central routing script + provider diagnostic metadata)
-- tests/* updated for version 8.0 and new features
+- tests/* updated for version 9.0 and new features
 
 ORIGINAL OVERLAY FILE LIST
 - api/proxy.js (replace existing file)
@@ -30,7 +31,7 @@ ORIGINAL OVERLAY FILE LIST
 - netlify/functions/web.mjs
 - games/anix/index.html, anix.css, providers-config.js, anix-backend.js, providers.js, anix-store.js, anix-metadata.js, anix-player.js, anix-app.js (replace the old Anix page; drive.js is no longer loaded)
 - tests/anix-providers-smoke.mjs, tests/anix-tmdb-smoke.mjs, tests/anix-store-smoke.mjs, tests/web-proxy-smoke.mjs, tests/web-proxy-reliability-smoke.mjs, tests/web-proxy-live.mjs, tests/warp-gateway-smoke.mjs, tests/web-proxy-browser.cjs, tests/fake-indexeddb.mjs, tests/anix-browser-smoke.cjs
-- proxy/index.html, proxy/config.js (Web Proxy 8.0 front-end with WARP settings/routing, compatibility banner, inspect box, 18-check diagnostics, app tabs, proxy player, DuckDuckGo suggestions/history and Xbox panel)
+- proxy/index.html, proxy/config.js (Web Proxy 9.0 front-end with WARP settings/routing, compatibility banner, inspect box, 28-check grouped diagnostics with live/mocked/inferred proof, allowlist report, bookmarks, theme, Stop, app tabs, proxy player, DuckDuckGo suggestions/history and Xbox panel)
 - warp-gateway.mjs (optional self-hosted WARP gateway; not deployed to Netlify)
 - netlify.toml
 - scripts/build-netlify.mjs, scripts/benchmark-proxy.mjs
@@ -92,10 +93,10 @@ Notes:
 - The static GitHub Pages copy calls the same public /api/anix and /api/web endpoints on the Netlify site, so the TMDB env var must be set on Netlify for GitHub Pages metadata to work.
 - Playback availability depends on the embed providers. Anix does not proxy video streams or expose any TMDB key to the page.
 
-WEB PROXY 8.0 (GENERAL WEBSITE PROXY + DIAGNOSTICS + APP TABS + PLAYER)
+WEB PROXY 9.0 (GENERAL WEBSITE PROXY + DIAGNOSTICS + ALLOWLIST + APP TABS + PLAYER)
 After the Netlify deploy finishes, check:
 - https://koma-reader-hz.netlify.app/api/web?health=1
-  Expected JSON includes: "ok": true, "version": "8.0" and "service": "Code Maths Web Proxy".
+  Expected JSON includes: "ok": true, "version": "9.0", "service": "Code Maths Web Proxy", the new feature flags, and "limitations" including schoolNetworkBypass: false.
 - https://koma-reader-hz.netlify.app/api/web?suggest=1&q=code
   Expected JSON includes: "ok": true and a bounded array of DuckDuckGo suggestions (fixed upstream host duckduckgo.com/ac/, cached briefly).
 - https://koma-reader-hz.netlify.app/proxy/
@@ -106,8 +107,9 @@ After the Netlify deploy finishes, check:
 Notes:
 - Default policy allows ordinary public sites and blocks private/local/metadata IPs, localhost, non-http(s), dangerous ports, unusual/encoded IPs, adult heuristics, known malicious test domains and executable downloads. Content filters are heuristic and cannot perfectly classify every site.
 - Env vars: WEB_PROXY_ENABLED=false, WEB_PROXY_USER_AGENT, WEB_PROXY_ALLOWED_HOSTS / WEB_PROXY_CONTENT_POLICY=allowlist, WEB_PROXY_CONTENT_POLICY=off (keeps SSRF controls), WEB_PROXY_BLOCKED_HOSTS, WEB_PROXY_BLOCK_DANGEROUS_DOWNLOADS=false, WEB_PROXY_TIMEOUT_MS, WEB_PROXY_IDLE_TIMEOUT_MS, WEB_PROXY_MAX_MEDIA_BYTES, WEB_PROXY_RATE_LIMIT_PER_MINUTE (default 600), WEB_PROXY_RATE_LIMIT_BURST (default 180).
-- Web Proxy 8.0 UI: built-in lazy tabs (Games, Koma, Anix, Xbox Cloud Gaming) create their iframe only when selected. External games open via `proxy/index.html?player=1&url=...` with Back, Reload, Fullscreen and Exit controls; Street Fighter is the only direct external game exception. Koma and Anix internal backends remain internal and are not recursively proxied. Searches default to DuckDuckGo; typing 2+ characters requests suggestions from `/api/web?suggest=1&q=...`; search history is stored only in this browser and can be cleared from the home page, suggestion panel or Settings. The Xbox tab explains that embedding/streaming is blocked, offers the official https://www.xbox.com/play link, and runs local browser capability detection without claiming gameplay works.
+- Web Proxy 9.0 UI: flat light/dark/auto design, safe-area insets, visualViewport height handling, 16px mobile inputs, larger touch targets, Stop loading, bookmarks, theme persistence, cached/cancellable DuckDuckGo suggestions, and unloaded inactive app iframes. Built-in lazy tabs (Games, Koma, Anix, Xbox Cloud Gaming) create their iframe only when selected; the app bar has Reload, Duplicate and Close. External games open via `proxy/index.html?player=1&url=...` with Back, Reload, Fullscreen and Exit controls; Street Fighter is the only direct external game exception. Koma and Anix internal backends remain internal and are not recursively proxied. Searches default to DuckDuckGo; typing 2+ characters requests suggestions from `/api/web?suggest=1&q=...`; search history is stored only in this browser and can be cleared from the home page, suggestion panel or Settings. The Xbox tab explains that embedding/streaming is blocked, offers the official https://www.xbox.com/play link, and runs local browser capability detection without claiming gameplay works.
 - Koma provider routing: every configured provider (MangaDex, MangaFire, 1Manga, Asura Scans, MangaKatana, MangaRead, MangaPill, Comick when explicitly enabled, optional Consumet, plus metadata sources) runs inside the existing fixed-route `/api/proxy` server relay. Koma diagnostics show requested URL, route, proxy/upstream status, timing, cache, failure reason and compatibility. No arbitrary URL proxy and no silent direct fallback.
+- School-network diagnostics: the 28 checks are grouped as Application, Backend, Network, Browser and WARP, and each row states live / inferred / mocked, the likely cause and a suggested fix. The School allowlist report lists legitimate hosts for an administrator; it explicitly does not bypass Apple MDM, global HTTP proxy, Securly, LGfL, DNS filtering, DPI, TLS inspection or Safari restrictions, and it does not change DNS, install certificates or disable security software.
 - Inspection/scraping helper: GET `/api/web?inspect=1&url=https://example.com/` (also `inspect=true`) returns metadata/OG/Twitter, links/images/scripts/stylesheets/media/iframes/forms/API endpoints, pagination and a compatibility classification with limitations. It is GET/HEAD only, rate limited, SSRF-validated and cached briefly.
 - Netlify Functions are serverless per-instance and have execution/response-size/time limits; keep-alive, rate-limit buckets and caches are per warm instance. Streaming rewritten HTML is not implemented (HTML/CSS/JS is buffered; media is streamed with caps). Login sessions, cookies, service workers, IndexedDB, DRM/anti-bot video playback, YouTube playback, Xbox Cloud Gaming and GeForce NOW do not work through this HTTP proxy; the UI offers one-click official-open links. WebSocket/WebRTC are classified but not relayed. Direct location.assign/location.href navigation and some SPA routers remain browser limitations.
 - Tests: npm test, npm run build, npm run test:browser (includes web-proxy-browser.cjs). Optional live page checks: npm run test:proxy:live (destination availability is reported separately from proxy failures). Mocked browser tests are separate from live diagnostics.

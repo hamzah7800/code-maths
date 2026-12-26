@@ -1,5 +1,5 @@
 'use strict';
-// Real-browser smoke test for the Web Proxy 8.0 UI using Playwright.
+// Real-browser smoke test for the Web Proxy 9.0 UI using Playwright.
 // - Serves the real site with proxy-server.mjs on a test port.
 // - Mocks ONLY /api/web responses (health, page navigations and diagnostics) so the UI can be
 //   tested deterministically. Live website tests are run separately and are not mocked.
@@ -18,7 +18,7 @@ const PAGE_PATH = '/proxy/';
 const MOCK_HEALTH = {
   ok: true,
   service: 'Code Maths Web Proxy',
-  version: '8.0',
+  version: '9.0',
   enabled: true,
   policy: { mode: 'general', allowlistMode: false, blockAdult: true, blockMalicious: true, blockDangerousDownloads: true, note: 'heuristic' },
   allowlist: { custom: false, hosts: ['archive.org', 'cinesrc.st', 'vidsrc.ir', 'vidsrc2.ru', 'vidsrc.sh'] },
@@ -277,7 +277,11 @@ async function newPage(browser, options = {}) {
     MOCK_STATE.failOnce.clear();
     MOCK_STATE.customPages = {};
   }
-  const context = await browser.newContext({ viewport: options.viewport || { width: 1440, height: 900 } });
+  const context = await browser.newContext({
+    viewport: options.viewport || { width: 1440, height: 900 },
+    hasTouch: Boolean(options.hasTouch),
+    userAgent: options.userAgent
+  });
   if (options.clipboard) await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await context.route('**/api/web**', handleWebRoute);
   if (options.warpMock) await context.route(WARP_ORIGIN + '/**', (route) => options.warpMock.handle(route));
@@ -421,19 +425,31 @@ async function scenarioDiagnostics(browser) {
   await page.click('#runDiagBtn');
   await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed '), null, { timeout: 15000 });
   const status = await page.locator('#diagStatus').textContent();
-  assert.match(status, /Completed 18 checks/);
+  assert.match(status, /Completed 28 checks/);
   assert.match(status, /live HTTP requests through the selected proxy route/);
   assert.match(status, /browser capability checks/);
   assert.match(status, /WARP gateway health check/);
   const rows = await page.locator('#diagnosticsBody tr').evaluateAll((trs) => trs.map((tr) => [...tr.children].map((td) => td.textContent.trim())));
-  assert.ok(rows.length >= 18, 'diagnostics table has a row per check');
+  assert.ok(rows.length >= 28, 'diagnostics table has a row per check');
   const headerRow = await page.locator('#diagTable thead th').allTextContents();
-  for (const expected of ['Requested website', 'Resolved destination', 'Status', 'Time', 'MIME type', 'Size', 'Cache', 'Redirects', 'Error details']) {
+  for (const expected of ['Requested website', 'Resolved destination', 'Status', 'Time', 'MIME type', 'Size', 'Cache', 'Redirects', 'Error details', 'Proof', 'Group', 'Suggested fix']) {
     assert.ok(headerRow.includes(expected), 'diagnostics header has ' + expected);
   }
   const findRow = (prefix) => rows.find((row) => row[0].startsWith(prefix));
+  assert.equal(rows.every((row) => row.length === 13), true, 'every diagnostics row has 13 columns including proof, group and fix');
+  for (const label of ['Application shell', 'Browser storage', 'Navigation state', 'Search suggestions', 'IndexedDB', 'Safari/iPad compatibility']) {
+    assert.ok(findRow(label), 'diagnostics includes ' + label + ' row');
+  }
+  assert.equal(findRow('Safari/iPad compatibility')[10], 'inferred', 'browser feature detection is labelled inferred');
+  assert.equal(findRow('Browser storage')[10], 'live', 'storage write/read test is labelled live');
+  assert.equal(findRow('Application shell')[11], 'application', 'application group is labelled');
+  assert.equal(findRow('Backend health')[11], 'backend', 'backend group is labelled');
+  assert.equal(findRow('WARP gateway')[11], 'warp', 'WARP row is reported in the WARP group');
   const htmlRow = findRow('HTML');
   assert.ok(htmlRow, 'HTML row exists');
+  assert.equal(htmlRow[10], 'live', 'HTML check is labelled live');
+  assert.equal(htmlRow[11], 'network');
+  assert.ok(htmlRow[12].length > 0, 'HTML row has a suggested fix');
   assert.ok(htmlRow[0].includes('✓'), 'HTML test passes');
   assert.equal(htmlRow[1], 'https://en.wikipedia.org/wiki/Web_browser');
   assert.match(htmlRow[2], /en\.wikipedia\.org → 93\.184\.216\.34/);
@@ -472,13 +488,15 @@ async function scenarioDiagnostics(browser) {
   assert.ok(warpRow, 'WARP gateway row exists');
   assert.match(warpRow[0], /not configured/);
   assert.match(warpRow[9], /WARP integration is disabled/);
+  assert.equal(warpRow[10], 'live', 'unconfigured WARP check is still a live local configuration check');
+  assert.equal(warpRow[11], 'warp');
 
   const httpRow = findRow('HTTP request');
   assert.ok(httpRow && httpRow[0].includes('✓'), 'HTTP request row passes');
   assert.equal(httpRow[1], 'http://example.com/');
   const backendRow = findRow('Backend health');
   assert.ok(backendRow && backendRow[0].includes('✓'), 'backend health row passes');
-  assert.match(backendRow[2], /Code Maths Web Proxy v8\.0/);
+  assert.match(backendRow[2], /Code Maths Web Proxy v9\.0/);
   const dnsRow = findRow('DNS resolution');
   assert.ok(dnsRow && dnsRow[0].includes('✓'), 'DNS inspection row passes');
   assert.match(dnsRow[2], /example\.com → 93\.184\.216\.34/);
@@ -498,13 +516,38 @@ async function scenarioDiagnostics(browser) {
   const logClipboard = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
   assert.match(logClipboard, /Code Maths Web Proxy diagnostics/);
   assert.match(logClipboard, /HTML/);
+
+  // School allowlist report: copyable, downloadable, honest about MDM/LGfL/Securly limits.
+  await page.click('#allowlistBtn');
+  await page.waitForSelector('#allowlistBox:not(.hidden)');
+  const reportText = await page.locator('#allowlistOutput').textContent();
+  for (const expected of ['SCHOOL / MANAGED-NETWORK ALLOWLIST REPORT', 'koma-reader-hz.netlify.app', 'duckduckgo.com', 'cinesrc.st', 'does not bypass Apple MDM', 'Securly', 'LGfL']) {
+    assert.ok(reportText.includes(expected), 'allowlist report includes ' + expected);
+  }
+  await page.click('#copyAllowlistReportBtn');
+  await page.waitForFunction(() => document.getElementById('toast').textContent === 'Allowlist report copied');
+  const allowClipboard = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
+  assert.match(allowClipboard, /CODE MATHS — WEB PROXY 9\.0 SCHOOL \/ MANAGED-NETWORK ALLOWLIST REPORT/);
+  const allowDownloadPromise = page.waitForEvent('download');
+  await page.click('#downloadAllowlistBtn');
+  const allowDownload = await allowDownloadPromise;
+  assert.match(allowDownload.suggestedFilename(), /^code-maths-school-allowlist-.*\.txt$/);
+
+  // Group filter hides non-matching rows, then All restores every row.
+  await page.click('#diagGroups [data-diag-group="browser"]');
+  const browserOnly = await page.locator('#diagnosticsBody tr').evaluateAll((trs) => trs.map((tr) => tr.getAttribute('data-group')));
+  assert.ok(browserOnly.length >= 1 && browserOnly.every((group) => group === 'browser'), 'Browser group filter only shows browser rows');
+  await page.click('#diagGroups [data-diag-group="all"]');
+  const allRowsAgain = await page.locator('#diagnosticsBody tr').count();
+  assert.ok(allRowsAgain >= 28, 'All group restores every diagnostics row');
+
   const downloadPromise = page.waitForEvent('download');
   await page.click('#exportDiagBtn');
   const download = await downloadPromise;
   assert.match(download.suggestedFilename(), /^code-maths-proxy-diagnostics-.*\.json$/);
   const exported = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
-  assert.equal(exported.health.version, '8.0');
-  assert.ok(exported.rows.length >= 18, 'exported diagnostics include every row');
+  assert.equal(exported.health.version, '9.0');
+  assert.ok(exported.rows.length >= 28, 'exported diagnostics include every row');
   assert.ok(exported.rows.some((row) => String(row.test).startsWith('HTML')));
   await page.click('#clearDiagBtn');
   await page.waitForFunction(() => document.getElementById('diagnosticsBody').textContent.includes('No requests recorded yet.'));
@@ -782,7 +825,7 @@ async function scenarioWarp(browser) {
   await page.click('#runDiagBtn');
   await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed '), null, { timeout: 15000 });
   const status = await page.locator('#diagStatus').textContent();
-  assert.match(status, /Completed 18 checks/);
+  assert.match(status, /Completed 28 checks/);
   const rows = await page.locator('#diagnosticsBody tr').evaluateAll((trs) => trs.map((tr) => [...tr.children].map((td) => td.textContent.trim())));
   const warpRow = rows.find((row) => row[0].startsWith('WARP gateway'));
   assert.ok(warpRow, 'diagnostics includes a WARP row');
@@ -1019,6 +1062,14 @@ async function scenarioAppsPlayerAndSearch(browser) {
   await page.waitForFunction(() => document.querySelectorAll('#appPanel .app-frame').length === 1 && document.getElementById('appPanel').classList.contains('show'));
   assert.ok((await page.locator('#appPanel .app-frame').getAttribute('src')).endsWith('/games/koma/index.html'), 'Koma opens in a built-in proxy tab iframe');
   assert.equal(await page.locator('#appTabs [data-app-tab="koma"]').getAttribute('aria-selected'), 'true');
+  assert.equal(await page.locator('#appPanelBar').isVisible(), true, 'built-in app tab bar is visible');
+  assert.match(await page.locator('#appPanelTitle').textContent(), /Koma/);
+  const appBarVisible = await Promise.all(['appReloadBtn', 'appDuplicateBtn', 'appCloseBtn'].map((id) => page.locator('#' + id).isVisible()));
+  assert.ok(appBarVisible.every(Boolean), 'app tab Reload, Duplicate and Close controls are visible');
+  await page.click('#appReloadBtn');
+  await page.waitForFunction(() => { const f = document.querySelector('#appPanel .app-frame'); return f && f.getAttribute('src').endsWith('/games/koma/index.html'); });
+  assert.match(await page.locator('#toast').textContent(), /App tab reloaded/);
+  assert.equal(await page.locator('#appPanel .app-frame').count(), 1, 'Reload keeps one active app frame');
   await page.click('#appTabs [data-app-tab="anix"]');
   await page.waitForFunction(() => { const f = document.querySelector('#appPanel .app-frame'); return f && f.getAttribute('src').endsWith('/games/anix/index.html'); });
   assert.equal(await page.locator('#appPanel .app-frame').count(), 1, 'only the active app frame is attached');
@@ -1038,6 +1089,9 @@ async function scenarioAppsPlayerAndSearch(browser) {
   await page.click('#xboxCheckBtn');
   const capsText = await page.locator('#xboxCapsOut').textContent();
   assert.ok(capsText.includes('WebRTC (RTCPeerConnection)') && capsText.includes('do not prove'), 'Xbox capability check reports real local detection and its limits');
+  await page.click('#appCloseBtn');
+  await page.waitForFunction(() => !document.getElementById('appPanel').classList.contains('show'));
+  assert.equal(await page.locator('#appTabs [data-app-tab="browse"]').getAttribute('aria-selected'), 'true', 'Close on the app bar returns to Browse');
 
   // Back to browsing keeps the tab UI responsive.
   await page.click('#appTabs [data-app-tab="browse"]');
@@ -1069,15 +1123,109 @@ async function scenarioAppsPlayerAndSearch(browser) {
   await playerContext.close();
 }
 
+async function scenarioV9Features(browser) {
+  const { context, page, pageErrors } = await newPage(browser, { clipboard: true });
+  for (const id of ['stopBtn', 'bookmarkBtn', 'homeDiagnosticsBtn', 'homeAllowlistBtn', 'themeSelect', 'clearBookmarksSettings', 'storageNote', 'diagGroups', 'diagSummary']) {
+    assert.equal(await page.locator('#' + id).count(), 1, 'v9 control #' + id + ' exists');
+  }
+
+  // Appearance setting persists and applies the explicit theme.
+  await page.click('#settingsBtn');
+  await page.waitForSelector('#settingsBack.show');
+  assert.ok((await page.locator('#storageNote').textContent()).length > 10, 'storage note explains browser storage state');
+  await page.selectOption('#themeSelect', 'dark');
+  await page.click('#saveSettingsBtn');
+  await page.waitForFunction(() => !document.getElementById('settingsBack').classList.contains('show'));
+  assert.equal(await page.getAttribute('html', 'data-theme'), 'dark', 'dark theme is applied');
+  assert.match(await page.evaluate(() => localStorage.getItem('cm.proxy.settings.v1')), /"theme":"dark"/);
+  const darkBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  assert.equal(darkBg, 'rgb(13, 17, 23)', 'dark theme uses the flat dark surface');
+
+  // Bookmarks: add, persist, show on home, and appear in address-bar suggestions.
+  await loadByOmnibox(page, 'https://example.com/bookmarked');
+  await page.waitForFunction(() => document.getElementById('frame').classList.contains('show') && document.getElementById('loader').classList.contains('hidden'));
+  await page.click('#bookmarkBtn');
+  await page.waitForFunction(() => document.getElementById('toast').textContent === 'Bookmark added');
+  assert.equal(await page.getAttribute('#bookmarkBtn', 'aria-pressed'), 'true');
+  assert.equal(await page.locator('#bookmarkBtn').textContent(), '★');
+  assert.match(await page.evaluate(() => localStorage.getItem('cm.proxy.bookmarks.v1')), /example\.com\/bookmarked/);
+  await page.click('#homeBtn');
+  await page.waitForFunction(() => !document.getElementById('homeBookmarks').hidden);
+  assert.ok((await page.locator('#homeBookmarks .home-history-chip').getAttribute('title') || '').includes('https://example.com/bookmarked'), 'home bookmark chip points at the bookmarked URL');
+  await page.fill('#addressInput', 'example.com/bookmarked');
+  await page.waitForSelector('#suggestPanel.show');
+  assert.match(await page.locator('#suggestPanel').textContent(), /Bookmarks/);
+  await page.press('#addressInput', 'Escape');
+  assert.equal(await page.locator('#suggestPanel').evaluate((el) => el.classList.contains('show')), false);
+
+  // Stop loading cancels a slow proxied navigation cleanly and restores Go.
+  await context.route('**/api/web**', async (route) => {
+    const u = new URL(route.request().url());
+    const target = u.searchParams.get('url') || '';
+    if (!target.startsWith('https://slow.test/')) return handleWebRoute(route);
+    await new Promise((resolve) => setTimeout(resolve, 1600));
+    try {
+      await route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', headers: baseHeaders(target), body: '<!doctype html><html><body>slow</body></html>' });
+    } catch (error) {}
+  });
+  await loadByOmnibox(page, 'https://slow.test/');
+  await page.waitForSelector('#stopBtn:not([hidden])');
+  assert.equal(await page.locator('#goBtn').isVisible(), false, 'Go is replaced by Stop while loading');
+  await page.click('#stopBtn');
+  await page.waitForSelector('#proxyErrorCard');
+  assert.match(await page.locator('#proxyErrorCard h2').textContent(), /Loading stopped/);
+  assert.match(await page.locator('#proxyErrorCard code').textContent(), /LOAD_STOPPED/);
+  assert.equal(await page.locator('#stopBtn').isVisible(), false, 'Stop hides after cancellation');
+  assert.equal(await page.locator('#goBtn').isVisible(), true, 'Go returns after cancellation');
+  assert.ok(await page.locator('#progressBar').evaluate((el) => el.classList.contains('hidden')), 'progress hides after Stop');
+  assert.deepEqual(pageErrors, [], 'no uncaught page errors in v9 features scenario');
+  await context.close();
+}
+
 async function scenarioResponsive(browser) {
-  for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 }]) {
-    const { context, page, pageErrors } = await newPage(browser, { viewport });
+  const cases = [
+    { viewport: { width: 390, height: 844 }, hasTouch: true, name: 'mobile touch' },
+    { viewport: { width: 820, height: 1180 }, hasTouch: true, name: 'iPad portrait' },
+    { viewport: { width: 800, height: 1280 }, hasTouch: true, name: 'iPad 800x1280' },
+    { viewport: { width: 1180, height: 820 }, hasTouch: true, name: 'iPad landscape' }
+  ];
+  for (const cfg of cases) {
+    const viewport = cfg.viewport;
+    const { context, page, pageErrors } = await newPage(browser, { viewport, hasTouch: cfg.hasTouch });
     assert.ok(await page.locator('#addressInput').isVisible(), 'address bar is visible at ' + viewport.width + 'px');
     assert.ok(await page.locator('#homeForm').isVisible(), 'home search is visible at ' + viewport.width + 'px');
     assert.ok(await page.locator('#diagnosticsBtn').isVisible(), 'diagnostics button is visible at ' + viewport.width + 'px');
+    assert.ok(await page.locator('#stopBtn').count() === 1 && await page.locator('#bookmarkBtn').isVisible(), 'Stop and bookmark controls exist on ' + cfg.name);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 2, 'no horizontal overflow at ' + viewport.width + 'px (overflow ' + overflow + 'px)');
-    assert.ok(await page.evaluate(() => document.querySelector('style').textContent.includes('prefers-reduced-motion')), 'reduced motion support is present');
+    const layout = await page.evaluate(() => {
+      const icon = document.querySelector('#diagnosticsBtn');
+      const input = document.querySelector('#addressInput');
+      const styles = Array.from(document.querySelectorAll('style')).map((s) => s.textContent).join('\n');
+      return {
+        safeAreaCss: styles.includes('env(safe-area-inset-top)') && styles.includes('env(safe-area-inset-bottom)'),
+        reducedMotion: styles.includes('prefers-reduced-motion'),
+        iconSize: Math.round(icon.getBoundingClientRect().width),
+        inputFont: parseFloat(getComputedStyle(input).fontSize),
+        appHeightVar: getComputedStyle(document.documentElement).getPropertyValue('--cm-app-height').trim(),
+        appRectHeight: Math.round(document.getElementById('appShell').getBoundingClientRect().height),
+        viewportHeight: Math.round(window.visualViewport ? window.visualViewport.height : window.innerHeight),
+        hasHomeAllowlist: Boolean(document.getElementById('homeAllowlistBtn'))
+      };
+    });
+    assert.equal(layout.safeAreaCss, true, 'safe-area inset CSS is present for ' + cfg.name);
+    assert.equal(layout.reducedMotion, true, 'reduced motion support is present');
+    assert.ok(layout.iconSize >= 38, 'touch toolbar button is at least 38px at ' + cfg.name + ' (got ' + layout.iconSize + ')');
+    if (viewport.width <= 900) assert.ok(layout.inputFont >= 16, 'address input is at least 16px to prevent iOS zoom at ' + cfg.name + ' (got ' + layout.inputFont + ')');
+    assert.ok(layout.appHeightVar.length > 0, 'visualViewport height variable is set for ' + cfg.name);
+    assert.ok(Math.abs(layout.appRectHeight - layout.viewportHeight) <= 2, 'app shell matches the visual viewport height for ' + cfg.name);
+    assert.equal(layout.hasHomeAllowlist, true, 'allowlist action is available on ' + cfg.name);
+    // Touch input path: focus the address field, type a URL and submit with Go.
+    await page.tap('#addressInput');
+    await page.fill('#addressInput', 'https://example.com/touch-' + viewport.width);
+    await page.tap('#goBtn');
+    await page.waitForFunction(() => document.getElementById('frame').classList.contains('show'));
+    assert.ok((await page.locator('#frame').getAttribute('src')).includes('touch-' + viewport.width), 'touch Go loads the page at ' + cfg.name);
     assert.deepEqual(pageErrors, [], 'no page errors at ' + viewport.width + 'px');
     await context.close();
   }
@@ -1104,6 +1252,7 @@ async function main() {
     await scenarioCanvasFixture(browser);
     await scenarioWarp(browser);
     await scenarioAppsPlayerAndSearch(browser);
+    await scenarioV9Features(browser);
     await scenarioResponsive(browser);
     console.log('Web proxy browser smoke tests passed: browser controls, security indicator, history, copy URL, open original, new/cloak tabs, error screens, upstream-vs-proxy errors, clear session, settings, diagnostics table and new component tools, compatibility banner, retest/export/copy/clear/inspect, shim SPA history/anchors/fetch, HTML5 canvas/WebGL fixture, WebGL/WebRTC/WebSocket capability checks, WARP settings/routing/health/credential isolation, built-in app tabs, proxy player mode, DuckDuckGo suggestions/history, Xbox capability panel and responsive layouts (mocked backend/gateway; live edge checks are separate).');
   } catch (error) {

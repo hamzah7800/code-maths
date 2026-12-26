@@ -245,6 +245,194 @@
     .progress span{width:100%;transform:none}
   }
 </style>
+<style id="proxy9-ui">
+  /* Web Proxy 9.0: clean, flat browser chrome with safe-area and touch support. */
+  :root{
+    color-scheme:light dark;
+    --p-bg:#f3f6fa;--p-surface:#ffffff;--p-surface-2:#edf2f8;--p-surface-3:#e3eaf3;
+    --p-text:#111827;--p-muted:#475569;--p-dim:#64748b;--p-border:#d4dde9;--p-border-strong:#9fb2c9;
+    --p-accent:#0b67c9;--p-accent-soft:#e4f0fd;--p-good:#157347;--p-warn:#93610a;--p-bad:#b42335;
+    --cm-bg:#f3f6fa;--cm-bg-2:#ffffff;--cm-bg-3:#e6edf6;--cm-text:#111827;--cm-muted:#475569;--cm-dim:#64748b;
+    --cm-line:rgba(15,23,42,.14);--cm-line-strong:rgba(15,23,42,.28);--cm-glass:#ffffff;--cm-glass-soft:#eff3f8;--cm-panel:#ffffff;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{--p-bg:#0d1117;--p-surface:#151b23;--p-surface-2:#1b2430;--p-surface-3:#243040;--p-text:#e8eef6;--p-muted:#a6b4c6;--p-dim:#8394aa;--p-border:#2c3848;--p-border-strong:#465a73;--p-accent:#58a6ff;--p-accent-soft:#172a42;--p-good:#67d49a;--p-warn:#e0b25a;--p-bad:#ff8c9b;
+      --cm-bg:#0d1117;--cm-bg-2:#151b23;--cm-bg-3:#1b2430;--cm-text:#e8eef6;--cm-muted:#a6b4c6;--cm-dim:#8394aa;--cm-line:rgba(160,190,225,.18);--cm-line-strong:rgba(160,190,225,.34);--cm-glass:#151b23;--cm-glass-soft:#1b2430;--cm-panel:#151b23}
+  }
+  html[data-theme="light"]{--p-bg:#f3f6fa;--p-surface:#fff;--p-surface-2:#edf2f8;--p-surface-3:#e3eaf3;--p-text:#111827;--p-muted:#475569;--p-dim:#64748b;--p-border:#d4dde9;--p-border-strong:#9fb2c9;--p-accent:#0b67c9;--p-accent-soft:#e4f0fd;--p-good:#157347;--p-warn:#93610a;--p-bad:#b42335;--cm-bg:#f3f6fa;--cm-bg-2:#fff;--cm-bg-3:#e6edf6;--cm-text:#111827;--cm-muted:#475569;--cm-dim:#64748b;--cm-line:rgba(15,23,42,.14);--cm-line-strong:rgba(15,23,42,.28);--cm-glass:#fff;--cm-glass-soft:#eff3f8;--cm-panel:#fff;color-scheme:light}
+  html[data-theme="dark"]{--p-bg:#0d1117;--p-surface:#151b23;--p-surface-2:#1b2430;--p-surface-3:#243040;--p-text:#e8eef6;--p-muted:#a6b4c6;--p-dim:#8394aa;--p-border:#2c3848;--p-border-strong:#465a73;--p-accent:#58a6ff;--p-accent-soft:#172a42;--p-good:#67d49a;--p-warn:#e0b25a;--p-bad:#ff8c9b;--cm-bg:#0d1117;--cm-bg-2:#151b23;--cm-bg-3:#1b2430;--cm-text:#e8eef6;--cm-muted:#a6b4c6;--cm-dim:#8394aa;--cm-line:rgba(160,190,225,.18);--cm-line-strong:rgba(160,190,225,.34);--cm-glass:#151b23;--cm-glass-soft:#1b2430;--cm-panel:#151b23;color-scheme:dark}
+  [hidden]{display:none!important}
+  html,body{height:100%;background:var(--p-bg);color:var(--p-text);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  body{background:var(--p-bg);overscroll-behavior:none}
+  .app{height:100%;height:100dvh;height:var(--cm-app-height,100dvh);padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));gap:8px;max-width:1680px}
+  .topbar{gap:6px;padding:7px 8px;border-radius:14px;background:var(--p-surface);border:1px solid var(--p-border);box-shadow:0 1px 2px rgba(15,23,42,.06)}
+  .brand-mark{border-radius:9px;background:var(--p-accent);color:#fff}
+  .brand-text span{color:var(--p-dim)}
+  .icon-btn{width:36px;height:36px;min-width:36px;border-radius:9px;border-color:var(--p-border);background:var(--p-surface-2);color:var(--p-text);font-size:15px}
+  .icon-btn:hover:not(:disabled){background:var(--p-surface-3);border-color:var(--p-border-strong)}
+  .icon-btn.active,.bookmark-btn.active{background:var(--p-accent-soft);border-color:var(--p-accent);color:var(--p-accent)}
+  .omnibox{border-radius:10px;background:var(--p-surface-2);border:1px solid var(--p-border);padding:3px 4px 3px 6px;gap:4px}
+  .omnibox:focus-within{border-color:var(--p-accent);box-shadow:0 0 0 3px rgba(56,140,255,.22)}
+  .secure-pill{background:var(--p-surface);border-color:var(--p-border);color:var(--p-muted)}
+  .secure-pill.secure{color:var(--p-good);border-color:rgba(34,160,100,.42);background:rgba(34,160,100,.12)}
+  .secure-pill.insecure{color:var(--p-warn);border-color:rgba(214,148,30,.45);background:rgba(214,148,30,.12)}
+  .secure-pill.blocked{color:var(--p-bad);border-color:rgba(220,60,80,.45);background:rgba(220,60,80,.12)}
+  #addressInput{color:var(--p-text);font-size:14px}
+  #addressInput::placeholder{color:var(--p-dim)}
+  #goBtn,#stopBtn{padding:7px 14px;font-size:12px}
+  .cm-btn{border-radius:9px;border-color:var(--p-border-strong);background:var(--p-surface-2);color:var(--p-text);font-weight:700;box-shadow:none}
+  .cm-btn:hover{background:var(--p-surface-3);border-color:var(--p-border-strong)}
+  .app .cm-btn-primary{background:var(--p-accent);color:#fff;border:1px solid transparent;box-shadow:none}
+  .app .cm-btn-primary:hover{filter:brightness(.92);border-color:transparent}
+  .status-pill,.warp-pill{background:var(--p-surface);border-color:var(--p-border);color:var(--p-muted)}
+  .status-pill.online .status-dot{background:var(--p-good)}
+  .status-pill.offline .status-dot{background:var(--p-bad)}
+  .status-dot{background:var(--p-warn)}
+  .app-tabs{gap:3px;padding:2px;background:var(--p-surface);border:1px solid var(--p-border);border-radius:11px;width:max-content;max-width:100%}
+  .app-tab{border-radius:8px;border-color:transparent;background:transparent;color:var(--p-muted);font-size:11.5px;font-weight:700;padding:6px 12px}
+  .app-tab:hover{color:var(--p-text);border-color:transparent;background:var(--p-surface-2)}
+  .app-tab[aria-selected="true"]{background:var(--p-accent);color:#fff;border-color:transparent;box-shadow:none}
+  .quick-row{min-height:28px}
+  .quick-label{color:var(--p-dim)}
+  .quick-chip{border-radius:8px;border-color:var(--p-border);background:var(--p-surface);color:var(--p-text);font-size:11.5px}
+  .quick-chip:hover{background:var(--p-surface-2);border-color:var(--p-border-strong)}
+  .quick-ext{color:var(--p-accent)}
+  .quick-ext:hover{background:var(--p-accent-soft);border-color:var(--p-border)}
+  .viewport{border-radius:14px;border-color:var(--p-border);background:var(--p-surface);box-shadow:0 2px 10px rgba(15,23,42,.06)}
+  .stage{padding:20px}
+  .home h1{letter-spacing:-.025em;font-weight:800}
+  .home h1 span{background:none;-webkit-background-clip:initial;background-clip:initial;color:var(--p-accent)}
+  .home p{color:var(--p-muted)}
+  .home-form .cm-input{background:var(--p-surface);border-color:var(--p-border-strong);color:var(--p-text);border-radius:10px}
+  .cm-input:focus{border-color:var(--p-accent);box-shadow:0 0 0 3px rgba(56,140,255,.22)}
+  .home-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
+  .home-actions .cm-btn{padding:8px 12px;font-size:11.5px}
+  .home-bookmarks{margin:12px auto 0;max-width:680px;display:flex;align-items:center;gap:6px;justify-content:center;flex-wrap:wrap;font-size:11px;color:var(--p-dim)}
+  .home-bookmarks[hidden]{display:none}
+  .home-bookmarks .home-history-chip{max-width:220px}
+  .home-history{margin-top:8px;color:var(--p-dim)}
+  .home-history-chip{border-radius:8px;border-color:var(--p-border);background:var(--p-surface);color:var(--p-text);font-size:11px;padding:5px 9px}
+  .home-history-chip:hover{background:var(--p-surface-2);border-color:var(--p-border-strong)}
+  .home-history-clear,.suggest-clear{color:var(--p-warn)}
+  .note{color:var(--p-dim)}
+  .card-link{border-radius:11px;border-color:var(--p-border);background:var(--p-surface)}
+  .card-link:hover{border-color:var(--p-border-strong);background:var(--p-surface-2)}
+  .card-link span{color:var(--p-muted)}
+  .card-link .cm-btn{padding:6px 10px;font-size:11px}
+  .cm-pill{border-color:var(--p-border);background:var(--p-surface-2);color:var(--p-muted)}
+  #suggestPanel{border-radius:11px;border-color:var(--p-border);background:var(--p-surface);box-shadow:0 14px 34px rgba(15,23,42,.16)}
+  .suggest-head{color:var(--p-dim)}
+  .suggest-item{color:var(--p-text);font-size:12.5px;padding:9px 8px;border-radius:7px}
+  .suggest-item:hover,.suggest-item:focus-visible{background:var(--p-accent-soft)}
+  .suggest-item small{color:var(--p-dim)}
+  .suggest-foot{border-top-color:var(--p-border);color:var(--p-dim)}
+  .player-bar{background:var(--p-surface);border-color:var(--p-border)}
+  .player-route{color:var(--p-accent)}
+  .app-panel{background:var(--p-bg)}
+  .app-panel-bar{display:flex;align-items:center;gap:6px;flex:0 0 auto;padding:6px 10px;border-bottom:1px solid var(--p-border);background:var(--p-surface);flex-wrap:wrap}
+  .app-panel-bar strong{font-size:12px;min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--p-text)}
+  .app-panel-bar .cm-btn{padding:5px 9px;font-size:11px;flex:0 0 auto}
+  .xbox-panel{color:var(--p-text)}
+  .xbox-panel p{color:var(--p-muted)}
+  .xbox-panel .xbox-facts,.xbox-caps{border-color:var(--p-border);background:var(--p-surface-2);color:var(--p-text)}
+  .xbox-caps{color:var(--p-muted)}
+  .error-card{border-radius:14px;border-color:var(--p-border);background:var(--p-surface);box-shadow:0 16px 40px rgba(15,23,42,.14)}
+  .error-card p{color:var(--p-muted)}
+  .error-card code{background:var(--p-surface-2);border-color:var(--p-border);color:var(--p-accent)}
+  .loader{background:var(--p-bg);color:var(--p-text)}
+  .loader span{color:var(--p-muted)}
+  .progress{background:var(--p-surface-3)}
+  .progress span{background:var(--p-accent);background-image:none}
+  .compat-banner{background:var(--p-surface);border-color:var(--p-border-strong);color:var(--p-text);box-shadow:0 8px 24px rgba(15,23,42,.16)}
+  .compat-banner.limited{background:var(--p-surface);border-color:rgba(214,148,30,.55)}
+  .compat-banner.unsupported{background:var(--p-surface);border-color:rgba(220,60,80,.55)}
+  .toast{background:var(--p-text);color:var(--p-surface);border-color:var(--p-text);border-radius:10px}
+  .dialog-back{background:rgba(9,15,25,.56);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+  .dialog{background:var(--p-surface);border-color:var(--p-border);border-radius:14px;box-shadow:0 24px 64px rgba(0,0,0,.32);color:var(--p-text)}
+  .dialog p,.dialog label{color:var(--p-muted)}
+  .dialog input,.dialog select{border-color:var(--p-border);background:var(--p-surface-2);color:var(--p-text);border-radius:8px}
+  .dialog .note{color:var(--p-dim)}
+  .warp-section{border-color:var(--p-border);background:var(--p-surface-2);border-radius:11px}
+  .warp-section.open{border-color:var(--p-border-strong);background:var(--p-surface)}
+  .warp-toggle{color:var(--p-text)}
+  .warp-toggle:hover{background:var(--p-surface-2)}
+  .warp-status-card{border-color:var(--p-border);background:var(--p-surface-2)}
+  .warp-status-card span{color:var(--p-dim)}
+  .warp-status-card strong.ok{color:var(--p-good)}
+  .warp-status-card strong.warn{color:var(--p-warn)}
+  .warp-status-card strong.bad{color:var(--p-bad)}
+  .segmented{border-color:var(--p-border);background:var(--p-surface-2);border-radius:9px}
+  .segmented button{color:var(--p-muted)}
+  .segmented-thumb{background:var(--p-accent-soft);border-color:var(--p-accent);border-radius:7px}
+  .warp-notice.success{background:var(--p-surface);border-color:rgba(34,160,100,.45);color:var(--p-good)}
+  .warp-notice.error{background:var(--p-surface);border-color:rgba(220,60,80,.45);color:var(--p-bad)}
+  .warp-notice.checking{background:var(--p-accent-soft);border-color:var(--p-accent);color:var(--p-text)}
+  .warp-detail-line{color:var(--p-muted)}
+  .warp-section strong,.warp-section code{color:var(--p-text)}
+  .diag-panel{background:var(--p-bg);color:var(--p-text)}
+  .diag-head{border-bottom-color:var(--p-border);padding:12px 14px;gap:6px;background:var(--p-surface)}
+  .diag-head h2{font-size:15px}
+  .diag-head .cm-btn{padding:7px 10px;font-size:11.5px}
+  .diag-status{padding:9px 14px;color:var(--p-muted);border-bottom-color:var(--p-border);background:var(--p-surface)}
+  .diag-body{padding:10px 14px 22px;background:var(--p-bg)}
+  .diag-note{color:var(--p-muted);max-width:1050px}
+  .diag-toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}
+  .diag-groups{display:flex;flex-wrap:wrap;gap:4px;padding:3px;border:1px solid var(--p-border);border-radius:10px;background:var(--p-surface);width:max-content;max-width:100%}
+  .diag-group-btn{border:0;border-radius:7px;background:transparent;color:var(--p-muted);font:inherit;font-size:11px;font-weight:700;padding:6px 10px;cursor:pointer}
+  .diag-group-btn:hover{background:var(--p-surface-2);color:var(--p-text)}
+  .diag-group-btn[aria-pressed="true"]{background:var(--p-accent);color:#fff}
+  .diag-summary{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+  .diag-summary-card{padding:6px 9px;border:1px solid var(--p-border);border-radius:9px;background:var(--p-surface);font-size:10.5px;color:var(--p-muted)}
+  .diag-summary-card strong{color:var(--p-text);font-size:12px;margin-right:4px}
+  .diag-summary-card.ok strong{color:var(--p-good)} .diag-summary-card.fail strong{color:var(--p-bad)} .diag-summary-card.note strong{color:var(--p-warn)}
+  .diag-table{min-width:1480px;font-size:11px;background:var(--p-surface)}
+  .diag-table th,.diag-table td{border-bottom-color:var(--p-border);color:var(--p-text)}
+  .diag-table th{background:var(--p-surface-2);color:var(--p-muted);top:0}
+  .diag-table td.ok{color:var(--p-good)} .diag-table td.fail{color:var(--p-bad)} .diag-table td.note{color:var(--p-warn)}
+  .diag-table code{color:var(--p-accent)}
+  .proof-badge{display:inline-block;margin-left:4px;padding:1px 5px;border-radius:5px;border:1px solid var(--p-border);background:var(--p-surface-2);color:var(--p-muted);font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;vertical-align:middle}
+  .inspect-box{border-color:var(--p-border);background:var(--p-surface);border-radius:10px}
+  .inspect-box h3{color:var(--p-text)}
+  .inspect-box pre{color:var(--p-muted);font-size:11px;line-height:1.55}
+  .allowlist-actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+  .allowlist-actions .cm-btn{padding:6px 10px;font-size:11px}
+  .bookmarks-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .storage-note{margin:8px 0 0;font-size:11px;line-height:1.5;color:var(--p-muted)}
+  .storage-note.warn{color:var(--p-warn)}
+  @media (max-width:900px){
+    .app{padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));gap:6px}
+    .topbar{gap:5px;padding:6px 7px;border-radius:12px}
+    .icon-btn{width:40px;height:40px;min-width:40px}
+    #addressInput{font-size:16px;min-height:38px}
+    .home-form .cm-input{font-size:16px}
+    .dialog input,.dialog select{font-size:16px}
+    .app-tabs{width:100%;overflow-x:auto;flex-wrap:nowrap}
+    .app-tab{padding:7px 12px}
+    .quick-row{flex-wrap:nowrap;overflow-x:auto}
+    .diag-head{flex-wrap:wrap}
+    .diag-body{padding:10px 8px 20px}
+    .stage{padding:14px}
+  }
+  @media (max-width:480px){
+    .icon-btn{width:38px;height:38px;min-width:38px}
+    .brand{margin-right:2px}
+    .status-pill{max-width:130px;overflow:hidden;text-overflow:ellipsis}
+    .warp-pill{padding:5px 7px;font-size:9.5px}
+    .home h1{font-size:26px}
+    .home-cards{grid-template-columns:1fr}
+    .dialog{padding:16px}
+  }
+  @media (hover:none) and (pointer:coarse){
+    .icon-btn{width:42px;height:42px;min-width:42px}
+    .quick-chip,.app-tab,.home-history-chip{min-height:36px;display:inline-flex;align-items:center}
+    .cm-btn{min-height:38px}
+    .suggest-item{min-height:42px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+    .progress span{width:100%;transform:none}
+  }
+</style>
 </head>
 <body>
 <div class="app" id="appShell">
@@ -262,9 +450,10 @@
     <form class="omnibox" id="omniboxForm" role="search" autocomplete="off">
       <span id="securePill" class="secure-pill" title="Security indicator"><span id="secureIcon" aria-hidden="true">🔒</span><span id="secureText">Proxy</span></span>
       <label for="addressInput" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Search or type a web address</label>
-      <input id="addressInput" type="text" inputmode="url" placeholder="Search DuckDuckGo or type a URL…" spellcheck="false" autocapitalize="off" autocomplete="off" aria-controls="suggestPanel" aria-expanded="false" />
+      <input id="addressInput" type="text" inputmode="url" enterkeyhint="go" placeholder="Search DuckDuckGo or type a URL…" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" aria-controls="suggestPanel" aria-expanded="false" />
       <button id="copyUrlBtn" class="icon-btn" type="button" title="Copy URL" aria-label="Copy URL">⧉</button>
       <button id="goBtn" class="cm-btn cm-btn-primary" type="submit">Go</button>
+      <button id="stopBtn" class="cm-btn" type="button" title="Stop loading" aria-label="Stop loading" hidden>Stop</button>
       <div id="suggestPanel" role="listbox" aria-label="DuckDuckGo suggestions and search history"></div>
     </form>
     <span id="statusPill" class="status-pill" aria-live="polite"><span class="status-dot" aria-hidden="true"></span><span id="statusText">Checking proxy…</span></span>
@@ -273,6 +462,7 @@
       <button id="openOriginalBtn" class="icon-btn" type="button" title="Open original website" aria-label="Open original website">↗</button>
       <button id="fullscreenBtn" class="icon-btn" type="button" title="Fullscreen" aria-label="Fullscreen">⛶</button>
       <button id="newTabBtn" class="icon-btn" type="button" title="Open current page in a new tab" aria-label="Open in new tab">⊞</button>
+      <button id="bookmarkBtn" class="icon-btn bookmark-btn" type="button" title="Bookmark this page" aria-label="Bookmark this page" aria-pressed="false">☆</button>
       <button id="cloakBtn" class="icon-btn" type="button" title="Open in an about:blank tab" aria-label="Open cloaked tab">◌</button>
       <button id="diagnosticsBtn" class="icon-btn" type="button" title="Diagnostics" aria-label="Open diagnostics">▤</button>
       <button id="clearSessionBtn" class="icon-btn" type="button" title="Clear browsing session" aria-label="Clear browsing session">⌫</button>
@@ -309,18 +499,34 @@
     <iframe id="frame" title="Web proxy viewport" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals allow-pointer-lock allow-presentation" allow="fullscreen; autoplay; clipboard-read; clipboard-write; encrypted-media" referrerpolicy="no-referrer"></iframe>
 
     <section class="app-panel" id="appPanel" aria-label="Built-in application tab">
+      <div class="app-panel-bar" id="appPanelBar" hidden>
+        <strong id="appPanelTitle">Built-in app</strong>
+        <span class="player-route">Built-in tab</span>
+        <button id="appReloadBtn" class="cm-btn" type="button">Reload</button>
+        <button id="appDuplicateBtn" class="cm-btn" type="button">Duplicate</button>
+        <button id="appCloseBtn" class="cm-btn" type="button">Close</button>
+      </div>
       <div class="app-panel-body" id="appPanelBody"></div>
     </section>
 
     <div class="stage" id="stage">
       <div class="home" id="home">
-        <span class="cm-pill">Omnibox · Web Proxy 8.0</span>
+        <span class="cm-pill">Omnibox · Web Proxy 9.0</span>
         <h1>Browse ordinary websites in <span>one clean window.</span></h1>
-        <p>Type a web address to open a public website through the proxy, or type words to search. Private networks and dangerous destinations are blocked, cookies and logins are never forwarded, and protected media services should be opened directly.</p>
+        <p>Type a web address to open a public website through the proxy, or type words to search. Private networks and dangerous destinations are blocked, cookies and logins are never forwarded, and protected media services should be opened directly. Managed school network controls are never bypassed.</p>
         <form class="home-form" id="homeForm">
-          <input id="homeInput" class="cm-input" type="text" placeholder="e.g. wikipedia.org or science quiz" spellcheck="false" autocomplete="off" aria-label="Search or enter a web address" />
+          <input id="homeInput" class="cm-input" type="text" enterkeyhint="go" placeholder="e.g. wikipedia.org or science quiz" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" aria-label="Search or enter a web address" />
           <button class="cm-btn cm-btn-primary" type="submit">Open ↗</button>
         </form>
+        <div class="home-actions">
+          <button id="homeDiagnosticsBtn" class="cm-btn" type="button">Network diagnostics</button>
+          <button id="homeAllowlistBtn" class="cm-btn" type="button">School allowlist report</button>
+        </div>
+        <div class="home-bookmarks" id="homeBookmarks" hidden>
+          <span>Bookmarks</span>
+          <span id="homeBookmarkChips" style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:center"></span>
+          <button class="home-history-clear" id="clearHomeBookmarksBtn" type="button">Clear</button>
+        </div>
         <div class="home-history" id="homeHistory" hidden>
           <span>Recent searches</span>
           <span id="homeHistoryChips" style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:center"></span>
@@ -343,21 +549,43 @@
         <button id="runDiagBtn" class="cm-btn cm-btn-primary" type="button">Run all tests</button>
         <button id="probePageBtn" class="cm-btn" type="button">Probe current page</button>
         <button id="inspectPageBtn" class="cm-btn" type="button">Inspect current page</button>
+        <button id="allowlistBtn" class="cm-btn" type="button">School allowlist</button>
         <button id="retestFailedBtn" class="cm-btn" type="button">Retest failed</button>
-        <button id="copyDiagBtn" class="cm-btn" type="button">Copy logs</button>
+        <button id="copyDiagBtn" class="cm-btn" type="button">Copy diagnostics</button>
         <button id="clearDiagBtn" class="cm-btn" type="button">Clear logs</button>
         <button id="exportDiagBtn" class="cm-btn" type="button">Export diagnostics</button>
         <button id="closeDiagBtn" class="cm-btn" type="button">Close</button>
       </div>
       <div class="diag-status" id="diagStatus">Run the tests to measure real requests. Mocked unit tests are separate from these live checks.</div>
       <div class="diag-body">
-        <p class="diag-note">Each row shows a real request or component check. <strong>Proxy/policy</strong> errors carry an <code>X-Proxy-Error-Code</code>; upstream errors show the website's HTTP status without a proxy code. DNS, backend health, cache reuse, HTML/CSS/JS/image/font/binary/range, WebSocket capability, WebGL and WebRTC are tested separately. Cookie forwarding is disabled by design, so sign-in sessions cannot work through the proxy; WebSocket upgrades, WebRTC media and DRM are not tunnelled.</p>
+        <p class="diag-note">Each row shows a real request or component check, with its group and whether the result is <strong>live</strong>, <strong>mocked</strong> or <strong>inferred</strong>. <strong>Proxy/policy</strong> errors carry an <code>X-Proxy-Error-Code</code>; upstream errors show the website's HTTP status without a proxy code. Cookie forwarding is disabled by design, so sign-in sessions cannot work through the proxy; WebSocket upgrades, WebRTC media and DRM are not tunnelled. School network controls such as MDM, Securly, LGfL, DNS filtering and DPI are not bypassed.</p>
+        <div class="diag-toolbar">
+          <div class="diag-groups" id="diagGroups" role="group" aria-label="Diagnostic groups">
+            <button class="diag-group-btn" type="button" data-diag-group="all" aria-pressed="true">All</button>
+            <button class="diag-group-btn" type="button" data-diag-group="application" aria-pressed="false">Application</button>
+            <button class="diag-group-btn" type="button" data-diag-group="backend" aria-pressed="false">Backend</button>
+            <button class="diag-group-btn" type="button" data-diag-group="network" aria-pressed="false">Network</button>
+            <button class="diag-group-btn" type="button" data-diag-group="browser" aria-pressed="false">Browser</button>
+            <button class="diag-group-btn" type="button" data-diag-group="warp" aria-pressed="false">WARP</button>
+          </div>
+          <span class="note" style="margin:0">Groups: Application · Backend · Network · Browser · WARP</span>
+        </div>
+        <div class="diag-summary" id="diagSummary" aria-live="polite"></div>
         <table class="diag-table" id="diagTable">
           <thead><tr>
-            <th>Test</th><th>Requested website</th><th>Resolved destination</th><th>Status</th><th>Time</th><th>MIME type</th><th>Size</th><th>Cache</th><th>Redirects</th><th>Error details</th>
+            <th>Test</th><th>Requested website</th><th>Resolved destination</th><th>Status</th><th>Time</th><th>MIME type</th><th>Size</th><th>Cache</th><th>Redirects</th><th>Error details</th><th>Proof</th><th>Group</th><th>Suggested fix</th>
           </tr></thead>
           <tbody id="diagnosticsBody"></tbody>
         </table>
+        <div class="inspect-box hidden" id="allowlistBox">
+          <h3>School or managed-network allowlist report</h3>
+          <p class="diag-note" style="margin:0 0 6px">Give this report to the network administrator. It lists the legitimate hosts Code Maths uses when the administrator permits them. It does not bypass MDM, Securly, LGfL, DPI, filtering or certificate controls.</p>
+          <pre id="allowlistOutput"></pre>
+          <div class="allowlist-actions">
+            <button id="copyAllowlistReportBtn" class="cm-btn" type="button">Copy allowlist report</button>
+            <button id="downloadAllowlistBtn" class="cm-btn" type="button">Download report</button>
+          </div>
+        </div>
         <div class="inspect-box hidden" id="inspectBox">
           <h3>Page inspection</h3>
           <pre id="inspectOutput"></pre>
@@ -378,9 +606,17 @@
     <label for="engineSelect">Search engine</label>
     <select id="engineSelect"></select>
     <p class="note" id="searchPrivacyNote">DuckDuckGo is the default search engine. Suggestions use the fixed DuckDuckGo autocomplete endpoint only after you type. Search history is stored only in this browser; privacy controls never send browsing history anywhere.</p>
+    <label for="themeSelect">Appearance</label>
+    <select id="themeSelect">
+      <option value="auto">Use device setting</option>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </select>
     <div class="dialog-actions" style="margin-top:8px">
       <button id="clearSearchHistorySettings" class="cm-btn" type="button">Clear search history</button>
+      <button id="clearBookmarksSettings" class="cm-btn" type="button">Clear bookmarks</button>
     </div>
+    <p class="storage-note" id="storageNote">Checking browser storage…</p>
 
     <section class="warp-section" id="warpSection" aria-labelledby="warpSectionTitle">
       <button class="warp-toggle" id="warpSectionToggle" type="button" aria-expanded="false" aria-controls="warpBody">
@@ -464,6 +700,11 @@
   var WARP_TOKEN_KEY = 'cm.proxy.warp.token.v1';
   var SEARCH_HISTORY_KEY = 'cm.proxy.searchHistory.v1';
   var SEARCH_HISTORY_MAX = 20;
+  var BOOKMARKS_KEY = 'cm.proxy.bookmarks.v1';
+  var BOOKMARKS_MAX = 40;
+  var THEME_KEY = 'cm.proxy.theme.v1';
+  var SUGGEST_CACHE_KEY = 'cm.proxy.suggestCache.v1';
+  var DIAG_GROUPS = ['application', 'backend', 'network', 'browser', 'warp'];
   var ERROR_MESSAGES = {
     MISSING_URL: 'No address was given to the proxy.',
     INVALID_URL: 'That is not a valid web address.',
@@ -479,6 +720,7 @@
     CONTENT_BLOCKED_MALICIOUS: 'This destination is on the malicious-website blocklist.',
     DANGEROUS_DOWNLOAD: 'Executable and installer downloads are blocked by the proxy content policy.',
     DNS_FAILED: 'That domain could not be resolved.',
+    TLS_FAILED: 'The upstream website presented an invalid or untrusted TLS certificate. Certificate checks were not bypassed.',
     ACCESS: 'That website could not be reached.',
     NETWORK: 'The website could not be reached from the proxy.',
     TIMEOUT: 'The website took too long to respond.',
@@ -519,7 +761,10 @@
     activeProxyBase: '',
     offlineNote: '',
     searchHistory: [],
-    suggest: { seq: 0, timer: 0, items: [], query: '', loading: false },
+    bookmarks: [],
+    theme: 'auto',
+    diagFilter: 'all',
+    suggest: { seq: 0, timer: 0, items: [], query: '', loading: false, controller: null, cache: {}, cacheOrder: [] },
     activeTab: 'browse',
     appFrames: {},
     playerMode: null,
@@ -573,15 +818,27 @@
       if (typeof saved.warpEnabled === 'boolean') state.warp.enabled = saved.warpEnabled;
       if (typeof saved.warpMode === 'string') state.warp.mode = validWarpMode(saved.warpMode);
       if (typeof saved.warpGatewayUrl === 'string') state.warp.gatewayUrl = normalizeGatewayUrl(saved.warpGatewayUrl) || saved.warpGatewayUrl.trim();
+      if (['auto', 'light', 'dark'].indexOf(saved.theme) !== -1) state.theme = saved.theme;
     }
     try { state.warp.token = sessionStorage.getItem(WARP_TOKEN_KEY) || ''; } catch (e) {}
     if (!SEARCH[state.engine]) state.engine = Object.keys(SEARCH)[0];
+  }
+  function applyTheme() {
+    var root = document.documentElement;
+    if (state.theme === 'light' || state.theme === 'dark') root.setAttribute('data-theme', state.theme);
+    else root.removeAttribute('data-theme');
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      var dark = state.theme === 'dark' || (state.theme === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      meta.setAttribute('content', dark ? '#151b23' : '#ffffff');
+    }
   }
   function saveSettings() {
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify({
         backend: state.backend,
         engine: state.engine,
+        theme: state.theme,
         warpEnabled: state.warp.enabled,
         warpMode: validWarpMode(state.warp.mode),
         warpGatewayUrl: state.warp.gatewayUrl
@@ -1175,6 +1432,99 @@
     });
     wrap.hidden = false;
   }
+  /* ---------- bookmarks + recent sites ---------- */
+  function loadBookmarks() {
+    state.bookmarks = [];
+    try {
+      var saved = JSON.parse(localStorage.getItem(BOOKMARKS_KEY) || '[]');
+      if (Array.isArray(saved)) {
+        state.bookmarks = saved.filter(function (item) {
+          return item && typeof item.url === 'string' && isValidHttpUrl(item.url);
+        }).map(function (item) {
+          return { url: item.url.slice(0, 2048), title: String(item.title || item.url).slice(0, 140), added: Number(item.added) || 0 };
+        }).slice(0, BOOKMARKS_MAX);
+      }
+    } catch (e) { state.bookmarks = []; }
+  }
+  function saveBookmarks() {
+    try { localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(state.bookmarks.slice(0, BOOKMARKS_MAX))); } catch (e) {}
+  }
+  function isBookmarked(url) {
+    var key = String(url || '');
+    return state.bookmarks.some(function (item) { return item.url === key; });
+  }
+  function updateBookmarkButton() {
+    var btn = $('bookmarkBtn');
+    if (!btn) return;
+    var active = state.current && isBookmarked(state.current.url);
+    btn.classList.toggle('active', Boolean(active));
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    btn.title = active ? 'Remove bookmark' : 'Bookmark this page';
+    btn.setAttribute('aria-label', btn.title);
+    btn.textContent = active ? '★' : '☆';
+    btn.disabled = !state.current;
+  }
+  function renderHomeBookmarks() {
+    var wrap = $('homeBookmarks');
+    var chips = $('homeBookmarkChips');
+    if (!wrap || !chips) return;
+    chips.innerHTML = '';
+    state.bookmarks.forEach(function (item) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'home-history-chip';
+      var label = item.title || item.url;
+      b.textContent = label;
+      b.title = 'Open bookmark: ' + item.url;
+      b.addEventListener('click', function () { $('homeInput').value = item.url; submitRaw(item.url); });
+      chips.appendChild(b);
+    });
+    wrap.hidden = !state.bookmarks.length;
+    updateBookmarkButton();
+  }
+  function clearBookmarks(silent) {
+    state.bookmarks = [];
+    try { localStorage.removeItem(BOOKMARKS_KEY); } catch (e) {}
+    renderHomeBookmarks();
+    if (!silent) showToast('Bookmarks cleared');
+  }
+  function toggleBookmark() {
+    var current = currentUrl();
+    if (!current || !isValidHttpUrl(current)) { showToast('Open a page before adding a bookmark.'); return; }
+    if (isBookmarked(current)) {
+      state.bookmarks = state.bookmarks.filter(function (item) { return item.url !== current; });
+      saveBookmarks();
+      renderHomeBookmarks();
+      renderSuggestPanel();
+      showToast('Bookmark removed');
+      return;
+    }
+    var title = '';
+    try {
+      if (state.lastInspect && state.lastInspect.finalUrl === current && state.lastInspect.metadata && state.lastInspect.metadata.title) title = state.lastInspect.metadata.title;
+    } catch (e) {}
+    if (!title) { try { var u = new URL(current); title = u.hostname.replace(/^www\./, '') + (u.pathname === '/' ? '' : u.pathname); } catch (e) { title = current; } }
+    state.bookmarks.unshift({ url: current, title: String(title).slice(0, 140), added: Date.now() });
+    state.bookmarks = state.bookmarks.slice(0, BOOKMARKS_MAX);
+    saveBookmarks();
+    renderHomeBookmarks();
+    renderSuggestPanel();
+    showToast('Bookmark added');
+  }
+  function recentSiteMatches(query) {
+    var lower = String(query || '').toLowerCase();
+    var seen = {};
+    var out = [];
+    for (var i = state.history.length - 1; i >= 0 && out.length < 4; i--) {
+      var item = state.history[i];
+      if (!item || !item.url || seen[item.url]) continue;
+      if (!lower || item.url.toLowerCase().indexOf(lower) !== -1) {
+        seen[item.url] = true;
+        out.push(item);
+      }
+    }
+    return out;
+  }
   function looksLikeSearchText(raw) {
     var v = String(raw || '').trim();
     if (v.length < 2) return false;
@@ -1192,11 +1542,35 @@
     var input = $('addressInput');
     if (!panel || !input) return;
     var q = input.value.trim();
-    if (!looksLikeSearchText(q)) { hideSuggestPanel(); return; }
+    if (!q) { hideSuggestPanel(); return; }
     var lower = q.toLowerCase();
-    var historyMatches = state.searchHistory.filter(function (item) { return item.toLowerCase().indexOf(lower) !== -1; }).slice(0, 4);
-    var ddgItems = (state.suggest.query === q) ? state.suggest.items : [];
+    var urlQuery = looksLikeUrl(q) || /^https?:\/\//i.test(q);
+    var searchText = looksLikeSearchText(q);
+    var bookmarkMatches = state.bookmarks.filter(function (item) {
+      return item.url.toLowerCase().indexOf(lower) !== -1 || item.title.toLowerCase().indexOf(lower) !== -1;
+    }).slice(0, 4);
+    var recentMatches = recentSiteMatches(q);
+    var historyMatches = searchText ? state.searchHistory.filter(function (item) { return item.toLowerCase().indexOf(lower) !== -1; }).slice(0, 4) : [];
+    var ddgItems = searchText && (state.suggest.query === q) ? state.suggest.items : [];
+    if (urlQuery && !bookmarkMatches.length && !recentMatches.length) {
+      panel.innerHTML = '<div class="suggest-head">Open address</div><button class="suggest-item" type="button" role="option" data-suggest="' + escAttr(q) + '"><span>Open ' + esc(q) + '</span><small>Proxy</small></button><div class="suggest-foot"><span>URL validation happens when you open it</span></div>';
+      panel.classList.add('show');
+      input.setAttribute('aria-expanded', 'true');
+      return;
+    }
     var html = '';
+    if (bookmarkMatches.length) {
+      html += '<div class="suggest-head">Bookmarks</div>';
+      bookmarkMatches.forEach(function (item) {
+        html += '<button class="suggest-item" type="button" role="option" data-suggest="' + escAttr(item.url) + '"><span>' + esc(item.title || item.url) + '</span><small>Bookmark</small></button>';
+      });
+    }
+    if (recentMatches.length) {
+      html += '<div class="suggest-head">Recent sites</div>';
+      recentMatches.forEach(function (item) {
+        html += '<button class="suggest-item" type="button" role="option" data-suggest="' + escAttr(item.url) + '"><span>' + esc(item.url) + '</span><small>Recent</small></button>';
+      });
+    }
     if (historyMatches.length) {
       html += '<div class="suggest-head">Search history</div>';
       historyMatches.forEach(function (item) {
@@ -1209,21 +1583,46 @@
         html += '<button class="suggest-item" type="button" role="option" data-suggest="' + escAttr(item) + '"><span>' + esc(item) + '</span><small>DuckDuckGo</small></button>';
       });
     }
-    if (!historyMatches.length && !ddgItems.length) {
-      html += '<div class="suggest-head">Search</div>';
-      html += '<button class="suggest-item" type="button" role="option" data-suggest="' + escAttr(q) + '"><span>Search DuckDuckGo for “' + esc(q) + '”</span><small>DuckDuckGo</small></button>';
+    if (!urlQuery && !historyMatches.length && !bookmarkMatches.length && !ddgItems.length) {
+      html += '<div class="suggest-head">' + (searchText ? 'Search' : 'Open') + '</div>';
+      html += '<button class="suggest-item" type="button" role="option" data-suggest="' + escAttr(q) + '"><span>' + (searchText ? 'Search DuckDuckGo for “' + esc(q) + '”' : 'Open ' + esc(q)) + '</span><small>' + (searchText ? 'DuckDuckGo' : 'Proxy') + '</small></button>';
     }
-    html += '<div class="suggest-foot"><span>' + (state.suggest.loading ? 'Fetching DuckDuckGo suggestions…' : 'Suggestions: DuckDuckGo · history stays in this browser') + '</span>' +
-      (state.searchHistory.length ? '<button class="suggest-clear" id="suggestClearBtn" type="button">Clear history</button>' : '') + '</div>';
+    html += '<div class="suggest-foot"><span>' + (state.suggest.loading ? 'Fetching DuckDuckGo suggestions…' : (urlQuery ? 'Bookmarks and recent sites stay in this browser' : 'Suggestions: DuckDuckGo · history stays in this browser')) + '</span>' +
+      (state.searchHistory.length && searchText ? '<button class="suggest-clear" id="suggestClearBtn" type="button">Clear history</button>' : '') + '</div>';
     panel.innerHTML = html;
     panel.classList.add('show');
     input.setAttribute('aria-expanded', 'true');
+  }
+  function rememberSuggestCache(q, items) {
+    var key = q.toLowerCase();
+    state.suggest.cache[key] = { expires: Date.now() + 5 * 60 * 1000, items: items.slice() };
+    state.suggest.cacheOrder = state.suggest.cacheOrder.filter(function (k) { return k !== key; });
+    state.suggest.cacheOrder.push(key);
+    while (state.suggest.cacheOrder.length > 30) {
+      var old = state.suggest.cacheOrder.shift();
+      delete state.suggest.cache[old];
+    }
+    try { sessionStorage.setItem(SUGGEST_CACHE_KEY, JSON.stringify({ entries: state.suggest.cacheOrder.slice(-12).map(function (k) { return [k, state.suggest.cache[k]]; }) })); } catch (e) {}
+  }
+  function loadSuggestCache() {
+    try {
+      var saved = JSON.parse(sessionStorage.getItem(SUGGEST_CACHE_KEY) || 'null');
+      if (!saved || !Array.isArray(saved.entries)) return;
+      saved.entries.forEach(function (pair) {
+        var key = String(pair[0] || '');
+        var entry = pair[1];
+        if (!key || key.length > 80 || !entry || !Array.isArray(entry.items) || Number(entry.expires) <= Date.now()) return;
+        state.suggest.cache[key] = { expires: Number(entry.expires), items: entry.items.filter(function (x) { return typeof x === 'string'; }).slice(0, 8) };
+        if (state.suggest.cacheOrder.indexOf(key) === -1) state.suggest.cacheOrder.push(key);
+      });
+    } catch (e) {}
   }
   function requestSearchSuggestions(raw) {
     var q = String(raw || '').trim();
     state.suggest.seq += 1;
     var seq = state.suggest.seq;
     if (state.suggest.timer) clearTimeout(state.suggest.timer);
+    if (state.suggest.controller) { try { state.suggest.controller.abort(); } catch (e) {} state.suggest.controller = null; }
     if (!looksLikeSearchText(q)) {
       state.suggest.items = [];
       state.suggest.query = '';
@@ -1237,10 +1636,19 @@
     renderSuggestPanel();
     state.suggest.timer = setTimeout(function () {
       if (seq !== state.suggest.seq) return;
+      var cached = state.suggest.cache[q.toLowerCase()];
+      if (cached && cached.expires > Date.now()) {
+        state.suggest.items = cached.items.slice();
+        state.suggest.loading = false;
+        if ($('addressInput').value.trim() === q) renderSuggestPanel();
+        return;
+      }
       var ep = endpoint();
       if (!ep) { state.suggest.loading = false; renderSuggestPanel(); return; }
       var suggestUrl = ep + (ep.indexOf('?') === -1 ? '?' : '&') + 'suggest=1&q=' + encodeURIComponent(q);
-      fetch(suggestUrl, { cache: 'no-store', mode: 'cors', credentials: 'omit' })
+      var controller = typeof AbortController === 'function' ? new AbortController() : null;
+      state.suggest.controller = controller;
+      fetch(suggestUrl, { cache: 'no-store', mode: 'cors', credentials: 'omit', signal: controller ? controller.signal : undefined })
         .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
         .then(function (data) {
           if (seq !== state.suggest.seq) return;
@@ -1254,9 +1662,11 @@
             return true;
           }).slice(0, 8);
           state.suggest.loading = false;
+          rememberSuggestCache(q, state.suggest.items);
           if ($('addressInput').value.trim() === q) renderSuggestPanel();
         })
-        .catch(function () {
+        .catch(function (err) {
+          if (err && err.name === 'AbortError') return;
           if (seq !== state.suggest.seq) return;
           state.suggest.loading = false;
           state.suggest.items = [];
@@ -1277,9 +1687,47 @@
       buttons[i].setAttribute('aria-selected', buttons[i].getAttribute('data-app-tab') === state.activeTab ? 'true' : 'false');
     }
   }
+  function releaseAppFrames(exceptName) {
+    // Detached iframes can keep timers and game loops alive. Set them to about:blank and drop
+    // references so inactive tabs do not keep using memory on low-end devices.
+    Object.keys(state.appFrames).forEach(function (name) {
+      if (name === exceptName) return;
+      var frame = state.appFrames[name];
+      if (frame) { try { frame.src = 'about:blank'; } catch (e) {} }
+      delete state.appFrames[name];
+    });
+  }
+  var APP_TAB_TITLES = { games: 'Games hub', koma: 'Koma — Manga & Book Reader', anix: 'Anix — Film & TV Streamer', xbox: 'Xbox Cloud Gaming' };
+  function updateAppPanelBar(name) {
+    var bar = $('appPanelBar');
+    if (!bar) return;
+    bar.hidden = !name || name === 'browse';
+    if (name && APP_TAB_TITLES[name]) $('appPanelTitle').textContent = APP_TAB_TITLES[name];
+  }
+  function reloadActiveApp() {
+    var name = state.activeTab;
+    if (!name || name === 'browse') return;
+    if (name === 'xbox') { selectAppTab('xbox'); showToast('Xbox panel refreshed'); return; }
+    var frame = state.appFrames[name];
+    if (frame) { try { frame.src = 'about:blank'; } catch (e) {} delete state.appFrames[name]; }
+    selectAppTab(name);
+    showToast('App tab reloaded');
+  }
+  function duplicateActiveApp() {
+    var name = state.activeTab;
+    if (!name || name === 'browse') return;
+    var url = name === 'xbox' ? 'https://www.xbox.com/play' : (name === 'games' ? '../index.html' : (APP_TABS[name] && APP_TABS[name].src));
+    if (!url) return;
+    var w = window.open(url, '_blank');
+    if (!w) showToast('Your browser blocked the new tab. Allow pop-ups and try again.');
+    else { try { w.opener = null; } catch (e) {} showToast('Duplicated in a new tab'); }
+  }
   function deactivateAppTab() {
     state.activeTab = 'browse';
+    releaseAppFrames('');
     $('appPanel').classList.remove('show');
+    updateAppPanelBar('browse');
+    if ($('appPanelBody')) $('appPanelBody').replaceChildren();
     syncAppTabs();
   }
   function closeAppPanel() {
@@ -1337,7 +1785,9 @@
     if (name === 'browse') { closeAppPanel(); return; }
     if (name !== 'xbox' && !APP_TABS[name]) return;
     state.activeTab = name;
+    releaseAppFrames(name);
     syncAppTabs();
+    updateAppPanelBar(name);
     var body = $('appPanelBody');
     $('appPanel').classList.add('show');
     if (name === 'xbox') {
@@ -1371,7 +1821,8 @@
     var v = String(value || '').trim();
     if (!v || /\s/.test(v)) return false;
     if (/^https?:\/\//i.test(v)) return true;
-    return /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/[^\s]*)?$/i.test(v);
+    if (/^(?:localhost|\[[0-9a-f:]+\]|(?:\d{1,3}\.){3}\d{1,3})(?::\d+)?(?:[/?#]|$)/i.test(v)) return true;
+    return /^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d+)?(?:[/?#][^\s]*)?$/i.test(v);
   }
   function resolveInput(raw) {
     var value = String(raw == null ? '' : raw).trim();
@@ -1436,10 +1887,24 @@
     $('openOriginalBtn').disabled = !state.current;
     $('newTabBtn').disabled = !state.current;
     $('copyUrlBtn').disabled = !state.current;
+    updateBookmarkButton();
   }
 
   function setProgress(active) {
     $('progressBar').classList.toggle('hidden', !active);
+    if ($('stopBtn')) $('stopBtn').hidden = !active;
+    if ($('goBtn')) $('goBtn').hidden = Boolean(active);
+  }
+  function stopLoading() {
+    state.loadSeq += 1;
+    clearTimeout(state.loadTimer);
+    state.loading = false;
+    setProgress(false);
+    $('loader').classList.add('hidden');
+    $('frame').classList.remove('show');
+    $('frame').src = 'about:blank';
+    var target = state.current && state.current.url ? state.current.url : '';
+    if (target) showFrameError('Loading stopped', 'Navigation stopped before the page finished loading.', 'LOAD_STOPPED', target);
   }
 
   function showHome() {
@@ -1488,6 +1953,7 @@
       (backUrl && /^https?:\/\//i.test(backUrl) ? '<a class="cm-btn cm-btn-primary" href="' + escAttr(backUrl) + '" target="_blank" rel="noopener noreferrer">Open original ↗</a>' : '') +
       '<button class="cm-btn" type="button" id="proxyRetryBtn">Retry</button>' +
       '<button class="cm-btn" type="button" id="proxyHomeBtn">Start page</button>' +
+      '<button class="cm-btn" type="button" id="proxyDiagnosticsBtn">Diagnostics</button>' +
       '<button class="cm-btn" type="button" id="proxySettingsBtn">Settings</button></div>';
     var retry = document.getElementById('proxyRetryBtn');
     if (retry) retry.addEventListener('click', function () {
@@ -1496,6 +1962,8 @@
     });
     var sBtn = document.getElementById('proxySettingsBtn');
     if (sBtn) sBtn.addEventListener('click', openSettings);
+    var dBtn = document.getElementById('proxyDiagnosticsBtn');
+    if (dBtn) dBtn.addEventListener('click', function () { openDiagnostics(); });
     var hBtn = document.getElementById('proxyHomeBtn');
     if (hBtn) hBtn.addEventListener('click', function () { state.index = Math.max(-1, state.index); showHome(); });
     state.pendingOriginal = originalUrl || '';
@@ -1558,6 +2026,27 @@
     $('loader').classList.remove('hidden');
   }
 
+  function proxyFailureMeta(code, upstream, status, ok) {
+    if (code === 'DNS_FAILED') return { group: 'network', cause: 'The proxy backend could not resolve this hostname. School DNS filtering can block the site itself, but the backend performs its own DNS lookup.', fix: 'Ask the network administrator to allow the site and the backend host. Check the hostname spelling. Do not change DNS settings on a managed iPad.' };
+    if (code === 'TLS_FAILED') return { group: 'network', cause: 'TLS certificate validation failed for the upstream site. This can be a real certificate problem or a managed-network TLS inspection certificate.', fix: 'Do not disable certificate checks. Ask the administrator to allow the site and check its certificate. Use Open original if the school approves the site.' };
+    if (code === 'TIMEOUT') return { group: 'network', cause: 'The upstream site or the proxy backend did not answer before the timeout.', fix: 'Try again. If the school network blocks the backend or destination, ask the administrator to allowlist it. Large media may need Open original.' };
+    if (code === 'NETWORK') return { group: 'network', cause: 'The proxy backend could not reach the upstream site (connection refused, reset or network unreachable).', fix: 'Retry once. Check whether the site is online and allowed by the network administrator. Use Open original for protected sites.' };
+    if (code === 'HOST_NOT_ALLOWED') return { group: 'backend', cause: 'This proxy deployment uses a restricted host allowlist and the destination is not on it.', fix: 'The server operator must add the destination to WEB_PROXY_ALLOWED_HOSTS, or switch the deployment to general mode.' };
+    if (code === 'PRIVATE_IP' || code === 'LOCAL_HOST' || code === 'BAD_PORT' || code === 'INVALID_HOST' || code === 'INVALID_URL' || code === 'BAD_SCHEME' || code === 'CREDENTIALS_IN_URL') return { group: 'network', cause: 'The address was rejected by the proxy address policy.', fix: 'Use a normal public http(s) address on port 80 or 443. Local, private, metadata and credential URLs are blocked by design.' };
+    if (/BLOCKED|DANGEROUS/.test(code || '')) return { group: 'backend', cause: 'The proxy content policy blocked this destination or download.', fix: 'The server operator controls the content policy. This block is intentional and cannot be bypassed from the browser.' };
+    if (/RATE_LIMITED/.test(code || '')) return { group: 'backend', cause: 'This client sent too many requests in a short period.', fix: 'Wait and retry. Close extra tabs that are loading large pages.' };
+    if (/^WARP/.test(code || '')) return { group: 'warp', cause: 'The selected WARP gateway route could not be confirmed or reached.', fix: 'Check WARP settings, the gateway health endpoint and the optional access token. Switch to Normal proxy if WARP is not configured.' };
+    if (Number(upstream) >= 400) return { group: 'network', cause: 'The upstream website responded HTTP ' + upstream + '. This is the website response, not a proxy failure.', fix: 'Retry later, check the address, or use Open original if the site requires sign-in, cookies or anti-bot checks.' };
+    if (!ok) return { group: 'network', cause: 'The proxy returned HTTP ' + status + ' without an upstream response.', fix: 'Retry. Run Diagnostics and copy the report if the problem continues.' };
+    return { group: 'network', cause: '', fix: 'No action needed for this check.' };
+  }
+  function browserReachFailureMeta() {
+    return {
+      group: 'network',
+      cause: 'The browser could not read a response from the proxy backend. Likely causes are: offline, school MDM/Securly/LGfL/filter blocking this site, a TLS inspection certificate, or CORS not enabled on a custom backend.',
+      fix: 'Open the School allowlist report and ask the network administrator to permit the site and backend host. Check the backend URL in Settings. This is inferred from the browser error; the backend could not report details.'
+    };
+  }
   function rowFromHeaders(target, res, ms, extra) {
     var upstream = res.headers.get('x-upstream-status') || '';
     var code = res.headers.get('x-proxy-error-code') || '';
@@ -1574,6 +2063,13 @@
     else if (Number(upstream) >= 400) error = 'Upstream website responded HTTP ' + upstream + ' (not a proxy failure)';
     else if (!res.ok) error = 'Proxy responded HTTP ' + res.status;
     var status = 'proxy ' + res.status + (upstream ? ' · upstream ' + upstream : '');
+    var meta = proxyFailureMeta(code, upstream, res.status, res.ok && !code);
+    var group = (extra && extra.group) || meta.group || 'network';
+    var proof = (extra && extra.proof) || 'live';
+    var fix = (extra && extra.fix) || meta.fix;
+    if (code || Number(upstream) >= 400 || !res.ok) {
+      if (meta.cause) error += (error ? ' — ' : '') + 'Likely cause: ' + meta.cause;
+    }
     return {
       test: (extra && extra.label) || 'Navigation',
       requested: target,
@@ -1588,7 +2084,10 @@
       redirects: redirects == null ? '' : redirects,
       error: error,
       code: code,
-      ok: res.ok && !code
+      ok: res.ok && !code,
+      group: group,
+      proof: proof,
+      fix: fix
     };
   }
 
@@ -1644,8 +2143,7 @@
       if (state.history.length > 50) state.history = state.history.slice(-50);
       state.index = state.history.length - 1;
       saveSession();
-    }
-    state.current = { url: target, display: target };
+    }    state.current = { url: target, display: target };
     updateHistoryButtons();
     $('addressInput').value = target;
     $('homeInput').value = '';
@@ -1765,6 +2263,11 @@
     var value = String(raw == null ? '' : raw).trim();
     var resolved = resolveInput(value);
     if (resolved.error) { showToast(resolved.error); return; }
+    if (state.loading && state.current && state.current.url === resolved.url) {
+      hideSuggestPanel();
+      showToast('That address is already loading.');
+      return;
+    }
     var isSearch = !/^https?:\/\//i.test(value) && !looksLikeUrl(value);
     if (/^https?:\/\//i.test(value) || looksLikeUrl(value)) {
       $('addressInput').value = resolved.display;
@@ -1860,6 +2363,10 @@
     if (inspectBoxClear) inspectBoxClear.classList.add('hidden');
     var inspectOutClear = $('inspectOutput');
     if (inspectOutClear) inspectOutClear.textContent = '';
+    var allowBoxClear = $('allowlistBox');
+    if (allowBoxClear) allowBoxClear.classList.add('hidden');
+    var allowOutClear = $('allowlistOutput');
+    if (allowOutClear) allowOutClear.textContent = '';
     state.warp.token = '';
     resetWarpRuntime();
     try { sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(WARP_TOKEN_KEY); } catch (e) {}
@@ -2094,6 +2601,8 @@
       if (!extra) { extra = document.createElement('div'); extra.id = 'livePolicyNote'; extra.className = 'note'; $('policyNote').appendChild(extra); }
       extra.textContent = 'Server policy: mode=' + p.mode + ', adult filter=' + (p.blockAdult ? 'on' : 'off') + ', malicious filter=' + (p.blockMalicious ? 'on' : 'off') + ', dangerous downloads=' + (p.blockDangerousDownloads ? 'on' : 'off') + '. Filters are heuristic.';
     }
+    if ($('themeSelect')) $('themeSelect').value = state.theme;
+    refreshStorageNote();
     syncWarpInputs();
     var shouldOpenWarp = Boolean(options && options.openWarp === true) || state.warp.enabled || state.warp.mode !== 'normal';
     setWarpSectionOpen(shouldOpenWarp);
@@ -2102,6 +2611,24 @@
     $('settingsBack').classList.add('show');
   }
   function closeSettings() { $('settingsBack').classList.remove('show'); }
+  function storageState() {
+    var out = { local: false, session: false, indexedDB: false, note: '' };
+    try { var k = '__cm_proxy_storage_test__'; localStorage.setItem(k, '1'); out.local = localStorage.getItem(k) === '1'; localStorage.removeItem(k); } catch (e) { out.local = false; }
+    try { var s = '__cm_proxy_storage_test__'; sessionStorage.setItem(s, '1'); out.session = sessionStorage.getItem(s) === '1'; sessionStorage.removeItem(s); } catch (e) { out.session = false; }
+    try { out.indexedDB = typeof indexedDB !== 'undefined'; } catch (e) { out.indexedDB = false; }
+    if (!out.local && !out.session) out.note = 'Browser storage is blocked (private browsing, school policy or storage pressure). Settings and bookmarks may reset when this tab closes.';
+    else if (!out.local) out.note = 'localStorage is blocked; settings and bookmarks cannot be saved across visits. Session storage still works.';
+    else if (!out.indexedDB) out.note = 'IndexedDB is unavailable. Some embedded apps (Koma and Anix) may not save progress.';
+    else out.note = 'Browser storage works. Settings, bookmarks and app data stay on this device.';
+    return out;
+  }
+  function refreshStorageNote() {
+    var el = $('storageNote');
+    if (!el) return;
+    var st = storageState();
+    el.textContent = st.note;
+    el.classList.toggle('warn', !st.local || !st.session || !st.indexedDB);
+  }
 
   /* ---------- Compatibility detection and public page inspection ---------- */
   function compatibilityLabel(primary) {
@@ -2291,7 +2818,10 @@
           ? 'WARP gateway unavailable: ' + (state.warp.lastError || 'not confirmed as connected') + '. Normal proxy fallback was not used in WARP-only mode.'
           : 'No proxy route is available for this request.',
         ok: false,
-        tone: state.warp.enabled && state.warp.mode === 'warp' ? 'fail' : 'note'
+        tone: state.warp.enabled && state.warp.mode === 'warp' ? 'fail' : 'note',
+        group: state.warp.enabled && state.warp.mode === 'warp' ? 'warp' : 'network',
+        proof: 'inferred',
+        fix: state.warp.enabled && state.warp.mode === 'warp' ? 'Check WARP gateway availability in Settings or return to Normal proxy.' : 'No proxy route is available. Check the backend URL in Settings.'
       });
     }
     var started = performance.now();
@@ -2300,7 +2830,7 @@
     return fetch(buildProxyUrl(route.base, test.url), init).then(function (res) {
       var headers = res.headers;
       return res.arrayBuffer().then(function (buf) {
-        var row = rowFromHeaders(test.url, res, Math.round(performance.now() - started), { label: test.label });
+        var row = rowFromHeaders(test.url, res, Math.round(performance.now() - started), { label: test.label, group: 'network', proof: 'live' });
         row.size = buf.byteLength + ' B';
         var ct = (headers.get('content-type') || '').toLowerCase();
         var code = headers.get('x-proxy-error-code') || '';
@@ -2317,14 +2847,17 @@
           row.retestable = false;
           row.tone = 'note';
           row.status = 'proxy ' + res.status + (headers.get('x-upstream-status') ? ' · upstream ' + headers.get('x-upstream-status') : '');
+          row.fix = 'Design limit: cookies and login sessions are never forwarded. Use Open original for sign-in workflows.';
         } else {
           row.test = test.label + (pass ? ' ✓' : ' ✗');
           if (!pass && !row.error) row.error = expect && expect !== '206' ? 'Unexpected content type (expected ' + test.expect + ')' : 'Request failed or returned an unexpected status';
+          if (!pass) row.fix = 'Check the exact error code above. Retry once. If the browser could not reach the backend, use the School allowlist report.';
         }
         row.ok = pass;
         return row;
       });
     }).catch(function (err) {
+      var meta = browserReachFailureMeta();
       return {
         component: 'target:' + test.id,
         retestable: true,
@@ -2337,14 +2870,18 @@
         size: '',
         cache: '',
         redirects: '',
-        error: 'Proxy request failed: ' + (err && err.message ? err.message : 'unknown error'),
-        ok: false
+        error: 'Proxy request failed: ' + (err && err.message ? err.message : 'unknown error') + ' — Likely cause: ' + meta.cause,
+        ok: false,
+        tone: 'fail',
+        group: 'network',
+        proof: 'inferred',
+        fix: meta.fix
       };
     });
   }
 
   function webglRow() {
-    var row = { component: 'component:webgl', retestable: true, test: 'WebGL (browser)', requested: 'local canvas', resolved: 'this browser', status: '', ms: 0, mime: '', size: '', cache: '', redirects: '', error: '', ok: false };
+    var row = { component: 'component:webgl', retestable: true, test: 'WebGL (browser)', requested: 'local canvas', resolved: 'this browser', status: '', ms: 0, mime: '', size: '', cache: '', redirects: '', error: '', ok: false, group: 'browser', proof: 'live', fix: 'If WebGL is unavailable, enable hardware acceleration or use a browser/device with WebGL. School policy can disable WebGL.' };
     try {
       var canvas = document.createElement('canvas');
       var gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
@@ -2369,7 +2906,7 @@
   }
 
   function webrtcRow() {
-    var row = { component: 'component:webrtc', retestable: false, tone: 'note', test: 'WebRTC (browser)', requested: 'local RTCPeerConnection', resolved: 'this browser', status: '', ms: 0, mime: '', size: '', cache: '', redirects: '', error: '', ok: false };
+    var row = { component: 'component:webrtc', retestable: false, tone: 'note', test: 'WebRTC (browser)', requested: 'local RTCPeerConnection', resolved: 'this browser', status: '', ms: 0, mime: '', size: '', cache: '', redirects: '', error: '', ok: false, group: 'browser', proof: 'live', fix: 'WebRTC is not tunnelled by this HTTP proxy. Use the official site for video calls and cloud gaming.' };
     return new Promise(function (resolve) {
       if (typeof RTCPeerConnection === 'undefined') {
         row.test = 'WebRTC (browser) ✗';
@@ -2419,7 +2956,10 @@
         redirects: '',
         error: state.warp.enabled ? 'Enter a valid HTTPS WARP gateway URL in Settings.' : 'WARP integration is disabled; normal proxy routing is active. Configure it in Settings → Cloudflare WARP gateway.',
         ok: false,
-        tone: 'note'
+        tone: 'note',
+        group: 'warp',
+        proof: 'live',
+        fix: 'Optional: configure a separate long-running WARP gateway. Normal proxy routing works without WARP.'
       });
     }
     return checkWarpConnection(true, true).then(function () {
@@ -2442,7 +2982,10 @@
         redirects: '',
         error: ok ? '' : (w.lastError || (warp.confirmed ? 'Page route session is not ready.' : 'The gateway did not confirm WARP as connected.')),
         ok: ok,
-        tone: ok ? 'ok' : 'fail'
+        tone: ok ? 'ok' : 'fail',
+        group: 'warp',
+        proof: 'live',
+        fix: ok ? 'No action needed for this check.' : 'Check the gateway URL, health endpoint and optional access token. Return to Normal proxy if WARP is not configured.'
       };
     });
   }
@@ -2471,7 +3014,10 @@
           cache: 'BYPASS',
           redirects: '',
           error: ok ? '' : ((data && data.error) || 'Backend health endpoint did not return ok:true.'),
-          ok: ok
+          ok: ok,
+          group: 'backend',
+          proof: 'live',
+          fix: ok ? 'No action needed for this check.' : 'Check the backend URL in Settings. On a managed iPad, ask the administrator to allow the backend host. Run the School allowlist report.'
         };
       });
     }).catch(function (err) {
@@ -2488,8 +3034,11 @@
         size: '',
         cache: '',
         redirects: '',
-        error: 'Backend health request failed: ' + (err && err.message ? err.message : 'network error'),
-        ok: false
+        error: 'Backend health request failed: ' + (err && err.message ? err.message : 'network error') + ' — Likely cause: ' + browserReachFailureMeta().cause,
+        ok: false,
+        group: 'backend',
+        proof: 'inferred',
+        fix: browserReachFailureMeta().fix
       };
     });
   }
@@ -2504,7 +3053,7 @@
         component: 'component:dns', retestable: true, tone: state.warp.enabled && state.warp.mode === 'warp' ? 'fail' : 'note',
         test: 'DNS resolution ✗', requested: target, resolved: '', status: 'route unavailable', ms: 0,
         mime: '', size: '', cache: '', redirects: '',
-        error: 'No proxy route is available for the DNS inspection request.', ok: false
+        error: 'No proxy route is available for the DNS inspection request.', ok: false, group: 'network', proof: 'inferred', fix: 'Check the backend URL or WARP routing mode in Settings.'
       });
     }
     var url = buildProxyUrl(base, target) + '&inspect=1&dnsprobe=' + Date.now();
@@ -2528,7 +3077,10 @@
             cache: res.headers.get('x-inspect-cache') || '',
             redirects: data && data.redirects ? String(data.redirects.length) : '',
             error: ok ? '' : ((data && data.error) || 'Inspection returned no resolved addresses.'),
-            ok: ok
+            ok: ok,
+            group: 'network',
+            proof: 'live',
+            fix: ok ? 'No action needed for this check.' : 'Ask the network administrator to allow the destination and backend. Retry with a different public host if needed.'
           };
         });
       })
@@ -2537,7 +3089,7 @@
           component: 'component:dns', retestable: true, tone: 'fail',
           test: 'DNS resolution ✗', requested: target + ' (inspection)', resolved: '', status: 'network error',
           ms: Math.round(performance.now() - started), mime: '', size: '', cache: '', redirects: '',
-          error: 'DNS inspection request failed: ' + (err && err.message ? err.message : 'network error'), ok: false
+          error: 'DNS inspection request failed: ' + (err && err.message ? err.message : 'network error') + ' — Likely cause: ' + browserReachFailureMeta().cause, ok: false, tone: 'fail', group: 'network', proof: 'inferred', fix: browserReachFailureMeta().fix
         };
       });
   }
@@ -2552,7 +3104,7 @@
         component: 'component:cache', retestable: true, tone: state.warp.enabled && state.warp.mode === 'warp' ? 'fail' : 'note',
         test: 'Cache reuse ✗', requested: target, resolved: '', status: 'route unavailable', ms: 0,
         mime: '', size: '', cache: '', redirects: '',
-        error: 'No proxy route is available for the cache check.', ok: false
+        error: 'No proxy route is available for the cache check.', ok: false, group: 'backend', proof: 'inferred', fix: 'Check the backend URL or WARP routing mode in Settings.'
       });
     }
     var url = buildProxyUrl(base, target);
@@ -2580,7 +3132,10 @@
               mime: res2.headers.get('content-type') || '', size: buf.byteLength + ' B',
               cache: c1 + ' → ' + c2, redirects: res2.headers.get('x-proxy-redirects') || '',
               error: ok ? '' : ('The second identical request did not return a cache HIT (got ' + c2 + '). The upstream may forbid caching or this route may not cache responses. First request was ' + c1 + '.'),
-              ok: ok
+              ok: ok,
+              group: 'backend',
+              proof: 'live',
+              fix: ok ? 'No action needed for this check.' : 'The upstream may forbid caching. On Netlify, cache is per warm function instance; retry on the same instance.'
             };
           });
         });
@@ -2590,7 +3145,7 @@
         component: 'component:cache', retestable: true, tone: 'fail',
         test: 'Cache reuse ✗', requested: target, resolved: '', status: 'network error',
         ms: Math.round(performance.now() - started), mime: '', size: '', cache: '', redirects: '',
-        error: 'Cache check failed: ' + (err && err.message ? err.message : 'network error'), ok: false
+        error: 'Cache check failed: ' + (err && err.message ? err.message : 'network error') + ' — Likely cause: ' + browserReachFailureMeta().cause, ok: false, tone: 'fail', group: 'backend', proof: 'inferred', fix: browserReachFailureMeta().fix
       };
     });
   }
@@ -2604,10 +3159,201 @@
       status: available ? 'available in browser · not relayed by proxy' : 'unavailable',
       ms: 0, mime: '', size: '', cache: '', redirects: '',
       error: 'WebSocket upgrades cannot pass through an HTTP proxy. Real-time or WebSocket-dependent sites need Open original.',
-      ok: false
+      ok: false,
+      group: 'browser',
+      proof: 'inferred',
+      fix: 'Use Open original in a supported browser for WebSocket-dependent sites.'
     };
   }
 
+  function appShellDiagRow() {
+    var shell = $('appShell'); var address = $('addressInput'); var frame = $('frame');
+    var scripts = document.scripts ? document.scripts.length : 0;
+    var styles = document.styleSheets ? document.styleSheets.length : 0;
+    var ready = document.readyState === 'interactive' || document.readyState === 'complete';
+    var ok = Boolean(shell && address && frame && ready && scripts > 0 && styles > 0);
+    return {
+      component: 'component:app-shell', retestable: true, test: 'Application shell ' + (ok ? '✓' : '✗'),
+      requested: location.pathname + location.search, resolved: 'this page',
+      status: 'DOM ' + document.readyState + ' · ' + scripts + ' scripts · ' + styles + ' stylesheets',
+      ms: 0, mime: 'text/html', size: '', cache: '', redirects: '',
+      error: ok ? '' : 'The application shell, controls, stylesheets or scripts did not finish loading.',
+      ok: ok, group: 'application', proof: 'live',
+      fix: ok ? 'No action needed for this check.' : 'Reload the page. If scripts are blocked by the network or browser policy, ask the administrator to allow this site.'
+    };
+  }
+  function storageDiagRow() {
+    var st = storageState();
+    var ok = Boolean(st.local && st.session);
+    return {
+      component: 'component:storage', retestable: true, test: 'Browser storage ' + (ok ? '✓' : '✗'),
+      requested: 'localStorage + sessionStorage write/read test', resolved: 'this browser',
+      status: 'localStorage ' + (st.local ? 'works' : 'blocked') + ' · sessionStorage ' + (st.session ? 'works' : 'blocked') + ' · IndexedDB ' + (st.indexedDB ? 'present' : 'unavailable'),
+      ms: 0, mime: '', size: '', cache: '', redirects: '',
+      error: ok ? '' : st.note,
+      ok: ok, tone: ok ? 'ok' : 'fail', group: 'application', proof: 'live',
+      fix: ok ? 'No action needed for this check.' : 'Allow site data or leave private browsing. On a managed iPad, ask the administrator to permit browser storage for this site.'
+    };
+  }
+  function navigationDiagRow() {
+    var historyOk = false; var storeOk = false;
+    try { history.replaceState(history.state, '', location.href); historyOk = true; } catch (e) { historyOk = false; }
+    try { var k = '__cm_nav_test__'; sessionStorage.setItem(k, '1'); storeOk = sessionStorage.getItem(k) === '1'; sessionStorage.removeItem(k); } catch (e) { storeOk = false; }
+    var ok = historyOk && storeOk;
+    return {
+      component: 'component:navigation', retestable: true, test: 'Navigation state ' + (ok ? '✓' : '✗'),
+      requested: 'history.replaceState + sessionStorage', resolved: 'this browser tab',
+      status: 'history ' + (historyOk ? 'works' : 'blocked') + ' · session restore storage ' + (storeOk ? 'works' : 'blocked'),
+      ms: 0, mime: '', size: '', cache: '', redirects: '',
+      error: ok ? '' : 'Browser history or session storage is restricted, so Back/Forward state or tab restore may not work.',
+      ok: ok, tone: ok ? 'ok' : 'fail', group: 'application', proof: 'live',
+      fix: ok ? 'No action needed for this check.' : 'Use a normal (non-private) browser tab and allow site storage. Managed iPad policies can restrict history or storage.'
+    };
+  }
+  function suggestDiagRow() {
+    var ep = endpoint();
+    var suggestUrl = ep + (ep.indexOf('?') === -1 ? '?' : '&') + 'suggest=1&q=code%20maths';
+    var started = performance.now();
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = setTimeout(function () { if (controller) controller.abort(); }, 8000);
+    return fetch(suggestUrl, { cache: 'no-store', mode: 'cors', credentials: 'omit', signal: controller ? controller.signal : undefined })
+      .then(function (res) {
+        return res.text().then(function (text) {
+          clearTimeout(timer);
+          var data = null; try { data = JSON.parse(text); } catch (e) {}
+          var ok = res.ok && data && data.ok === true && Array.isArray(data.suggestions);
+          var code = data && data.code || (res.ok ? '' : 'HTTP_' + res.status);
+          var meta = ok ? null : proxyFailureMeta(code, '', res.status, false);
+          return {
+            component: 'component:suggest', retestable: true, test: 'Search suggestions ' + (ok ? '✓' : '✗'),
+            requested: suggestUrl, resolved: (state.health && state.health.service) || 'proxy backend',
+            status: 'HTTP ' + res.status + (data && Array.isArray(data.suggestions) ? ' · ' + data.suggestions.length + ' suggestions' : ''),
+            ms: Math.round(performance.now() - started), mime: res.headers.get('content-type') || '', size: text.length + ' B',
+            cache: res.headers.get('x-proxy-cache') || '', redirects: '',
+            error: ok ? '' : ((data && data.error) || 'Suggestion endpoint failed.') + (meta && meta.cause ? ' — Likely cause: ' + meta.cause : ''),
+            ok: ok, tone: ok ? 'ok' : 'fail', group: 'backend', proof: 'live',
+            fix: ok ? 'No action needed for this check.' : 'Check the backend health row. DuckDuckGo autocomplete may be blocked or temporarily unavailable; search still works without suggestions.'
+          };
+        });
+      })
+      .catch(function (err) {
+        clearTimeout(timer);
+        var aborted = err && err.name === 'AbortError';
+        var meta = aborted ? { cause: 'The suggestion endpoint timed out.', fix: 'Retry or check the backend health row.' } : browserReachFailureMeta();
+        return {
+          component: 'component:suggest', retestable: true, test: 'Search suggestions ✗',
+          requested: suggestUrl, resolved: '', status: aborted ? 'timeout' : 'network error',
+          ms: Math.round(performance.now() - started), mime: '', size: '', cache: '', redirects: '',
+          error: 'Suggestion request failed: ' + (err && err.message ? err.message : 'unknown error') + ' — Likely cause: ' + meta.cause,
+          ok: false, tone: 'fail', group: 'backend', proof: 'inferred', fix: meta.fix
+        };
+      });
+  }
+  function indexedDbDiagRow() {
+    return new Promise(function (resolve) {
+      var base = { component: 'component:indexeddb', retestable: true, test: 'IndexedDB (browser)', requested: 'open/delete test database', resolved: 'this browser', ms: 0, mime: '', size: '', cache: '', redirects: '', error: '', ok: false, group: 'browser', proof: 'live', fix: 'Allow site data, leave private browsing, or use a browser that supports IndexedDB. Some managed iPad policies disable it.' };
+      var done = false;
+      var finish = function (ok, status, error) {
+        if (done) return; done = true; clearTimeout(timer);
+        base.test = 'IndexedDB (browser) ' + (ok ? '✓' : '✗'); base.ok = ok; base.status = status; base.error = error || ''; base.tone = ok ? 'ok' : 'fail';
+        if (ok) base.fix = 'No action needed for this check.';
+        resolve(base);
+      };
+      var timer = setTimeout(function () { finish(false, 'timed out', 'IndexedDB did not open within 3 seconds.'); }, 3000);
+      if (!storageState().indexedDB) { finish(false, 'unavailable', 'IndexedDB is not available in this browser context.'); return; }
+      var name = 'cm_proxy_diag_' + Date.now();
+      var req;
+      try { req = indexedDB.open(name, 1); } catch (e) { finish(false, 'error', 'IndexedDB open failed: ' + e.message); return; }
+      req.onupgradeneeded = function () { try { req.result.createObjectStore('probe', { keyPath: 'id' }); } catch (e) {} };
+      req.onerror = function () { finish(false, 'open failed', 'IndexedDB open failed: ' + (req.error && req.error.message ? req.error.message : 'unknown error')); };
+      req.onblocked = function () { finish(false, 'blocked', 'IndexedDB open was blocked by the browser.'); };
+      req.onsuccess = function () {
+        var db = req.result;
+        try { db.close(); } catch (e) {}
+        try { indexedDB.deleteDatabase(name); } catch (e) {}
+        finish(true, 'open and delete succeeded', '');
+      };
+    });
+  }
+  function fullscreenDiagRow() {
+    var available = Boolean(document.fullscreenEnabled && document.documentElement && document.documentElement.requestFullscreen);
+    return {
+      component: 'component:fullscreen', retestable: false, tone: 'note', test: 'Fullscreen capability' + (available ? ' (inferred)' : ' ✗'),
+      requested: 'document.fullscreenEnabled + requestFullscreen', resolved: 'this browser',
+      status: available ? 'API present — not entered during diagnostics' : 'unavailable', ms: 0, mime: '', size: '', cache: '', redirects: '',
+      error: available ? 'Inferred only: the diagnostics do not enter fullscreen because it requires a user gesture. This row is not counted as a pass.' : 'The Fullscreen API is not available in this browser or embedded context.',
+      ok: false, group: 'browser', proof: 'inferred', fix: available ? 'Use the Fullscreen button on a page; managed iPad/MDM policies can still block fullscreen.' : 'Use a browser that supports fullscreen, or open the site in a normal top-level tab.'
+    };
+  }
+  function gamepadDiagRow() {
+    var api = typeof navigator.getGamepads === 'function';
+    var pads = [];
+    try { pads = api ? Array.prototype.slice.call(navigator.getGamepads() || []).filter(Boolean) : []; } catch (e) { pads = []; }
+    return {
+      component: 'component:gamepad', retestable: false, tone: api ? 'note' : 'fail', test: 'Gamepad API' + (api ? ' (inferred)' : ' ✗'),
+      requested: 'navigator.getGamepads()', resolved: 'this browser',
+      status: api ? ('API present · ' + pads.length + ' controller' + (pads.length === 1 ? '' : 's') + ' detected') : 'unavailable',
+      ms: 0, mime: '', size: '', cache: '', redirects: '',
+      error: api ? 'Inferred only: button and gameplay input were not tested. No game or cloud stream is started by diagnostics.' : 'The Gamepad API is not available in this browser.',
+      ok: false, group: 'browser', proof: 'inferred', fix: api ? 'Connect a controller and test input inside the game or official cloud gaming site.' : 'Use a browser that supports the Gamepad API, or use keyboard/touch controls.'
+    };
+  }
+  function mediaDiagRow() {
+    var mp4 = ''; var webm = ''; var hls = ''; var mse = false;
+    try {
+      var v = document.createElement('video');
+      mp4 = v.canPlayType('video/mp4; codecs="avc1.42E01E, mp4a.40.2"') || '';
+      webm = v.canPlayType('video/webm; codecs="vp9, opus"') || '';
+      hls = v.canPlayType('application/vnd.apple.mpegurl') || '';
+      mse = typeof MediaSource === 'function';
+    } catch (e) {}
+    var ok = Boolean(mp4);
+    return {
+      component: 'component:media', retestable: false, tone: ok ? 'ok' : 'fail', test: 'Media playback support ' + (ok ? '✓' : '✗'),
+      requested: 'video.canPlayType + MediaSource', resolved: 'this browser',
+      status: 'MP4/H.264 ' + (mp4 || 'no') + ' · WebM/VP9 ' + (webm || 'no') + ' · HLS ' + (hls || 'no') + ' · MSE ' + (mse ? 'yes' : 'no'),
+      ms: 0, mime: '', size: '', cache: '', redirects: '',
+      error: ok ? '' : 'This browser reports no MP4/H.264 playback support.',
+      ok: ok, group: 'browser', proof: 'inferred', fix: ok ? 'Actual playback still depends on format, DRM, autoplay permission and network policy. Use Open original for protected video.' : 'Use a browser/device with MP4/H.264 support; protected DRM video needs the official site.'
+    };
+  }
+  function serviceWorkerDiagRow() {
+    var api = false; try { api = 'serviceWorker' in navigator && Boolean(navigator.serviceWorker); } catch (e) { api = false; }
+    return {
+      component: 'component:serviceworker', retestable: false, tone: 'note', test: 'Service Worker capability' + (api ? ' (inferred)' : ' ✗'),
+      requested: 'navigator.serviceWorker', resolved: 'this browser',
+      status: api ? 'API present — proxied iframe sandbox does not permit registration' : 'unavailable',
+      ms: 0, mime: '', size: '', cache: '', redirects: '',
+      error: api ? 'Inferred only: the proxy sandbox blocks service worker registration and offline caching. The compatibility shim prevents page crashes.' : 'Service workers are not available in this browser or context.',
+      ok: false, group: 'browser', proof: 'inferred', fix: 'Use Open original or the app\'s own top-level page for offline/PWA features.'
+    };
+  }
+  function browserCompatDiagRow() {
+    var ua = String(navigator.userAgent || '');
+    var iPad = /iPad/i.test(ua) || (/Macintosh/i.test(ua) && Number(navigator.maxTouchPoints) > 1);
+    var iOS = /iPhone|iPad|iPod/i.test(ua) || iPad;
+    var safari = /Safari\//i.test(ua) && !/Chrome|Chromium|Edg|OPR|Android/i.test(ua);
+    var label = iPad ? 'iPadOS' : (iOS ? 'iOS' : (safari ? 'Safari' : 'Chromium/other'));
+    var checks = {
+      fetch: typeof fetch === 'function', promise: typeof Promise === 'function', URL: typeof URL === 'function',
+      abortController: typeof AbortController === 'function', visualViewport: Boolean(window.visualViewport),
+      safeAreaCss: false, flexGap: false
+    };
+    try { checks.safeAreaCss = Boolean(window.CSS && CSS.supports && CSS.supports('padding-top', 'max(0px, env(safe-area-inset-top))')); } catch (e) {}
+    try { checks.flexGap = Boolean(window.CSS && CSS.supports && CSS.supports('gap', '1px')); } catch (e) {}
+    var critical = ['fetch', 'promise', 'URL', 'abortController'];
+    var missing = critical.filter(function (k) { return !checks[k]; });
+    var ok = missing.length === 0;
+    var supported = Object.keys(checks).filter(function (k) { return checks[k]; });
+    return {
+      component: 'component:browser-compat', retestable: false, tone: ok ? 'ok' : 'fail', test: 'Safari/iPad compatibility ' + (ok ? '✓' : '✗'),
+      requested: 'feature detection (inferred)', resolved: label + ' · touch points ' + (Number(navigator.maxTouchPoints) || 0),
+      status: supported.length + '/' + Object.keys(checks).length + ' compatibility features detected' + (iOS ? ' · iOS/iPadOS mode' : ''),
+      ms: 0, mime: '', size: '', cache: '', redirects: '',
+      error: ok ? '' : 'Missing required browser features: ' + missing.join(', '),
+      ok: ok, group: 'browser', proof: 'inferred', fix: ok ? 'Touch controls and safe-area layout are enabled. If a school MDM policy restricts Safari, ask the administrator.' : 'Update iPadOS/Safari or use a supported Chromium browser.'
+    };
+  }
   function buildDiagnosticDescriptors() {
     var tests = normalizeDiagTargets();
     var list = [];
@@ -2620,12 +3366,22 @@
         });
       } });
     });
+    list.push({ key: 'component:app-shell', run: function () { return Promise.resolve(appShellDiagRow()); } });
+    list.push({ key: 'component:storage', run: function () { return Promise.resolve(storageDiagRow()); } });
+    list.push({ key: 'component:navigation', run: function () { return Promise.resolve(navigationDiagRow()); } });
     list.push({ key: 'component:backend', run: function () { return backendDiagRow(); } });
+    list.push({ key: 'component:suggest', run: function () { return suggestDiagRow(); } });
     list.push({ key: 'component:dns', run: function () { return dnsDiagRow(); } });
     list.push({ key: 'component:cache', run: function () { return cacheDiagRow(); } });
     list.push({ key: 'component:websocket', run: function () { return Promise.resolve(websocketDiagRow()); } });
     list.push({ key: 'component:webgl', run: function () { return Promise.resolve(webglRow()); } });
     list.push({ key: 'component:webrtc', run: function () { return webrtcRow(); } });
+    list.push({ key: 'component:indexeddb', run: function () { return indexedDbDiagRow(); } });
+    list.push({ key: 'component:fullscreen', run: function () { return Promise.resolve(fullscreenDiagRow()); } });
+    list.push({ key: 'component:gamepad', run: function () { return Promise.resolve(gamepadDiagRow()); } });
+    list.push({ key: 'component:media', run: function () { return Promise.resolve(mediaDiagRow()); } });
+    list.push({ key: 'component:serviceworker', run: function () { return Promise.resolve(serviceWorkerDiagRow()); } });
+    list.push({ key: 'component:browser-compat', run: function () { return Promise.resolve(browserCompatDiagRow()); } });
     list.push({ key: 'component:warp', run: function () { return warpDiagRow(); } });
     return list;
   }
@@ -2638,11 +3394,110 @@
     if (state.health) lines.push('Backend version: ' + (state.health.version || 'unknown') + ' · policy=' + ((state.health.policy && state.health.policy.mode) || 'unknown') + ' · rateLimit=' + ((state.health.rateLimit && state.health.rateLimit.limitPerMinute) || 'unknown/minute'));
     if (state.lastInspect) lines.push('Last inspection: ' + (state.lastInspect.finalUrl || state.lastInspect.requestedUrl) + ' · ' + (state.lastInspect.compatibility ? state.lastInspect.compatibility.primary + ' (' + state.lastInspect.compatibility.status + ')' : state.lastInspect.kind));
     lines.push('Status: ' + $('diagStatus').textContent);
+    lines.push('Note: School MDM, Securly, LGfL, DNS filtering and DPI are not bypassed.');
+    lines.push('Columns: Test | Requested | Resolved | Status | Time | MIME | Size | Cache | Redirects | Error/likely cause | Proof | Group | Suggested fix');
     lines.push('---');
     state.diagRows.forEach(function (row) {
-      lines.push([row.test, row.requested, row.resolved, row.status, row.ms + ' ms', row.mime, row.size, row.cache, row.redirects, row.error || ''].join(' | '));
+      lines.push([row.test, row.requested, row.resolved, row.status, row.ms + ' ms', row.mime, row.size, row.cache, row.redirects, row.error || '', row.proof || 'inferred', row.group || 'network', row.fix || ''].join(' | '));
     });
     return lines.join('\n');
+  }
+  function allowlistReportText() {
+    var lines = [];
+    var backendHost = '';
+    try { backendHost = new URL(endpoint()).hostname; } catch (e) {}
+    var pageHost = location.hostname || '';
+    var seen = {};
+    var services = Array.isArray(CFG.allowlistServices) ? CFG.allowlistServices.slice() : [];
+    function localHost(host) { return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]'; }
+    if (backendHost && !localHost(backendHost) && !services.some(function (s) { return (s.hosts || []).indexOf(backendHost) !== -1; })) {
+      services.unshift({ service: 'Current proxy backend', hosts: [backendHost], reason: 'Backend endpoint: ' + endpoint(), required: true });
+    }
+    lines.push('CODE MATHS — WEB PROXY 9.0 SCHOOL / MANAGED-NETWORK ALLOWLIST REPORT');
+    lines.push('Generated: ' + new Date().toISOString());
+    lines.push('Page: ' + location.origin + location.pathname);
+    lines.push('Proxy backend: ' + endpoint() + ' (' + (state.backendOnline ? 'online' : 'offline') + ')');
+    lines.push('Backend version: ' + ((state.health && state.health.version) || 'unknown') + ' · routing mode: ' + (state.warp.mode || 'normal'));
+    if (pageHost && !localHost(pageHost)) lines.push('Site host on this device: ' + pageHost);
+    lines.push('');
+    lines.push('PURPOSE');
+    lines.push('This report lists legitimate hostnames and services that Code Maths needs when a school or managed-network administrator permits them. It does not bypass Apple MDM, global HTTP proxy, Securly, LGfL, DNS filtering, DPI, TLS inspection, Safari restrictions or any other network control. Do not change DNS, install certificates, remove MDM profiles or disable security software to force it to work.');
+    lines.push('');
+    lines.push('WHAT TO ALLOW (HTTPS 443 unless stated)');
+    services.forEach(function (svc) {
+      var hosts = Array.isArray(svc.hosts) ? svc.hosts : [];
+      var fresh = hosts.filter(function (h) { return h && !seen[String(h).toLowerCase()]; });
+      if (!fresh.length) return;
+      fresh.forEach(function (h) { seen[String(h).toLowerCase()] = true; });
+      lines.push('[' + (svc.required ? 'REQUIRED' : 'OPTIONAL') + '] ' + svc.service);
+      fresh.forEach(function (h) { lines.push('  - ' + h); });
+      if (svc.reason) lines.push('  Why: ' + svc.reason);
+    });
+    lines.push('');
+    lines.push('DIAGNOSTIC TARGET HOSTS');
+    (normalizeDiagTargets() || []).forEach(function (t) {
+      try {
+        var h = new URL(t.url).hostname;
+        if (!seen[h.toLowerCase()]) { seen[h.toLowerCase()] = true; lines.push('  - ' + h + ' (' + t.label + ')'); }
+      } catch (e) {}
+    });
+    lines.push('');
+    lines.push('PAGE TARGETS VISITED THROUGH THE PROXY');
+    lines.push('  Any public website the user chooses to open through /api/web must also be permitted by the school filter if it is currently blocked. Check the blocked address shown in the proxy error card.');
+    lines.push('');
+    lines.push('CURRENT OBSERVED FAILURES');
+    var failed = state.diagRows.filter(function (r) { return !r.ok && r.error; }).slice(-12);
+    if (!failed.length) lines.push('  None recorded in this tab. Run Diagnostics for fresh results.');
+    else failed.forEach(function (r) { lines.push('  - [' + (r.group || 'network') + '] ' + r.test + ' · ' + r.status + ' · ' + String(r.error).slice(0, 320)); });
+    lines.push('');
+    lines.push('DEVICE / BROWSER NOTES');
+    try {
+      var st = storageState();
+      lines.push('  Storage: localStorage=' + (st.local ? 'works' : 'blocked') + ', sessionStorage=' + (st.session ? 'works' : 'blocked') + ', IndexedDB=' + (st.indexedDB ? 'present' : 'unavailable'));
+    } catch (e) {}
+    lines.push('  User agent: ' + String(navigator.userAgent || 'unknown'));
+    lines.push('  If the site or backend is blocked before this page loads, ask the administrator to allow the hosts above and test again on the managed iPad.');
+    lines.push('');
+    lines.push('WHAT THIS PROXY CANNOT DO');
+    lines.push('  Cookies/logins are not forwarded. WebSocket upgrades, WebRTC/UDP media, DRM/EME protected video and service workers are not tunnelled. CAPTCHAs, paywalls and provider blocks are never bypassed.');
+    lines.push('');
+    lines.push('NEXT STEPS FOR THE ADMINISTRATOR');
+    lines.push('  1. Allow the REQUIRED hosts first, then the needed OPTIONAL app hosts.');
+    lines.push('  2. Permit WebSockets only if a site needs them; this proxy does not carry WebSockets.');
+    lines.push('  3. Do not disable certificate checks. If TLS inspection is enabled, allow the Code Maths hosts explicitly.');
+    lines.push('  4. If Safari/MDM web-content filtering blocks the site, allow the category or URL in the management console.');
+    return lines.join('\n');
+  }
+  function showAllowlistReport() {
+    var box = $('allowlistBox');
+    var out = $('allowlistOutput');
+    if (!box || !out) return;
+    out.textContent = allowlistReportText();
+    box.classList.remove('hidden');
+    if (state.diagnosticsOpen && box.scrollIntoView) { try { box.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
+  }
+  function copyAllowlistReport() {
+    var text = allowlistReportText();
+    showAllowlistReport();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { showToast('Allowlist report copied'); }, function () { fallbackCopyText(text, 'Allowlist report copied', 'Clipboard access was blocked'); });
+    } else fallbackCopyText(text, 'Allowlist report copied', 'Clipboard access was blocked');
+  }
+  function downloadAllowlistReport() {
+    var text = allowlistReportText();
+    showAllowlistReport();
+    try {
+      var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'code-maths-school-allowlist-' + new Date().toISOString().slice(0, 10) + '.txt';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+      showToast('Allowlist report downloaded');
+    } catch (e) { showToast('Download was blocked. Use Copy allowlist report.'); }
   }
   function fallbackCopyText(text, okMessage, failMessage) {
     try {
@@ -2687,7 +3542,9 @@
       status: $('diagStatus').textContent,
       health: state.health,
       lastInspection: state.lastInspect || null,
-      rows: state.diagRows
+      allowlistReport: allowlistReportText(),
+      rows: state.diagRows,
+      groups: DIAG_GROUPS.slice()
     };
     var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     var url = URL.createObjectURL(blob);
@@ -2753,16 +3610,52 @@
     });
   }
 
+  function rowClass(row) {
+    return row.tone === 'ok' ? 'ok' : row.tone === 'fail' ? 'fail' : row.tone === 'note' ? 'note' : (row.ok ? 'ok' : (/design limit|Upstream website|Inferred only:/.test(row.error || '') ? 'note' : 'fail'));
+  }
+  function renderDiagSummary() {
+    var el = $('diagSummary');
+    if (!el) return;
+    var counts = { ok: 0, fail: 0, note: 0, live: 0, inferred: 0, mocked: 0 };
+    state.diagRows.forEach(function (row) {
+      var cls = rowClass(row);
+      counts[cls] = (counts[cls] || 0) + 1;
+      var proof = row.proof || 'inferred';
+      counts[proof] = (counts[proof] || 0) + 1;
+    });
+    var groupText = DIAG_GROUPS.map(function (g) {
+      var n = state.diagRows.filter(function (row) { return (row.group || 'network') === g; }).length;
+      return '<span class="diag-summary-card"><strong>' + n + '</strong>' + g.charAt(0).toUpperCase() + g.slice(1) + '</span>';
+    }).join('');
+    el.innerHTML = '<span class="diag-summary-card ok"><strong>' + counts.ok + '</strong>passed</span>' +
+      '<span class="diag-summary-card fail"><strong>' + counts.fail + '</strong>failed</span>' +
+      '<span class="diag-summary-card note"><strong>' + counts.note + '</strong>notes / limits</span>' +
+      '<span class="diag-summary-card"><strong>' + counts.live + '</strong>live</span>' +
+      '<span class="diag-summary-card"><strong>' + counts.inferred + '</strong>inferred</span>' +
+      '<span class="diag-summary-card"><strong>' + counts.mocked + '</strong>mocked</span>' + groupText;
+    var buttons = document.querySelectorAll('#diagGroups [data-diag-group]');
+    for (var i = 0; i < buttons.length; i++) buttons[i].setAttribute('aria-pressed', buttons[i].getAttribute('data-diag-group') === state.diagFilter ? 'true' : 'false');
+  }
   function renderDiagnostics() {
     var body = $('diagnosticsBody');
     if (!body) return;
+    renderDiagSummary();
     if (!state.diagRows.length) {
-      body.innerHTML = '<tr><td colspan="10" class="note">No requests recorded yet. Run all tests or open a website.</td></tr>';
+      body.innerHTML = '<tr><td colspan="13" class="note">No requests recorded yet. Run all tests or open a website.</td></tr>';
       return;
     }
-    body.innerHTML = state.diagRows.slice().reverse().map(function (row) {
-      var cls = row.tone === 'ok' ? 'ok' : row.tone === 'fail' ? 'fail' : row.tone === 'note' ? 'note' : (row.ok ? 'ok' : (/design limit|Upstream website/.test(row.error || '') ? 'note' : 'fail'));
-      return '<tr>' +
+    var filter = state.diagFilter || 'all';
+    var rows = state.diagRows.slice().reverse().filter(function (row) { return filter === 'all' || (row.group || 'network') === filter; });
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="13" class="note">No diagnostics rows in the ' + esc(filter) + ' group yet. Run all tests or select All.</td></tr>';
+      return;
+    }
+    body.innerHTML = rows.map(function (row) {
+      var cls = rowClass(row);
+      var proof = String(row.proof || 'inferred').toLowerCase();
+      var group = String(row.group || 'network').toLowerCase();
+      var fix = row.fix || (cls === 'ok' ? 'No action needed for this check.' : 'Review the error details and retry.');
+      return '<tr data-group="' + escAttr(group) + '" data-proof="' + escAttr(proof) + '">' +
         '<td class="' + cls + '">' + esc(row.test) + '</td>' +
         '<td>' + esc(row.requested) + '</td>' +
         '<td>' + esc(row.resolved) + '</td>' +
@@ -2773,6 +3666,9 @@
         '<td>' + esc(row.cache) + '</td>' +
         '<td>' + esc(row.redirects) + '</td>' +
         '<td class="' + cls + '">' + esc(row.error) + '</td>' +
+        '<td><span class="proof-badge">' + esc(proof) + '</span></td>' +
+        '<td>' + esc(group) + '</td>' +
+        '<td>' + esc(fix) + '</td>' +
       '</tr>';
     }).join('');
   }
@@ -2787,12 +3683,14 @@
     state.diagRunning = true;
     $('runDiagBtn').disabled = true;
     $('retestFailedBtn').disabled = true;
-    $('diagStatus').textContent = 'Running ' + descriptors.length + ' checks: ' + tests.length + ' live proxy targets, backend health, DNS/inspection, cache reuse, WebSocket/WebGL/WebRTC capability and a WARP gateway check…';
+    $('diagStatus').textContent = 'Running ' + descriptors.length + ' checks in 5 groups: ' + tests.length + ' live proxy targets, application shell/storage/navigation, backend health/suggestions/cache, DNS/inspection, browser capabilities and a WARP gateway check…';
     Promise.all(descriptors.map(function (d) { return d.run(); })).then(function (rows) {
       rows.forEach(function (row) { if (!row.component) row.component = ''; state.diagRows.push(row); });
-      if (state.diagRows.length > 60) state.diagRows = state.diagRows.slice(-60);
+      if (state.diagRows.length > 80) state.diagRows = state.diagRows.slice(-80);
       var passed = rows.filter(function (r) { return r.ok; }).length;
-      $('diagStatus').textContent = 'Completed ' + rows.length + ' checks (' + passed + ' passed). ' + tests.length + ' were live HTTP requests through the selected proxy route; the rest were backend, DNS/inspection, cache, 2 browser capability checks and 1 WARP gateway health check. Review each row for proxy errors versus upstream website restrictions.';
+      var browserChecks = rows.filter(function (r) { return r.group === 'browser'; }).length;
+      var appChecks = rows.filter(function (r) { return r.group === 'application'; }).length;
+      $('diagStatus').textContent = 'Completed ' + rows.length + ' checks (' + passed + ' passed). ' + (tests.length + 1) + ' were live HTTP requests through the selected proxy route; the rest were backend, DNS/inspection, cache, ' + browserChecks + ' browser capability checks, ' + appChecks + ' application checks and 1 WARP gateway health check. Proof labels show live, mocked or inferred; review each row for proxy errors versus upstream website restrictions.';
       state.diagRunning = false;
       $('runDiagBtn').disabled = false;
       $('retestFailedBtn').disabled = false;
@@ -2824,7 +3722,8 @@
         renderDiagnostics();
       })
       .catch(function (err) {
-        state.diagRows.push({ component: 'component:probe', retestable: false, test: 'Probe current page ✗', requested: current, resolved: '', status: 'network error', ms: Math.round(performance.now() - started), mime: '', size: '', cache: '', redirects: '', error: 'Probe failed: ' + (err && err.message ? err.message : 'network error'), ok: false });
+        var meta = browserReachFailureMeta();
+        state.diagRows.push({ component: 'component:probe', retestable: false, test: 'Probe current page ✗', requested: current, resolved: '', status: 'network error', ms: Math.round(performance.now() - started), mime: '', size: '', cache: '', redirects: '', error: 'Probe failed: ' + (err && err.message ? err.message : 'network error') + ' — Likely cause: ' + meta.cause, ok: false, tone: 'fail', group: 'network', proof: 'inferred', fix: meta.fix });
         renderDiagnostics();
       });
   }
@@ -2887,7 +3786,11 @@
     if (!(e.target instanceof Element) || !e.target.closest('.omnibox')) hideSuggestPanel();
   });
   $('clearHomeHistoryBtn').addEventListener('click', clearSearchHistory);
+  $('clearHomeBookmarksBtn').addEventListener('click', function () { clearBookmarks(false); });
   if ($('clearSearchHistorySettings')) $('clearSearchHistorySettings').addEventListener('click', clearSearchHistory);
+  if ($('clearBookmarksSettings')) $('clearBookmarksSettings').addEventListener('click', function () { clearBookmarks(false); refreshStorageNote(); });
+  if ($('homeDiagnosticsBtn')) $('homeDiagnosticsBtn').addEventListener('click', function () { openDiagnostics(); });
+  if ($('homeAllowlistBtn')) $('homeAllowlistBtn').addEventListener('click', function () { openDiagnostics(); showAllowlistReport(); });
   var appTabButtons = document.querySelectorAll('#appTabs [data-app-tab]');
   for (var ati = 0; ati < appTabButtons.length; ati++) {
     appTabButtons[ati].addEventListener('click', function () {
@@ -2897,6 +3800,9 @@
       selectAppTab(name);
     });
   }
+  $('appReloadBtn').addEventListener('click', reloadActiveApp);
+  $('appDuplicateBtn').addEventListener('click', duplicateActiveApp);
+  $('appCloseBtn').addEventListener('click', closeAppPanel);
   $('playerBackBtn').addEventListener('click', function () { window.location.href = '../index.html#gamesSection'; });
   $('playerReloadBtn').addEventListener('click', function () {
     if (state.playerMode && isValidHttpUrl(state.playerMode.target)) loadTarget(state.playerMode.target, false);
@@ -2921,8 +3827,10 @@
   $('homeBtn').addEventListener('click', function () { state.index = -1; state.history = []; state.current = null; saveSession(); showHome(); });
   $('fullscreenBtn').addEventListener('click', toggleFullscreen);
   $('copyUrlBtn').addEventListener('click', copyUrl);
+  $('stopBtn').addEventListener('click', stopLoading);
   $('openOriginalBtn').addEventListener('click', openOriginal);
   $('newTabBtn').addEventListener('click', openNewTab);
+  $('bookmarkBtn').addEventListener('click', toggleBookmark);
   $('cloakBtn').addEventListener('click', openCloak);
   $('clearSessionBtn').addEventListener('click', clearSession);
   $('diagnosticsBtn').addEventListener('click', function () { if (state.diagnosticsOpen) closeDiagnostics(); else openDiagnostics(); });
@@ -2930,6 +3838,16 @@
   $('runDiagBtn').addEventListener('click', runDiagnostics);
   $('probePageBtn').addEventListener('click', probeCurrentPage);
   $('inspectPageBtn').addEventListener('click', inspectCurrentPage);
+  $('allowlistBtn').addEventListener('click', showAllowlistReport);
+  $('copyAllowlistReportBtn').addEventListener('click', copyAllowlistReport);
+  $('downloadAllowlistBtn').addEventListener('click', downloadAllowlistReport);
+  var diagGroupButtons = document.querySelectorAll('#diagGroups [data-diag-group]');
+  for (var dgi = 0; dgi < diagGroupButtons.length; dgi++) {
+    diagGroupButtons[dgi].addEventListener('click', function () {
+      state.diagFilter = this.getAttribute('data-diag-group') || 'all';
+      renderDiagnostics();
+    });
+  }
   $('retestFailedBtn').addEventListener('click', retestFailedComponents);
   $('copyDiagBtn').addEventListener('click', copyDiagnosticsLogs);
   $('clearDiagBtn').addEventListener('click', clearDiagnosticsLogs);
@@ -3022,6 +3940,8 @@
     if (!applyWarpInputs()) return;
     state.backend = typed;
     state.engine = $('engineSelect').value;
+    state.theme = $('themeSelect') ? $('themeSelect').value : state.theme;
+    applyTheme();
     resetWarpRuntime();
     saveSettings();
     closeSettings();
@@ -3037,8 +3957,38 @@
     }
   });
 
+  function syncViewportHeight() {
+    var viewport = window.visualViewport;
+    var height = viewport && viewport.height ? viewport.height : window.innerHeight;
+    if (!Number.isFinite(height) || height < 200) return;
+    document.documentElement.style.setProperty('--cm-app-height', Math.round(height) + 'px');
+  }
+  window.addEventListener('resize', syncViewportHeight, { passive: true });
+  window.addEventListener('orientationchange', function () { setTimeout(syncViewportHeight, 80); }, { passive: true });
+  if (window.visualViewport) {
+    try {
+      window.visualViewport.addEventListener('resize', syncViewportHeight, { passive: true });
+      window.visualViewport.addEventListener('scroll', syncViewportHeight, { passive: true });
+    } catch (e) {}
+  }
+  document.addEventListener('focusin', function (e) {
+    var el = e.target;
+    if (!el || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName || '')) return;
+    setTimeout(function () {
+      try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (err) {}
+      syncViewportHeight();
+    }, 180);
+  });
+  syncViewportHeight();
+
   loadSettings();
+  applyTheme();
+  loadBookmarks();
   loadSearchHistory();
+  loadSuggestCache();
+  if (window.matchMedia) {
+    try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch (e) {}
+  }
   var initParams = new URLSearchParams(location.search);
   var playerRequested = initParams.get('player') === '1';
   if (playerRequested) {
@@ -3056,6 +4006,7 @@
     renderDiagnostics();
     renderWarpUi();
     renderHomeHistory();
+    renderHomeBookmarks();
     if (state.current) {
       updateHistoryButtons();
       $('addressInput').value = state.current.url;

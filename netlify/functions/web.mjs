@@ -55,8 +55,8 @@ const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 200;
 const RETRY_DELAY_MAX_MS = 1500;
 const ALLOWED_PORTS = new Set(['80', '443']);
-const PROXY_VERSION = '8.0';
-const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36 CodeMathsProxy/8.0';
+const PROXY_VERSION = '9.0';
+const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36 CodeMathsProxy/9.0';
 const SUGGEST_ENDPOINT = 'https://duckduckgo.com/ac/';
 const SUGGEST_TIMEOUT_MS = 5000;
 const SUGGEST_MAX_RESPONSE_BYTES = 200000;
@@ -697,9 +697,20 @@ async function fetchOnce(spec, externalSignal) {
     if (externalSignal && externalSignal.aborted) throw proxyError(499, 'CANCELLED', 'The request was cancelled.');
     if (error && Number(error.status) && typeof error.code === 'string' && error.code !== 'NETWORK') throw error;
     if (timedOut || (error && error.name === 'AbortError')) throw proxyError(504, 'TIMEOUT', 'The website took too long to respond.');
-    if (error && typeof error.code === 'string' && error.code.startsWith('WARP_')) {
+    const upstreamCode = error && typeof error.code === 'string' ? error.code : '';
+    if (upstreamCode.startsWith('WARP_')) {
       throw proxyError(502, 'WARP_UNAVAILABLE', 'The WARP gateway could not establish a connection through Cloudflare WARP.');
     }
+    // Classify observable upstream TLS failures separately from a generic network error.
+    // This does not bypass certificate checks; it reports the real failure to diagnostics.
+    if (/^(ERR_TLS_|CERT_|DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT_IN_CHAIN|UNABLE_TO_VERIFY_LEAF_SIGNATURE|UNABLE_TO_GET_ISSUER_CERT|HOSTNAME_MISMATCH|ERR_SSL_)/.test(upstreamCode)) {
+      throw proxyError(502, 'TLS_FAILED', 'The upstream website presented an invalid or untrusted TLS certificate. The proxy did not bypass certificate verification.');
+    }
+    if (/^E(AI_|CONNREFUSED|HOSTUNREACH|NETUNREACH|ADDRNOTAVAIL)/.test(upstreamCode)) {
+      throw proxyError(502, 'NETWORK', 'The website could not be reached (connection refused or network unreachable).');
+    }
+    if (/^ETIMEDOUT/.test(upstreamCode)) throw proxyError(504, 'TIMEOUT', 'The website took too long to respond.');
+    if (/^ENOTFOUND|^EAI_/.test(upstreamCode)) throw proxyError(502, 'DNS_FAILED', 'That domain could not be resolved from the proxy server.');
     throw proxyError(502, 'NETWORK', 'The website could not be reached.');
   } finally {
     clearTimeout(timer);
@@ -936,10 +947,12 @@ function proxySpecifier(specifier, baseUrl, endpoint) {
 // and all other code stay byte-for-byte. Expressions inside template `${...}` are scanned
 // recursively. The scanner understands template nesting and regex-vs-division context so large
 // minified bundles cannot desynchronise it.
-function rewriteJsImports(code, baseUrl, endpoint) {
+function rewriteJsImports(code, baseUrl, endpoint, state) {
   const n = code.length;
   const sig = [];
   const out = [];
+  const importState = state || {};
+  const dynamicHelperName = '__cmProxyResolveDynamicImport_9_0';
 
   function skipString(start) {
     let j = start + 1;
@@ -1043,6 +1056,34 @@ function rewriteJsImports(code, baseUrl, endpoint) {
   function escapeForQuote(value, quote) {
     return value.replace(/\\/g, '\\\\').replace(new RegExp(quote, 'g'), '\\' + quote);
   }
+  // Find the end of the first argument of a dynamic import() call. This is used only for
+  // non-literal specifiers: the expression is evaluated by the browser and then resolved
+  // against the upstream module URL at runtime. Literal specifiers keep the existing direct
+  // rewrite so import maps, comments and plain template text stay unchanged.
+  function findDynamicImportArgEnd(start) {
+    let depth = 0;
+    let j = start;
+    while (j < n) {
+      const c = code[j];
+      const d = code[j + 1];
+      if (c === "'" || c === '"') { j = skipString(j); continue; }
+      if (c === '`') { j = skipTemplateRaw(j); continue; }
+      if (c === '/' && d === '/') { const nl = code.indexOf('\n', j + 2); j = nl === -1 ? n : nl; continue; }
+      if (c === '/' && d === '*') { const close = code.indexOf('*/', j + 2); j = close === -1 ? n : close + 2; continue; }
+      if (c === '/' && regexAllowedAt(j)) { j = skipRegex(j); continue; }
+      if (c === '(' || c === '[' || c === '{') depth += 1;
+      else if (c === ')' || c === ']' || c === '}') {
+        if (depth === 0 && c === ')') return { index: j, delimiter: ')' };
+        depth = Math.max(0, depth - 1);
+      } else if (c === ',' && depth === 0) return { index: j, delimiter: ',' };
+      j += 1;
+    }
+    return null;
+  }
+  function rewriteDynamicImportExpression(expr) {
+    importState.dynamicImport = true;
+    return `${dynamicHelperName}((${rewriteJsImports(expr, baseUrl, endpoint, importState)}), ${JSON.stringify(baseUrl)})`;
+  }
 
   let i = 0;
   while (i < n) {
@@ -1114,6 +1155,40 @@ function rewriteJsImports(code, baseUrl, endpoint) {
             continue;
           }
         }
+        // Dynamic import with a computed/non-literal specifier: route the evaluated value
+        // through a tiny runtime helper because the final URL is not known while rewriting.
+        if (!isMember) {
+          let p = j;
+          while (p < n && /\s/.test(code[p])) p += 1;
+          if (code[p] === '(') {
+            let argStart = p + 1;
+            while (argStart < n && /\s/.test(code[argStart])) argStart += 1;
+            const first = code[argStart];
+            let simpleLiteral = false;
+            if (first === "'" || first === '"') {
+              const strEnd = skipString(argStart);
+              const closed = strEnd > argStart + 1 && code[strEnd - 1] === first;
+              let after = strEnd;
+              while (after < n && /\s/.test(code[after])) after += 1;
+              simpleLiteral = closed && (code[after] === ')' || code[after] === ',');
+            }
+            if (!simpleLiteral) {
+              const boundary = findDynamicImportArgEnd(argStart);
+              if (boundary) {
+                const expr = code.slice(argStart, boundary.index);
+                out.push('import(' + rewriteDynamicImportExpression(expr));
+                sig.push({ type: 'string' });
+                if (boundary.delimiter === ')') {
+                  out.push('))');
+                  i = boundary.index + 1;
+                } else {
+                  i = boundary.index;
+                }
+                continue;
+              }
+            }
+          }
+        }
       }
       out.push(word);
       sig.push({ type: 'word', value: word });
@@ -1146,6 +1221,13 @@ function rewriteJsImports(code, baseUrl, endpoint) {
     i += 1;
   }
   return out.join('');
+}
+
+function dynamicImportHelper(endpoint) {
+  // Prepended only to JavaScript that actually contains a computed dynamic import.
+  // Bare specifiers are left for the page's import map; relative/absolute URLs are resolved
+  // against the upstream module URL and sent back through the proxy.
+  return `var __cmProxyResolveDynamicImport_9_0=function(s,b){try{if(s==null)return s;var v=String(s);if(!v||/^(?:#|data:|blob:|javascript:|about:|mailto:|tel:)/i.test(v))return v;if(v===${JSON.stringify(endpoint)}||v.indexOf(${JSON.stringify(endpoint)}+'?')===0)return v;if(!/^(?:\\.{1,2}\\/|\\/|https?:)/i.test(v))return v;var u=new URL(v,b||self.location.href).href;return ${JSON.stringify(endpoint)}+'?url='+encodeURIComponent(u);}catch(e){return s;}};\n`;
 }
 
 function sniffCharset(buffer, contentType, isHtml) {
@@ -1181,7 +1263,7 @@ function rewriteMetaRefresh(tag, content, baseHref, endpoint) {
   return tag.replace(content, newContent);
 }
 
-const URL_ATTRS = 'href|src|action|poster|formaction|data-src|data-href|data-original|data-lazy-src|data-bg|data|cite|xlink:href|background';
+const URL_ATTRS = 'href|src|action|poster|formaction|data-src|data-href|data-original|data-lazy-src|data-bg|data|cite|xlink:href|background|longdesc';
 const URL_ATTR_RE = new RegExp(`(\\b(?:${URL_ATTRS})\\s*=\\s*)(["'])(.*?)\\2`, 'gi');
 const URL_ATTR_UNQUOTED_RE = new RegExp(`(\\b(?:${URL_ATTRS})\\s*=\\s*)([^\\s"'=<>\`]+)`, 'gi');
 
@@ -1225,7 +1307,7 @@ function rewriteTag(tag, state, endpoint, finalUrl) {
   // srcset / imagesrcset parsing needs comma-aware rewriting. Attribute values may contain HTML
   // entities (for example &quot; in inline CSS or &amp; in query strings), so decode first and
   // re-escape when putting the value back into HTML.
-  out = out.replace(/(\b(?:srcset|imagesrcset)\s*=\s*)(["'])(.*?)\2/gi, (match, prefix, quote, value) => {
+  out = out.replace(/(\b(?:srcset|imagesrcset|data-srcset|data-lazy-srcset)\s*=\s*)(["'])(.*?)\2/gi, (match, prefix, quote, value) => {
     return `${prefix}${quote}${escapeAttr(rewriteSrcset(decodeEntities(value), state.baseHref, endpoint))}${quote}`;
   });
   out = out.replace(/(\bstyle\s*=\s*)(["'])(.*?)\2/gi, (match, prefix, quote, value) => {
@@ -1569,7 +1651,31 @@ try {
     try { void document.cookie; } catch(e){ try { Object.defineProperty(document, 'cookie', proxyCookie); } catch(e2){} }
   } catch(e){}
 
-  // Dynamic network requests: fetch, XMLHttpRequest, sendBeacon.
+  // Dynamic network requests: fetch, XMLHttpRequest, sendBeacon, Worker and EventSource.
+  if (window.Worker) {
+    var NativeWorker = window.Worker;
+    try {
+      var ProxiedWorker = function Worker(url, options){
+        var mappedWorkerUrl = url;
+        try { if (typeof url === 'string' || (typeof URL !== 'undefined' && url instanceof URL)) mappedWorkerUrl = proxify(url); } catch(e){}
+        return new NativeWorker(mappedWorkerUrl, options);
+      };
+      ProxiedWorker.prototype = NativeWorker.prototype;
+      window.Worker = ProxiedWorker;
+    } catch(e){}
+  }
+  if (window.EventSource) {
+    var NativeEventSource = window.EventSource;
+    try {
+      var ProxiedEventSource = function EventSource(url, config){
+        var mappedEventUrl = url;
+        try { if (typeof url === 'string' || (typeof URL !== 'undefined' && url instanceof URL)) mappedEventUrl = proxify(url); } catch(e){}
+        return new NativeEventSource(mappedEventUrl, config);
+      };
+      ProxiedEventSource.prototype = NativeEventSource.prototype;
+      window.EventSource = ProxiedEventSource;
+    } catch(e){}
+  }
   if (window.fetch) {
     var nativeFetch = window.fetch;
     function mapRequestInput(input, init){
@@ -3071,7 +3177,11 @@ async function handleProxyFetch(request, targetUrl, context, initialTarget = nul
       let rewritten;
       if (types.isHtml) rewritten = rewriteHtml(text, finalUrl, endpoint);
       else if (types.isCss) rewritten = rewriteCss(text, finalUrl.href, endpoint);
-      else rewritten = rewriteJsImports(text, finalUrl.href, endpoint);
+      else {
+        const importState = { dynamicImport: false };
+        rewritten = rewriteJsImports(text, finalUrl.href, endpoint, importState);
+        if (importState.dynamicImport) rewritten = dynamicImportHelper(endpoint) + rewritten;
+      }
       outputBuffer = Buffer.from(rewritten, 'utf8');
       contentType = `${mime}; charset=utf-8`;
       const kind = types.isHtml ? 'html' : types.isCss ? 'css' : 'js';
@@ -3204,6 +3314,11 @@ export async function handleWebProxy(request, context = {}) {
         rateLimiting: true,
         exponentialBackoff: true,
         storageShim: true,
+        tlsErrorClassification: true,
+        dynamicImportRewrite: true,
+        workerRewrite: true,
+        eventSourceRewrite: true,
+        lazySrcsetRewrite: true,
         duckDuckGoSuggestions: true,
         cookieJar: false,
         loginSessions: false,
@@ -3220,6 +3335,14 @@ export async function handleWebProxy(request, context = {}) {
         supportedOnThisHost: false,
         note: 'Netlify Functions are short-lived and cannot run a persistent Cloudflare WARP tunnel. WARP needs a separate long-running gateway (warp-gateway.mjs) on a host with the WARP client in local proxy mode. This backend remains the normal proxy fallback.'
       },
+      limitations: [
+        { feature: 'websocket', supported: false, note: 'WebSocket upgrades are not relayed by this HTTP proxy.' },
+        { feature: 'webRtc', supported: false, note: 'WebRTC media and UDP are not carried by this HTTP proxy.' },
+        { feature: 'serviceWorkers', supported: false, note: 'Service workers cannot register inside the sandboxed proxied iframe; a small compatibility shim prevents page crashes.' },
+        { feature: 'cookies', supported: false, note: 'Cookies, Authorization headers and login sessions are never forwarded to upstream sites.' },
+        { feature: 'drm', supported: false, note: 'DRM/EME protected media is not decrypted or bypassed; use Open original for protected video.' },
+        { feature: 'schoolNetworkBypass', supported: false, note: 'The proxy does not bypass MDM, Securly, LGfL, DNS filtering, DPI or other school network controls. Use the diagnostics allowlist report and ask the network administrator.' }
+      ],
       deployment: {
         note: 'Netlify Functions are short-lived: connections, DNS cache and response cache are per-instance. Netlify response size/time limits also cap very large streamed media. Run proxy-server.mjs for persistent keep-alive and unlimited streaming.'
       }

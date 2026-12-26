@@ -9,7 +9,7 @@ import handler, {
   __resetProxyInternalState
 } from '../netlify/functions/web.mjs';
 
-// Regression tests for Web Proxy 8.0 reliability, compatibility, inspection and safety.
+// Regression tests for Web Proxy 9.0 reliability, compatibility, inspection and safety.
 // The normal network is replaced with deterministic mocks. One local socket test at the end
 // verifies idle-response cancellation through the real Node transport.
 const BASE = 'https://koma-reader-hz.netlify.app/api/web';
@@ -237,7 +237,7 @@ try {
   const healthRes = await handler(req('?health=1'), { ip: '127.0.0.60' });
   assert.equal(healthRes.status, 200);
   const health = await healthRes.json();
-  assert.equal(health.version, '8.0');
+  assert.equal(health.version, '9.0');
   assert.equal(health.features.inspectionEngine, true);
   assert.equal(health.features.rateLimiting, true);
   assert.equal(health.features.contentNegotiationCache, true);

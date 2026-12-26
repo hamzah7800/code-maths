@@ -73,6 +73,10 @@ async function main() {
   }
   if (!online) throw new Error('Local proxy server did not start: ' + serverLog.slice(-500));
   const health = await (await fetch(BASE + '/api/web?health=1')).json();
+  assert.equal(health.version, '9.0', 'live backend reports Web Proxy 9.0');
+  assert.equal(health.features.tlsErrorClassification, true);
+  assert.equal(health.features.dynamicImportRewrite, true);
+  assert.ok(Array.isArray(health.limitations) && health.limitations.some((item) => item.feature === 'schoolNetworkBypass' && item.supported === false), 'live backend reports that school network controls are not bypassed');
   console.log('Live proxy backend version ' + health.version + ' · policy=' + health.policy.mode + ' · rateLimit=' + health.rateLimit.limitPerMinute + '/min');
 
   try {

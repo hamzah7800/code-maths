@@ -6,7 +6,7 @@ import handler, {
   __resetProxyInternalState
 } from '../netlify/functions/web.mjs';
 
-// Offline tests for the Web Proxy 8.0 backend. No real network or DNS requests are made:
+// Offline tests for the Web Proxy 9.0 backend. No real network or DNS requests are made:
 // the network transport and DNS lookup are replaced with deterministic mocks.
 const REAL_FETCH = globalThis.fetch.bind(globalThis);
 const suggestFetchLog = [];
@@ -36,6 +36,7 @@ const DNS = {
   'cinesrc.st': [{ address: '93.184.216.37', family: 4 }],
   'vidsrc.ir': [{ address: '93.184.216.38', family: 4 }],
   'evil.example': [{ address: '93.184.216.39', family: 4 }],
+  'tls.example': [{ address: '93.184.216.43', family: 4 }],
   'xn--bcher-kva.example': [{ address: '93.184.216.40', family: 4 }],
   'onlyfans.com': [{ address: '93.184.216.41', family: 4 }],
   'blocked.example': [{ address: '93.184.216.42', family: 4 }],
@@ -51,7 +52,7 @@ __setDnsLookupForTests(async (host) => {
 });
 
 const htmlFixture = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="frame-ancestors 'none'"><meta http-equiv="refresh" content="0; url=/next"><link rel="stylesheet" href="/style.css" integrity="sha256-abc"><style>.x{background:url(img/x.png)}</style></head>
-<body><a href="/next?a=1&amp;b=2">Next</a><img src="pic.png" srcset="a.png 1x, b.png 2x"><a href="#top">Top</a><a href="javascript:alert(1)">Bad</a>
+<body><a href="/next?a=1&amp;b=2">Next</a><img src="pic.png" srcset="a.png 1x, b.png 2x"><img data-srcset="lazy-a.png 1x, lazy-b.png 2x" data-src="lazy.png"><a href="#top">Top</a><a href="javascript:alert(1)">Bad</a>
 <div style="mask-image:url(&quot;/bg.png&quot;)"></div>
 <form action="/search" method="get"><input name="q"></form>
 <form action="/post" method="post"><input name="q"></form>
@@ -122,6 +123,12 @@ __setTransportForTests(async (spec) => {
   }
   if (host === 'example.com' && path === '/app.js') {
     return new Response(jsFixture, { status: 200, headers: { 'Content-Type': 'application/javascript', 'Cache-Control': 'no-store' } });
+  }
+  if (host === 'example.com' && path === '/dynamic.js') {
+    return new Response("const a = import('./lazy-' + name + '.js');\nconst b = import(`./tpl-${id}.js`, { with: { type: 'javascript' } });\nconst c = import('./plain.js');\n", { status: 200, headers: { 'Content-Type': 'application/javascript', 'Cache-Control': 'no-store' } });
+  }
+  if (host === 'tls.example' && path === '/') {
+    throw Object.assign(new Error('certificate has expired'), { code: 'CERT_HAS_EXPIRED' });
   }
   if (host === 'example.com' && path === '/photo.jpg') {
     return new Response(new Uint8Array([255, 216, 255, 217]), {
@@ -240,7 +247,7 @@ try {
   assert.equal(health.status, 200);
   const healthBody = await health.json();
   assert.equal(healthBody.ok, true);
-  assert.equal(healthBody.version, '8.0');
+  assert.equal(healthBody.version, '9.0');
   assert.equal(healthBody.policy.mode, 'general');
   assert.equal(healthBody.policy.blockAdult, true);
   assert.equal(healthBody.policy.blockMalicious, true);
@@ -261,6 +268,12 @@ try {
   assert.ok(healthBody.deployment.note.includes('Netlify'));
   assert.ok(healthBody.limits.responseCacheMaxBytes > 0);
   assert.equal(healthBody.features.duckDuckGoSuggestions, true);
+  assert.equal(healthBody.features.tlsErrorClassification, true);
+  assert.equal(healthBody.features.dynamicImportRewrite, true);
+  assert.equal(healthBody.features.workerRewrite, true);
+  assert.equal(healthBody.features.eventSourceRewrite, true);
+  assert.equal(healthBody.features.lazySrcsetRewrite, true);
+  assert.ok(Array.isArray(healthBody.limitations) && healthBody.limitations.some((item) => item.feature === 'schoolNetworkBypass' && item.supported === false), 'health honestly reports that school network controls are not bypassed');
   assert.ok(healthBody.limits.suggestCacheEntries > 0);
 
   // ---------- DuckDuckGo autocomplete endpoint (fixed host, cached, bounded) ----------
@@ -450,6 +463,9 @@ try {
   assert.ok(html.includes(`/api/web?url=${encodeURIComponent('https://www.example.org/final/pic.png')}`), 'rewrites image src');
   assert.ok(html.includes(`/api/web?url=${encodeURIComponent('https://www.example.org/final/a.png')}`), 'rewrites srcset first entry');
   assert.ok(html.includes(`/api/web?url=${encodeURIComponent('https://www.example.org/final/b.png')}`), 'rewrites srcset second entry');
+  assert.ok(html.includes(`/api/web?url=${encodeURIComponent('https://www.example.org/final/lazy-a.png')}`), 'rewrites data-srcset first entry');
+  assert.ok(html.includes(`/api/web?url=${encodeURIComponent('https://www.example.org/final/lazy-b.png')}`), 'rewrites data-srcset second entry');
+  assert.ok(html.includes(`/api/web?url=${encodeURIComponent('https://www.example.org/final/lazy.png')}`), 'rewrites lazy image data-src');
   assert.ok(html.includes(`/api/web?url=${encodeURIComponent('https://www.example.org/style.css')}`), 'rewrites stylesheet link');
   assert.ok(html.includes('<form action="' + BASE + '" method="get">'), 'GET form action points at the proxy endpoint');
   assert.ok(html.includes('<input type="hidden" name="url" value="https://www.example.org/search">'), 'GET form keeps the upstream target in a hidden input');
@@ -520,6 +536,22 @@ try {
   assert.ok(js.includes(`const s = "from './string.js'";`), 'does not rewrite ordinary strings');
   assert.ok(js.includes(`const re = /from '.\\/regex.js'/g;`), 'does not corrupt regex literals');
   assert.ok(js.includes('const t = `import("./template.js")`;'), 'does not rewrite template literals');
+
+  // Computed and template dynamic imports are wrapped with the runtime resolver; literal
+  // dynamic imports keep the direct proxy rewrite.
+  const dynamicRes = await handler(req('?url=' + encodeURIComponent('https://example.com/dynamic.js')), { ip: '127.0.0.50' });
+  assert.equal(dynamicRes.status, 200);
+  const dynamicJs = await dynamicRes.text();
+  assert.ok(dynamicJs.includes('__cmProxyResolveDynamicImport_9_0'), 'computed dynamic import gets the resolver helper');
+  assert.ok(dynamicJs.includes('"https://example.com/dynamic.js"'), 'helper base URL is the upstream module URL');
+  assert.ok(dynamicJs.includes("import('" + BASE + '?url=' + encodeURIComponent('https://example.com/plain.js') + "')"), 'literal dynamic import stays directly rewritten');
+  assert.ok(dynamicJs.includes('import(__cmProxyResolveDynamicImport_9_0((`./tpl-${id}.js`), "https://example.com/dynamic.js"), { with: { type: \'javascript\' } })'), 'template dynamic import is resolved at runtime with options preserved');
+  assert.match(dynamicRes.headers.get('x-proxy-rewrite') || '', /^js;rewrites=/);
+
+  // TLS failures are reported separately, and certificate checks are never bypassed.
+  const tlsRes = await handler(req('?url=' + encodeURIComponent('https://tls.example/') + '&format=json'), { ip: '127.0.0.50' });
+  assert.equal(tlsRes.status, 502);
+  assert.equal((await tlsRes.json()).code, 'TLS_FAILED');
 
   // ---------- Binary / JSON / HEAD / ranges / streaming ----------
   const imgRes = await handler(req('?url=' + encodeURIComponent('https://example.com/photo.jpg')), { ip: '127.0.0.50' });
@@ -674,6 +706,9 @@ try {
   const shimJs = await shim.text();
   for (const expected of ['__cmProxyShim', 'localStorage', 'serviceWorker', 'XMLHttpRequest', 'history', 'pushState', 'cm-proxy-url', 'realParent', 'caches']) {
     assert.ok(shimJs.includes(expected), 'shim includes ' + expected);
+  }
+  for (const expected of ['ProxiedWorker', 'NativeWorker', 'ProxiedEventSource', 'window.Worker']) {
+    assert.ok(shimJs.includes(expected), 'shim routes dynamic workers/events through the proxy: ' + expected);
   }
 
   // ---------- Disabled switch and unsupported methods ----------
