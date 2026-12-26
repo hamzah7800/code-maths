@@ -43,7 +43,7 @@ window.CM_WEB_PROXY_CONFIG = {
   // list to show administrators which legitimate hosts Code Maths needs. It never attempts to
   // bypass MDM, Securly, LGfL, DPI, DNS filtering or any other network control.
   allowlistServices: [
-    { service: 'Code Maths site and Web Proxy 10.0 backend', hosts: ['koma-reader-hz.netlify.app'], reason: 'Hosts the static Code Maths site and the /api/web, /api/proxy and /api/anix backend functions (HTTPS 443).', required: true },
+    { service: 'Code Maths site and Web Proxy 11.0 backend', hosts: ['koma-reader-hz.netlify.app'], reason: 'Hosts the static Code Maths site and the /api/web, /api/proxy and /api/anix backend functions (HTTPS 443).', required: true },
     { service: 'DuckDuckGo search and suggestions', hosts: ['duckduckgo.com', 'html.duckduckgo.com'], reason: 'Search results and the fixed-host autocomplete endpoint used by the address bar.', required: false },
     { service: 'Public diagnostic targets', hosts: ['en.wikipedia.org', 'example.com', 'cdn.jsdelivr.net', 'fonts.gstatic.com', 'httpbin.org', 'www.w3.org'], reason: 'Live HTML, HTTP, CSS, JavaScript, image, font, JSON, PDF/download, Range and redirect checks in Diagnostics.', required: false },
     { service: 'Koma reader provider relay', hosts: ['api.mangadex.org', 'uploads.mangadex.org', 'mangafire.to', '1manga.co', 'api.asurascans.com', 'mangakatana.com', 'mangaread.org', 'mangapill.com', 'graphql.anilist.co', 'kitsu.io', 'api.tenrai.org', 'api.mangabaka.org', 'api.mangaupdates.com', 'api.myanimelist.net'], reason: 'Server-side fixed-route providers used by the Koma tab. Traffic goes from the backend, not the iPad.', required: false },

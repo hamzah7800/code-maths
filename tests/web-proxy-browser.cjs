@@ -1,5 +1,5 @@
 'use strict';
-// Real-browser smoke test for the Web Proxy 10.0 UI using Playwright.
+// Real-browser smoke test for the Web Proxy 11.0 UI using Playwright.
 // - Serves the real site with proxy-server.mjs on a test port.
 // - Mocks ONLY /api/web responses (health, page navigations and diagnostics) so the UI can be
 //   tested deterministically. Live website tests are run separately and are not mocked.
@@ -18,7 +18,7 @@ const PAGE_PATH = '/proxy/';
 const MOCK_HEALTH = {
   ok: true,
   service: 'Code Maths Web Proxy',
-  version: '10.0',
+  version: '11.0',
   enabled: true,
   policy: { mode: 'general', allowlistMode: false, blockAdult: true, blockMalicious: true, blockDangerousDownloads: true, note: 'heuristic' },
   allowlist: { custom: false, hosts: ['archive.org', 'cinesrc.st', 'vidsrc.ir', 'vidsrc2.ru', 'vidsrc.sh'] },
@@ -315,13 +315,50 @@ async function loadByOmnibox(page, value) {
   await page.press('#addressInput', 'Enter');
 }
 
+async function openMenuItem(page, id) {
+  await page.click('#menuBtn');
+  await page.waitForSelector('#moreMenu:not([hidden])');
+  await page.click('#' + id);
+  await page.waitForFunction(() => document.getElementById('moreMenu').hidden === true);
+}
+
+async function openDiagnostics(page) {
+  await openMenuItem(page, 'diagnosticsBtn');
+  await page.waitForSelector('#diagnosticsPanel:not(.hidden)');
+}
+
+async function openSettings(page) {
+  if (await page.locator('#settingsBack').evaluate((el) => el.classList.contains('show'))) return;
+  await openMenuItem(page, 'settingsBtn');
+  await page.waitForSelector('#settingsBack.show');
+}
+
+async function openWarpSettings(page) {
+  await openSettings(page);
+  if (!(await page.locator('#warpSection').evaluate((el) => el.classList.contains('open')))) {
+    await page.click('#warpSectionToggle');
+  }
+  await page.waitForFunction(() => document.getElementById('warpSection').classList.contains('open'));
+}
+
 async function scenarioControls(browser) {
   const { context, page, pageErrors } = await newPage(browser, { clipboard: true });
 
   assert.equal(await page.title(), 'Web Proxy — Code Maths Arcade');
-  for (const id of ['backBtn', 'forwardBtn', 'reloadBtn', 'homeBtn', 'addressInput', 'copyUrlBtn', 'openOriginalBtn', 'fullscreenBtn', 'newTabBtn', 'cloakBtn', 'diagnosticsBtn', 'clearSessionBtn', 'settingsBtn', 'securePill', 'progressBar', 'frame', 'pageTabs', 'pageTabList', 'newPageTabBtn', 'duplicatePageTabBtn', 'restorePageTabBtn', 'warpIntegrationState', 'runGroupBtn', 'compatLabBtn', 'compareDiagBtn', 'diagCompareBox', 'compatLabBox', 'homeRecent']) {
+  for (const id of ['backBtn', 'forwardBtn', 'reloadBtn', 'duplicateBtn', 'newBtn', 'openOriginalBtn', 'menuBtn', 'moreMenu', 'addressInput', 'goBtn', 'copyUrlBtn', 'fullscreenBtn', 'newTabBtn', 'cloakBtn', 'bookmarkBtn', 'diagnosticsBtn', 'clearSessionBtn', 'settingsBtn', 'securePill', 'progressBar', 'frame', 'pageTabs', 'pageTabList', 'restorePageTabBtn', 'warpIntegrationState', 'runGroupBtn', 'compatLabBtn', 'compareDiagBtn', 'diagCompareBox', 'compatLabBox', 'homeRecent']) {
     assert.equal(await page.locator('#' + id).count(), 1, 'control #' + id + ' exists');
   }
+  const primaryControls = await page.locator('.topbar .primary-controls button').evaluateAll((btns) => btns.map((b) => b.id));
+  assert.deepEqual(primaryControls, ['backBtn', 'forwardBtn', 'reloadBtn', 'duplicateBtn', 'newBtn', 'openOriginalBtn'], 'main toolbar has exactly the six required primary controls');
+  assert.equal(await page.locator('#homeBtn').count(), 0, 'removed home shortcut is not in the toolbar');
+  assert.equal(await page.locator('#quickRow').count(), 0, 'quick links strip is removed');
+  assert.equal(await page.getAttribute('#menuBtn', 'aria-expanded'), 'false');
+  await page.click('#menuBtn');
+  await page.waitForSelector('#moreMenu:not([hidden])');
+  assert.equal(await page.getAttribute('#menuBtn', 'aria-expanded'), 'true');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.getElementById('moreMenu').hidden === true);
+  assert.equal(await page.getAttribute('#menuBtn', 'aria-expanded'), 'false');
   const sandbox = await page.locator('#frame').getAttribute('sandbox');
   assert.ok(sandbox.includes('allow-scripts') && sandbox.includes('allow-forms') && sandbox.includes('allow-popups'), 'iframe keeps the sandbox permissions');
   assert.ok(!sandbox.includes('allow-same-origin'), 'iframe never grants allow-same-origin');
@@ -355,9 +392,21 @@ async function scenarioControls(browser) {
   assert.equal(await page.locator('#forwardBtn').isDisabled(), false, 'forward enabled after going back');
   await page.click('#forwardBtn');
   await page.waitForFunction(() => document.getElementById('addressInput').value === 'http://example.com/plain');
+  await page.waitForFunction(() => document.getElementById('frame').classList.contains('show') && document.getElementById('loader').classList.contains('hidden'));
 
-  // Copy URL.
-  await page.click('#copyUrlBtn');
+  // Refresh reloads the current destination once and settles the loading indicator.
+  const refreshRequests = [];
+  const onRefreshRequest = (req) => { if (req.method() === 'GET' && req.url().includes('/api/web?url=' + encodeURIComponent('http://example.com/plain'))) refreshRequests.push(req.url()); };
+  page.on('request', onRefreshRequest);
+  await page.click('#reloadBtn');
+  await page.waitForFunction(() => document.getElementById('frame').classList.contains('show') && document.getElementById('loader').classList.contains('hidden'));
+  await page.waitForTimeout(150);
+  page.off('request', onRefreshRequest);
+  assert.equal(refreshRequests.length, 1, 'Refresh requests the current destination once');
+  assert.equal(await page.locator('#loadSpinner').isVisible(), false, 'loading indicator settles after Refresh');
+
+  // Copy URL from the More menu.
+  await openMenuItem(page, 'copyUrlBtn');
   await page.waitForFunction(() => document.getElementById('toast').textContent === 'URL copied');
   const clipboard = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
   if (clipboard) assert.equal(clipboard, 'http://example.com/plain');
@@ -368,19 +417,24 @@ async function scenarioControls(browser) {
   const originalPage = await popupPromise;
   await originalPage.waitForLoadState('domcontentloaded').catch(() => {});
   assert.ok(originalPage.url().startsWith('http://example.com/plain'), 'Open original opens the upstream URL, got ' + originalPage.url());
+  assert.match(await page.locator('#toast').textContent(), /Opened the original website/i);
   await originalPage.close();
+  await page.evaluate(() => { window.__realOpen = window.open; window.open = () => null; });
+  await page.click('#openOriginalBtn');
+  await page.waitForFunction(() => /blocked the new tab/i.test(document.getElementById('toast').textContent));
+  await page.evaluate(() => { window.open = window.__realOpen; });
 
-  // New tab opens the proxied URL in a new tab.
+  // Open in browser tab (More menu) opens the proxied URL in a new browser tab.
   const proxiedPopupPromise = context.waitForEvent('page');
-  await page.click('#newTabBtn');
+  await openMenuItem(page, 'newTabBtn');
   const proxiedPopup = await proxiedPopupPromise;
   await proxiedPopup.waitForLoadState('domcontentloaded').catch(() => {});
   assert.ok(proxiedPopup.url().includes('/api/web?url=' + encodeURIComponent('http://example.com/plain')), 'new tab opens the proxied URL');
   await proxiedPopup.close();
 
-  // Cloaked tab uses about:blank with a nested iframe.
+  // Cloaked tab (More menu) uses about:blank with a nested iframe only after a user action.
   const cloakPopupPromise = context.waitForEvent('page');
-  await page.click('#cloakBtn');
+  await openMenuItem(page, 'cloakBtn');
   const cloakPopup = await cloakPopupPromise;
   await cloakPopup.waitForLoadState('domcontentloaded').catch(() => {});
   assert.equal(cloakPopup.url(), 'about:blank');
@@ -413,15 +467,14 @@ async function scenarioControls(browser) {
   assert.equal(await page.locator('#proxyErrorCard').count(), 0, 'upstream 404 does not show the proxy error card');
 
   // Settings dialog.
-  await page.click('#settingsBtn');
-  await page.waitForSelector('#settingsBack.show');
+  await openSettings(page);
   assert.equal(await page.locator('#backendInput').count(), 1);
   assert.equal(await page.locator('#engineSelect option').count(), 3);
   await page.click('#closeSettingsBtn');
   await page.waitForFunction(() => !document.getElementById('settingsBack').classList.contains('show'));
 
   // Clear browsing session resets history, frame and session storage.
-  await page.click('#clearSessionBtn');
+  await openMenuItem(page, 'clearSessionBtn');
   await page.waitForFunction(() => !document.getElementById('stage').classList.contains('hidden') && document.getElementById('addressInput').value === '');
   assert.equal(await page.locator('#backBtn').isDisabled(), true);
   assert.equal(await page.locator('#forwardBtn').isDisabled(), true);
@@ -435,8 +488,7 @@ async function scenarioControls(browser) {
 
 async function scenarioDiagnostics(browser) {
   const { context, page, pageErrors } = await newPage(browser, { clipboard: true });
-  await page.click('#diagnosticsBtn');
-  await page.waitForSelector('#diagnosticsPanel:not(.hidden)');
+  await openDiagnostics(page);
   assert.equal(await page.locator('#frame').evaluate((el) => el.classList.contains('show')), false);
   await page.click('#runDiagBtn');
   await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed '), null, { timeout: 15000 });
@@ -476,7 +528,7 @@ async function scenarioDiagnostics(browser) {
   const shimRow = findRow('Compatibility shim');
   assert.ok(shimRow && shimRow[0].includes('✓'), 'Compatibility shim row passes');
   assert.equal(shimRow[10], 'live'); assert.equal(shimRow[11], 'proxy');
-  assert.match(shimRow[3], /v10 hooks/);
+  assert.match(shimRow[3], /v11 hooks/);
   const rewriteRow = findRow('HTML rewrite header');
   assert.ok(rewriteRow && rewriteRow[0].includes('✓'), 'HTML rewrite header row passes');
   assert.equal(rewriteRow[10], 'live'); assert.equal(rewriteRow[11], 'proxy');
@@ -551,7 +603,7 @@ async function scenarioDiagnostics(browser) {
   assert.equal(httpRow[1], 'http://example.com/');
   const backendRow = findRow('Backend health');
   assert.ok(backendRow && backendRow[0].includes('✓'), 'backend health row passes');
-  assert.match(backendRow[2], /Code Maths Web Proxy v10\.0/);
+  assert.match(backendRow[2], /Code Maths Web Proxy v11.0/);
   const dnsRow = findRow('DNS resolution');
   assert.ok(dnsRow && dnsRow[0].includes('✓'), 'DNS inspection row passes');
   assert.match(dnsRow[2], /example\.com → 93\.184\.216\.34/);
@@ -583,7 +635,7 @@ async function scenarioDiagnostics(browser) {
   await page.click('#copyAllowlistReportBtn');
   await page.waitForFunction(() => document.getElementById('toast').textContent === 'Allowlist report copied');
   const allowClipboard = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
-  assert.match(allowClipboard, /CODE MATHS — WEB PROXY 10\.0 SCHOOL \/ MANAGED-NETWORK ALLOWLIST REPORT/);
+  assert.match(allowClipboard, /CODE MATHS — WEB PROXY 11\.0 SCHOOL \/ MANAGED-NETWORK ALLOWLIST REPORT/);
   const allowDownloadPromise = page.waitForEvent('download');
   await page.click('#downloadAllowlistBtn');
   const allowDownload = await allowDownloadPromise;
@@ -625,7 +677,7 @@ async function scenarioDiagnostics(browser) {
   const download = await downloadPromise;
   assert.match(download.suggestedFilename(), /^code-maths-proxy-diagnostics-.*\.json$/);
   const exported = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
-  assert.equal(exported.health.version, '10.0');
+  assert.equal(exported.health.version, '11.0');
   assert.ok(exported.rows.length >= 44, 'exported diagnostics include every row');
   assert.ok(exported.rows.some((row) => String(row.test).startsWith('HTML')));
   await page.click('#clearDiagBtn');
@@ -654,7 +706,7 @@ async function scenarioDiagnostics(browser) {
   await page.click('#closeDiagBtn');
   await loadByOmnibox(page, 'https://example.com/probe-me');
   await page.waitForFunction(() => document.getElementById('frame').classList.contains('show'));
-  await page.click('#diagnosticsBtn');
+  await openDiagnostics(page);
   await page.click('#inspectPageBtn');
   await page.waitForFunction(() => !document.getElementById('inspectBox').classList.contains('hidden') && document.getElementById('inspectOutput').textContent.includes('Final URL:'), null, { timeout: 8000 });
   const inspectText = await page.locator('#inspectOutput').textContent();
@@ -717,9 +769,7 @@ async function scenarioWarp(browser) {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 
   // Open WARP settings inside the existing proxy settings dialog.
-  await page.click('#warpPill');
-  await page.waitForSelector('#settingsBack.show');
-  await page.waitForFunction(() => document.getElementById('warpSection').classList.contains('open'));
+  await openWarpSettings(page);
   assert.equal(await page.getAttribute('#warpSectionToggle', 'aria-expanded'), 'true');
   assert.equal(await page.locator('#warpAvailability').textContent(), 'Disabled — not configured');
   assert.equal(await page.locator('#warpConnection').textContent(), 'Not connected');
@@ -827,9 +877,7 @@ async function scenarioWarp(browser) {
   await page.waitForFunction(() => !document.getElementById('proxyErrorCard') && !document.getElementById('stage').classList.contains('hidden'));
 
   // Return to normal proxy routing button switches the routing mode immediately.
-  await page.click('#warpPill');
-  await page.waitForSelector('#settingsBack.show');
-  await page.waitForFunction(() => document.getElementById('warpSection').classList.contains('open'));
+  await openWarpSettings(page);
   await page.click('#warpNormalBtn');
   await page.waitForFunction(() => document.getElementById('warpModeControl').dataset.mode === 'normal');
   assert.equal(await page.locator('#warpRoutingMode').textContent(), 'Normal proxy');
@@ -860,8 +908,7 @@ async function scenarioWarp(browser) {
 
   // Automatic mode uses WARP only when the gateway confirms it is connected.
   warp.state.mode = 'confirmed';
-  await page.click('#warpPill');
-  await page.waitForSelector('#settingsBack.show');
+  await openWarpSettings(page);
   await page.click('#warpCheckBtn');
   await page.waitForFunction(() => document.getElementById('warpNoticeText').textContent.includes('WARP connection confirmed'), null, { timeout: 10000 });
   await page.waitForFunction(() => document.getElementById('warpRoutingMode').textContent.includes('Automatic — using WARP gateway'), null, { timeout: 10000 });
@@ -877,8 +924,7 @@ async function scenarioWarp(browser) {
 
   // Explicit WARP-only mode must never silently fall back to the normal proxy.
   warp.state.mode = 'unavailable';
-  await page.click('#warpPill');
-  await page.waitForSelector('#settingsBack.show');
+  await openWarpSettings(page);
   await page.click('#warpModeControl [data-warp-mode="warp"]');
   await page.click('#warpCheckBtn');
   await page.waitForFunction(() => document.getElementById('warpNoticeText').textContent.includes('WARP is not connected'), null, { timeout: 10000 });
@@ -904,8 +950,7 @@ async function scenarioWarp(browser) {
   // Wrong gateway token fails closed and never shows WARP as connected.
   await page.click('#proxyHomeBtn');
   await page.waitForFunction(() => !document.getElementById('proxyErrorCard') && !document.getElementById('stage').classList.contains('hidden'));
-  await page.click('#warpPill');
-  await page.waitForSelector('#settingsBack.show');
+  await openWarpSettings(page);
   await page.fill('#warpTokenInput', 'wrong-gateway-token');
   await page.click('#warpCheckBtn');
   await page.waitForFunction(() => document.getElementById('warpNoticeText').textContent.includes('access token'), null, { timeout: 10000 });
@@ -925,8 +970,7 @@ async function scenarioWarp(browser) {
   await page.waitForFunction(() => document.getElementById('warpNoticeText').textContent.includes('WARP connection confirmed'), null, { timeout: 10000 });
   await page.click('#closeSettingsBtn');
   await page.waitForFunction(() => !document.getElementById('settingsBack').classList.contains('show'));
-  await page.click('#diagnosticsBtn');
-  await page.waitForSelector('#diagnosticsPanel:not(.hidden)');
+  await openDiagnostics(page);
   await page.click('#runDiagBtn');
   await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed '), null, { timeout: 15000 });
   const status = await page.locator('#diagStatus').textContent();
@@ -998,8 +1042,7 @@ async function scenarioCompatibility(browser) {
 
 async function scenarioRetest(browser) {
   const { context, page, pageErrors } = await newPage(browser);
-  await page.click('#diagnosticsBtn');
-  await page.waitForSelector('#diagnosticsPanel:not(.hidden)');
+  await openDiagnostics(page);
   MOCK_STATE.failOnce.add('https://httpbin.org/json');
   await page.click('#runDiagBtn');
   await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed '), null, { timeout: 15000 });
@@ -1076,7 +1119,7 @@ async function scenarioShim(browser) {
   assert.equal(result.shim.fetchLocationOrigin, 200, 'fetch built from location.origin succeeds');
   assert.equal(result.address, 'https://example.test/shim-route/', 'parent address bar follows SPA pushState');
   await page.waitForTimeout(200);
-  const shimDocumentGets = requests.filter((r) => r.method === 'GET' && r.url.includes('/api/web?url=' + encodeURIComponent('https://example.test/shim-page')));
+  const shimDocumentGets = requests.filter((r) => r.method === 'GET' && r.url.includes('/api/web?url=' + encodeURIComponent('https://example.test/shim-page')) && !r.url.includes('&inspect=1'));
   assert.equal(shimDocumentGets.length, 1, 'pushState must not reload the page through the proxy (saw ' + shimDocumentGets.length + ' document GETs)');
   assert.ok(requests.some((r) => r.method === 'GET' && r.url.includes('/api/web?url=' + encodeURIComponent('https://example.test/shim-route/api/after-push'))), 'relative fetch resolves against the virtual SPA URL');
   assert.ok(requests.some((r) => r.method === 'GET' && r.url.includes('/api/web?url=' + encodeURIComponent('https://example.test/api/request-object'))), 'Request objects are routed through the proxy');
@@ -1088,6 +1131,45 @@ async function scenarioShim(browser) {
   await shimFrame.evaluate(() => { document.getElementById('inner-link').click(); });
   await navPromise;
   assert.deepEqual(pageErrors, [], 'no uncaught page errors in shim scenario');
+  await context.close();
+}
+
+async function scenarioVitePreload(browser) {
+  const shimSource = await fetch(BASE + '/api/web?__proxy_shim=1').then((res) => res.text());
+  const { context, page, pageErrors } = await newPage(browser);
+  const requests = [];
+  page.on('request', (req) => requests.push(req.url()));
+  const fixture = `<!doctype html><html><head><base href="https://example.test/vite-page"><meta name="cm-proxy-final-url" content="https://example.test/vite-page"><script>${shimSource.replace(/<\/script/gi, '<\\/script')}</script></head><body><p>Vite preload fixture</p><script>
+(function(){
+  var scriptLink = document.createElement('link');
+  scriptLink.rel = 'modulepreload'; scriptLink.as = 'script';
+  scriptLink.href = '/offshoot_assets/chunk-a.js';
+  document.head.appendChild(scriptLink);
+  var cssLink = document.createElement('link');
+  cssLink.rel = 'stylesheet';
+  cssLink.href = '/offshoot_assets/style-a.css';
+  document.head.appendChild(cssLink);
+  var result = { scriptAttr: scriptLink.getAttribute('href'), cssAttr: cssLink.getAttribute('href') };
+  setTimeout(function(){ try { window.top.postMessage({ source: 'test-vite', result: result }, '*'); } catch (e) {} }, 500);
+})();
+</script></body></html>`;
+  MOCK_STATE.customPages['https://example.test/vite-page'] = { body: fixture };
+  await page.evaluate(() => {
+    window.__viteTest = null;
+    window.addEventListener('message', (event) => {
+      if (event.data && event.data.source === 'test-vite') window.__viteTest = event.data.result;
+    });
+  });
+  await loadByOmnibox(page, 'https://example.test/vite-page');
+  await page.waitForFunction(() => Boolean(window.__viteTest), null, { timeout: 8000 });
+  const result = await page.evaluate(() => window.__viteTest);
+  assert.ok(result.scriptAttr.includes('/api/web?url=' + encodeURIComponent('https://example.test/offshoot_assets/chunk-a.js')), 'Vite preload script link is routed through the proxy');
+  assert.ok(result.cssAttr.includes('/api/web?url=' + encodeURIComponent('https://example.test/offshoot_assets/style-a.css')), 'Vite preload stylesheet link is routed through the proxy');
+  await page.waitForTimeout(200);
+  assert.ok(requests.some((url) => url.includes('/api/web?url=' + encodeURIComponent('https://example.test/offshoot_assets/chunk-a.js'))), 'Vite preload script requested through the proxy');
+  assert.ok(requests.some((url) => url.includes('/api/web?url=' + encodeURIComponent('https://example.test/offshoot_assets/style-a.css'))), 'Vite preload stylesheet requested through the proxy');
+  assert.equal(requests.some((url) => new URL(url).pathname === '/offshoot_assets/chunk-a.js' || new URL(url).pathname === '/offshoot_assets/style-a.css'), false, 'Vite preload never resolves against the proxy host root');
+  assert.deepEqual(pageErrors, [], 'no uncaught page errors in Vite preload scenario');
   await context.close();
 }
 
@@ -1155,8 +1237,8 @@ async function scenarioAppsPlayerAndSearch(browser) {
   assert.ok((await page.locator('#frame').getAttribute('src')).includes('duckduckgo.com'), 'non-URL text searches through DuckDuckGo');
   const storedHistory = await page.evaluate(() => localStorage.getItem('cm.proxy.searchHistory.v1'));
   assert.ok(storedHistory && storedHistory.includes('matrix'), 'search query is saved in local search history');
-  await page.click('#homeBtn');
-  await page.waitForFunction(() => !document.getElementById('homeHistory').hidden);
+  await page.click('#newBtn');
+  await page.waitForFunction(() => document.getElementById('addressInput').value === '' && !document.getElementById('homeHistory').hidden);
   assert.ok((await page.locator('#homeHistory').textContent()).includes('matrix'), 'home page shows search history chips');
   await page.click('#clearHomeHistoryBtn');
   await page.waitForFunction(() => document.getElementById('homeHistory').hidden);
@@ -1235,8 +1317,7 @@ async function scenarioV9Features(browser) {
   }
 
   // Appearance setting persists and applies the explicit theme.
-  await page.click('#settingsBtn');
-  await page.waitForSelector('#settingsBack.show');
+  await openSettings(page);
   assert.ok((await page.locator('#storageNote').textContent()).length > 10, 'storage note explains browser storage state');
   await page.selectOption('#themeSelect', 'dark');
   await page.click('#saveSettingsBtn');
@@ -1249,13 +1330,13 @@ async function scenarioV9Features(browser) {
   // Bookmarks: add, persist, show on home, and appear in address-bar suggestions.
   await loadByOmnibox(page, 'https://example.com/bookmarked');
   await page.waitForFunction(() => document.getElementById('frame').classList.contains('show') && document.getElementById('loader').classList.contains('hidden'));
-  await page.click('#bookmarkBtn');
+  await openMenuItem(page, 'bookmarkBtn');
   await page.waitForFunction(() => document.getElementById('toast').textContent === 'Bookmark added');
   assert.equal(await page.getAttribute('#bookmarkBtn', 'aria-pressed'), 'true');
-  assert.equal(await page.locator('#bookmarkBtn').textContent(), '★');
+  assert.equal(await page.locator('#bookmarkBtn').textContent(), 'Remove bookmark');
   assert.match(await page.evaluate(() => localStorage.getItem('cm.proxy.bookmarks.v1')), /example\.com\/bookmarked/);
-  await page.click('#homeBtn');
-  await page.waitForFunction(() => !document.getElementById('homeBookmarks').hidden);
+  await page.click('#newBtn');
+  await page.waitForFunction(() => document.getElementById('addressInput').value === '' && !document.getElementById('homeBookmarks').hidden);
   assert.ok((await page.locator('#homeBookmarks .home-history-chip').getAttribute('title') || '').includes('https://example.com/bookmarked'), 'home bookmark chip points at the bookmarked URL');
   await page.waitForFunction(() => !document.getElementById('homeRecent').hidden);
   assert.ok((await page.locator('#homeRecentChips .home-history-chip').first().getAttribute('title') || '').includes('https://example.com/bookmarked'), 'home recent chips list recently visited sites');
@@ -1279,12 +1360,14 @@ async function scenarioV9Features(browser) {
   await loadByOmnibox(page, 'https://slow.test/');
   await page.waitForSelector('#stopBtn:not([hidden])');
   assert.equal(await page.locator('#goBtn').isVisible(), false, 'Go is replaced by Stop while loading');
+  assert.equal(await page.locator('#loadSpinner').isVisible(), true, 'address bar shows a loading indicator while loading');
   await page.click('#stopBtn');
   await page.waitForSelector('#proxyErrorCard');
   assert.match(await page.locator('#proxyErrorCard h2').textContent(), /Loading stopped/);
   assert.match(await page.locator('#proxyErrorCard code').textContent(), /LOAD_STOPPED/);
   assert.equal(await page.locator('#stopBtn').isVisible(), false, 'Stop hides after cancellation');
   assert.equal(await page.locator('#goBtn').isVisible(), true, 'Go returns after cancellation');
+  assert.equal(await page.locator('#loadSpinner').isVisible(), false, 'address bar loading indicator hides after Stop');
   assert.ok(await page.locator('#progressBar').evaluate((el) => el.classList.contains('hidden')), 'progress hides after Stop');
   assert.deepEqual(pageErrors, [], 'no uncaught page errors in v9 features scenario');
   await context.close();
@@ -1302,17 +1385,23 @@ async function scenarioResponsive(browser) {
     const { context, page, pageErrors } = await newPage(browser, { viewport, hasTouch: cfg.hasTouch });
     assert.ok(await page.locator('#addressInput').isVisible(), 'address bar is visible at ' + viewport.width + 'px');
     assert.ok(await page.locator('#homeForm').isVisible(), 'home search is visible at ' + viewport.width + 'px');
-    assert.ok(await page.locator('#diagnosticsBtn').isVisible(), 'diagnostics button is visible at ' + viewport.width + 'px');
-    assert.ok(await page.locator('#stopBtn').count() === 1 && await page.locator('#bookmarkBtn').isVisible(), 'Stop and bookmark controls exist on ' + cfg.name);
+    assert.ok(await page.locator('#menuBtn').isVisible(), 'More menu button is visible at ' + viewport.width + 'px');
+    assert.equal(await page.locator('.topbar .primary-controls button').count(), 6, 'six primary controls exist at ' + viewport.width + 'px');
+    await page.click('#menuBtn');
+    await page.waitForSelector('#moreMenu:not([hidden])');
+    assert.ok(await page.locator('#diagnosticsBtn').isVisible(), 'diagnostics controls are reachable from the More menu at ' + viewport.width + 'px');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.getElementById('moreMenu').hidden === true);
+    assert.ok(await page.locator('#stopBtn').count() === 1 && await page.locator('#bookmarkBtn').count() === 1, 'Stop and bookmark controls exist on ' + cfg.name);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 2, 'no horizontal overflow at ' + viewport.width + 'px (overflow ' + overflow + 'px)');
-    await page.click('#newPageTabBtn');
+    await page.click('#newBtn');
     await page.waitForFunction(() => document.querySelectorAll('#pageTabList .page-tab').length === 2);
     const tabsOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(tabsOverflow <= 2, 'new page tab strip does not overflow at ' + viewport.width + 'px (overflow ' + tabsOverflow + 'px)');
     assert.ok(await page.locator('#pageTabList .page-tab').nth(1).isVisible(), 'new page tab is visible at ' + viewport.width + 'px');
     const layout = await page.evaluate(() => {
-      const icon = document.querySelector('#diagnosticsBtn');
+      const icon = document.querySelector('.primary-controls .icon-btn');
       const input = document.querySelector('#addressInput');
       const styles = Array.from(document.querySelectorAll('style')).map((s) => s.textContent).join('\n');
       return {
@@ -1358,7 +1447,7 @@ async function scenarioPageTabs(browser) {
   assert.equal(await tabCount(), 1, 'first page tab holds the browsing session');
 
   // New tab starts blank and hides the previous page without leaving a stale frame.
-  await page.click('#newPageTabBtn');
+  await page.click('#newBtn');
   await page.waitForFunction(() => document.querySelectorAll('#pageTabList .page-tab').length === 2 && document.getElementById('addressInput').value === '');
   assert.equal(await tabCount(), 2);
   assert.equal(await page.locator('#frame').evaluate((el) => el.classList.contains('show')), false, 'new blank tab hides the page frame');
@@ -1394,7 +1483,7 @@ async function scenarioPageTabs(browser) {
   assert.equal(await page.locator('#forwardBtn').isDisabled(), true);
 
   // Duplicate the active tab, then close and restore it.
-  await page.click('#duplicatePageTabBtn');
+  await page.click('#duplicateBtn');
   await page.waitForFunction(() => document.querySelectorAll('#pageTabList .page-tab').length === 3 && document.getElementById('addressInput').value.endsWith('/tab-c'));
   assert.equal(await page.locator('#toast').textContent(), 'Tab duplicated');
   await frameShown();
@@ -1402,7 +1491,7 @@ async function scenarioPageTabs(browser) {
   await page.waitForFunction(() => document.querySelectorAll('#pageTabList .page-tab').length === 2);
   assert.equal(await page.locator('#toast').textContent(), 'Tab closed');
   assert.equal(await page.locator('#restorePageTabBtn').isDisabled(), false, 'closed tab can be restored');
-  await page.click('#restorePageTabBtn');
+  await openMenuItem(page, 'restorePageTabBtn');
   await page.waitForFunction(() => document.querySelectorAll('#pageTabList .page-tab').length === 3 && document.getElementById('addressInput').value.endsWith('/tab-c'));
   assert.equal(await page.locator('#toast').textContent(), 'Tab restored');
   await frameShown();
@@ -1446,13 +1535,14 @@ async function main() {
     await scenarioCompatibility(browser);
     await scenarioRetest(browser);
     await scenarioShim(browser);
+    await scenarioVitePreload(browser);
     await scenarioCanvasFixture(browser);
     await scenarioWarp(browser);
     await scenarioAppsPlayerAndSearch(browser);
     await scenarioV9Features(browser);
     await scenarioPageTabs(browser);
     await scenarioResponsive(browser);
-    console.log('Web proxy browser smoke tests passed: browser controls, security indicator, history, copy URL, open original, new/cloak tabs, error screens, upstream-vs-proxy errors, clear session, settings, diagnostics table and new component tools, compatibility banner, retest/export/copy/clear/inspect, shim SPA history/anchors/fetch, HTML5 canvas/WebGL fixture, WebGL/WebRTC/WebSocket capability checks, WARP settings/routing/health/credential isolation, built-in app tabs, proxy player mode, DuckDuckGo suggestions/history, Xbox capability panel and responsive layouts (mocked backend/gateway; live edge checks are separate).');
+    console.log('Web proxy browser smoke tests passed: minimalist six-control toolbar, More menu, security indicator, history, Refresh single request, copy URL, open original, duplicate/new page tabs, error screens, upstream-vs-proxy errors, clear session, settings, diagnostics table and new component tools, compatibility banner, retest/export/copy/clear/inspect, shim SPA history/anchors/fetch, Vite preload asset routing, HTML5 canvas/WebGL fixture, WebGL/WebRTC/WebSocket capability checks, WARP settings/routing/health/credential isolation, built-in app tabs, proxy player mode, DuckDuckGo suggestions/history, Xbox capability panel and responsive layouts (mocked backend/gateway; live edge checks are separate).');
   } catch (error) {
     console.error('\nWeb proxy browser smoke test failed:', (error && error.stack) || error);
     if (serverLog) console.error('\n--- server log ---\n' + serverLog.slice(-3000));

@@ -246,7 +246,7 @@
   }
 </style>
 <style id="proxy9-ui">
-  /* Web Proxy 10.0: clean, flat browser chrome with safe-area and touch support. */
+  /* Web Proxy 11.0: minimalist browser chrome with safe-area and touch support. */
   :root{
     color-scheme:light dark;
     --p-bg:#f3f6fa;--p-surface:#ffffff;--p-surface-2:#edf2f8;--p-surface-3:#e3eaf3;
@@ -433,8 +433,8 @@
     .progress span{width:100%;transform:none}
   }
 </style>
-<style id="proxy10-ui">
-  /* Web Proxy 10.0: page tabs, compatibility lab, comparison view and light transitions. */
+<style id="proxy11-ui">
+  /* Web Proxy 11.0 base: page tabs, compatibility lab and comparison view. */
   .page-tabs{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
   .page-tab-list{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;padding:1px}
   .page-tab-list::-webkit-scrollbar{display:none}
@@ -480,40 +480,224 @@
     .page-tab,.page-tab-action,.page-tab-close{min-height:38px}
   }
 </style>
+<style id="proxy11-ui">
+  /* Web Proxy 11.0: restrained, fast, minimalist browser chrome. */
+  :root, html[data-theme="dark"]{
+    color-scheme:dark;
+    --p-bg:#0d1117;--p-surface:#141b24;--p-surface-2:#1a232e;--p-surface-3:#243040;
+    --p-text:#e6edf3;--p-muted:#9aa8b8;--p-dim:#7d8b9c;
+    --p-border:rgba(154,177,205,.16);--p-border-strong:rgba(154,177,205,.32);
+    --p-accent:#4c9aff;--p-accent-soft:rgba(76,154,255,.14);
+    --p-good:#5fd38d;--p-warn:#e0ad55;--p-bad:#ff7b8a;
+    --cm-bg:#0d1117;--cm-bg-2:#141b24;--cm-bg-3:#1a232e;--cm-text:#e6edf3;--cm-muted:#9aa8b8;--cm-dim:#7d8b9c;
+    --cm-line:rgba(154,177,205,.16);--cm-line-strong:rgba(154,177,205,.32);--cm-glass:#141b24;--cm-glass-soft:#1a232e;--cm-panel:#141b24;
+  }
+  html[data-theme="light"]{
+    color-scheme:light;
+    --p-bg:#f5f7fa;--p-surface:#ffffff;--p-surface-2:#eef2f6;--p-surface-3:#e3e9f0;
+    --p-text:#111827;--p-muted:#4b5563;--p-dim:#6b7280;
+    --p-border:rgba(15,23,42,.12);--p-border-strong:rgba(15,23,42,.26);
+    --p-accent:#0b67c9;--p-accent-soft:#e4f0fd;
+    --p-good:#157347;--p-warn:#93610a;--p-bad:#b42335;
+    --cm-bg:#f5f7fa;--cm-bg-2:#ffffff;--cm-bg-3:#eef2f6;--cm-text:#111827;--cm-muted:#4b5563;--cm-dim:#6b7280;
+    --cm-line:rgba(15,23,42,.12);--cm-line-strong:rgba(15,23,42,.26);--cm-glass:#ffffff;--cm-glass-soft:#eef2f6;--cm-panel:#ffffff;
+  }
+  html,body{background:var(--p-bg);color:var(--p-text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  body{background:var(--p-bg);line-height:1.45}
+  .app{height:100%;height:100dvh;height:var(--cm-app-height,100dvh);padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));gap:6px;max-width:1680px}
+  .topbar{position:relative;display:flex;align-items:center;flex-wrap:nowrap;gap:6px;padding:5px 6px;border-radius:12px;background:var(--p-surface);border:1px solid var(--p-border);box-shadow:none}
+  .brand{display:inline-flex;align-items:center;padding:0;flex:0 0 auto;text-decoration:none}
+  .brand-mark{width:30px;height:30px;border-radius:8px;background:var(--p-surface-3);color:var(--p-text);font-size:11px;font-weight:800;letter-spacing:.02em;box-shadow:none}
+  .brand-text{display:none}
+  .nav-btns{gap:2px}
+  .icon-btn{width:34px;height:34px;min-width:34px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--p-muted);font-size:15px;padding:0;display:inline-grid;place-items:center;cursor:pointer;line-height:1;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background-color .12s ease,color .12s ease,border-color .12s ease}
+  .icon-btn:hover:not(:disabled){background:var(--p-surface-2);color:var(--p-text);border-color:var(--p-border)}
+  .icon-btn:active:not(:disabled){transform:none;background:var(--p-surface-3)}
+  .icon-btn.active{background:var(--p-accent-soft);border-color:var(--p-accent);color:var(--p-accent)}
+  .icon-btn:disabled{opacity:.32;cursor:default}
+  .icon-btn:focus-visible,.menu-item:focus-visible,.home-link:focus-visible,.omnibox-go:focus-visible,.page-tab:focus-visible,.page-tab-close:focus-visible{outline:2px solid var(--p-accent);outline-offset:1px}
+  .omnibox{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:4px;height:36px;padding:0 4px 0 6px;border-radius:9px;background:var(--p-surface-2);border:1px solid var(--p-border);position:relative;transition:border-color .12s ease,box-shadow .12s ease}
+  .omnibox:focus-within{border-color:var(--p-accent);box-shadow:0 0 0 2px var(--p-accent-soft)}
+  .secure-pill{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;padding:2px 6px;border-radius:6px;border:1px solid var(--p-border);background:var(--p-surface);font-size:10px;font-weight:700;letter-spacing:.01em;color:var(--p-muted);white-space:nowrap;cursor:default}
+  .secure-pill.secure::after,.secure-pill.insecure::after{content:"· proxy";opacity:.7;font-weight:600}
+  .secure-pill.secure{color:var(--p-good);border-color:rgba(95,211,141,.35);background:rgba(95,211,141,.08)}
+  .secure-pill.insecure{color:var(--p-warn);border-color:rgba(224,173,85,.38);background:rgba(224,173,85,.08)}
+  .secure-pill.blocked{color:var(--p-bad);border-color:rgba(255,123,138,.4);background:rgba(255,123,138,.08)}
+  #addressInput{flex:1 1 auto;min-width:0;height:100%;border:0;outline:none;background:transparent;color:var(--p-text);font-size:13.5px;padding:0 2px}
+  #addressInput::placeholder{color:var(--p-dim)}
+  .address-spinner{width:14px;height:14px;flex:0 0 auto;border:2px solid var(--p-border-strong);border-top-color:var(--p-accent);border-radius:50%;animation:cm-spin .7s linear infinite}
+  .address-spinner[hidden]{display:none!important}
+  @keyframes cm-spin{to{transform:rotate(360deg)}}
+  .omnibox-go{height:28px;padding:0 11px;border-radius:7px;border:1px solid transparent;background:var(--p-accent);color:#fff;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;flex:0 0 auto;touch-action:manipulation}
+  .omnibox-go:hover{filter:brightness(1.06)}
+  .omnibox-go[hidden]{display:none!important}
+  #suggestPanel{top:calc(100% + 6px);border-radius:10px;border:1px solid var(--p-border-strong);background:var(--p-surface);box-shadow:0 10px 28px rgba(0,0,0,.28);padding:5px}
+  .suggest-item{border-radius:6px;font-size:12.5px;padding:8px}
+  .suggest-head,.suggest-foot{color:var(--p-dim)}
+  .status-pill{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;padding:4px 7px;border-radius:6px;border:1px solid var(--p-border);background:transparent;font-size:10px;font-weight:600;color:var(--p-muted);white-space:nowrap}
+  .status-dot{width:6px;height:6px}
+  .status-pill.online .status-dot{background:var(--p-good)}
+  .status-pill.offline .status-dot{background:var(--p-bad)}
+  .menu-btn{flex:0 0 auto}
+  .more-menu{position:absolute;top:calc(100% + 6px);right:6px;z-index:80;min-width:210px;padding:5px;border-radius:10px;border:1px solid var(--p-border-strong);background:var(--p-surface);box-shadow:0 12px 32px rgba(0,0,0,.32);display:flex;flex-direction:column;gap:1px}
+  .more-menu[hidden]{display:none!important}
+  .menu-item{display:block;width:100%;padding:8px 9px;border:0;border-radius:6px;background:transparent;color:var(--p-text);font:inherit;font-size:12.5px;text-align:left;cursor:pointer;white-space:nowrap;touch-action:manipulation}
+  .menu-item:hover:not(:disabled),.menu-item:focus-visible{background:var(--p-surface-2)}
+  .menu-item:disabled{opacity:.4;cursor:default}
+  .menu-sep{height:1px;margin:4px 2px;background:var(--p-border)}
+  .app-tabs{gap:2px;padding:2px;background:transparent;border:0;border-radius:0;width:max-content;max-width:100%;overflow-x:auto;scrollbar-width:none}
+  .app-tabs::-webkit-scrollbar{display:none}
+  .app-tab{padding:5px 10px;border-radius:7px;border:0;background:transparent;color:var(--p-muted);font-size:11.5px;font-weight:600;white-space:nowrap}
+  .app-tab:hover{color:var(--p-text);background:var(--p-surface-2)}
+  .app-tab[aria-selected="true"]{background:var(--p-surface-3);color:var(--p-text);border:0;box-shadow:none}
+  .page-tabs{display:flex;align-items:center;gap:4px;min-width:0;max-width:100%;padding:0 2px}
+  .page-tab-list{gap:3px;padding:0;overflow-x:auto;scrollbar-width:none}
+  .page-tab-list::-webkit-scrollbar{display:none}
+  .page-tab{max-width:210px;padding:4px 5px 4px 9px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--p-muted);font-size:11.5px;font-weight:600;animation:none;gap:4px}
+  .page-tab:hover{border-color:var(--p-border);background:var(--p-surface-2)}
+  .page-tab[aria-selected="true"]{background:var(--p-surface-2);border-color:var(--p-border-strong);color:var(--p-text)}
+  .page-tab-close{border-radius:4px;padding:1px 4px;font-size:12px;color:var(--p-dim)}
+  .page-tab-close:hover{background:var(--p-surface-3);color:var(--p-text)}
+  .viewport{border-radius:10px;border:1px solid var(--p-border);background:var(--p-surface);box-shadow:none;overflow:hidden}
+  #frame{background:#fff}
+  #frame.show{animation:none}
+  .progress{height:2px;background:transparent}
+  .progress span{background:var(--p-accent);background-image:none;animation:cm-progress 1s linear infinite}
+  .stage{padding:18px;background:var(--p-bg)}
+  .home{width:min(560px,100%);text-align:center;margin-block:auto;padding:8px 0 24px}
+  .home h1{margin:8px 0 6px;font-size:clamp(24px,3vw,32px);line-height:1.15;letter-spacing:-.02em;font-weight:750;color:var(--p-text);background:none;-webkit-background-clip:initial;background-clip:initial}
+  .home h1 span{background:none;-webkit-background-clip:initial;background-clip:initial;color:var(--p-text)}
+  .home p{margin:0 auto;max-width:480px;color:var(--p-muted);font-size:12.5px;line-height:1.6}
+  .cm-pill{display:inline-block;border:1px solid var(--p-border);background:transparent;color:var(--p-dim);font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border-radius:6px;padding:2px 7px}
+  .home-form{display:flex;gap:6px;margin:16px auto 0;max-width:520px;flex-wrap:nowrap}
+  .home-form .cm-input{flex:1 1 auto;min-width:0;height:38px;border-radius:8px;border:1px solid var(--p-border-strong);background:var(--p-surface);color:var(--p-text);padding:0 11px;font:inherit;font-size:13px}
+  .home-form .cm-input:focus{outline:none;border-color:var(--p-accent);box-shadow:0 0 0 2px var(--p-accent-soft)}
+  .home-form .cm-btn{height:38px;padding:0 14px;border-radius:8px;font-size:12px}
+  .home-actions{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:10px}
+  .home-link{border:0;background:transparent;color:var(--p-dim);font:inherit;font-size:11px;padding:5px 7px;border-radius:6px;cursor:pointer}
+  .home-link:hover{color:var(--p-text);background:var(--p-surface-2)}
+  .home-history,.home-bookmarks{margin:12px auto 0;max-width:520px;display:flex;align-items:center;gap:6px;justify-content:center;flex-wrap:wrap;font-size:10.5px;color:var(--p-dim)}
+  .home-chips{display:inline-flex;gap:5px;flex-wrap:wrap;justify-content:center}
+  .home-history-chip{padding:3px 8px;border-radius:6px;border:1px solid var(--p-border);background:var(--p-surface);color:var(--p-muted);font:inherit;font-size:10.5px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+  .home-history-chip:hover{background:var(--p-surface-2);color:var(--p-text)}
+  .home-history-clear{border:0;background:transparent;color:var(--p-dim);font:inherit;font-size:10.5px;cursor:pointer;text-decoration:underline}
+  .note{color:var(--p-dim);font-size:11px;line-height:1.55}
+  .loader{background:var(--p-bg);gap:6px;color:var(--p-muted)}
+  .loader strong{font-size:13px;font-weight:600;color:var(--p-text)}
+  .loader span{font-size:11.5px;color:var(--p-dim)}
+  .error-card{border-radius:10px;border:1px solid var(--p-border-strong);background:var(--p-surface);box-shadow:none;padding:18px;animation:none}
+  .error-card h2{font-size:16px}
+  .error-card p{color:var(--p-muted);font-size:12px}
+  .error-card code{background:var(--p-surface-2);border-color:var(--p-border);color:var(--p-accent);font-size:11px}
+  .compat-banner{border-radius:9px;background:var(--p-surface);border-color:var(--p-border-strong);box-shadow:0 6px 18px rgba(0,0,0,.24);font-size:11.5px}
+  .cm-btn{border-radius:7px;border:1px solid var(--p-border-strong);background:var(--p-surface-2);color:var(--p-text);font-weight:600;font-size:11.5px;box-shadow:none;transition:background-color .12s ease,border-color .12s ease}
+  .cm-btn:hover{background:var(--p-surface-3)}
+  .app .cm-btn-primary{background:var(--p-accent);color:#fff;border-color:transparent}
+  .player-bar{background:var(--p-surface);border-color:var(--p-border);border-radius:0}
+  .app-panel{background:var(--p-bg)}
+  .app-panel-bar{background:var(--p-surface);border-color:var(--p-border)}
+  .app-panel.show{animation:none}
+  .dialog-back{background:rgba(0,0,0,.52);backdrop-filter:none;-webkit-backdrop-filter:none}
+  .dialog{background:var(--p-surface);border:1px solid var(--p-border-strong);border-radius:12px;box-shadow:0 18px 48px rgba(0,0,0,.36);color:var(--p-text);padding:18px}
+  .dialog h2{font-size:16px;margin:0 0 6px}
+  .dialog p,.dialog label{color:var(--p-muted);font-size:12px}
+  .dialog input,.dialog select{border-radius:7px;border-color:var(--p-border);background:var(--p-surface-2);color:var(--p-text);font-size:12.5px}
+  .dialog .cm-btn{font-size:11.5px;padding:7px 10px}
+  .warp-section{border-color:var(--p-border);background:var(--p-surface-2);border-radius:9px}
+  .warp-pill-row{padding:8px 10px 0}
+  .warp-pill{border-radius:6px;border:1px solid var(--p-border);background:var(--p-surface);padding:3px 8px;font-size:10px;color:var(--p-muted)}
+  .diag-panel{background:var(--p-bg);color:var(--p-text)}
+  .diag-head{background:var(--p-surface);border-bottom-color:var(--p-border);padding:10px 12px;gap:5px}
+  .diag-head h2{font-size:14px;margin:0}
+  .diag-head .cm-btn{padding:6px 9px;font-size:11px}
+  .diag-status{background:var(--p-surface);color:var(--p-muted);border-bottom-color:var(--p-border);padding:8px 12px;font-size:11.5px}
+  .diag-body{background:var(--p-bg);padding:10px 12px 20px}
+  .diag-table{background:var(--p-surface);font-size:10.5px}
+  .diag-table th{background:var(--p-surface-2);color:var(--p-muted)}
+  .diag-table th,.diag-table td{border-bottom-color:var(--p-border)}
+  .diag-groups{background:var(--p-surface);border-color:var(--p-border);border-radius:8px}
+  .diag-group-btn{border-radius:6px;font-size:10.5px;padding:5px 8px}
+  .diag-summary-card{border-color:var(--p-border);background:var(--p-surface);border-radius:7px}
+  .inspect-box{border-color:var(--p-border);background:var(--p-surface);border-radius:8px}
+  .toast{border-radius:8px;background:var(--p-text);color:var(--p-bg);border-color:var(--p-text);font-size:11.5px;box-shadow:0 8px 20px rgba(0,0,0,.28)}
+  .suggest-item,.app-tab,.page-tab,.cm-btn,.icon-btn,.menu-item{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  @media (max-width:900px){
+    .topbar{flex-wrap:wrap;gap:5px;padding:5px}
+    .brand{display:none}
+    .primary-controls{order:1;flex:1 1 auto;flex-wrap:nowrap}
+    .menu-btn{order:2;flex:0 0 auto}
+    .omnibox{order:3;flex:1 1 100%;height:40px}
+    .status-pill{display:none}
+    .icon-btn{width:40px;height:40px;min-width:40px}
+    #addressInput{font-size:16px;min-height:36px}
+    .home-form .cm-input{font-size:16px;height:40px}
+    .home-form .cm-btn{height:40px}
+    .dialog input,.dialog select{font-size:16px}
+    .extra-controls{display:none}
+    .more-menu{right:5px}
+    .menu-item{min-height:40px;font-size:13px}
+  }
+  @media (max-width:480px){
+    .topbar{gap:4px;padding:4px}
+    .icon-btn{width:38px;height:38px;min-width:38px}
+    .page-tab{max-width:135px}
+    .home h1{font-size:25px}
+    .stage{padding:14px}
+    .secure-pill{padding:2px 5px;font-size:9.5px}
+    .secure-pill.secure::after,.secure-pill.insecure::after{content:""}
+  }
+  @media (max-width:1200px){
+    .icon-btn{width:40px;height:40px;min-width:40px}
+  }
+  @media (hover:none) and (pointer:coarse){
+    .icon-btn{width:42px;height:42px;min-width:42px}
+    .menu-item,.home-link,.page-tab,.page-tab-close{min-height:38px}
+    .suggest-item{min-height:42px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+    .progress span{width:100%;transform:none;animation:none}
+    .address-spinner{animation:none}
+  }
+</style>
 </head>
 <body>
 <div class="app" id="appShell">
-  <header class="topbar" aria-label="Proxy browser controls">
-    <a class="brand" href="../index.html" title="Back to the games hub">
+  <header class="topbar" aria-label="Browser toolbar">
+    <a class="brand" href="../index.html" title="Back to the games hub" aria-label="Code Maths home">
       <span class="brand-mark" aria-hidden="true">CM</span>
-      <span class="brand-text"><strong>Web Proxy</strong><span>Code Maths</span></span>
+      <span class="brand-text"><strong>Web Proxy</strong><span>11.0</span></span>
     </a>
-    <div class="nav-btns" role="group" aria-label="History">
-      <button id="backBtn" class="icon-btn" type="button" title="Back" aria-label="Back" disabled>←</button>
-      <button id="forwardBtn" class="icon-btn" type="button" title="Forward" aria-label="Forward" disabled>→</button>
-      <button id="reloadBtn" class="icon-btn" type="button" title="Reload" aria-label="Reload">↻</button>
-      <button id="homeBtn" class="icon-btn" type="button" title="Start page" aria-label="Start page">⌂</button>
+    <div class="nav-btns primary-controls" role="group" aria-label="Browser controls">
+      <button id="backBtn" class="icon-btn" type="button" title="Back" aria-label="Back" disabled><span aria-hidden="true">←</span></button>
+      <button id="forwardBtn" class="icon-btn" type="button" title="Forward" aria-label="Forward" disabled><span aria-hidden="true">→</span></button>
+      <button id="reloadBtn" class="icon-btn" type="button" title="Refresh" aria-label="Refresh"><span aria-hidden="true">⟳</span></button>
+      <button id="duplicateBtn" class="icon-btn" type="button" title="Duplicate" aria-label="Duplicate" disabled><span aria-hidden="true">⧉</span></button>
+      <button id="newBtn" class="icon-btn" type="button" title="New" aria-label="New"><span aria-hidden="true">＋</span></button>
+      <button id="openOriginalBtn" class="icon-btn" type="button" title="Open in Original" aria-label="Open in Original" disabled><span aria-hidden="true">↗</span></button>
     </div>
     <form class="omnibox" id="omniboxForm" role="search" autocomplete="off">
-      <span id="securePill" class="secure-pill" title="Security indicator"><span id="secureIcon" aria-hidden="true">🔒</span><span id="secureText">Proxy</span></span>
+      <span id="securePill" class="secure-pill" title="Proxied connection"><span id="secureIcon" aria-hidden="true">🔒</span><span id="secureText">Proxy</span></span>
       <label for="addressInput" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Search or type a web address</label>
-      <input id="addressInput" type="text" inputmode="url" enterkeyhint="go" placeholder="Search DuckDuckGo or type a URL…" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" aria-controls="suggestPanel" aria-expanded="false" />
-      <button id="copyUrlBtn" class="icon-btn" type="button" title="Copy URL" aria-label="Copy URL">⧉</button>
-      <button id="goBtn" class="cm-btn cm-btn-primary" type="submit">Go</button>
-      <button id="stopBtn" class="cm-btn" type="button" title="Stop loading" aria-label="Stop loading" hidden>Stop</button>
+      <input id="addressInput" type="text" inputmode="url" enterkeyhint="go" placeholder="Search or enter a web address" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" aria-controls="suggestPanel" aria-expanded="false" />
+      <span id="loadSpinner" class="address-spinner" aria-hidden="true" hidden></span>
+      <button id="goBtn" class="omnibox-go" type="submit">Go</button>
+      <button id="stopBtn" class="omnibox-go" type="button" title="Stop loading" aria-label="Stop loading" hidden>Stop</button>
       <div id="suggestPanel" role="listbox" aria-label="DuckDuckGo suggestions and search history"></div>
     </form>
     <span id="statusPill" class="status-pill" aria-live="polite"><span class="status-dot" aria-hidden="true"></span><span id="statusText">Checking proxy…</span></span>
-    <button id="warpPill" class="warp-pill" type="button" data-route="normal" title="WARP routing — open WARP settings" aria-label="Open WARP settings"><span class="warp-dot" aria-hidden="true"></span><span id="warpPillText">WARP: Normal</span></button>
-    <div class="nav-btns" role="group" aria-label="Page and window">
-      <button id="openOriginalBtn" class="icon-btn" type="button" title="Open original website" aria-label="Open original website">↗</button>
-      <button id="fullscreenBtn" class="icon-btn" type="button" title="Fullscreen" aria-label="Fullscreen">⛶</button>
-      <button id="newTabBtn" class="icon-btn" type="button" title="Open current page in a new tab" aria-label="Open in new tab">⊞</button>
-      <button id="bookmarkBtn" class="icon-btn bookmark-btn" type="button" title="Bookmark this page" aria-label="Bookmark this page" aria-pressed="false">☆</button>
-      <button id="cloakBtn" class="icon-btn" type="button" title="Open in an about:blank tab" aria-label="Open cloaked tab">◌</button>
-      <button id="diagnosticsBtn" class="icon-btn" type="button" title="Diagnostics" aria-label="Open diagnostics">▤</button>
-      <button id="clearSessionBtn" class="icon-btn" type="button" title="Clear browsing session" aria-label="Clear browsing session">⌫</button>
-      <button id="settingsBtn" class="icon-btn" type="button" title="Proxy settings" aria-label="Proxy settings">⚙</button>
+    <button id="menuBtn" class="icon-btn menu-btn" type="button" title="More" aria-label="More controls" aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu"><span aria-hidden="true">⋯</span></button>
+    <div id="moreMenu" class="more-menu" role="menu" aria-label="More controls" hidden>
+      <button id="copyUrlBtn" class="menu-item" type="button" role="menuitem" title="Copy URL">Copy URL</button>
+      <button id="fullscreenBtn" class="menu-item" type="button" role="menuitem">Fullscreen</button>
+      <button id="bookmarkBtn" class="menu-item bookmark-btn" type="button" role="menuitemcheckbox" aria-pressed="false" title="Bookmark this page">Bookmark</button>
+      <button id="newTabBtn" class="menu-item" type="button" role="menuitem">Open in browser tab</button>
+      <button id="cloakBtn" class="menu-item" type="button" role="menuitem">Open in about:blank tab</button>
+      <button id="restorePageTabBtn" class="menu-item" type="button" role="menuitem" disabled>Restore closed tab</button>
+      <div class="menu-sep" role="separator"></div>
+      <button id="diagnosticsBtn" class="menu-item" type="button" role="menuitem">Diagnostics</button>
+      <button id="clearSessionBtn" class="menu-item" type="button" role="menuitem">Clear browsing session</button>
+      <button id="settingsBtn" class="menu-item" type="button" role="menuitem">Settings</button>
     </div>
   </header>
 
@@ -527,11 +711,6 @@
 
   <nav class="page-tabs" id="pageTabs" aria-label="Page tabs" hidden>
     <div class="page-tab-list" id="pageTabList" role="tablist" aria-label="Open page tabs"></div>
-    <div class="page-tab-actions">
-      <button id="newPageTabBtn" class="page-tab-action" type="button" title="Open a new blank page tab">+ New tab</button>
-      <button id="duplicatePageTabBtn" class="page-tab-action" type="button" title="Duplicate the active page tab">Duplicate</button>
-      <button id="restorePageTabBtn" class="page-tab-action" type="button" title="Restore the last closed page tab" disabled>Restore</button>
-    </div>
   </nav>
 
   <div class="player-bar" id="playerBar" aria-label="External game player controls">
@@ -542,8 +721,6 @@
     <button id="playerFullscreenBtn" class="cm-btn" type="button">Fullscreen</button>
     <button id="playerExitBtn" class="cm-btn" type="button">Exit</button>
   </div>
-
-  <div class="quick-row" id="quickRow" aria-label="Quick links"></div>
 
   <main class="viewport" id="viewport">
     <div id="progressBar" class="progress hidden" aria-hidden="true"><span></span></div>
@@ -567,33 +744,31 @@
 
     <div class="stage" id="stage">
       <div class="home" id="home">
-        <span class="cm-pill">Omnibox · Web Proxy 10.0</span>
-        <h1>Browse ordinary websites in <span>one clean window.</span></h1>
-        <p>Type a web address to open a public website through the proxy, or type words to search. Private networks and dangerous destinations are blocked, cookies and logins are never forwarded, and protected media services should be opened directly. Managed school network controls are never bypassed.</p>
+        <span class="cm-pill">Web Proxy 11.0</span>
+        <h1>Browse the web</h1>
+        <p>Enter a web address or search words. Private networks, dangerous downloads and adult content are blocked. Cookies and logins are never forwarded. School network controls are never bypassed.</p>
         <form class="home-form" id="homeForm">
-          <input id="homeInput" class="cm-input" type="text" enterkeyhint="go" placeholder="e.g. wikipedia.org or science quiz" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" aria-label="Search or enter a web address" />
-          <button class="cm-btn cm-btn-primary" type="submit">Open ↗</button>
+          <input id="homeInput" class="cm-input" type="text" enterkeyhint="go" placeholder="Enter a web address or search" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" aria-label="Search or enter a web address" />
+          <button class="cm-btn cm-btn-primary" type="submit">Go</button>
         </form>
         <div class="home-actions">
-          <button id="homeDiagnosticsBtn" class="cm-btn" type="button">Network diagnostics</button>
-          <button id="homeAllowlistBtn" class="cm-btn" type="button">School allowlist report</button>
-        </div>
-        <div class="home-bookmarks" id="homeBookmarks" hidden>
-          <span>Bookmarks</span>
-          <span id="homeBookmarkChips" style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:center"></span>
-          <button class="home-history-clear" id="clearHomeBookmarksBtn" type="button">Clear</button>
+          <button id="homeDiagnosticsBtn" class="home-link" type="button">Diagnostics</button>
+          <button id="homeAllowlistBtn" class="home-link" type="button">School allowlist</button>
         </div>
         <div class="home-history" id="homeHistory" hidden>
           <span>Recent searches</span>
-          <span id="homeHistoryChips" style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:center"></span>
+          <span id="homeHistoryChips" class="home-chips"></span>
           <button class="home-history-clear" id="clearHomeHistoryBtn" type="button">Clear</button>
         </div>
         <div class="home-history" id="homeRecent" hidden>
           <span>Recent sites</span>
-          <span id="homeRecentChips" style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:center"></span>
+          <span id="homeRecentChips" class="home-chips"></span>
         </div>
-        <p class="note">DuckDuckGo is the default search engine. Type at least two characters for suggestions; your search history stays in this browser until you clear it.</p>
-        <div id="homeCards" class="home-cards"></div>
+        <div class="home-bookmarks" id="homeBookmarks" hidden>
+          <span>Bookmarks</span>
+          <span id="homeBookmarkChips" class="home-chips"></span>
+          <button class="home-history-clear" id="clearHomeBookmarksBtn" type="button">Clear</button>
+        </div>
         <p class="note" id="homeNote"></p>
       </div>
     </div>
@@ -605,7 +780,7 @@
 
     <section class="diag-panel hidden" id="diagnosticsPanel" aria-label="Proxy diagnostics">
       <div class="diag-head">
-        <h2>Proxy diagnostics 10.0</h2>
+        <h2>Proxy diagnostics 11.0</h2>
         <button id="runDiagBtn" class="cm-btn cm-btn-primary" type="button">Run all tests</button>
         <button id="runGroupBtn" class="cm-btn" type="button">Run selected group</button>
         <button id="compatLabBtn" class="cm-btn" type="button">Run compatibility lab</button>
@@ -695,6 +870,7 @@
     <p class="storage-note" id="storageNote">Checking browser storage…</p>
 
     <section class="warp-section" id="warpSection" aria-labelledby="warpSectionTitle">
+      <div class="warp-pill-row"><button id="warpPill" class="warp-pill" type="button" data-route="normal" title="WARP routing status" aria-label="WARP routing status"><span class="warp-dot" aria-hidden="true"></span><span id="warpPillText">WARP: Normal</span></button></div>
       <button class="warp-toggle" id="warpSectionToggle" type="button" aria-expanded="false" aria-controls="warpBody">
         <span class="warp-dot" id="warpSectionDot"></span>
         <span id="warpSectionTitle">Cloudflare WARP gateway</span>
@@ -815,6 +991,10 @@
     BAD_REDIRECT: 'The website returned an invalid redirect.',
     DISABLED: 'The web proxy is disabled on this deployment.',
     CANCELLED: 'The request was cancelled.',
+    BAD_ENCODING: 'The website sent a compressed response the proxy could not read.',
+    REWRITE_FAILED: 'The proxy could not safely rewrite this file, so it was not served broken.',
+    RATE_LIMITED: 'Too many requests from this client. Try again later.',
+    REQUEST_TOO_LARGE: 'The request is larger than the proxy limit.',
     WARP_UNAVAILABLE: 'The WARP gateway could not establish a connection through Cloudflare WARP.',
     WARP_NOT_CONFIGURED: 'Enter a valid WARP gateway URL in Settings, or switch to Normal proxy.',
     WARP_ROUTE_UNAVAILABLE: 'The WARP gateway is connected, but the page route is not ready yet. Check the gateway token or session.'
@@ -849,7 +1029,7 @@
     offlineNote: '',
     searchHistory: [],
     bookmarks: [],
-    theme: 'auto',
+    theme: 'dark',
     diagFilter: 'all',
     suggest: { seq: 0, timer: 0, items: [], query: '', loading: false, controller: null, cache: {}, cacheOrder: [] },
     activeTab: 'browse',
@@ -1888,7 +2068,7 @@
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     btn.title = active ? 'Remove bookmark' : 'Bookmark this page';
     btn.setAttribute('aria-label', btn.title);
-    btn.textContent = active ? '★' : '☆';
+    btn.textContent = active ? 'Remove bookmark' : 'Bookmark';
     btn.disabled = !state.current;
   }
   function renderHomeBookmarks() {
@@ -2312,8 +2492,9 @@
     $('forwardBtn').disabled = state.index >= state.history.length - 1 || state.index < 0;
     $('reloadBtn').disabled = !state.current;
     $('openOriginalBtn').disabled = !state.current;
-    $('newTabBtn').disabled = !state.current;
-    $('copyUrlBtn').disabled = !state.current;
+    if ($('duplicateBtn')) $('duplicateBtn').disabled = !state.current;
+    if ($('newTabBtn')) $('newTabBtn').disabled = !state.current;
+    if ($('copyUrlBtn')) $('copyUrlBtn').disabled = !state.current;
     updateBookmarkButton();
   }
 
@@ -2321,6 +2502,8 @@
     $('progressBar').classList.toggle('hidden', !active);
     if ($('stopBtn')) $('stopBtn').hidden = !active;
     if ($('goBtn')) $('goBtn').hidden = Boolean(active);
+    if ($('loadSpinner')) $('loadSpinner').hidden = !active;
+    if ($('addressInput')) $('addressInput').setAttribute('aria-busy', active ? 'true' : 'false');
   }
   function stopLoading() {
     state.loadSeq += 1;
@@ -2746,7 +2929,11 @@
   function openOriginal() {
     var current = currentUrl();
     if (!current || !isValidHttpUrl(current)) { showToast('Nothing to open yet.'); return; }
-    window.open(current, '_blank', 'noopener,noreferrer');
+    var opened = null;
+    try { opened = window.open(current, '_blank'); } catch (e) { opened = null; }
+    if (!opened) { showToast('The browser blocked the new tab. Allow pop-ups for this site and try again.'); return; }
+    try { opened.opener = null; } catch (e) {}
+    showToast('Opened the original website in a new tab. Sites that need WebRTC, DRM or sign-in still need their official browser.');
   }
 
   function copyUrl() {
@@ -2867,6 +3054,7 @@
   function renderQuickLinks() {
     var row = $('quickRow');
     var cards = $('homeCards');
+    if (!row || !cards) return;
     row.innerHTML = '';
     cards.innerHTML = '';
     var label = document.createElement('span');
@@ -3848,7 +4036,7 @@
     };
   }
 
-  /* ---------- Web Proxy 10.0 diagnostic groups: proxy, compatibility, storage, security ---------- */
+  /* ---------- Web Proxy 11.0 diagnostic groups: proxy, compatibility, storage, security ---------- */
   function routeBaseFor(target) {
     var route = resolvedProxyBase(target);
     var base = '';
@@ -3953,7 +4141,7 @@
         cache: res.headers.get('x-proxy-cache') || '', redirects: res.headers.get('x-proxy-redirects') || '',
         error: ok ? '' : (code ? 'Proxy error ' + code : 'Missing X-Code-Maths-Proxy or X-Proxy-Policy header; the backend may be outdated or a different service.'),
         ok: ok, group: 'proxy', proof: 'live',
-        fix: ok ? 'No action needed for this check.' : 'Check the backend URL in Settings and confirm the deployed backend reports Web Proxy 10.0.'
+        fix: ok ? 'No action needed for this check.' : 'Check the backend URL in Settings and confirm the deployed backend reports Web Proxy 11.0.'
       };
     }).catch(function (err) {
       return { component: 'component:proxy-policy', retestable: true, tone: 'fail', test: 'Proxy policy headers ✗', requested: target, resolved: '', status: 'network error', ms: Math.round(performance.now() - started), mime: '', size: '', cache: '', redirects: '', error: 'Policy header request failed: ' + (err && err.message ? err.message : 'network error') + ' — Likely cause: ' + browserReachFailureMeta().cause, ok: false, group: 'proxy', proof: 'inferred', fix: browserReachFailureMeta().fix };
@@ -3971,11 +4159,11 @@
         return {
           component: 'component:proxy-shim', retestable: true, tone: ok ? 'ok' : 'fail',
           test: 'Compatibility shim ' + (ok ? '✓' : '✗'), requested: url, resolved: state.health && state.health.service ? state.health.service : 'proxy backend',
-          status: 'HTTP ' + res.status + ' · ' + text.length + ' B · ' + (hasCore ? 'core shim' : 'missing shim') + (hasV10 ? ' · v10 hooks' : ' · v10 hooks missing'),
+          status: 'HTTP ' + res.status + ' · ' + text.length + ' B · ' + (hasCore ? 'core shim' : 'missing shim') + (hasV10 ? ' · v11 hooks' : ' · v11 hooks missing'),
           ms: Math.round(performance.now() - started), mime: res.headers.get('content-type') || '', size: text.length + ' B',
           cache: res.headers.get('x-proxy-cache') || '', redirects: '',
-          error: ok ? '' : 'The compatibility shim endpoint did not return the expected Web Proxy 10.0 shim.', ok: ok, group: 'proxy', proof: 'live',
-          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Code Maths Web Proxy 10.0 and the shim endpoint is not blocked by the network.'
+          error: ok ? '' : 'The compatibility shim endpoint did not return the expected Web Proxy 11.0 shim.', ok: ok, group: 'proxy', proof: 'live',
+          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Code Maths Web Proxy 11.0 and the shim endpoint is not blocked by the network.'
         };
       });
     }).catch(function (err) {
@@ -3999,7 +4187,7 @@
           ms: Math.round(performance.now() - started), mime: res.headers.get('content-type') || '', size: buf.byteLength + ' B',
           cache: res.headers.get('x-proxy-cache') || '', redirects: res.headers.get('x-proxy-redirects') || '',
           error: ok ? '' : 'The backend did not report an HTML rewrite (header: ' + (rewrite || 'none') + ').', ok: ok, group: 'proxy', proof: 'live',
-          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Web Proxy 10.0 and the requested page returns HTML.'
+          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Web Proxy 11.0 and the requested page returns HTML.'
         };
       });
     }).catch(function (err) {
@@ -4290,7 +4478,7 @@
     if (backendHost && !localHost(backendHost) && !services.some(function (s) { return (s.hosts || []).indexOf(backendHost) !== -1; })) {
       services.unshift({ service: 'Current proxy backend', hosts: [backendHost], reason: 'Backend endpoint: ' + endpoint(), required: true });
     }
-    lines.push('CODE MATHS — WEB PROXY 10.0 SCHOOL / MANAGED-NETWORK ALLOWLIST REPORT');
+    lines.push('CODE MATHS — WEB PROXY 11.0 SCHOOL / MANAGED-NETWORK ALLOWLIST REPORT');
     lines.push('Generated: ' + new Date().toISOString());
     lines.push('Page: ' + location.origin + location.pathname);
     lines.push('Proxy backend: ' + endpoint() + ' (' + (state.backendOnline ? 'online' : 'offline') + ')');
@@ -4781,8 +4969,8 @@
       selectAppTab(name);
     });
   }
-  $('newPageTabBtn').addEventListener('click', function () { newPageTab(''); });
-  $('duplicatePageTabBtn').addEventListener('click', duplicatePageTab);
+  $('newBtn').addEventListener('click', function () { newPageTab(''); });
+  $('duplicateBtn').addEventListener('click', duplicatePageTab);
   $('restorePageTabBtn').addEventListener('click', restoreClosedPageTab);
   $('appReloadBtn').addEventListener('click', reloadActiveApp);
   $('appDuplicateBtn').addEventListener('click', duplicateActiveApp);
@@ -4805,10 +4993,10 @@
     state.index++; var item = state.history[state.index]; saveSession(); loadTarget(item.url, false);
   });
   $('reloadBtn').addEventListener('click', function () {
+    if (state.loading && state.current) { showToast('That page is already loading.'); return; }
     if (state.current) loadTarget(state.current.url, false);
     else checkBackend(false);
   });
-  $('homeBtn').addEventListener('click', function () { state.index = -1; state.history = []; state.current = null; saveSession(); showHome(); });
   $('fullscreenBtn').addEventListener('click', toggleFullscreen);
   $('copyUrlBtn').addEventListener('click', copyUrl);
   $('stopBtn').addEventListener('click', stopLoading);
@@ -4941,9 +5129,43 @@
       return false;
     }).then(function () { renderWarpUi(); showToast('Settings saved'); });
   });
+  var moreMenu = $('moreMenu');
+  function setMoreMenu(open, focusFirst) {
+    if (!moreMenu || !$('menuBtn')) return;
+    moreMenu.hidden = !open;
+    $('menuBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open && focusFirst) {
+      var first = moreMenu.querySelector('.menu-item:not(:disabled)');
+      if (first) first.focus();
+    }
+  }
+  $('menuBtn').addEventListener('click', function (e) {
+    e.stopPropagation();
+    setMoreMenu(Boolean(moreMenu && moreMenu.hidden), true);
+  });
+  if (moreMenu) {
+    moreMenu.addEventListener('click', function (e) {
+      if (e.target && e.target.closest && e.target.closest('.menu-item')) setMoreMenu(false, false);
+    });
+    moreMenu.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      var items = Array.prototype.slice.call(moreMenu.querySelectorAll('.menu-item:not(:disabled)'));
+      if (!items.length) return;
+      e.preventDefault();
+      var idx = items.indexOf(document.activeElement);
+      var next = e.key === 'ArrowDown' ? (idx + 1) % items.length : (idx - 1 + items.length) % items.length;
+      items[next].focus();
+    });
+  }
+  document.addEventListener('click', function (e) {
+    if (!moreMenu || moreMenu.hidden) return;
+    if (e.target instanceof Element && (e.target.closest('#moreMenu') || e.target.closest('#menuBtn'))) return;
+    setMoreMenu(false, false);
+  });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
-      if ($('settingsBack').classList.contains('show')) closeSettings();
+      if (moreMenu && !moreMenu.hidden) { setMoreMenu(false, false); if ($('menuBtn')) $('menuBtn').focus(); }
+      else if ($('settingsBack').classList.contains('show')) closeSettings();
       else if (state.diagnosticsOpen) closeDiagnostics();
     }
   });

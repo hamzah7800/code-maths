@@ -1,4 +1,4 @@
-// Live website compatibility lab for Web Proxy 10.0.
+// Live website compatibility lab for Web Proxy 11.0.
 // Starts the real local proxy server, opens the real proxy UI in Chromium, runs the built-in
 // Website compatibility lab against the controlled destinations in proxy/config.js and prints
 // the measured report. This uses real upstream requests; a mocked browser test lives in
@@ -58,6 +58,7 @@ try {
   page.on('pageerror', (error) => pageErrors.push(String((error && error.message) || error)));
   await page.goto(BASE + '/proxy/', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.getElementById('statusText').textContent === 'Proxy online', null, { timeout: 15000 });
+  await page.click('#menuBtn');
   await page.click('#diagnosticsBtn');
   await page.waitForSelector('#diagnosticsPanel:not(.hidden)');
   await page.click('#compatLabBtn');

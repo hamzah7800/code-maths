@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -73,7 +75,7 @@ async function main() {
   }
   if (!online) throw new Error('Local proxy server did not start: ' + serverLog.slice(-500));
   const health = await (await fetch(BASE + '/api/web?health=1')).json();
-  assert.equal(health.version, '10.0', 'live backend reports Web Proxy 10.0');
+  assert.equal(health.version, '11.0', 'live backend reports Web Proxy 11.0');
   assert.equal(health.features.tlsErrorClassification, true);
   assert.equal(health.features.dynamicImportRewrite, true);
   assert.equal(health.features.inlineScriptImportRewrite, true);
@@ -168,6 +170,42 @@ async function main() {
       const jsText = await jsRes.text();
       assert.ok(jsText.length > 1000);
       assert.match(jsRes.headers.get('x-proxy-rewrite') || '', /js;/);
+    });
+
+    await proxyCase('Archive.org HTML, main bundle parse and Vite lazy chunk', 'https://archive.org/', async () => {
+      const pageRes = await fetchProxy('https://archive.org/');
+      assert.equal(pageRes.status, 200, 'Archive.org HTML returns HTTP 200 through the proxy');
+      const html = await pageRes.text();
+      assert.ok(html.includes('__proxy_shim=1'), 'Archive.org HTML includes the compatibility shim');
+      const scriptMatch = /<script\b[^>]*src=["']([^"']*offshoot_assets\/main-[^"']+\.js)["']/i.exec(html)
+        || /<script\b[^>]*src=["']([^"']*\/api\/web\?url=[^"']*offshoot_assets%2Fmain-[^"']+)["']/i.exec(html);
+      assert.ok(scriptMatch, 'Archive.org main offshoot bundle is referenced through the proxy');
+      const scriptUrl = scriptMatch[1].replace(/&amp;/g, '&');
+      const jsRes = await fetch(scriptUrl.startsWith('http') ? scriptUrl : BASE + scriptUrl);
+      assert.equal(jsRes.status, 200, 'Archive.org main JavaScript returns HTTP 200');
+      assert.match(jsRes.headers.get('content-type') || '', /javascript/);
+      assert.match(jsRes.headers.get('x-proxy-rewrite') || '', /^js;rewrites=/);
+      const transformed = await jsRes.text();
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cm-archive-js-'));
+      const file = path.join(dir, 'archive-main.mjs');
+      try {
+        fs.writeFileSync(file, transformed, 'utf8');
+        execFileSync(process.execPath, ['--check', file], { stdio: 'pipe' });
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+      assert.equal(/Unexpected token/.test(transformed), false, 'transformed Archive.org bundle has no unexpected-token text');
+      const lazyMatches = [...transformed.matchAll(/import\("(http:\/\/127\.0\.0\.1:\d+\/api\/web\?url=https%3A%2F%2Farchive\.org%2Foffshoot_assets%2F[^"]+)"\)/g)].map((m) => m[1]);
+      assert.ok(lazyMatches.length > 0, 'Vite lazy-loaded chunk imports resolve through the proxy');
+      const chunkUrl = lazyMatches[0].replace(/&amp;/g, '&');
+      assert.ok(decodeURIComponent(chunkUrl).includes('https://archive.org/offshoot_assets/'), 'lazy chunk target stays on the archive.org upstream host');
+      const chunkRes = await fetch(chunkUrl);
+      assert.equal(chunkRes.status, 200, 'Vite lazy chunk returns HTTP 200 through the proxy');
+      assert.match(chunkRes.headers.get('content-type') || '', /javascript/);
+      await chunkRes.body?.cancel();
+      const dependencies = [...transformed.matchAll(/"offshoot_assets\/[^"]+\.js"/g)].length;
+      assert.ok(dependencies > 0, 'Vite dependency map strings remain available to the preload helper');
+      console.log('  archive.org: main bundle parsed (' + transformed.length + ' chars), lazy chunks=' + lazyMatches.length + ', dependency entries=' + dependencies);
     });
 
     await proxyCase('Public JSON API through the proxy and inspection', 'https://api.github.com/repos/nodejs/node', async () => {
@@ -336,6 +374,70 @@ async function main() {
         assert.ok(info.bodyTextLength > 200, 'page text renders');
         return info;
       });
+
+      // Archive.org: confirm the rendered page, report browser-console limitations separately from
+      // proxy syntax errors, and verify Vite lazy chunks requested the upstream proxy route.
+      if (summary.destinations.some((item) => item.name === 'Archive.org HTML, main bundle parse and Vite lazy chunk' && item.available)) {
+        const archiveConsole = [];
+        const archiveErrors = [];
+        const onConsole = (msg) => { if (msg.type() === 'error') archiveConsole.push(msg.text()); };
+        const onPageError = (err) => archiveErrors.push(String(err && err.message || err));
+        page.on('console', onConsole);
+        page.on('pageerror', onPageError);
+        try {
+          await page.fill('#addressInput', 'https://archive.org/');
+          await page.press('#addressInput', 'Enter');
+          await page.waitForFunction(() => document.getElementById('addressInput').value === 'https://archive.org/' && document.getElementById('frame').classList.contains('show') && document.getElementById('loader').classList.contains('hidden') && (document.getElementById('frame').getAttribute('src') || '').includes(encodeURIComponent('https://archive.org/')), null, { timeout: 60000 });
+          await page.waitForTimeout(4000);
+          const frame = page.frames().find((candidate) => candidate.url().includes('/api/web?url=' + encodeURIComponent('https://archive.org/')));
+          assert.ok(frame, 'proxied Archive.org iframe exists');
+          let info = null;
+          for (let attempt = 0; attempt < 20; attempt++) {
+            info = await frame.evaluate(() => ({
+              title: document.title,
+              bodyTextLength: (document.body && document.body.innerText || '').length,
+              textPrefix: (document.body && document.body.innerText || '').trim().slice(0, 120),
+              elements: document.querySelectorAll('*').length,
+              bodyChildren: document.body ? document.body.children.length : 0,
+              bodyTextContentLength: document.body ? document.body.textContent.length : 0,
+              bodyHtmlPreview: document.body ? document.body.innerHTML.slice(0, 300) : '',
+              shadowTextLength: (function () {
+                let total = 0;
+                let queue = [document.documentElement];
+                while (queue.length) {
+                  const el = queue.shift();
+                  if (!el) continue;
+                  if (el.shadowRoot) {
+                    total += (el.shadowRoot.textContent || '').trim().length;
+                    queue.push(...el.shadowRoot.children);
+                  }
+                  queue.push(...el.children);
+                }
+                return total;
+              })(),
+              shim: Boolean(window.__cmProxyShim),
+              scripts: document.scripts.length,
+              resources: performance.getEntriesByType('resource').map((entry) => entry.name).filter((name) => name.includes('/api/web?url=') || name.includes('offshoot_assets')).slice(0, 12)
+            }));
+            if (info.bodyTextLength > 50 || info.shadowTextLength > 50) break;
+            await page.waitForTimeout(750);
+          }
+          assert.ok(info.bodyTextLength > 50 || info.shadowTextLength > 50, 'Archive.org page content renders');
+          assert.equal(info.shim, true, 'Archive.org page runs the compatibility shim');
+          const syntaxErrors = [...archiveErrors, ...archiveConsole].filter((text) => /Unexpected token|SyntaxError/i.test(text) && /offshoot_assets|main-/i.test(text));
+          assert.equal(syntaxErrors.length, 0, 'no JavaScript syntax error in Archive.org main bundle: ' + syntaxErrors.join(' | '));
+          const limitationConsole = [...new Set([...archiveErrors, ...archiveConsole].map((text) => String(text).slice(0, 220)))].slice(0, 8);
+          console.log('INFO browser: Archive.org render — ' + JSON.stringify({ title: info.title, shadowTextLength: info.shadowTextLength, elements: info.elements, shim: info.shim, scripts: info.scripts, proxiedResources: info.resources.length }) + (limitationConsole.length ? ' · reported console/upstream limitations: ' + limitationConsole.join(' | ') : ' · no console errors reported'));
+          summary.browser.push({ name: 'Archive.org render', target: 'https://archive.org/', info, consoleErrors: limitationConsole });
+          summary.passed.push('browser: Archive.org render');
+        } catch (error) {
+          summary.failed.push({ name: 'browser: Archive.org render', error: String(error && error.message || error) });
+          console.error('FAIL browser: Archive.org render — ' + String(error && error.message || error));
+        } finally {
+          page.off('console', onConsole);
+          page.off('pageerror', onPageError);
+        }
+      }
 
       // Heavy ad-supported game pages (2048game.com, play2048.co) are checked through the HTTP
       // proxy/inspection section above. Their background ad scripts misbehave inside a sandboxed

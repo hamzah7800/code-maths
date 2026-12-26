@@ -55,8 +55,8 @@ const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 200;
 const RETRY_DELAY_MAX_MS = 1500;
 const ALLOWED_PORTS = new Set(['80', '443']);
-const PROXY_VERSION = '10.0';
-const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36 CodeMathsProxy/10.0';
+const PROXY_VERSION = '11.0';
+const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36 CodeMathsProxy/11.0';
 const SUGGEST_ENDPOINT = 'https://duckduckgo.com/ac/';
 const SUGGEST_TIMEOUT_MS = 5000;
 const SUGGEST_MAX_RESPONSE_BYTES = 200000;
@@ -278,7 +278,7 @@ function corsHeaders(extra = {}, origin = '') {
     ...(safe ? { 'Access-Control-Allow-Credentials': 'true' } : {}),
     'Access-Control-Allow-Methods': 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Accept, Range, X-Requested-With',
-          'Access-Control-Expose-Headers': 'Content-Type, Content-Length, Content-Range, Accept-Ranges, Content-Disposition, ETag, Last-Modified, X-Code-Maths-Proxy, X-Upstream-Status, X-Proxy-Error-Code, X-Proxy-Cache, X-Proxy-Redirects, X-Proxy-Time-Ms, X-Proxy-Resolved-Ip, X-Proxy-Response-Size, X-Proxy-Policy, X-Proxy-Final-Url, X-Proxy-Rewrite, X-Proxy-Compatibility, X-Proxy-Mime-Source, X-Inspect-Cache',
+          'Access-Control-Expose-Headers': 'Content-Type, Content-Length, Content-Range, Accept-Ranges, Content-Disposition, ETag, Last-Modified, X-Code-Maths-Proxy, X-Upstream-Status, X-Proxy-Error-Code, X-Proxy-Cache, X-Proxy-Redirects, X-Proxy-Time-Ms, X-Proxy-Resolved-Ip, X-Proxy-Response-Size, X-Proxy-Policy, X-Proxy-Final-Url, X-Proxy-Rewrite, X-Proxy-Rewrite-Error, X-Proxy-Compatibility, X-Proxy-Mime-Source, X-Inspect-Cache',
     'Vary': 'Origin',
     ...extra
   };
@@ -1007,13 +1007,25 @@ function rewriteImportMapScript(content, finalUrl, endpoint) {
   }
 }
 
+function isAlreadyProxiedUrl(value, endpoint) {
+  const v = String(value || '').trim();
+  if (!v) return false;
+  if (v === endpoint || v.startsWith(endpoint + '?') || v.startsWith(endpoint + '#')) return true;
+  try {
+    const parsed = new URL(v);
+    // A URL that already points at a Code Maths proxy route with a target is never wrapped again.
+    if (parsed.searchParams.has('url') && /\/(?:api\/web|api\/proxy)(?:\/|$)/.test(parsed.pathname)) return true;
+  } catch {}
+  return false;
+}
+
 function proxySpecifier(specifier, baseUrl, endpoint) {
   if (!specifier || shouldSkipUrl(specifier)) return specifier;
   const trimmed = specifier.trim();
   // Bare module specifiers ("react", "lodash/fp") are left untouched. Relative, absolute and
   // protocol-relative specifiers are resolved against the upstream module URL and proxied.
   if (!/^(?:\.{1,2}\/|\/|https?:)/i.test(trimmed)) return specifier;
-  if (trimmed.startsWith(endpoint + '?')) return specifier;
+  if (isAlreadyProxiedUrl(trimmed, endpoint)) return specifier;
   const abs = absolutize(baseUrl, trimmed);
   if (!abs) return specifier;
   return makeProxyUrl(endpoint, abs);
@@ -1029,7 +1041,7 @@ function rewriteJsImports(code, baseUrl, endpoint, state) {
   const sig = [];
   const out = [];
   const importState = state || {};
-  const dynamicHelperName = '__cmProxyResolveDynamicImport_10_0';
+  const dynamicHelperName = '__cmProxyResolveDynamicImport_11_0';
 
   function skipString(start) {
     let j = start + 1;
@@ -1180,6 +1192,20 @@ function rewriteJsImports(code, baseUrl, endpoint, state) {
     importState.dynamicImport = true;
     return `${dynamicHelperName}((${rewriteJsImports(expr, baseUrl, endpoint, importState)}), ${JSON.stringify(baseUrl)})`;
   }
+  // A template literal with no expressions or escapes has a fixed string value, so it can use
+  // the same direct proxy rewrite as a quoted specifier. Returns the index after the closing
+  // backtick, or -1 when the template contains an expression or escape sequence.
+  function scanPlainTemplate(start) {
+    let j = start + 1;
+    while (j < n) {
+      const ch = code[j];
+      if (ch === '\\') return -1;
+      if (ch === '$' && code[j + 1] === '{') return -1;
+      if (ch === '`') return j + 1;
+      j += 1;
+    }
+    return -1;
+  }
 
   let i = 0;
   while (i < n) {
@@ -1222,6 +1248,23 @@ function rewriteJsImports(code, baseUrl, endpoint, state) {
       continue;
     }
     if (c === '`') {
+      const plainEnd = scanPlainTemplate(i);
+      if (plainEnd > 0) {
+        const prev = sig[sig.length - 1];
+        const prev2 = sig[sig.length - 2];
+        const prev3 = sig[sig.length - 3];
+        const dynamicImport = Boolean(prev && prev.type === 'punct' && prev.value === '(' && prev2 && prev2.type === 'word' && prev2.value === 'import' && !(prev3 && prev3.type === 'punct' && prev3.value === '.'));
+        if (dynamicImport || inImportScriptsCall()) {
+          const inner = code.slice(i + 1, plainEnd - 1);
+          const rewritten = proxySpecifier(inner, baseUrl, endpoint);
+          if (rewritten !== inner) {
+            out.push(JSON.stringify(rewritten));
+            sig.push({ type: 'string' });
+            i = plainEnd;
+            continue;
+          }
+        }
+      }
       const tpl = transformTemplate(i);
       out.push(tpl.text);
       sig.push({ type: 'template' });
@@ -1267,15 +1310,24 @@ function rewriteJsImports(code, baseUrl, endpoint, state) {
               let after = strEnd;
               while (after < n && /\s/.test(code[after])) after += 1;
               simpleLiteral = closed && (code[after] === ')' || code[after] === ',');
+            } else if (first === '`') {
+              const tplEnd = scanPlainTemplate(argStart);
+              if (tplEnd > 0) {
+                let after = tplEnd;
+                while (after < n && /\s/.test(code[after])) after += 1;
+                simpleLiteral = code[after] === ')' || code[after] === ',';
+              }
             }
             if (!simpleLiteral) {
               const boundary = findDynamicImportArgEnd(argStart);
               if (boundary) {
                 const expr = code.slice(argStart, boundary.index);
                 out.push('import(' + rewriteDynamicImportExpression(expr));
-                sig.push({ type: 'string' });
+                // close the helper call; the import( call still needs exactly one ')'.
+                sig.push({ type: 'punct', value: ')' });
                 if (boundary.delimiter === ')') {
-                  out.push('))');
+                  out.push(')');
+                  sig.push({ type: 'punct', value: ')' });
                   i = boundary.index + 1;
                 } else {
                   i = boundary.index;
@@ -1323,7 +1375,7 @@ function dynamicImportHelper(endpoint) {
   // Prepended only to JavaScript that actually contains a computed dynamic import.
   // Bare specifiers are left for the page's import map; relative/absolute URLs are resolved
   // against the upstream module URL and sent back through the proxy.
-  return `var __cmProxyResolveDynamicImport_10_0=function(s,b){try{if(s==null)return s;var v=String(s);if(!v||/^(?:#|data:|blob:|javascript:|about:|mailto:|tel:)/i.test(v))return v;if(v===${JSON.stringify(endpoint)}||v.indexOf(${JSON.stringify(endpoint)}+'?')===0)return v;if(!/^(?:\\.{1,2}\\/|\\/|https?:)/i.test(v))return v;var u=new URL(v,b||self.location.href).href;return ${JSON.stringify(endpoint)}+'?url='+encodeURIComponent(u);}catch(e){return s;}};\n`;
+  return `var __cmProxyResolveDynamicImport_11_0=function(s,b){try{if(s==null)return s;var v=String(s);if(!v||/^(?:#|data:|blob:|javascript:|about:|mailto:|tel:)/i.test(v))return v;if(v===${JSON.stringify(endpoint)}||v.indexOf(${JSON.stringify(endpoint)}+'?')===0)return v;try{var q=new URL(v);if(q.searchParams.get('url')&&/\\/(?:api\\/web|api\\/proxy)(?:\\/|$)/.test(q.pathname))return v;}catch(e2){}if(!/^(?:\\.{1,2}\\/|\\/|https?:)/i.test(v))return v;var u=new URL(v,b||self.location.href).href;return ${JSON.stringify(endpoint)}+'?url='+encodeURIComponent(u);}catch(e){return s;}};\n`;
 }
 
 // Insert a helper without breaking a leading "use strict" / "use asm" directive prologue.
@@ -3373,18 +3425,28 @@ async function handleProxyFetch(request, targetUrl, context, initialTarget = nul
     let outputBuffer = result.body;
     let contentType = effectiveUpstreamType;
     if (types.isHtml || types.isCss || types.isJs) {
-      const text = decodeBody(outputBuffer, upstreamType, types.isHtml);
+      const kind = types.isHtml ? 'html' : types.isCss ? 'css' : 'js';
       let rewritten;
-      if (types.isHtml) rewritten = rewriteHtml(text, finalUrl, endpoint);
-      else if (types.isCss) rewritten = rewriteCss(text, finalUrl.href, endpoint);
-      else {
-        const importState = { dynamicImport: false };
-        rewritten = rewriteJsImports(text, finalUrl.href, endpoint, importState);
-        if (importState.dynamicImport) rewritten = prependHelper(rewritten, dynamicImportHelper(endpoint));
+      try {
+        const text = decodeBody(outputBuffer, upstreamType, types.isHtml);
+        if (types.isHtml) rewritten = rewriteHtml(text, finalUrl, endpoint);
+        else if (types.isCss) rewritten = rewriteCss(text, finalUrl.href, endpoint);
+        else {
+          const importState = { dynamicImport: false };
+          rewritten = rewriteJsImports(text, finalUrl.href, endpoint, importState);
+          if (importState.dynamicImport) rewritten = prependHelper(rewritten, dynamicImportHelper(endpoint));
+        }
+      } catch (error) {
+        // Never return half-rewritten or broken code as a successful response.
+        const detail = error && error.message ? String(error.message).slice(0, 200) : 'unknown error';
+        console.error('Web proxy rewrite error:', kind, finalUrl.href, detail);
+        if (wantsJson) return json(502, { ok: false, error: `The proxy could not safely rewrite this ${kind.toUpperCase()} resource.`, code: 'REWRITE_FAILED', resource: finalUrl.href }, { ...baseDiag, 'X-Proxy-Rewrite-Error': `${kind}:${detail}` }, origin);
+        const page = errorPage(502, 'Rewrite failed', `The proxy could not safely rewrite this ${kind.toUpperCase()} resource, so it was not served broken. Open the original website for this page.`, finalUrl.href, 'REWRITE_FAILED', origin);
+        page.headers.set('X-Proxy-Rewrite-Error', `${kind}:${detail}`);
+        return page;
       }
       outputBuffer = Buffer.from(rewritten, 'utf8');
       contentType = `${mime}; charset=utf-8`;
-      const kind = types.isHtml ? 'html' : types.isCss ? 'css' : 'js';
       let rewrites = 0;
       const marker = endpoint + '?url=';
       let pos = 0;
@@ -3546,6 +3608,7 @@ export async function handleWebProxy(request, context = {}) {
         { feature: 'websocket', supported: false, note: 'WebSocket upgrades are not relayed by this HTTP proxy.' },
         { feature: 'webRtc', supported: false, note: 'WebRTC media and UDP are not carried by this HTTP proxy.' },
         { feature: 'serviceWorkers', supported: false, note: 'Service workers cannot register inside the sandboxed proxied iframe; a small compatibility shim prevents page crashes.' },
+        { feature: 'sandboxCookieAccess', supported: false, note: 'The proxied iframe stays sandboxed without allow-same-origin so upstream cookies and credentials stay isolated. A browser extension that reads document.cookie inside the sandbox can report a SecurityError; that is an extension error, not a proxy failure.' },
         { feature: 'workerSubresources', supported: false, note: 'Worker and SharedWorker scripts load through the proxy, and literal importScripts() calls are rewritten. Relative URLs built at runtime inside a worker can still resolve against the proxy worker URL; use absolute URLs or Open original.' },
         { feature: 'sharedWorkers', supported: true, note: 'SharedWorker constructor URLs are routed through the proxy by the compatibility shim; worker network requests have the same limitations as normal workers.' },
         { feature: 'cookies', supported: false, note: 'Cookies, Authorization headers and login sessions are never forwarded to upstream sites.' },

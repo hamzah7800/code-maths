@@ -9,7 +9,7 @@ import handler, {
   __resetProxyInternalState
 } from '../netlify/functions/web.mjs';
 
-// Regression tests for Web Proxy 10.0 reliability, compatibility, inspection and safety.
+// Regression tests for Web Proxy 11.0 reliability, compatibility, inspection and safety.
 // The normal network is replaced with deterministic mocks. One local socket test at the end
 // verifies idle-response cancellation through the real Node transport.
 const BASE = 'https://koma-reader-hz.netlify.app/api/web';
@@ -261,7 +261,7 @@ try {
   const healthRes = await handler(req('?health=1'), { ip: '127.0.0.60' });
   assert.equal(healthRes.status, 200);
   const health = await healthRes.json();
-  assert.equal(health.version, '10.0');
+  assert.equal(health.version, '11.0');
   assert.equal(health.features.inspectionEngine, true);
   assert.equal(health.features.rateLimiting, true);
   assert.equal(health.features.contentNegotiationCache, true);
@@ -278,15 +278,15 @@ try {
   assert.ok(health.limitations.some((item) => item.feature === 'workerSubresources' && item.supported === false), 'worker subresource limitation is reported honestly');
   assert.ok(health.warp.states.includes('gateway-offline') && health.warp.states.includes('unsupported'), 'WARP states are listed in health');
 
-  // ---------- Web Proxy 10.0 reliability regressions ----------
+  // ---------- Web Proxy 11.0 reliability regressions ----------
   const enc = (u) => encodeURIComponent(u);
   resetAll();
   const inlineRes = await handler(req('?url=' + encodeURIComponent('https://example.com/inline.html')), { ip: '127.0.0.60' });
   assert.equal(inlineRes.status, 200);
   const inlineHtml = await inlineRes.text();
   assert.ok(inlineHtml.includes(`import x from '${BASE}?url=${enc('https://example.com/m.js')}'`), 'inline module static import is rewritten through the proxy');
-  assert.ok(inlineHtml.includes("'use strict';") && inlineHtml.includes('__cmProxyResolveDynamicImport_10_0'), 'inline module dynamic import gets the v10 resolver helper');
-  assert.ok(inlineHtml.includes("'use strict';\nvar __cmProxyResolveDynamicImport_10_0") || inlineHtml.indexOf("'use strict'") < inlineHtml.indexOf('__cmProxyResolveDynamicImport_10_0'), 'helper is inserted after the use strict directive so strict mode stays active');
+  assert.ok(inlineHtml.includes("'use strict';") && inlineHtml.includes('__cmProxyResolveDynamicImport_11_0'), 'inline module dynamic import gets the v11 resolver helper');
+  assert.ok(inlineHtml.includes("'use strict';\nvar __cmProxyResolveDynamicImport_11_0") || inlineHtml.indexOf("'use strict'") < inlineHtml.indexOf('__cmProxyResolveDynamicImport_11_0'), 'helper is inserted after the use strict directive so strict mode stays active');
   assert.ok(inlineHtml.includes(`const y = import('${BASE}?url=${enc('https://example.com/dyn.js')}');`), 'inline classic dynamic import is rewritten');
   assert.ok(inlineHtml.includes("const s = \"from './fake.js'\";"), 'unrelated strings inside inline scripts are not rewritten');
   assert.ok(inlineHtml.includes('{"import":"./data.js"}'), 'application/json script data is not rewritten as JavaScript');
@@ -319,7 +319,7 @@ try {
   assert.equal(shimRes.status, 200);
   const shimText = await shimRes.text();
   for (const marker of ['ProxiedSharedWorker', 'cm-proxy-error', 'cm-proxy-rendered', 'unhandledrejection']) {
-    assert.ok(shimText.includes(marker), 'v10 shim includes ' + marker);
+    assert.ok(shimText.includes(marker), 'v11 shim includes ' + marker);
   }
 
   // ---------- JavaScript template expressions, import.meta.url, regex context ----------
