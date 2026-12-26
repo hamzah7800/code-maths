@@ -204,6 +204,17 @@
   .warp-grid .full{grid-column:1/-1}
   .warp-check{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;font-weight:700;color:var(--cm-text,#eef6ff)}
   .warp-check input{width:16px;height:16px;accent-color:#38bdf8;flex:0 0 auto}
+  .warp-primary-row{display:flex;margin-top:10px}
+  .warp-primary-btn{min-width:140px;font-weight:800;padding:9px 16px;font-size:12px}
+  .warp-primary-btn[data-phase="failed"]{border-color:rgba(255,130,150,.5);color:#ffc2cd}
+  .warp-status-line{font-size:11.5px;line-height:1.5;color:var(--cm-muted,#9db2d0);margin:8px 0 0;overflow-wrap:anywhere}
+  .warp-status-line.ok{color:#8ef0c4}
+  .warp-status-line.warn{color:#ffd58a}
+  .warp-status-line.bad{color:#ffa2b1}
+  .warp-advanced{margin-top:12px;border-top:1px solid rgba(125,190,255,.14);padding-top:10px}
+  .warp-advanced summary{cursor:pointer;font-size:12px;font-weight:800;color:var(--cm-text,#eef6ff);padding:2px 0 8px}
+  .warp-advanced[open] summary{margin-bottom:4px}
+  .warp-advanced .warp-grid{margin-top:8px}
   .warp-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
   .warp-actions .cm-btn{padding:7px 10px;font-size:11.5px}
   .warp-notice{display:grid;grid-template-rows:0fr;opacity:0;overflow:hidden;border-radius:10px;transition:grid-template-rows .2s ease,opacity .18s ease,margin .18s ease;margin-top:0}
@@ -873,60 +884,41 @@
     <p class="storage-note" id="storageNote">Checking browser storage…</p>
 
     <section class="warp-section" id="warpSection" aria-labelledby="warpSectionTitle">
-      <div class="warp-pill-row"><button id="warpPill" class="warp-pill" type="button" data-route="normal" title="WARP routing status" aria-label="WARP routing status"><span class="warp-dot" aria-hidden="true"></span><span id="warpPillText">WARP: Normal</span></button></div>
       <button class="warp-toggle" id="warpSectionToggle" type="button" aria-expanded="false" aria-controls="warpBody">
         <span class="warp-dot" id="warpSectionDot"></span>
-        <span id="warpSectionTitle">Cloudflare WARP gateway</span>
+        <span id="warpSectionTitle">Cloudflare WARP</span>
         <span class="chev" aria-hidden="true">⌄</span>
       </button>
       <div class="warp-body" id="warpBody">
         <div class="warp-body-inner">
-          <p class="note" style="margin-top:0">WARP runs on a separate long-running gateway host. Netlify Functions cannot run a persistent WARP tunnel. The normal proxy stays the fallback.</p>
-          <label class="warp-check" for="warpEnabledInput"><input id="warpEnabledInput" type="checkbox" autocomplete="off" /><span>Enable WARP gateway integration</span></label>
-          <div class="warp-grid">
-            <div class="full">
-              <label for="warpGatewayInput">WARP gateway URL</label>
-              <input id="warpGatewayInput" type="url" placeholder="https://warp-gateway.example.com" spellcheck="false" autocomplete="off" />
+          <p class="note" style="margin-top:0">WARP runs on a separate long-running gateway host. Netlify Functions cannot run a persistent WARP tunnel. Normal proxy routing is the fallback.</p>
+          <div class="warp-primary-row">
+            <button id="warpPrimaryBtn" class="cm-btn cm-btn-primary warp-primary-btn" type="button" data-phase="disconnected" disabled>Connect</button>
+          </div>
+          <p id="warpStatusLine" class="warp-status-line" role="status" aria-live="polite">WARP is off. Normal HTTP proxy is used.</p>
+          <details class="warp-advanced" id="warpAdvanced">
+            <summary>Advanced gateway settings</summary>
+            <label class="warp-check" for="warpEnabledInput"><input id="warpEnabledInput" type="checkbox" autocomplete="off" /><span>Enable WARP gateway integration</span></label>
+            <div class="warp-grid">
+              <div class="full">
+                <label for="warpGatewayInput">WARP gateway URL</label>
+                <input id="warpGatewayInput" type="url" placeholder="https://warp-gateway.example.com" spellcheck="false" autocomplete="off" />
+              </div>
+              <div class="full">
+                <label for="warpTokenInput">Gateway access token</label>
+                <input id="warpTokenInput" type="password" placeholder="Kept in this tab only, never saved to disk" spellcheck="false" autocomplete="off" />
+              </div>
             </div>
-            <div class="full">
-              <label for="warpTokenInput">Gateway access token (optional)</label>
-              <input id="warpTokenInput" type="password" placeholder="Kept in this tab only, never saved to disk" spellcheck="false" autocomplete="off" />
+            <label>Routing mode</label>
+            <div class="segmented" id="warpModeControl" data-mode="auto" role="group" aria-label="WARP routing mode">
+              <span class="segmented-thumb" aria-hidden="true"></span>
+              <button type="button" data-warp-mode="normal" aria-pressed="false">Normal proxy</button>
+              <button type="button" data-warp-mode="warp" aria-pressed="false">WARP gateway</button>
+              <button type="button" data-warp-mode="auto" aria-pressed="true">Automatic</button>
             </div>
-          </div>
-          <label>Routing mode</label>
-          <div class="segmented" id="warpModeControl" data-mode="normal" role="group" aria-label="WARP routing mode">
-            <span class="segmented-thumb" aria-hidden="true"></span>
-            <button type="button" data-warp-mode="normal" aria-pressed="true">Normal proxy</button>
-            <button type="button" data-warp-mode="warp" aria-pressed="false">WARP gateway</button>
-            <button type="button" data-warp-mode="auto" aria-pressed="false">Automatic</button>
-          </div>
-          <div class="warp-status-grid">
-            <div class="warp-status-card"><span>WARP availability</span><strong id="warpAvailability">Not configured</strong></div>
-            <div class="warp-status-card"><span>Connection status</span><strong id="warpConnection">Not connected</strong></div>
-            <div class="warp-status-card"><span>Gateway status</span><strong id="warpGatewayStatus">Not checked</strong></div>
-            <div class="warp-status-card"><span>WARP client control</span><strong id="warpControlState">Not checked</strong></div>
-            <div class="warp-status-card"><span>Integration state</span><strong id="warpIntegrationState">Not configured</strong></div>
-            <div class="warp-status-card"><span>Current routing mode</span><strong id="warpRoutingMode">Normal proxy</strong></div>
-            <div class="warp-status-card"><span>Last health check</span><strong id="warpLastCheck">Never</strong></div>
-            <div class="warp-status-card"><span>Latency</span><strong id="warpLatency">Not measured</strong></div>
-          </div>
-          <div id="warpNotice" class="warp-notice" role="status" aria-live="polite"><div id="warpNoticeText"></div></div>
-          <div class="warp-actions">
-            <button id="warpCheckBtn" class="cm-btn" type="button">Check WARP connection</button>
-            <button id="warpTestBtn" class="cm-btn" type="button">Test connection</button>
-            <button id="warpConnectBtn" class="cm-btn" type="button">Connect WARP</button>
-            <button id="warpDisconnectBtn" class="cm-btn" type="button">Disconnect WARP</button>
-            <button id="warpNormalBtn" class="cm-btn" type="button">Return to normal proxy routing</button>
-          </div>
-          <button class="warp-details-toggle" id="warpDetailsToggle" type="button" aria-expanded="false" aria-controls="warpDetails">Show connection details</button>
-          <div class="warp-details" id="warpDetails">
-            <div class="warp-details-inner">
-              <p class="warp-detail-line" id="warpError">No connection errors.</p>
-              <p class="warp-detail-line" id="warpDetailsText">WARP is confirmed only when the gateway reaches its local WARP proxy and Cloudflare's trace endpoint through the tunnel reports warp=on or warp=plus. A configured URL alone never shows WARP as connected.</p>
-              <p class="warp-detail-line" id="warpFeatureDetails">WebSocket upgrades and TCP traffic can use this gateway when its WebSocket relay is reachable. WebRTC media uses STUN/TURN directly in the browser: TURN (coturn) relays UDP when WEB_PROXY_TURN_URLS and WEB_PROXY_TURN_SECRET are configured. Connect/Disconnect buttons call warp-cli only when the gateway host enables WARP_CONTROL_ENABLED=true. Cloud gaming sites may still require official clients, anti-bot checks, DRM or device policies; the proxy never bypasses MDM or network filtering.</p>
-            </div>
-          </div>
-          <p class="note">The gateway access token is stored in this tab's session memory only. Clear browsing session removes it. WARP client credentials never enter the browser or this proxy.</p>
+            <p class="note">Automatic mode uses WARP only after Cloudflare confirms the tunnel and falls back to the normal HTTP proxy when WARP is unavailable. WARP-only mode never falls back. WARP control requires <code>WARP_CONTROL_ENABLED=true</code> and <code>WARP_GATEWAY_TOKEN</code> on the gateway host.</p>
+          </details>
+          <p class="note">The gateway access token is stored in this tab's session memory only. Clear the browsing session to remove it. WARP client credentials never enter the browser or this proxy.</p>
         </div>
       </div>
     </section>
@@ -1058,7 +1050,7 @@
   function createWarpState() {
     return {
       enabled: false,
-      mode: 'normal',
+      mode: 'auto',
       gatewayUrl: '',
       token: '',
       checkSeq: 0,
@@ -1076,7 +1068,9 @@
       controlling: false,
       controlAction: '',
       controlError: '',
-      controlResult: null
+      controlResult: null,
+      failedAction: '',
+      normalConnectivity: null
     };
   }
   function validWarpMode(mode) {
@@ -1761,118 +1755,75 @@
     pill.title = 'Routing: ' + routingModeLabel() + '. Open WARP settings.';
   }
 
+  function warpControlPhase() {
+    var w = state.warp;
+    if (w.controlling) return w.controlAction === 'disconnect' ? 'disconnecting' : 'connecting';
+    if (w.controlError || w.failedAction) return 'failed';
+    if (warpRouteUsable()) return 'connected';
+    if (w.enabled && warpConfigured() && w.lastChecked && !w.gatewayOk) return 'failed';
+    return 'disconnected';
+  }
+
+  function warpStatusLineText(phase) {
+    var w = state.warp;
+    var warp = w.warp || {};
+    if (!w.enabled) return { text: 'WARP is off. Normal HTTP proxy is used.', tone: '' };
+    if (!warpConfigured()) return { text: 'Enter a valid HTTPS WARP gateway URL in advanced gateway settings.', tone: 'warn' };
+    if (phase === 'connecting') return { text: 'Connecting — running warp-cli connect and verifying Cloudflare trace and routing…', tone: 'warn' };
+    if (phase === 'disconnecting') return { text: 'Disconnecting — running warp-cli disconnect and checking normal routing…', tone: 'warn' };
+    if (w.checking) return { text: 'Checking the gateway and real WARP state…', tone: 'warn' };
+    if (phase === 'connected') {
+      var where = [warp.colo ? 'colo ' + warp.colo : '', warp.egressIp ? 'egress ' + warp.egressIp : ''].filter(Boolean).join(', ');
+      var routing = w.mode === 'normal' ? ' Normal proxy routing is selected.' : '';
+      return { text: 'Connected — WARP confirmed by Cloudflare' + (where ? ' (' + where + ')' : '') + '.' + routing, tone: 'ok' };
+    }
+    if (phase === 'failed') {
+      return { text: 'Failed — ' + (w.controlError || w.lastError || 'the WARP gateway could not be confirmed.'), tone: 'bad' };
+    }
+    if (w.lastChecked && w.gatewayOk) {
+      var why = w.lastError ? ' ' + w.lastError : '';
+      return { text: 'Disconnected — using the normal HTTP proxy.' + why, tone: '' };
+    }
+    return { text: 'Disconnected — click Connect to start WARP.', tone: '' };
+  }
+
   function renderWarpUi() {
     var w = state.warp;
     var configured = warpConfigured();
-    var warp = w.warp || null;
-    var confirmed = warpConfirmed();
-    var usable = warpRouteUsable();
+    var phase = warpControlPhase();
 
     var control = $('warpModeControl');
     if (control) control.dataset.mode = validWarpMode(w.mode);
     var modeButtons = document.querySelectorAll('#warpModeControl [data-warp-mode]');
     for (var i = 0; i < modeButtons.length; i++) {
-      var btn = modeButtons[i];
-      var on = btn.getAttribute('data-warp-mode') === validWarpMode(w.mode);
-      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-      btn.disabled = Boolean(w.checking);
+      var modeBtn = modeButtons[i];
+      var on = modeBtn.getAttribute('data-warp-mode') === validWarpMode(w.mode);
+      modeBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      modeBtn.disabled = Boolean(w.checking || w.controlling);
     }
     var dot = $('warpSectionDot');
-    if (dot) dot.className = 'warp-dot' + (w.checking ? '' : confirmed ? (usable ? ' connected' : ' available') : (configured && w.lastChecked ? ' error' : ''));
+    if (dot) dot.className = 'warp-dot' + (w.checking ? ' available' : phase === 'connected' ? ' connected' : phase === 'failed' ? ' error' : '');
 
-    var avail = $('warpAvailability');
-    if (avail) {
-      if (!configured) { avail.textContent = w.enabled ? 'Gateway URL needed' : 'Disabled — not configured'; avail.className = 'warn'; }
-      else if (w.checking) { avail.textContent = 'Checking gateway…'; avail.className = 'warn'; }
-      else if (warp && warp.available === true) { avail.textContent = 'Available (local WARP proxy reachable)'; avail.className = 'ok'; }
-      else if (warp && warp.configured === true) { avail.textContent = 'Unavailable (local WARP proxy not reachable)'; avail.className = 'bad'; }
-      else if (w.lastChecked) { avail.textContent = 'Gateway health check failed'; avail.className = 'bad'; }
-      else { avail.textContent = 'Not checked yet'; avail.className = 'warn'; }
-    }
-
-    var conn = $('warpConnection');
-    if (conn) {
-      if (!configured) { conn.textContent = 'Not connected'; conn.className = ''; }
-      else if (w.checking) { conn.textContent = 'Checking…'; conn.className = 'warn'; }
-      else if (confirmed) { conn.textContent = usable ? 'Connected — confirmed by gateway' : 'Confirmed, but route session not ready'; conn.className = usable ? 'ok' : 'warn'; }
-      else if (warp && warp.connected === true) { conn.textContent = 'Not confirmed'; conn.className = 'warn'; }
-      else if (w.lastChecked) { conn.textContent = 'Disconnected'; conn.className = 'bad'; }
-      else { conn.textContent = 'Not checked'; conn.className = ''; }
+    var primary = $('warpPrimaryBtn');
+    if (primary) {
+      var labels = { disconnected: 'Connect', connecting: 'Connecting...', connected: 'Disconnect', disconnecting: 'Disconnecting...', failed: 'Retry' };
+      primary.textContent = labels[phase] || 'Connect';
+      primary.setAttribute('data-phase', phase);
+      primary.disabled = Boolean(!w.enabled || !configured || w.checking || w.controlling);
+      primary.title = phase === 'connected'
+        ? 'Disconnect the Cloudflare WARP tunnel'
+        : phase === 'failed'
+          ? 'Retry the failed WARP action'
+          : 'Connect the Cloudflare WARP tunnel';
     }
 
-    var gw = $('warpGatewayStatus');
-    if (gw) {
-      if (!configured) { gw.textContent = 'Not configured'; gw.className = ''; }
-      else if (w.checking) { gw.textContent = 'Checking ' + gatewayHostLabel() + '…'; gw.className = 'warn'; }
-      else if (w.gatewayOk) { gw.textContent = 'Online — ' + gatewayHostLabel(); gw.className = 'ok'; }
-      else if (w.lastChecked) { gw.textContent = 'Offline — ' + gatewayHostLabel(); gw.className = 'bad'; }
-      else { gw.textContent = 'Not checked'; gw.className = ''; }
-    }
-    var ctlEl = $('warpControlState');
-    var controlInfo = w.status && w.status.control ? w.status.control : null;
-    if (ctlEl) {
-      if (w.controlling) { ctlEl.textContent = (w.controlAction === 'disconnect' ? 'Disconnecting' : 'Connecting') + ' via warp-cli…'; ctlEl.className = 'warn'; }
-      else if (!configured) { ctlEl.textContent = 'Not checked'; ctlEl.className = ''; }
-      else if (w.checking && !w.status) { ctlEl.textContent = 'Checking…'; ctlEl.className = 'warn'; }
-      else if (!controlInfo) { ctlEl.textContent = 'Not reported'; ctlEl.className = 'warn'; }
-      else if (controlInfo.supported !== true) { ctlEl.textContent = 'Unsupported — WARP control disabled on gateway'; ctlEl.className = 'warn'; }
-      else if (w.controlError) { ctlEl.textContent = 'Failed — ' + w.controlError; ctlEl.className = 'bad'; }
-      else { ctlEl.textContent = controlInfo.connected ? 'Connected (warp-cli control supported)' : 'Disconnected (warp-cli control supported)'; ctlEl.className = controlInfo.connected ? 'ok' : 'warn'; }
-    }
-    var connectBtn = $('warpConnectBtn');
-    var disconnectBtn = $('warpDisconnectBtn');
-    if (connectBtn) connectBtn.disabled = Boolean(w.controlling || !configured || !controlInfo || controlInfo.supported !== true);
-    if (disconnectBtn) disconnectBtn.disabled = Boolean(w.controlling || !configured || !controlInfo || controlInfo.supported !== true);
-    var integ = $('warpIntegrationState');
-    if (integ) {
-      var is = warpIntegrationState();
-      integ.textContent = is.label;
-      integ.className = is.tone;
-      integ.setAttribute('data-warp-state', is.kind);
+    var line = $('warpStatusLine');
+    if (line) {
+      var info = warpStatusLineText(phase);
+      line.textContent = info.text;
+      line.className = 'warp-status-line' + (info.tone ? ' ' + info.tone : '');
     }
 
-    var routing = $('warpRoutingMode');
-    if (routing) {
-      routing.textContent = routingModeLabel();
-      routing.className = w.mode === 'normal' || !w.enabled ? '' : (w.mode === 'warp' ? (usable ? 'ok' : 'warn') : (usable ? 'ok' : ''));
-    }
-
-    var last = $('warpLastCheck');
-    if (last) last.textContent = formatCheckedTime(w.lastChecked);
-
-    var lat = $('warpLatency');
-    if (lat) {
-      var parts = [];
-      if (w.clientLatencyMs != null) parts.push('health ' + w.clientLatencyMs + ' ms');
-      if (warp && warp.latencyMs != null) parts.push('WARP probe ' + warp.latencyMs + ' ms');
-      if (warp && warp.checks && warp.checks.proxy && warp.checks.proxy.latencyMs != null) parts.push('proxy port ' + warp.checks.proxy.latencyMs + ' ms');
-      if (warp && warp.checks && warp.checks.trace && warp.checks.trace.latencyMs != null) parts.push('trace ' + warp.checks.trace.latencyMs + ' ms');
-      if (w.testLatencyMs != null) parts.push('test ' + w.testLatencyMs + ' ms');
-      lat.textContent = parts.length ? parts.join(' · ') : 'Not measured';
-    }
-
-    var errEl = $('warpError');
-    if (errEl) {
-      if (w.lastError) { errEl.textContent = 'Last error: ' + w.lastError; errEl.style.color = '#ffc2cd'; }
-      else if (!configured) { errEl.textContent = 'No connection errors. WARP integration is disabled or not configured.'; errEl.style.color = ''; }
-      else if (confirmed) {
-        var where = [warp && warp.egressIp ? 'Egress IP ' + warp.egressIp : '', warp && warp.colo ? 'colo ' + warp.colo : '', warp && warp.warpState ? 'warp=' + warp.warpState : ''].filter(Boolean).join(' · ');
-        errEl.textContent = 'No connection errors.' + (where ? ' ' + where + '.' : '');
-        errEl.style.color = '';
-      } else if (w.checking) { errEl.textContent = 'Checking the gateway…'; errEl.style.color = ''; }
-      else { errEl.textContent = 'No connection errors recorded.'; errEl.style.color = ''; }
-    }
-
-    var details = $('warpDetailsText');
-    if (details) {
-      var text = 'WARP is confirmed only when the gateway reaches its local WARP proxy and Cloudflare\'s trace endpoint through the tunnel reports warp=on or warp=plus. A configured URL alone never shows WARP as connected.';
-      if (w.status) {
-        var authNote = w.status.auth && w.status.auth.required ? ' Gateway token required: ' + (w.token ? 'supplied for this tab (session path only, never in a URL beyond the short-lived session path)' : 'missing') + '.' : ' Gateway token not required.';
-        var proxyNote = w.status.gateway && w.status.gateway.proxyProtocol ? ' Local WARP proxy protocol: ' + w.status.gateway.proxyProtocol + '.' : '';
-        text += authNote + proxyNote;
-      }
-      details.textContent = text;
-    }
     updateSiteOriginControls();
     renderWarpPill();
     updateHomeNote();
@@ -1927,9 +1878,12 @@
     if (!state.warp.gatewayOk) {
       state.warp.proxyBase = '';
       state.warp.sessionExpiresAt = 0;
+      state.warp.failedAction = 'connect';
       state.warp.lastError = state.warp.lastError || 'The WARP gateway health response was invalid.';
       return Promise.resolve(false);
     }
+    state.warp.failedAction = '';
+    state.warp.controlError = '';
     if (!warpConfirmed()) {
       state.warp.proxyBase = '';
       state.warp.sessionExpiresAt = 0;
@@ -1938,7 +1892,8 @@
     if (data.auth && data.auth.required && !state.warp.token) {
       state.warp.proxyBase = '';
       state.warp.sessionExpiresAt = 0;
-      state.warp.lastError = 'This gateway requires an access token. Enter it in WARP settings and check again.';
+      state.warp.failedAction = 'connect';
+      state.warp.lastError = 'This gateway requires an access token. Enter it in advanced gateway settings.';
       return Promise.resolve(false);
     }
     return requestWarpSession();
@@ -1970,7 +1925,7 @@
     var started = performance.now();
     var controller = new AbortController();
     var timer = setTimeout(function () { controller.abort(); }, 9000);
-    var url = base + '/api/warp/health' + (force === false ? '' : '?refresh=1');
+    var url = base + '/api/warp/status' + (force === false ? '' : '?refresh=1');
     var promise = fetch(url, {
       cache: 'no-store',
       mode: 'cors',
@@ -2012,7 +1967,9 @@
         state.warp.proxyBase = '';
         state.warp.sessionExpiresAt = 0;
         state.warp.lastChecked = Date.now();
-        state.warp.lastError = err && err.name === 'AbortError' ? 'The WARP gateway health check timed out.' : (err && err.message ? err.message : 'The WARP gateway could not be reached.');
+        state.warp.failedAction = 'connect';
+        state.warp.controlError = err && err.name === 'AbortError' ? 'The WARP gateway status check timed out.' : (err && err.message ? err.message : 'The WARP gateway could not be reached.');
+        state.warp.lastError = state.warp.controlError;
         return false;
       })
       .then(function () {
@@ -2043,38 +2000,34 @@
   }
 
   function changeWarpControl(action) {
-    if (state.warp.controlling) return;
+    if (state.warp.controlling || state.warp.checking) return;
     if (action !== 'connect' && action !== 'disconnect') return;
     if (!applyWarpInputs()) return;
     if (!state.warp.enabled || !warpConfigured()) {
-      showWarpNotice('error', 'Enable WARP gateway integration and enter a valid gateway URL first.');
-      renderWarpUi();
-      return;
-    }
-    var controlInfo = state.warp.status && state.warp.status.control;
-    if (!controlInfo || controlInfo.supported !== true) {
-      var unsupported = 'This gateway does not allow WARP client control. Set WARP_CONTROL_ENABLED=true on the gateway host where warp-cli is installed.';
-      state.warp.controlError = unsupported;
-      state.warp.lastError = unsupported;
-      showWarpNotice('error', unsupported);
+      state.warp.controlError = 'Enable WARP and enter a valid gateway URL in advanced gateway settings first.';
+      state.warp.lastError = state.warp.controlError;
+      state.warp.failedAction = 'connect';
       renderWarpUi();
       return;
     }
     state.warp.controlling = true;
     state.warp.controlAction = action;
     state.warp.controlError = '';
+    state.warp.lastError = '';
+    state.warp.failedAction = '';
     state.warp.controlResult = null;
-    showWarpNotice('checking', action === 'connect' ? 'Running warp-cli connect on the gateway and confirming through Cloudflare…' : 'Running warp-cli disconnect on the gateway…');
+    state.warp.normalConnectivity = null;
     renderWarpUi();
     var started = performance.now();
     var controller = new AbortController();
-    var timer = setTimeout(function () { controller.abort(); }, 18000);
+    var timer = setTimeout(function () { controller.abort(); }, 40000);
     fetch(gatewayUrlFor('/api/warp/' + action), {
       method: 'POST',
       cache: 'no-store',
       mode: 'cors',
       credentials: 'omit',
-      headers: gatewayHeaders({ 'Accept': 'application/json' }),
+      headers: gatewayHeaders({ 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-Warp-Control': '1' }),
+      body: '{}',
       signal: controller.signal
     })
       .then(function (res) {
@@ -2095,9 +2048,19 @@
       .then(function (data) {
         state.warp.clientLatencyMs = Math.round(performance.now() - started);
         state.warp.controlResult = data.controlResult || null;
+        state.warp.normalConnectivity = data.controlResult && data.controlResult.normalConnectivity ? data.controlResult.normalConnectivity : null;
         return applyWarpHealthPayload(data).then(function () {
           if (action === 'connect' && !warpRouteUsable()) {
             state.warp.controlError = state.warp.lastError || 'warp-cli connect ran, but WARP was not confirmed as connected.';
+            state.warp.failedAction = 'connect';
+          }
+          if (action === 'disconnect' && warpConfirmed()) {
+            state.warp.controlError = 'warp-cli disconnect ran, but WARP is still reported as connected.';
+            state.warp.failedAction = 'disconnect';
+          }
+          if (action === 'disconnect' && state.warp.normalConnectivity && state.warp.normalConnectivity.ok === false) {
+            state.warp.controlError = 'WARP is disconnected, but normal connectivity was not confirmed.';
+            state.warp.failedAction = 'disconnect';
           }
           return true;
         });
@@ -2112,22 +2075,26 @@
           if (state.warp.status.control) state.warp.status.control.connected = Boolean(payload.warp.connected);
           state.warp.lastChecked = Date.now();
         }
-        state.warp.controlError = err && err.name === 'AbortError' ? 'The WARP control command timed out.' : (err && err.message ? err.message : 'WARP control command failed.');
+        state.warp.controlError = err && err.name === 'AbortError' ? 'The WARP control request timed out.' : (err && err.message ? err.message : 'WARP control command failed.');
         state.warp.lastError = state.warp.controlError;
+        state.warp.failedAction = action;
         if (action === 'connect') { state.warp.proxyBase = ''; state.warp.sessionExpiresAt = 0; }
         return false;
       })
       .then(function () {
         state.warp.controlling = false;
-        var ok = action === 'connect' ? warpRouteUsable() : !warpConfirmed();
+        var normalOk = !state.warp.normalConnectivity || state.warp.normalConnectivity.ok !== false;
+        var ok = action === 'connect' ? warpRouteUsable() : (!warpConfirmed() && !state.warp.controlError && normalOk);
         if (ok) {
           state.warp.controlError = '';
+          state.warp.lastError = '';
+          state.warp.failedAction = '';
           if (action === 'disconnect') { state.warp.proxyBase = ''; state.warp.sessionExpiresAt = 0; }
-          showWarpNotice('success', action === 'connect' ? 'WARP connected and confirmed by the gateway.' : 'WARP disconnected.');
           showToast(action === 'connect' ? 'WARP connected' : 'WARP disconnected');
         } else {
-          var msg = state.warp.controlError || state.warp.lastError || (action === 'connect' ? 'WARP connection was not confirmed.' : 'WARP disconnection was not confirmed.');
-          showWarpNotice('error', 'WARP ' + action + ' failed: ' + msg);
+          if (!state.warp.controlError) state.warp.controlError = state.warp.lastError || (action === 'connect' ? 'WARP connection was not confirmed.' : 'WARP disconnection was not confirmed.');
+          state.warp.lastError = state.warp.controlError;
+          state.warp.failedAction = action;
           showToast('WARP ' + action + ' failed');
         }
         renderWarpUi();
@@ -3370,6 +3337,7 @@
       if (state.warp.token) sessionStorage.setItem(WARP_TOKEN_KEY, state.warp.token);
       else sessionStorage.removeItem(WARP_TOKEN_KEY);
     } catch (e) {}
+    saveSettings();
     return true;
   }
   function resetWarpRuntime() {
@@ -3390,8 +3358,17 @@
     state.warp.controlAction = '';
     state.warp.controlError = '';
     state.warp.controlResult = null;
+    state.warp.failedAction = '';
+    state.warp.normalConnectivity = null;
     state.activeRoute = '';
     state.activeProxyBase = '';
+  }
+  var warpCheckTimer = 0;
+  function scheduleWarpCheck() {
+    clearTimeout(warpCheckTimer);
+    warpCheckTimer = setTimeout(function () {
+      if (state.warp.enabled && warpConfigured() && !state.warp.controlling) checkWarpConnection(true, true);
+    }, 400);
   }
   function applyWarpMode(mode, opts) {
     var next = validWarpMode(mode);
@@ -3488,9 +3465,11 @@
     if ($('themeSelect')) $('themeSelect').value = state.theme;
     refreshStorageNote();
     syncWarpInputs();
-    var shouldOpenWarp = Boolean(options && options.openWarp === true) || state.warp.enabled || state.warp.mode !== 'normal';
+    var shouldOpenWarp = Boolean(options && options.openWarp === true) || state.warp.enabled;
     setWarpSectionOpen(shouldOpenWarp);
     setWarpDetailsOpen(false);
+    var warpAdv = $('warpAdvanced');
+    if (warpAdv && options && options.openWarp === true && !warpConfigured()) warpAdv.open = true;
     renderWarpUi();
     $('settingsBack').classList.add('show');
   }
@@ -3924,15 +3903,16 @@
     return checkWarpConnection(true, true).then(function () {
       var w = state.warp;
       var warp = w.warp || {};
-      var ok = Boolean(w.gatewayOk && warp.connected === true && warp.confirmed === true && warpRouteUsable());
-      var verified = [warp.warpState ? 'warp=' + warp.warpState : '', warp.colo ? 'colo ' + warp.colo : '', warp.egressIp ? 'egress ' + warp.egressIp : ''].filter(Boolean).join(' · ');
+      var routingOk = Boolean(warp.checks && warp.checks.routing && warp.checks.routing.ok === true);
+      var ok = Boolean(w.gatewayOk && warp.connected === true && warp.confirmed === true && routingOk && warpRouteUsable());
+      var verified = [warp.warpState ? 'warp=' + warp.warpState : '', warp.colo ? 'colo ' + warp.colo : '', warp.egressIp ? 'egress ' + warp.egressIp : '', routingOk ? 'external IP routing confirmed' : ''].filter(Boolean).join(' · ');
       var routeNote = w.mode === 'normal' ? 'normal proxy (WARP configured)' : w.mode === 'auto' ? 'automatic route' : 'WARP gateway route';
       var controlNote = w.status && w.status.control ? ('control ' + (w.status.control.supported ? (w.status.control.connected ? 'Connected' : 'Disconnected') : 'Unsupported')) : '';
       return {
         component: 'component:warp',
         retestable: true,
         test: 'WARP gateway · ' + (ok ? 'Connected' : 'Failed'),
-        requested: gatewayUrlFor('/api/warp/health'),
+        requested: gatewayUrlFor('/api/warp/status'),
         resolved: (ok ? ('WARP Connected' + (verified ? ' · ' + verified : '') + ' · ' + routeNote) : (w.gatewayOk ? (warp.available ? 'WARP proxy reachable, not confirmed' : 'WARP gateway online, WARP unavailable') : 'WARP gateway unreachable')) + ' · integration state: ' + warpIntegrationState().label + (controlNote ? ' · ' + controlNote : ''),
         status: ok ? 'Connected — gateway online · WARP connected (confirmed)' : (w.gatewayOk ? 'Failed — gateway online · WARP not confirmed' : 'Failed — gateway unreachable'),
         ms: w.clientLatencyMs == null ? 0 : w.clientLatencyMs,
@@ -5355,15 +5335,17 @@
     state.backend = typed;
     checkBackend(false);
   });
-  $('warpPill').addEventListener('click', openWarpSettings);
+  if ($('warpPill')) $('warpPill').addEventListener('click', openWarpSettings);
   $('warpSectionToggle').addEventListener('click', function () {
     var sec = $('warpSection');
     setWarpSectionOpen(!sec.classList.contains('open'));
   });
-  $('warpDetailsToggle').addEventListener('click', function () {
-    var details = $('warpDetails');
-    setWarpDetailsOpen(!details.classList.contains('open'));
-  });
+  if ($('warpDetailsToggle')) {
+    $('warpDetailsToggle').addEventListener('click', function () {
+      var details = $('warpDetails');
+      setWarpDetailsOpen(!details.classList.contains('open'));
+    });
+  }
   var warpModeButtons = document.querySelectorAll('#warpModeControl [data-warp-mode]');
   for (var wbi = 0; wbi < warpModeButtons.length; wbi++) {
     warpModeButtons[wbi].addEventListener('click', function () {
@@ -5373,10 +5355,12 @@
   $('warpEnabledInput').addEventListener('change', function () {
     state.warp.enabled = $('warpEnabledInput').checked;
     resetWarpRuntime();
+    saveSettings();
     if (state.warp.enabled && !normalizeGatewayUrl($('warpGatewayInput').value)) {
       state.warp.lastError = 'Enter a valid HTTPS WARP gateway URL (HTTP is allowed only for localhost).';
     }
     renderWarpUi();
+    if (state.warp.enabled) scheduleWarpCheck();
   });
   $('warpGatewayInput').addEventListener('input', function () {
     var raw = this.value.trim();
@@ -5384,11 +5368,14 @@
     if (raw && normalized && normalized !== state.warp.gatewayUrl) {
       state.warp.gatewayUrl = normalized;
       resetWarpRuntime();
+      saveSettings();
       renderWarpUi();
+      scheduleWarpCheck();
     } else if (!normalized && (state.warp.gatewayUrl || this.value !== '')) {
       resetWarpRuntime();
       state.warp.lastError = raw ? 'Enter a valid HTTPS WARP gateway URL (HTTP is allowed only for localhost).' : '';
       if (!raw) state.warp.gatewayUrl = '';
+      saveSettings();
       renderWarpUi();
     }
   });
@@ -5401,28 +5388,16 @@
         if (next) sessionStorage.setItem(WARP_TOKEN_KEY, next);
         else sessionStorage.removeItem(WARP_TOKEN_KEY);
       } catch (e) {}
+      saveSettings();
       renderWarpUi();
+      scheduleWarpCheck();
     }
   });
-  $('warpCheckBtn').addEventListener('click', function () {
-    if (!applyWarpInputs()) return;
-    if (!state.warp.enabled) {
-      showWarpNotice('error', 'Enable WARP gateway integration first.');
-      renderWarpUi();
-      return;
-    }
-    resetWarpRuntime();
-    checkWarpConnection(false, true);
-  });
-  $('warpTestBtn').addEventListener('click', testWarpConnection);
-  $('warpConnectBtn').addEventListener('click', function () { changeWarpControl('connect'); });
-  $('warpDisconnectBtn').addEventListener('click', function () { changeWarpControl('disconnect'); });
-  $('warpNormalBtn').addEventListener('click', function () {
-    applyWarpMode('normal', { quiet: true });
-    showWarpNotice('success', 'Normal proxy routing is active.');
-    showToast('Normal proxy routing active');
-    if (state.current) loadTarget(state.current.url, false);
-    renderWarpUi();
+  $('warpPrimaryBtn').addEventListener('click', function () {
+    var phase = warpControlPhase();
+    if (phase === 'connected') changeWarpControl('disconnect');
+    else if (phase === 'failed') changeWarpControl(state.warp.failedAction || 'connect');
+    else if (phase === 'disconnected') changeWarpControl('connect');
   });
   $('saveSettingsBtn').addEventListener('click', function () {
     var typed = $('backendInput').value.trim();

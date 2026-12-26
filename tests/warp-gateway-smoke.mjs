@@ -124,12 +124,12 @@ async function unusedPort() {
 }
 
 function startOrigin() {
-  const state = { warpState: 'on', requests: [], upgrades: [] };
+  const state = { warpState: 'on', traceIp: '203.0.113.9', requests: [], upgrades: [] };
   const server = http.createServer((req, res) => {
     state.requests.push({ url: req.url, host: req.headers.host || '', headers: req.headers });
     if (req.url.startsWith('/cdn-cgi/trace')) {
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end(`fl=test\nwarp=${state.warpState}\ncolo=SJC\nip=203.0.113.9\n`);
+      res.end(`fl=test\nwarp=${state.warpState}\ncolo=SJC\n${state.traceIp ? 'ip=' + state.traceIp + '\n' : ''}`);
       return;
     }
     if (req.url === '/redirect-local') {
@@ -328,6 +328,7 @@ let gateway = await startGateway({
   dnsLookup
 });
 const authHeaders = { Origin: ORIGIN, 'X-Warp-Gateway-Token': TOKEN, Accept: 'application/json' };
+const controlHeaders = { ...authHeaders, 'Content-Type': 'application/json', 'X-Warp-Control': '1' };
 
 // ---------- Health authentication and CORS ----------
 {
@@ -369,6 +370,8 @@ let sessionPath = '';
   assert.equal(health.json.warp.egressIp, '203.0.113.9');
   assert.equal(health.json.warp.checks.proxy.ok, true);
   assert.equal(health.json.warp.checks.trace.ok, true);
+  assert.equal(health.json.warp.checks.routing.ok, true, 'external IP/routing check confirms the public egress IP');
+  assert.equal(health.json.warp.checks.routing.egressIp, '203.0.113.9');
   assert.equal(typeof health.json.warp.checks.proxy.latencyMs, 'number');
   assert.equal(typeof health.json.warp.checks.trace.latencyMs, 'number');
   assert.equal(health.json.proxyPath, null, 'token-protected gateway does not advertise an unsigned page path');
@@ -388,10 +391,39 @@ let sessionPath = '';
   assert.equal(health.json.serviceWorkers.sandboxedSupported, false);
   assert.equal(health.json.serviceWorkers.siteOrigins.enabled, false);
   assert.equal(health.json.control.supported, false);
+  assert.equal(health.json.control.configured, false);
   assert.equal(health.json.gateway.warpControlEnabled, false);
   assert.equal(health.json.features.warpConfirmed, true);
   assert.equal(health.json.features.dnsPinning, true);
   assert.match(health.json.note, /Netlify Functions cannot host a persistent WARP tunnel/);
+
+  // GET /api/warp/status reports the same real runtime state and enforces auth/CORS.
+  const status = await rawRequest(gateway.base + '/api/warp/status', { headers: authHeaders });
+  assert.equal(status.status, 200);
+  assert.equal(status.headers['access-control-allow-origin'], ORIGIN);
+  assertNoToken(status.text, 'status response');
+  assert.equal(status.json.warp.connected, true);
+  assert.equal(status.json.warp.checks.routing.ok, true);
+  assert.equal(status.json.control.supported, false);
+  const statusNoToken = await rawRequest(gateway.base + '/api/warp/status', { headers: { Origin: ORIGIN, Accept: 'application/json' } });
+  assert.equal(statusNoToken.status, 401);
+  const statusBadOrigin = await rawRequest(gateway.base + '/api/warp/status', { headers: { ...authHeaders, Origin: 'https://evil.example' } });
+  assert.equal(statusBadOrigin.status, 403);
+  const statusPost = await rawRequest(gateway.base + '/api/warp/status', { method: 'POST', headers: authHeaders });
+  assert.equal(statusPost.status, 405);
+
+  // A trace with a missing or non-public egress IP is never reported as routed through WARP.
+  origin.state.traceIp = '';
+  const noIp = await rawRequest(gateway.base + '/api/warp/status', { headers: authHeaders });
+  assert.equal(noIp.json.warp.connected, false, 'warp=on without a public egress IP is not confirmed');
+  assert.equal(noIp.json.warp.confirmed, false);
+  assert.equal(noIp.json.warp.checks.routing.ok, false);
+  assert.match(noIp.json.warp.error, /egress IP/i);
+  origin.state.traceIp = '127.0.0.1';
+  const privateIp = await rawRequest(gateway.base + '/api/warp/health?refresh=1', { headers: authHeaders });
+  assert.equal(privateIp.json.warp.connected, false, 'a private egress IP is not accepted as WARP routing');
+  assert.equal(privateIp.json.warp.checks.routing.ok, false);
+  origin.state.traceIp = '203.0.113.9';
 }
 
 // ---------- Session endpoint and token isolation ----------
@@ -634,20 +666,42 @@ let sessionPath = '';
     }
   }
 
-  const controlOff = await rawRequest(gateway.base + '/api/warp/connect', { method: 'POST', headers: authHeaders });
+  const controlOff = await rawRequest(gateway.base + '/api/warp/connect', { method: 'POST', headers: controlHeaders });
   assert.equal(controlOff.status, 501);
   assert.equal(controlOff.json.code, 'WARP_CONTROL_UNAVAILABLE');
-  const controlNoToken = await rawRequest(gateway.base + '/api/warp/connect', { method: 'POST', headers: { Origin: ORIGIN, Accept: 'application/json' } });
+  const controlNoToken = await rawRequest(gateway.base + '/api/warp/connect', { method: 'POST', headers: { Origin: ORIGIN, Accept: 'application/json', 'Content-Type': 'application/json', 'X-Warp-Control': '1' } });
   assert.equal(controlNoToken.status, 401);
   const controlGet = await rawRequest(gateway.base + '/api/warp/disconnect', { headers: authHeaders });
   assert.equal(controlGet.status, 405);
+  const controlNoCsrf = await rawRequest(gateway.base + '/api/warp/connect', { method: 'POST', headers: authHeaders });
+  assert.equal(controlNoCsrf.status, 403);
+  assert.equal(controlNoCsrf.json.code, 'WARP_CONTROL_FORBIDDEN');
+  const controlNoJson = await rawRequest(gateway.base + '/api/warp/connect', { method: 'POST', headers: { ...authHeaders, 'X-Warp-Control': '1' } });
+  assert.equal(controlNoJson.status, 403);
+  assert.equal(controlNoJson.json.code, 'WARP_CONTROL_FORBIDDEN');
 }
 
 await gateway.close();
 
 // ---------- Real warp-cli connect/disconnect control (mocked runner) ----------
 {
-  const runnerState = { actions: [], fail: false, noConfirm: false };
+  const runnerState = { actions: [], statusCalls: 0, fail: false, noConfirm: false, missing: false, statusFail: false, hangConnect: false, connectResolve: null };
+  async function controlRunner(action) {
+    if (action === 'status') {
+      runnerState.statusCalls += 1;
+      if (runnerState.missing) throw Object.assign(new Error('spawn warp-cli ENOENT'), { code: 'ENOENT' });
+      if (runnerState.statusFail) throw Object.assign(new Error('daemon unavailable'), { exitCode: 1 });
+      return 'Status update: checked';
+    }
+    if (runnerState.missing) throw Object.assign(new Error('warp-cli not installed'), { code: 'ENOENT' });
+    runnerState.actions.push(action);
+    if (runnerState.hangConnect && action === 'connect') {
+      return new Promise((resolve) => { runnerState.connectResolve = () => resolve('connect ok'); });
+    }
+    if (runnerState.fail) throw Object.assign(new Error('warp-cli: permission denied secret-marker-123'), { exitCode: 1 });
+    if (!runnerState.noConfirm) origin.state.warpState = action === 'connect' ? 'on' : 'off';
+    return action + ' ok';
+  }
   const controlGateway = await startGateway({
     warpProxyUrl: `http://127.0.0.1:${httpProxy.port}`,
     traceUrl,
@@ -655,60 +709,123 @@ await gateway.close();
     token: TOKEN,
     dnsLookup,
     warpControl: true,
-    warpControlRunner: async (action) => {
-      runnerState.actions.push(action);
-      if (runnerState.fail) throw Object.assign(new Error('warp-cli: permission denied'), { exitCode: 1 });
-      if (!runnerState.noConfirm) origin.state.warpState = action === 'connect' ? 'on' : 'off';
-      return action + ' ok';
-    },
+    controlPollAttempts: 1,
+    warpControlRunner: controlRunner,
     siteOrigins: { enabled: true, scheme: 'https', domain: 'proxy.example.com', port: '443', note: 'test' }
   });
   try {
     origin.state.warpState = 'off';
     const health = await rawRequest(controlGateway.base + '/api/warp/health?refresh=1', { headers: authHeaders });
     assert.equal(health.json.gateway.warpControlEnabled, true);
+    assert.equal(health.json.gateway.warpControlReady, true);
     assert.equal(health.json.control.supported, true);
     assert.equal(health.json.control.connected, false);
+    assert.equal(health.json.control.busy, false);
     assert.equal(health.json.serviceWorkers.siteOrigins.enabled, true);
     assert.equal(health.json.serviceWorkers.sandboxedSupported, false);
 
-    const connect = await rawRequest(controlGateway.base + '/api/warp/connect', { method: 'POST', headers: authHeaders });
+    const connect = await rawRequest(controlGateway.base + '/api/warp/connect', { method: 'POST', headers: controlHeaders });
     assert.equal(connect.status, 200);
     assert.equal(connect.json.ok, true);
     assert.equal(connect.json.controlResult.action, 'connect');
     assert.equal(connect.json.controlResult.connected, true);
     assert.equal(connect.json.warp.connected, true, 'connect is confirmed by the Cloudflare trace probe');
     assert.equal(connect.json.warp.confirmed, true);
+    assert.equal(connect.json.warp.checks.routing.ok, true, 'connect verifies the external IP/routing check');
     assert.equal(connect.json.control.connected, true);
     assert.deepEqual(runnerState.actions, ['connect']);
+    assert.ok(runnerState.statusCalls >= 1, 'warp-cli status verifies the client before connecting');
 
-    const disconnect = await rawRequest(controlGateway.base + '/api/warp/disconnect', { method: 'POST', headers: authHeaders });
+    // Refresh/status after connect reports the actual connected state.
+    const statusConnected = await rawRequest(controlGateway.base + '/api/warp/status', { headers: authHeaders });
+    assert.equal(statusConnected.json.warp.connected, true);
+    assert.equal(statusConnected.json.control.connected, true);
+    assert.equal(statusConnected.json.control.busy, false);
+    assert.equal(statusConnected.json.control.lastOperation.action, 'connect');
+    assert.equal(statusConnected.json.control.lastOperation.ok, true);
+    assertNoToken(statusConnected.text, 'status after connect');
+
+    // Idempotent connect does not run a duplicate warp-cli connect when already confirmed.
+    const actionsBeforeIdempotent = runnerState.actions.length;
+    const idempotent = await rawRequest(controlGateway.base + '/api/warp/connect', { method: 'POST', headers: controlHeaders });
+    assert.equal(idempotent.status, 200);
+    assert.equal(idempotent.json.controlResult.alreadyConnected, true);
+    assert.equal(runnerState.actions.length, actionsBeforeIdempotent, 'already connected does not run warp-cli connect again');
+
+    const disconnect = await rawRequest(controlGateway.base + '/api/warp/disconnect', { method: 'POST', headers: controlHeaders });
     assert.equal(disconnect.status, 200);
     assert.equal(disconnect.json.ok, true);
     assert.equal(disconnect.json.controlResult.connected, false);
+    assert.equal(disconnect.json.controlResult.normalConnectivity.ok, true, 'disconnect confirms direct normal connectivity is restored');
     assert.equal(disconnect.json.warp.connected, false);
     assert.equal(disconnect.json.control.connected, false);
     assert.deepEqual(runnerState.actions, ['connect', 'disconnect']);
 
     runnerState.fail = true;
-    const failed = await rawRequest(controlGateway.base + '/api/warp/connect', { method: 'POST', headers: authHeaders });
+    const failed = await rawRequest(controlGateway.base + '/api/warp/connect', { method: 'POST', headers: controlHeaders });
     assert.equal(failed.status, 502);
     assert.equal(failed.json.code, 'WARP_CONNECT_FAILED');
     assert.match(failed.json.error, /warp-cli connect failed.*permission denied/i);
+    assert.equal(failed.text.includes('secret-marker-123'), false, 'raw warp-cli error output is not exposed');
     runnerState.fail = false;
 
     origin.state.warpState = 'off';
     runnerState.noConfirm = true;
-    const notConfirmed = await rawRequest(controlGateway.base + '/api/warp/connect', { method: 'POST', headers: authHeaders });
+    const notConfirmed = await rawRequest(controlGateway.base + '/api/warp/connect', { method: 'POST', headers: controlHeaders });
     assert.equal(notConfirmed.status, 502);
     assert.equal(notConfirmed.json.code, 'WARP_CONNECT_NOT_CONFIRMED');
     assert.equal(notConfirmed.json.warp.connected, false, 'a successful exit code alone never reports WARP connected');
     runnerState.noConfirm = false;
 
-    const badOrigin = await rawRequest(controlGateway.base + '/api/warp/connect', { method: 'POST', headers: { ...authHeaders, Origin: 'https://evil.example' } });
+    // Missing WARP client and client status failures are distinct, honest errors.
+    runnerState.missing = true;
+    const missing = await rawRequest(controlGateway.base + '/api/warp/connect', { method: 'POST', headers: controlHeaders });
+    assert.equal(missing.status, 503);
+    assert.equal(missing.json.code, 'WARP_CLIENT_MISSING');
+    assert.match(missing.json.error, /not installed/i);
+    runnerState.missing = false;
+    runnerState.statusFail = true;
+    const statusFailed = await rawRequest(controlGateway.base + '/api/warp/connect', { method: 'POST', headers: controlHeaders });
+    assert.equal(statusFailed.status, 502);
+    assert.equal(statusFailed.json.code, 'WARP_CLIENT_UNAVAILABLE');
+    runnerState.statusFail = false;
+
+    // Duplicate and conflicting control requests are rejected while an operation is in flight.
+    origin.state.warpState = 'off';
+    runnerState.hangConnect = true;
+    runnerState.connectResolve = null;
+    const connectsBeforeDuplicate = runnerState.actions.filter((item) => item === 'connect').length;
+    const pendingConnect = rawRequest(controlGateway.base + '/api/warp/connect', { method: 'POST', headers: controlHeaders });
+    const waitDeadline = Date.now() + 2000;
+    while (!runnerState.connectResolve && Date.now() < waitDeadline) await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(typeof runnerState.connectResolve, 'function', 'first connect reached the warp-cli runner');
+    const duplicate = await rawRequest(controlGateway.base + '/api/warp/connect', { method: 'POST', headers: controlHeaders });
+    assert.equal(duplicate.status, 409);
+    assert.equal(duplicate.json.code, 'WARP_BUSY');
+    assert.equal(duplicate.json.busy, true);
+    const conflicting = await rawRequest(controlGateway.base + '/api/warp/disconnect', { method: 'POST', headers: controlHeaders });
+    assert.equal(conflicting.status, 409, 'a conflicting disconnect cannot interrupt an in-flight connect');
+    const busyStatus = await rawRequest(controlGateway.base + '/api/warp/status', { headers: authHeaders });
+    assert.equal(busyStatus.json.control.busy, true);
+    assert.equal(busyStatus.json.control.inFlight.action, 'connect');
+    origin.state.warpState = 'on';
+    runnerState.connectResolve();
+    const connectFinished = await pendingConnect;
+    assert.equal(connectFinished.status, 200);
+    assert.equal(connectFinished.json.warp.connected, true);
+    assert.equal(connectFinished.json.control.busy, false);
+    const connectCount = runnerState.actions.filter((item) => item === 'connect').length;
+    assert.equal(connectCount - connectsBeforeDuplicate, 1, 'only the first of the duplicate requests ran warp-cli connect');
+    runnerState.hangConnect = false;
+
+    const badOrigin = await rawRequest(controlGateway.base + '/api/warp/connect', { method: 'POST', headers: { ...controlHeaders, Origin: 'https://evil.example' } });
     assert.equal(badOrigin.status, 403);
-    const noToken = await rawRequest(controlGateway.base + '/api/warp/disconnect', { method: 'POST', headers: { Origin: ORIGIN, Accept: 'application/json' } });
+    const wrongToken = await rawRequest(controlGateway.base + '/api/warp/disconnect', { method: 'POST', headers: { ...controlHeaders, 'X-Warp-Gateway-Token': 'wrong-token' } });
+    assert.equal(wrongToken.status, 401);
+    const noToken = await rawRequest(controlGateway.base + '/api/warp/disconnect', { method: 'POST', headers: { Origin: ORIGIN, Accept: 'application/json', 'Content-Type': 'application/json', 'X-Warp-Control': '1' } });
     assert.equal(noToken.status, 401);
+    const noCsrf = await rawRequest(controlGateway.base + '/api/warp/disconnect', { method: 'POST', headers: authHeaders });
+    assert.equal(noCsrf.status, 403);
 
     // Gateway logout clears the session cookie on the gateway origin.
     const logout = await rawRequest(controlGateway.base + '/api/warp/logout', { method: 'POST', headers: { ...authHeaders, Cookie: SESSION_COOKIE + '=anything' } });
@@ -718,6 +835,113 @@ await gateway.close();
   } finally {
     origin.state.warpState = 'on';
     await controlGateway.close();
+  }
+}
+
+// ---------- WARP control timeout ----------
+{
+  const timeoutGateway = await startGateway({
+    warpProxyUrl: `http://127.0.0.1:${httpProxy.port}`,
+    traceUrl,
+    allowHttpTrace: true,
+    token: TOKEN,
+    dnsLookup,
+    warpControl: true,
+    warpControlTimeoutMs: 1000,
+    controlPollAttempts: 1,
+    warpControlRunner: (action) => {
+      if (action === 'status') return Promise.resolve('ok');
+      return new Promise(() => {});
+    }
+  });
+  try {
+    origin.state.warpState = 'off';
+    const started = Date.now();
+    const timedOut = await rawRequest(timeoutGateway.base + '/api/warp/connect', { method: 'POST', headers: controlHeaders });
+    assert.equal(timedOut.status, 504);
+    assert.equal(timedOut.json.code, 'WARP_CONNECT_TIMEOUT');
+    assert.match(timedOut.json.error, /did not finish in time/i);
+    assert.ok(Date.now() - started >= 900, 'timeout waits for the configured condition');
+    assert.equal(timedOut.json.warp, undefined, 'timeout response does not claim WARP connected');
+    const after = await rawRequest(timeoutGateway.base + '/api/warp/status', { headers: authHeaders });
+    assert.equal(after.json.control.busy, false, 'operation lock is released after a timeout');
+    assert.equal(after.json.control.lastOperation.code, 'WARP_CONNECT_TIMEOUT');
+    assert.equal(after.json.warp.connected, false);
+  } finally {
+    origin.state.warpState = 'on';
+    await timeoutGateway.close();
+  }
+}
+
+// ---------- WARP control requires a configured gateway token ----------
+{
+  const noTokenGateway = await startGateway({
+    warpProxyUrl: `http://127.0.0.1:${httpProxy.port}`,
+    traceUrl,
+    allowHttpTrace: true,
+    token: '',
+    allowedOrigins: [],
+    dnsLookup,
+    warpControl: true,
+    warpControlRunner: async (action) => (action === 'status' ? 'ok' : 'should not run')
+  });
+  try {
+    const health = await rawRequest(noTokenGateway.base + '/api/warp/status', { headers: { Accept: 'application/json' } });
+    assert.equal(health.json.control.configured, true);
+    assert.equal(health.json.control.supported, false, 'control is unsupported without a gateway token');
+    assert.equal(health.json.features.warpControl, false);
+    assert.match(health.json.control.note, /WARP_GATEWAY_TOKEN/);
+    const denied = await rawRequest(noTokenGateway.base + '/api/warp/connect', { method: 'POST', headers: { Origin: ORIGIN, Accept: 'application/json', 'Content-Type': 'application/json', 'X-Warp-Control': '1' } });
+    assert.equal(denied.status, 503);
+    assert.equal(denied.json.code, 'WARP_CONTROL_AUTH_REQUIRED');
+  } finally {
+    await noTokenGateway.close();
+  }
+}
+
+// ---------- Gateway restart and recovery ----------
+{
+  origin.state.warpState = 'on';
+  const actions = [];
+  const makeGateway = () => startGateway({
+    warpProxyUrl: `http://127.0.0.1:${httpProxy.port}`,
+    traceUrl,
+    allowHttpTrace: true,
+    token: TOKEN,
+    dnsLookup,
+    warpControl: true,
+    controlPollAttempts: 1,
+    warpControlRunner: async (action) => {
+      if (action === 'status') return 'ok';
+      actions.push(action);
+      origin.state.warpState = action === 'connect' ? 'on' : 'off';
+      return action + ' ok';
+    }
+  });
+  const first = await makeGateway();
+  try {
+    const off = await rawRequest(first.base + '/api/warp/disconnect', { method: 'POST', headers: controlHeaders });
+    assert.equal(off.status, 200);
+    assert.equal(off.json.warp.connected, false);
+  } finally {
+    await first.close();
+  }
+  // The replacement process has no in-memory connection state or stale lock; it reads the real WARP state.
+  origin.state.warpState = 'off';
+  const second = await makeGateway();
+  try {
+    const freshStatus = await rawRequest(second.base + '/api/warp/status', { headers: authHeaders });
+    assert.equal(freshStatus.status, 200);
+    assert.equal(freshStatus.json.warp.connected, false);
+    assert.equal(freshStatus.json.control.busy, false);
+    assert.equal(freshStatus.json.control.lastOperation, null);
+    const recovered = await rawRequest(second.base + '/api/warp/connect', { method: 'POST', headers: controlHeaders });
+    assert.equal(recovered.status, 200);
+    assert.equal(recovered.json.warp.connected, true, 'control works after a gateway restart');
+    assert.deepEqual(actions, ['disconnect', 'connect']);
+  } finally {
+    origin.state.warpState = 'on';
+    await second.close();
   }
 }
 

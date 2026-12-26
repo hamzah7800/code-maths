@@ -27,9 +27,12 @@
 //     decrypts, removes or bypasses DRM.
 //   - Service workers require the isolated per-site origin listener (PROXY_SITE_DOMAIN and
 //     wildcard DNS/TLS) embedded by this gateway or run with site-origin-gateway.mjs.
-//   - Optional WARP connect/disconnect runs only the allowlisted warp-cli command when
-//     WARP_CONTROL_ENABLED=true. Success is reported only after the Cloudflare trace confirms
-//     the goal state. The gateway never bypasses MDM, school filtering or administrator rules.
+//   - Optional WARP connect/disconnect runs only allowlisted warp-cli commands (status,
+//     connect, disconnect) when WARP_CONTROL_ENABLED=true. Control endpoints require
+//     WARP_GATEWAY_TOKEN, an allowed Origin, X-Warp-Control: 1, JSON content type, and an
+//     exclusive operation lock. Success is reported only after warp-cli status succeeds, the
+//     Cloudflare trace confirms warp=on|plus with a public egress IP, and (for disconnect)
+//     direct normal connectivity is confirmed. The gateway never bypasses MDM or filtering.
 //
 // Environment variables:
 //   WARP_PROXY_URL=http://127.0.0.1:40000        Local WARP proxy (http:// or socks5://, localhost only)
@@ -42,10 +45,11 @@
 //   WARP_TRACE_TIMEOUT_MS=6000                   WARP probe/trace timeout
 //   WARP_PROXY_ALLOW_REMOTE=false                Allow a non-loopback WARP proxy address (not recommended)
 //   WARP_TRACE_ALLOW_HTTP=false                  Test-only: allow an http:// trace target
-//   WARP_CONTROL_ENABLED=false                   Enable allowlisted warp-cli connect/disconnect via /api/warp/connect|disconnect
+//   WARP_CONTROL_ENABLED=false                   Enable allowlisted warp-cli control via /api/warp/connect|disconnect
 //   WARP_CLI_PATH=warp-cli                       Path to the Cloudflare WARP CLI binary
 //   WARP_CONTROL_SETTLE_MS=0                     Wait after warp-cli before polling confirmation
-//   WARP_CONTROL_POLL_ATTEMPTS=1                 Health polls after control before failing confirmation
+//   WARP_CONTROL_POLL_ATTEMPTS=12                Health polls after control before failing confirmation
+//   WARP_CONTROL_POLL_INTERVAL_MS=1000           Delay between confirmation polls
 //   WARP_CONTROL_TIMEOUT_MS=12000                warp-cli command timeout
 //   WEB_PROXY_TIMEOUT_MS=9000                    Shared proxy timeout (Cloudflare One local proxy can drop requests after 10 s)
 //   WEB_PROXY_WS_GATEWAY_URL=                    Optional public wss:// WebSocket relay URL advertised to proxied pages
@@ -160,7 +164,8 @@ export function buildGatewayConfig(options = {}) {
   const warpControl = options.warpControl === true || env.WARP_CONTROL_ENABLED === 'true';
   const warpCliPath = String(options.warpCliPath !== undefined ? options.warpCliPath : (env.WARP_CLI_PATH || 'warp-cli'));
   const rawSettle = Number(options.controlSettleMs !== undefined ? options.controlSettleMs : (env.WARP_CONTROL_SETTLE_MS || 0));
-  const rawPoll = Number(options.controlPollAttempts !== undefined ? options.controlPollAttempts : (env.WARP_CONTROL_POLL_ATTEMPTS || 1));
+  const rawPoll = Number(options.controlPollAttempts !== undefined ? options.controlPollAttempts : (env.WARP_CONTROL_POLL_ATTEMPTS || 12));
+  const rawPollInterval = Number(options.controlPollIntervalMs !== undefined ? options.controlPollIntervalMs : (env.WARP_CONTROL_POLL_INTERVAL_MS || 1000));
   return {
     host,
     port,
@@ -178,7 +183,8 @@ export function buildGatewayConfig(options = {}) {
     warpCliPath,
     warpControlRunner: typeof options.warpControlRunner === 'function' ? options.warpControlRunner : null,
     warpControlSettleMs: Number.isFinite(rawSettle) ? Math.max(0, Math.min(10000, rawSettle)) : 0,
-    warpControlPollAttempts: Number.isFinite(rawPoll) ? Math.max(1, Math.min(20, Math.floor(rawPoll))) : 1,
+    warpControlPollAttempts: Number.isFinite(rawPoll) ? Math.max(1, Math.min(20, Math.floor(rawPoll))) : 12,
+    warpControlPollIntervalMs: Number.isFinite(rawPollInterval) ? Math.max(0, Math.min(5000, rawPollInterval)) : 1000,
     warpControlTimeoutMs: Math.max(1000, Number(options.warpControlTimeoutMs || env.WARP_CONTROL_TIMEOUT_MS || 12000)),
     wsMaxConnections: Math.max(1, Number(options.wsMaxConnections || env.WARP_GATEWAY_WS_MAX_CONNECTIONS || 256)),
     trustProxy: options.trustProxy !== false && env.WARP_GATEWAY_TRUST_PROXY !== 'false',
@@ -552,8 +558,33 @@ async function fetchTraceViaWarp(config, agents) {
   });
 }
 
+export function isPublicEgressIp(address) {
+  const value = String(address || '').trim();
+  const family = isIP(value);
+  if (family === 4) {
+    const parts = value.split('.').map(Number);
+    if (parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false;
+    if (parts[0] === 0 || parts[0] === 10 || parts[0] === 127) return false;
+    if (parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127) return false;
+    if (parts[0] === 169 && parts[1] === 254) return false;
+    if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return false;
+    if (parts[0] === 192 && parts[1] === 168) return false;
+    if (parts[0] >= 224) return false;
+    return true;
+  }
+  if (family === 6) {
+    const lower = value.toLowerCase();
+    if (lower === '::' || lower === '::1' || lower.startsWith('::ffff:')) return false;
+    if (lower.startsWith('fc') || lower.startsWith('fd')) return false;
+    if (/^fe[89ab]/.test(lower)) return false;
+    return true;
+  }
+  return false;
+}
+
 // Performs the real WARP verification. A configured proxy is not treated as connected until the
-// local proxy is reachable and the Cloudflare trace fetched through it reports warp=on/plus.
+// local proxy is reachable, the Cloudflare trace fetched through it reports warp=on/plus, and the
+// reported egress IP is a valid public address (routing check).
 export async function probeWarpHealth(config, agents) {
   const started = Date.now();
   const result = {
@@ -569,7 +600,8 @@ export async function probeWarpHealth(config, agents) {
     error: '',
     checks: {
       proxy: { ok: false, latencyMs: null, error: '' },
-      trace: { ok: false, latencyMs: null, error: '' }
+      trace: { ok: false, latencyMs: null, error: '' },
+      routing: { ok: false, egressIp: '', warpState: '', error: '' }
     }
   };
   const proxyStarted = Date.now();
@@ -605,10 +637,17 @@ export async function probeWarpHealth(config, agents) {
     result.egressIp = params.ip || '';
     result.checks.trace.ok = true;
     if (/^(on|plus)$/i.test(result.warpState)) {
-      result.confirmed = true;
-      result.connected = true;
+      if (isPublicEgressIp(result.egressIp)) {
+        result.confirmed = true;
+        result.connected = true;
+        result.checks.routing = { ok: true, egressIp: result.egressIp, warpState: result.warpState, error: '' };
+      } else {
+        result.error = 'Cloudflare reports WARP on, but the trace did not include a valid public egress IP. Routing through WARP is not confirmed.';
+        result.checks.routing = { ok: false, egressIp: result.egressIp, warpState: result.warpState, error: result.error };
+      }
     } else {
       result.error = `Cloudflare reports warp=${result.warpState || 'unknown'} through the local proxy. WARP is not confirmed as connected.`;
+      result.checks.routing = { ok: false, egressIp: result.egressIp, warpState: result.warpState, error: result.error };
     }
   } catch (error) {
     result.checks.trace = {
@@ -616,94 +655,267 @@ export async function probeWarpHealth(config, agents) {
       latencyMs: Date.now() - traceStarted,
       error: error && error.message ? error.message : 'The WARP verification request failed.'
     };
+    result.checks.routing = {
+      ok: false,
+      egressIp: '',
+      warpState: result.warpState,
+      error: 'The external IP/routing check did not run because the trace request failed.'
+    };
     result.error = result.checks.trace.error;
   }
   result.latencyMs = Date.now() - started;
   return result;
 }
 
+// Direct (non-WARP) trace request used to confirm normal connectivity after disconnect.
+function fetchTraceDirect(config) {
+  const target = config.traceUrl;
+  const isHttps = target.protocol === 'https:';
+  const transport = isHttps ? https : http;
+  const host = target.hostname.replace(/^\[|\]$/g, '');
+  const options = {
+    protocol: target.protocol,
+    hostname: host,
+    port: Number(target.port) || (isHttps ? 443 : 80),
+    path: target.pathname + target.search,
+    method: 'GET',
+    headers: {
+      'User-Agent': 'CodeMathsWarpGateway/1.0',
+      'Accept': 'text/plain',
+      'Connection': 'close'
+    },
+    timeout: config.traceTimeoutMs
+  };
+  if (isHttps && !isIP(host)) options.servername = host;
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true;
+      if (error) reject(error); else resolve(value);
+    };
+    let request;
+    try {
+      request = transport.request(options, (response) => {
+        const status = Number(response.statusCode) || 0;
+        response.resume();
+        response.on('end', () => finish(null, { status }));
+        response.on('error', (error) => finish(gatewayError('Normal connectivity check failed: ' + (error && error.message ? error.message : 'response error'), 'WARP_NORMAL_CHECK_FAILED')));
+      });
+    } catch (error) {
+      finish(gatewayError('Normal connectivity check could not start: ' + (error && error.message ? error.message : 'unknown error'), 'WARP_NORMAL_CHECK_FAILED'));
+      return;
+    }
+    request.on('timeout', () => {
+      const error = gatewayError('Normal connectivity check timed out.', 'WARP_NORMAL_CHECK_TIMEOUT');
+      try { request.destroy(error); } catch {}
+      finish(error);
+    });
+    request.on('error', (error) => finish(error && typeof error.code === 'string' && error.code.startsWith('WARP_') ? error : gatewayError('Normal connectivity check failed: ' + (error && error.message ? error.message : 'network error'), 'WARP_NORMAL_CHECK_FAILED')));
+    request.end();
+  });
+}
+
+async function checkNormalConnectivity(config) {
+  const started = Date.now();
+  try {
+    const response = await fetchTraceDirect(config);
+    if (response.status < 200 || response.status >= 300) {
+      return { ok: false, status: response.status, latencyMs: Date.now() - started, error: `Normal connectivity check returned HTTP ${response.status}.` };
+    }
+    return { ok: true, status: response.status, latencyMs: Date.now() - started, error: '' };
+  } catch (error) {
+    return { ok: false, status: null, latencyMs: Date.now() - started, error: error && error.message ? error.message : 'Normal connectivity check failed.' };
+  }
+}
+
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, Math.max(0, Number(ms) || 0)));
 }
 
+function classifyWarpCommandError(error) {
+  const code = error && error.code;
+  const exitCode = Number(error && error.exitCode) || 1;
+  if (code === 'ENOENT' || exitCode === 127) return { ok: false, exitCode: 127, missing: true, timeout: false, output: '' };
+  if (code === 'ETIMEDOUT' || exitCode === 124 || (error && error.timeout === true)) return { ok: false, exitCode: 124, missing: false, timeout: true, output: '' };
+  const message = String(error && error.message ? error.message : error || 'WARP control command failed.').slice(0, 500);
+  return { ok: false, exitCode, missing: false, timeout: false, output: message };
+}
+
+function sanitizeWarpCommandFailure(action, command) {
+  if (command.missing) return 'warp-cli is not installed on the gateway host.';
+  if (command.timeout) return `warp-cli ${action} did not finish in time.`;
+  const raw = String(command.output || '');
+  if (/permission denied|access denied|not authorized|requires (root|administrator)|must be run as (root|administrator)|sudo/i.test(raw)) {
+    return `warp-cli ${action} failed: permission denied.`;
+  }
+  if (/not logged in|login required|registration|not registered|unauthorized|authentication/i.test(raw)) {
+    return `warp-cli ${action} failed: the WARP client is not registered or authenticated.`;
+  }
+  return `warp-cli ${action} failed (exit code ${command.exitCode}). Check the Cloudflare WARP client on the gateway host.`;
+}
+
 function runWarpControlCommand(config, action) {
   return new Promise((resolve) => {
-    if (!['connect', 'disconnect'].includes(action)) {
-      resolve({ ok: false, exitCode: 2, output: 'Unsupported WARP control action.' });
+    if (!['status', 'connect', 'disconnect'].includes(action)) {
+      resolve({ ok: false, action, exitCode: 2, missing: false, timeout: false, output: 'Unsupported WARP control action.' });
       return;
     }
-    if (config.warpControlRunner) {
-      Promise.resolve()
-        .then(() => config.warpControlRunner(action))
-        .then((value) => resolve({ ok: true, exitCode: 0, output: value == null ? '' : String(value).slice(0, 500) }))
-        .catch((error) => resolve({ ok: false, exitCode: Number(error && error.exitCode) || 1, output: String(error && error.message ? error.message : error || 'WARP control command failed.').slice(0, 500) }));
-      return;
-    }
+    const timeoutMs = action === 'status' ? Math.min(config.warpControlTimeoutMs, 5000) : config.warpControlTimeoutMs;
     let settled = false;
-    let output = '';
+    let timer = null;
     const finish = (result) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      resolve(result);
+      resolve({ action, ...result });
     };
+    if (config.warpControlRunner) {
+      timer = setTimeout(() => finish({ ok: false, exitCode: 124, missing: false, timeout: true, output: '' }), timeoutMs);
+      Promise.resolve()
+        .then(() => config.warpControlRunner(action))
+        .then((value) => finish({ ok: true, exitCode: 0, missing: false, timeout: false, output: value == null ? '' : String(value).slice(0, 500) }))
+        .catch((error) => finish(classifyWarpCommandError(error)));
+      return;
+    }
+    let output = '';
     const append = (chunk) => { output = (output + String(chunk)).slice(-2000); };
     let child;
     try {
-      child = spawn(config.warpCliPath, [action], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+      child = spawn(config.warpCliPath, [action], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, shell: false });
     } catch (error) {
-      finish({ ok: false, exitCode: 127, output: error && error.code === 'ENOENT' ? 'warp-cli is not installed on the gateway host.' : (error && error.message) || 'Could not start warp-cli.' });
+      finish(classifyWarpCommandError(error));
       return;
     }
     child.stdout.on('data', append);
     child.stderr.on('data', append);
-    child.on('error', (error) => finish({
-      ok: false,
-      exitCode: error && error.code === 'ENOENT' ? 127 : 1,
-      output: error && error.code === 'ENOENT' ? 'warp-cli is not installed on the gateway host.' : (error && error.message) || 'warp-cli failed.'
+    child.on('error', (error) => finish(classifyWarpCommandError(error)));
+    child.on('close', (code) => finish({
+      ok: code === 0,
+      exitCode: Number.isInteger(code) ? code : 1,
+      missing: false,
+      timeout: false,
+      output: output.trim().slice(0, 500) || (code === 0 ? 'ok' : 'warp-cli returned an error.')
     }));
-    child.on('close', (code) => finish({ ok: code === 0, exitCode: Number.isInteger(code) ? code : 1, output: output.trim().slice(0, 500) || (code === 0 ? 'ok' : 'warp-cli returned an error.') }));
-    const timer = setTimeout(() => {
+    timer = setTimeout(() => {
       try { child.kill(); } catch {}
-      finish({ ok: false, exitCode: 124, output: 'warp-cli did not finish in time.' });
-    }, config.warpControlTimeoutMs);
+      finish({ ok: false, exitCode: 124, missing: false, timeout: true, output: '' });
+    }, timeoutMs);
   });
 }
 
 export async function changeWarpConnection(config, agents, state, action) {
+  if (!['connect', 'disconnect'].includes(action)) {
+    return { ok: false, status: 400, commandOk: false, code: 'WARP_CONTROL_INVALID', error: 'Unsupported WARP control action.' };
+  }
   if (!config.warpControl) {
-    return { ok: false, commandOk: false, code: 'WARP_CONTROL_UNAVAILABLE', error: 'WARP connect/disconnect is disabled on this gateway. Set WARP_CONTROL_ENABLED=true on a host where warp-cli can control the Cloudflare WARP client.' };
+    return { ok: false, status: 501, commandOk: false, code: 'WARP_CONTROL_UNAVAILABLE', error: 'WARP connect/disconnect is disabled on this gateway. Set WARP_CONTROL_ENABLED=true on a host where warp-cli can control the Cloudflare WARP client.' };
   }
-  const command = await runWarpControlCommand(config, action);
-  if (!command.ok) {
-    const id = action === 'connect' ? 'WARP_CONNECT_FAILED' : 'WARP_DISCONNECT_FAILED';
-    return { ok: false, commandOk: false, code: id, error: `warp-cli ${action} failed: ${command.output || 'exit code ' + command.exitCode}`, exitCode: command.exitCode };
+  if (!config.token) {
+    return { ok: false, status: 503, commandOk: false, code: 'WARP_CONTROL_AUTH_REQUIRED', error: 'WARP_GATEWAY_TOKEN must be configured on the gateway before WARP control can be used.' };
   }
-  if (config.warpControlSettleMs > 0) await sleep(config.warpControlSettleMs);
-  let warp = null;
-  for (let attempt = 1; attempt <= config.warpControlPollAttempts; attempt++) {
-    warp = await probeWarpHealth(config, agents);
-    state.health = warp;
-    state.healthCheckedAt = Date.now();
-    const reachedGoal = action === 'connect' ? warp.connected === true : warp.connected !== true;
-    if (reachedGoal || attempt >= config.warpControlPollAttempts) break;
-    await sleep(1000);
-  }
-  const reachedGoal = action === 'connect' ? Boolean(warp && warp.connected === true) : Boolean(warp && warp.connected !== true);
-  if (!reachedGoal) {
+  if (!state.control) state.control = { inFlight: null, seq: 0, last: null };
+  if (state.control.inFlight) {
     return {
       ok: false,
-      commandOk: true,
-      action,
-      exitCode: command.exitCode,
-      warp,
-      code: action === 'connect' ? 'WARP_CONNECT_NOT_CONFIRMED' : 'WARP_DISCONNECT_NOT_CONFIRMED',
-      error: action === 'connect'
-        ? 'warp-cli connect exited successfully, but Cloudflare trace did not confirm WARP as connected.'
-        : 'warp-cli disconnect exited successfully, but the gateway still reports WARP as connected.'
+      status: 409,
+      commandOk: false,
+      busy: true,
+      action: state.control.inFlight.action,
+      code: 'WARP_BUSY',
+      error: `Another WARP ${state.control.inFlight.action} operation is already in progress. Wait for it to finish.`
     };
   }
-  return { ok: true, commandOk: true, action, exitCode: command.exitCode, warp };
+  const operation = { id: ++state.control.seq, action, startedAt: Date.now() };
+  state.control.inFlight = operation;
+  let finalResult = null;
+  const finish = (result) => { finalResult = result; return result; };
+  try {
+    // Verify the WARP client is installed and operational before changing state.
+    const clientStatus = await runWarpControlCommand(config, 'status');
+    if (!clientStatus.ok) {
+      if (clientStatus.missing) {
+        return finish({ ok: false, status: 503, commandOk: false, action, code: 'WARP_CLIENT_MISSING', error: 'warp-cli is not installed on the gateway host.', exitCode: 127 });
+      }
+      if (clientStatus.timeout) {
+        return finish({ ok: false, status: 504, commandOk: false, action, code: 'WARP_CLIENT_TIMEOUT', error: 'warp-cli status did not finish in time.', exitCode: 124 });
+      }
+      return finish({ ok: false, status: 502, commandOk: false, action, code: 'WARP_CLIENT_UNAVAILABLE', error: 'The WARP client is not operational on the gateway host: ' + sanitizeWarpCommandFailure('status', clientStatus), exitCode: clientStatus.exitCode });
+    }
+    // Connect is idempotent: do not run a duplicate command when routing is already confirmed.
+    if (action === 'connect') {
+      const current = await probeWarpHealth(config, agents);
+      state.health = current;
+      state.healthCheckedAt = Date.now();
+      if (current.connected === true) {
+        return finish({ ok: true, commandOk: true, alreadyConnected: true, action, exitCode: 0, warp: current });
+      }
+    }
+    const command = await runWarpControlCommand(config, action);
+    if (!command.ok) {
+      if (command.missing) {
+        return finish({ ok: false, status: 503, commandOk: false, action, code: 'WARP_CLIENT_MISSING', error: 'warp-cli is not installed on the gateway host.', exitCode: 127 });
+      }
+      if (command.timeout) {
+        return finish({ ok: false, status: 504, commandOk: false, action, code: action === 'connect' ? 'WARP_CONNECT_TIMEOUT' : 'WARP_DISCONNECT_TIMEOUT', error: `warp-cli ${action} did not finish in time.`, exitCode: 124 });
+      }
+      return finish({ ok: false, status: 502, commandOk: false, action, code: action === 'connect' ? 'WARP_CONNECT_FAILED' : 'WARP_DISCONNECT_FAILED', error: sanitizeWarpCommandFailure(action, command), exitCode: command.exitCode });
+    }
+    if (config.warpControlSettleMs > 0) await sleep(config.warpControlSettleMs);
+    let warp = null;
+    for (let attempt = 1; attempt <= config.warpControlPollAttempts; attempt++) {
+      warp = await probeWarpHealth(config, agents);
+      state.health = warp;
+      state.healthCheckedAt = Date.now();
+      const reachedGoal = action === 'connect' ? warp.connected === true : warp.connected !== true;
+      if (reachedGoal || attempt >= config.warpControlPollAttempts) break;
+      await sleep(config.warpControlPollIntervalMs);
+    }
+    const reachedGoal = action === 'connect' ? Boolean(warp && warp.connected === true) : Boolean(warp && warp.connected !== true);
+    if (!reachedGoal) {
+      return finish({
+        ok: false,
+        status: 502,
+        commandOk: true,
+        action,
+        exitCode: command.exitCode,
+        warp,
+        code: action === 'connect' ? 'WARP_CONNECT_NOT_CONFIRMED' : 'WARP_DISCONNECT_NOT_CONFIRMED',
+        error: action === 'connect'
+          ? 'warp-cli connect exited successfully, but Cloudflare trace and external IP/routing checks did not confirm WARP as connected.'
+          : 'warp-cli disconnect exited successfully, but the gateway still reports WARP as connected.'
+      });
+    }
+    let normalConnectivity = null;
+    if (action === 'disconnect') {
+      normalConnectivity = await checkNormalConnectivity(config);
+      if (!normalConnectivity.ok) {
+        return finish({
+          ok: false,
+          status: 502,
+          commandOk: true,
+          action,
+          exitCode: command.exitCode,
+          warp,
+          normalConnectivity,
+          code: 'WARP_NORMAL_ROUTE_UNCONFIRMED',
+          error: 'warp-cli disconnect ran and WARP is off, but normal network connectivity could not be confirmed: ' + normalConnectivity.error
+        });
+      }
+    }
+    return finish({ ok: true, commandOk: true, action, exitCode: command.exitCode, warp, ...(normalConnectivity ? { normalConnectivity } : {}) });
+  } finally {
+    state.control.inFlight = null;
+    state.control.last = {
+      action: finalResult && finalResult.action ? finalResult.action : action,
+      ok: Boolean(finalResult && finalResult.ok),
+      code: finalResult && finalResult.code ? finalResult.code : (finalResult && finalResult.ok ? 'OK' : 'WARP_CONTROL_FAILED'),
+      at: new Date().toISOString(),
+      durationMs: Date.now() - operation.startedAt,
+      id: operation.id,
+      exitCode: finalResult && finalResult.exitCode != null ? finalResult.exitCode : null
+    };
+  }
 }
 
 function createSessionToken(secret, ttlMs) {
@@ -746,7 +958,7 @@ function gatewayCors(req, config) {
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
-    'Access-Control-Allow-Headers': 'Content-Type, Accept, X-Warp-Gateway-Token, X-Requested-With',
+    'Access-Control-Allow-Headers': 'Content-Type, Accept, X-Warp-Gateway-Token, X-Warp-Control, X-Requested-With',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Max-Age': '600'
   };
@@ -824,6 +1036,7 @@ export function buildIcePayload(env = process.env) {
 
 function healthPayload(config, state, warp) {
   const ice = gatewayIceSummary();
+  const controlSupported = Boolean(config.warpControl && config.token);
   const wsPath = config.token ? '/api/web/s/<session-token>/ws' : '/api/web/ws';
   return {
     ok: true,
@@ -835,7 +1048,8 @@ function healthPayload(config, state, warp) {
       authRequired: Boolean(config.token),
       allowedOriginsConfigured: config.allowedOrigins.length > 0,
       proxyProtocol: config.warpProxy.protocol.replace(':', ''),
-      warpControlEnabled: config.warpControl
+      warpControlEnabled: config.warpControl,
+      warpControlReady: controlSupported
     },
     warp,
     routing: {
@@ -857,7 +1071,7 @@ function healthPayload(config, state, warp) {
       webRtcUdpRelay: ice.udpRelay,
       stunConfigured: ice.stunConfigured,
       turnConfigured: ice.turnConfigured,
-      warpControl: config.warpControl,
+      warpControl: controlSupported,
       privateTargets: false,
       dnsPinning: true,
       trafficMustBeConfirmedByGateway: true,
@@ -899,10 +1113,21 @@ function healthPayload(config, state, warp) {
       sessionPath: '/api/warp/session'
     },
     control: {
-      supported: config.warpControl,
+      supported: controlSupported,
+      configured: config.warpControl,
+      authRequired: Boolean(config.token),
       connected: Boolean(warp && warp.connected),
+      busy: Boolean(state.control && state.control.inFlight),
+      inFlight: state.control && state.control.inFlight ? { action: state.control.inFlight.action, startedAt: state.control.inFlight.startedAt } : null,
+      lastOperation: state.control && state.control.last ? state.control.last : null,
       actions: ['connect', 'disconnect'],
-      note: config.warpControl ? 'POST /api/warp/connect or /api/warp/disconnect runs warp-cli on this gateway host and re-checks Cloudflare trace.' : 'Set WARP_CONTROL_ENABLED=true on the gateway host to allow real warp-cli connect/disconnect.'
+      csrfHeader: 'X-Warp-Control',
+      statusEndpoint: '/api/warp/status',
+      note: controlSupported
+        ? 'POST /api/warp/connect or /api/warp/disconnect requires the gateway token, an allowed Origin, X-Warp-Control: 1 and JSON content type. It runs allowlisted warp-cli status/connect/disconnect, locks concurrent operations, and confirms state with Cloudflare trace plus an external IP check.'
+        : (!config.warpControl
+            ? 'Set WARP_CONTROL_ENABLED=true on the gateway host to allow real warp-cli connect/disconnect.'
+            : 'Set WARP_GATEWAY_TOKEN on the gateway host before enabling WARP control.')
     },
     note: 'WARP runs on this gateway host. Netlify Functions cannot host a persistent WARP tunnel and remain the normal proxy fallback.'
   };
@@ -996,7 +1221,12 @@ export function createWarpGatewayServer(options = {}) {
     console.warn('WEB_PROXY_SESSION_SECRET is not set. The gateway is using an ephemeral secret; set it for persistent login sessions.');
   }
   const agents = createWarpAgents(config.warpProxy, { tunnelTimeoutMs: config.tunnelTimeoutMs, dnsLookup: config.dnsLookup });
-  const state = { startedAt: Date.now(), health: null, healthCheckedAt: 0 };
+  const state = {
+    startedAt: Date.now(),
+    health: null,
+    healthCheckedAt: 0,
+    control: { inFlight: null, seq: 0, last: null }
+  };
   let wsConnections = 0;
   __setAgentProviderForGateway((kind) => (kind === 'https' ? agents.https : agents.http));
 
@@ -1041,7 +1271,7 @@ export function createWarpGatewayServer(options = {}) {
         res.end();
         return;
       }
-      if (pathname === '/api/warp/health') {
+      if (pathname === '/api/warp/health' || pathname === '/api/warp/status') {
         const cors = gatewayCors(req, config);
         if (!cors.allowed) {
           sendJson(res, 403, { ok: false, error: 'Origin is not allowed to call this WARP gateway.', code: 'ORIGIN_NOT_ALLOWED' });
@@ -1055,7 +1285,10 @@ export function createWarpGatewayServer(options = {}) {
           sendJson(res, 405, { ok: false, error: 'Method not allowed.', code: 'METHOD_NOT_ALLOWED' }, { ...cors.headers, Allow: 'GET, HEAD, OPTIONS' });
           return;
         }
-        const warp = await getHealth(url.searchParams.get('refresh') === '1');
+        const force = pathname === '/api/warp/status'
+          ? url.searchParams.get('refresh') !== '0'
+          : url.searchParams.get('refresh') === '1';
+        const warp = await getHealth(force);
         const payload = healthPayload(config, state, warp);
         if (req.method === 'HEAD') {
           const body = Buffer.from(JSON.stringify(payload));
@@ -1107,19 +1340,38 @@ export function createWarpGatewayServer(options = {}) {
           sendJson(res, 405, { ok: false, error: 'Method not allowed.', code: 'METHOD_NOT_ALLOWED' }, { ...cors.headers, Allow: 'POST, OPTIONS' });
           return;
         }
+        if (String(req.headers['x-warp-control'] || '') !== '1' || !/application\/json/i.test(String(req.headers['content-type'] || ''))) {
+          req.resume();
+          sendJson(res, 403, { ok: false, error: 'WARP control requests require the X-Warp-Control: 1 header and Content-Type: application/json.', code: 'WARP_CONTROL_FORBIDDEN' }, cors.headers);
+          return;
+        }
+        req.resume();
         const action = pathname.endsWith('disconnect') ? 'disconnect' : 'connect';
         const result = await changeWarpConnection(config, agents, state, action);
         if (!result.ok) {
-          if (result.code === 'WARP_CONTROL_UNAVAILABLE') {
-            sendJson(res, 501, { ok: false, error: result.error, code: result.code }, cors.headers);
-            return;
-          }
-          sendJson(res, 502, { ok: false, error: result.error, code: result.code, exitCode: result.exitCode, warp: result.warp || state.health || null }, cors.headers);
+          const status = Number(result.status) || 502;
+          sendJson(res, status, {
+            ok: false,
+            error: result.error,
+            code: result.code,
+            ...(result.exitCode != null ? { exitCode: result.exitCode } : {}),
+            ...(result.busy ? { busy: true } : {}),
+            ...(result.warp ? { warp: result.warp } : {}),
+            ...(result.normalConnectivity ? { normalConnectivity: result.normalConnectivity } : {}),
+            ...(state.control && state.control.last ? { lastOperation: state.control.last } : {})
+          }, cors.headers);
           return;
         }
         const warp = result.warp || state.health || await getHealth(true);
         const payload = healthPayload(config, state, warp);
-        payload.controlResult = { action, commandOk: true, exitCode: result.exitCode, connected: Boolean(warp && warp.connected) };
+        payload.controlResult = {
+          action,
+          commandOk: Boolean(result.commandOk),
+          exitCode: result.exitCode,
+          connected: Boolean(warp && warp.connected),
+          alreadyConnected: Boolean(result.alreadyConnected),
+          normalConnectivity: result.normalConnectivity || null
+        };
         sendJson(res, 200, payload, cors.headers);
         return;
       }
@@ -1183,7 +1435,7 @@ export function createWarpGatewayServer(options = {}) {
           ok: true,
           service: 'Code Maths WARP Gateway',
           version: GATEWAY_VERSION,
-          endpoints: { health: '/api/warp/health', session: '/api/warp/session', connect: '/api/warp/connect', disconnect: '/api/warp/disconnect', ice: '/api/rtc/ice', websocket: config.token ? '/api/web/s/<session>/ws' : '/api/web/ws', proxy: config.token ? '/api/web/s/<session>' : '/api/web' }
+          endpoints: { health: '/api/warp/health', status: '/api/warp/status', session: '/api/warp/session', connect: '/api/warp/connect', disconnect: '/api/warp/disconnect', ice: '/api/rtc/ice', websocket: config.token ? '/api/web/s/<session>/ws' : '/api/web/ws', proxy: config.token ? '/api/web/s/<session>' : '/api/web' }
         });
         return;
       }

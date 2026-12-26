@@ -188,24 +188,72 @@ function createWarpMock() {
     mode: 'confirmed', // confirmed | unavailable | warp-off | error
     expectedToken: WARP_GATEWAY_TOKEN,
     healthChecks: 0,
+    statusChecks: 0,
     sessionRequests: 0,
+    controlRequests: 0,
+    controlActions: [],
+    controlHeaders: [],
+    controlDelayMs: 0,
+    controlFail: false,
+    controlNotConfirmed: false,
+    offline: false,
     proxyRequests: [],
     sessionPath: '/api/web/s/mock-session-token'
   };
   function cors(origin) {
     return {
       'Access-Control-Allow-Origin': origin || '*',
-      'Access-Control-Allow-Headers': 'Content-Type, Accept, X-Warp-Gateway-Token',
+      'Access-Control-Allow-Headers': 'Content-Type, Accept, X-Warp-Gateway-Token, X-Warp-Control, X-Requested-With',
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
       'Access-Control-Max-Age': '600',
       'Access-Control-Expose-Headers': 'Content-Type, X-Upstream-Status, X-Proxy-Error-Code, X-Proxy-Cache, X-Proxy-Redirects, X-Proxy-Final-Url',
       'Cache-Control': 'no-store'
     };
   }
+  function controlBlock(connected) {
+    return {
+      supported: true,
+      configured: true,
+      authRequired: Boolean(state.expectedToken),
+      connected,
+      busy: false,
+      inFlight: null,
+      lastOperation: null,
+      actions: ['connect', 'disconnect'],
+      csrfHeader: 'X-Warp-Control',
+      statusEndpoint: '/api/warp/status'
+    };
+  }
+  function warpBlock(mode) {
+    const confirmed = mode === 'confirmed';
+    const available = mode !== 'unavailable';
+    const warpOff = mode === 'warp-off';
+    const warp = {
+      configured: true,
+      available,
+      connected: confirmed,
+      confirmed,
+      warpState: confirmed ? 'on' : (warpOff ? 'off' : ''),
+      colo: confirmed ? 'SJC' : '',
+      egressIp: confirmed ? '203.0.113.9' : '',
+      latencyMs: confirmed ? 52 : (available ? 35 : 8),
+      lastCheckedAt: new Date().toISOString(),
+      error: mode === 'unavailable'
+        ? 'WARP local proxy is not reachable at 127.0.0.1:40000.'
+        : (warpOff ? 'Cloudflare reports warp=off through the local proxy. WARP is not confirmed as connected.' : ''),
+      checks: {
+        proxy: { ok: available, latencyMs: available ? 2 : 8, error: available ? '' : 'WARP local proxy is not reachable at 127.0.0.1:40000.' },
+        trace: { ok: confirmed || warpOff, latencyMs: confirmed || warpOff ? 50 : null, error: mode === 'unavailable' ? 'WARP local proxy is not reachable.' : '' },
+        routing: { ok: confirmed, egressIp: confirmed ? '203.0.113.9' : '', warpState: confirmed ? 'on' : (warpOff ? 'off' : ''), error: confirmed ? '' : (mode === 'unavailable' ? 'Routing check did not run.' : 'WARP is not confirmed as connected.') }
+      }
+    };
+    return warp;
+  }
   async function handle(route) {
     const req = route.request();
     const url = new URL(req.url());
     const origin = req.headers()['origin'] || '*';
+    if (state.offline) return route.abort('failed');
     if (url.pathname.startsWith('/api/web')) {
       if (url.pathname.startsWith('/api/web/s/')) {
         state.proxyRequests.push({ url: req.url(), method: req.method(), headers: req.headers() });
@@ -213,8 +261,9 @@ function createWarpMock() {
       return handleWebRoute(route);
     }
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors(origin) });
-    if (url.pathname === '/api/warp/health') {
+    if (url.pathname === '/api/warp/health' || url.pathname === '/api/warp/status') {
       state.healthChecks += 1;
+      if (url.pathname === '/api/warp/status') state.statusChecks += 1;
       if (state.expectedToken && req.headers()['x-warp-gateway-token'] !== state.expectedToken) {
         return route.fulfill({ status: 401, contentType: 'application/json', headers: cors(origin), body: JSON.stringify({ ok: false, code: 'WARP_GATEWAY_UNAUTHORIZED', error: 'Gateway access token is required.' }) });
       }
@@ -223,30 +272,12 @@ function createWarpMock() {
       }
       const confirmed = state.mode === 'confirmed';
       const available = state.mode !== 'unavailable';
-      const warpOff = state.mode === 'warp-off';
-      const warp = {
-        configured: true,
-        available,
-        connected: confirmed,
-        confirmed,
-        warpState: confirmed ? 'on' : (warpOff ? 'off' : ''),
-        colo: confirmed ? 'SJC' : '',
-        egressIp: confirmed ? '203.0.113.9' : '',
-        latencyMs: confirmed ? 52 : (available ? 35 : 8),
-        lastCheckedAt: new Date().toISOString(),
-        error: state.mode === 'unavailable'
-          ? 'WARP local proxy is not reachable at 127.0.0.1:40000.'
-          : (warpOff ? 'Cloudflare reports warp=off through the local proxy. WARP is not confirmed as connected.' : ''),
-        checks: {
-          proxy: { ok: available, latencyMs: available ? 2 : 8, error: available ? '' : 'WARP local proxy is not reachable at 127.0.0.1:40000.' },
-          trace: { ok: confirmed || warpOff, latencyMs: confirmed || warpOff ? 50 : null, error: state.mode === 'unavailable' ? 'WARP local proxy is not reachable.' : '' }
-        }
-      };
+      const warp = warpBlock(state.mode);
       const payload = {
         ok: true,
         service: 'Code Maths WARP Gateway',
         version: '2.0',
-        gateway: { ok: true, uptimeMs: 12345, authRequired: Boolean(state.expectedToken), allowedOriginsConfigured: true, proxyProtocol: 'http', warpControlEnabled: true },
+        gateway: { ok: true, uptimeMs: 12345, authRequired: Boolean(state.expectedToken), allowedOriginsConfigured: true, proxyProtocol: 'http', warpControlEnabled: true, warpControlReady: true },
         warp,
         auth: { required: Boolean(state.expectedToken), header: 'X-Warp-Gateway-Token', sessionPath: '/api/warp/session' },
         proxyPath: state.expectedToken ? null : '/api/web',
@@ -254,7 +285,7 @@ function createWarpMock() {
         websocket: { path: '/api/web/s/<session-token>/ws', protocols: ['ws:', 'wss:'] },
         ice: { stunConfigured: true, turnConfigured: true, udpRelay: true, endpoint: '/api/rtc/ice' },
         serviceWorkers: { sandboxedSupported: false, siteOrigins: { enabled: false } },
-        control: { supported: true, connected: confirmed, actions: ['connect', 'disconnect'] }
+        control: controlBlock(confirmed)
       };
       return route.fulfill({ status: 200, contentType: 'application/json', headers: cors(origin), body: JSON.stringify(payload) });
     }
@@ -263,21 +294,31 @@ function createWarpMock() {
       if (state.expectedToken && req.headers()['x-warp-gateway-token'] !== state.expectedToken) {
         return route.fulfill({ status: 401, contentType: 'application/json', headers: cors(origin), body: JSON.stringify({ ok: false, code: 'WARP_GATEWAY_UNAUTHORIZED', error: 'Gateway access token is required.' }) });
       }
+      if (req.headers()['x-warp-control'] !== '1' || !/application\/json/i.test(req.headers()['content-type'] || '')) {
+        return route.fulfill({ status: 403, contentType: 'application/json', headers: cors(origin), body: JSON.stringify({ ok: false, code: 'WARP_CONTROL_FORBIDDEN', error: 'WARP control requests require X-Warp-Control: 1 and Content-Type: application/json.' }) });
+      }
       const action = url.pathname.endsWith('disconnect') ? 'disconnect' : 'connect';
-      state.controlActions = state.controlActions || [];
+      state.controlRequests += 1;
       state.controlActions.push(action);
-      if (state.controlFail) return route.fulfill({ status: 502, contentType: 'application/json', headers: cors(origin), body: JSON.stringify({ ok: false, code: 'WARP_CONNECT_FAILED', error: 'warp-cli connect failed: permission denied' }) });
+      state.controlHeaders.push({ ...req.headers() });
+      if (state.controlDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, state.controlDelayMs));
+      if (state.controlFail) {
+        return route.fulfill({ status: 502, contentType: 'application/json', headers: cors(origin), body: JSON.stringify({ ok: false, code: action === 'connect' ? 'WARP_CONNECT_FAILED' : 'WARP_DISCONNECT_FAILED', error: 'warp-cli ' + action + ' failed: permission denied.' }) });
+      }
+      if (state.controlNotConfirmed && action === 'connect') {
+        return route.fulfill({ status: 502, contentType: 'application/json', headers: cors(origin), body: JSON.stringify({ ok: false, code: 'WARP_CONNECT_NOT_CONFIRMED', error: 'warp-cli connect exited successfully, but Cloudflare trace and external IP/routing checks did not confirm WARP as connected.', warp: warpBlock('warp-off') }) });
+      }
       state.mode = action === 'connect' ? 'confirmed' : 'warp-off';
       const connected = action === 'connect';
       const payload = {
         ok: true,
-        gateway: { ok: true, uptimeMs: 12345, authRequired: Boolean(state.expectedToken), allowedOriginsConfigured: true, proxyProtocol: 'http', warpControlEnabled: true },
-        warp: { configured: true, available: true, connected, confirmed: connected, warpState: connected ? 'on' : 'off', colo: connected ? 'SJC' : '', egressIp: connected ? '203.0.113.9' : '', latencyMs: 20, error: connected ? '' : 'WARP disconnected', checks: { proxy: { ok: true, latencyMs: 2, error: '' }, trace: { ok: true, latencyMs: 18, error: '' } } },
+        gateway: { ok: true, uptimeMs: 12345, authRequired: Boolean(state.expectedToken), allowedOriginsConfigured: true, proxyProtocol: 'http', warpControlEnabled: true, warpControlReady: true },
+        warp: warpBlock(state.mode),
         auth: { required: Boolean(state.expectedToken), header: 'X-Warp-Gateway-Token', sessionPath: '/api/warp/session' },
         features: { webSockets: true, webRtc: true, udp: true, warpControl: true, warpConfirmed: connected },
         serviceWorkers: { sandboxedSupported: false, siteOrigins: { enabled: false } },
-        control: { supported: true, connected, actions: ['connect', 'disconnect'] },
-        controlResult: { action, commandOk: true, exitCode: 0, connected }
+        control: controlBlock(connected),
+        controlResult: { action, commandOk: true, exitCode: 0, connected, alreadyConnected: false, normalConnectivity: action === 'disconnect' ? { ok: true, status: 200, latencyMs: 12, error: '' } : null }
       };
       return route.fulfill({ status: 200, contentType: 'application/json', headers: cors(origin), body: JSON.stringify(payload) });
     }
@@ -376,13 +417,17 @@ async function openWarpSettings(page) {
     await page.click('#warpSectionToggle');
   }
   await page.waitForFunction(() => document.getElementById('warpSection').classList.contains('open'));
+  if (!(await page.locator('#warpAdvanced').evaluate((el) => el.open))) {
+    await page.click('#warpAdvanced summary');
+  }
+  await page.waitForFunction(() => document.getElementById('warpAdvanced').open);
 }
 
 async function scenarioControls(browser) {
   const { context, page, pageErrors } = await newPage(browser, { clipboard: true });
 
   assert.equal(await page.title(), 'Web Proxy — Code Maths Arcade');
-  for (const id of ['backBtn', 'forwardBtn', 'reloadBtn', 'duplicateBtn', 'newBtn', 'openOriginalBtn', 'menuBtn', 'moreMenu', 'addressInput', 'goBtn', 'copyUrlBtn', 'fullscreenBtn', 'newTabBtn', 'cloakBtn', 'bookmarkBtn', 'diagnosticsBtn', 'clearSessionBtn', 'settingsBtn', 'securePill', 'progressBar', 'frame', 'pageTabs', 'pageTabList', 'restorePageTabBtn', 'warpIntegrationState', 'runGroupBtn', 'compatLabBtn', 'compareDiagBtn', 'diagCompareBox', 'compatLabBox', 'homeRecent']) {
+  for (const id of ['backBtn', 'forwardBtn', 'reloadBtn', 'duplicateBtn', 'newBtn', 'openOriginalBtn', 'menuBtn', 'moreMenu', 'addressInput', 'goBtn', 'copyUrlBtn', 'fullscreenBtn', 'newTabBtn', 'cloakBtn', 'bookmarkBtn', 'diagnosticsBtn', 'clearSessionBtn', 'settingsBtn', 'securePill', 'progressBar', 'frame', 'pageTabs', 'pageTabList', 'restorePageTabBtn', 'warpPrimaryBtn', 'runGroupBtn', 'compatLabBtn', 'compareDiagBtn', 'diagCompareBox', 'compatLabBox', 'homeRecent']) {
     assert.equal(await page.locator('#' + id).count(), 1, 'control #' + id + ' exists');
   }
   const primaryControls = await page.locator('.topbar .primary-controls button').evaluateAll((btns) => btns.map((b) => b.id));
@@ -773,20 +818,27 @@ async function scenarioDiagnostics(browser) {
 
 async function scenarioWarp(browser) {
   const warp = createWarpMock();
+  warp.state.mode = 'warp-off';
   const requestLog = [];
   const { context, page, pageErrors } = await newPage(browser, {
     warpMock: warp,
     onRequest: (req) => requestLog.push({ url: req.url(), method: req.method(), headers: req.headers() })
   });
 
-  // Default state: WARP is off and normal proxy routing is active.
-  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Off');
-  assert.equal(await page.locator('#warpPill').getAttribute('data-route'), 'normal');
-  assert.equal(await page.locator('#warpIntegrationState').textContent(), 'Not configured');
-  assert.equal(await page.locator('#warpIntegrationState').getAttribute('data-warp-state'), 'not-configured');
+  // Default: one primary WARP button, advanced settings collapsed, no gateway calls.
+  assert.equal(await page.locator('#warpPrimaryBtn').count(), 1, 'exactly one primary WARP button exists');
+  for (const removed of ['warpCheckBtn', 'warpTestBtn', 'warpConnectBtn', 'warpDisconnectBtn', 'warpNormalBtn', 'warpNotice', 'warpConnection', 'warpRoutingMode', 'warpAvailability']) {
+    assert.equal(await page.locator('#' + removed).count(), 0, 'extra WARP control #' + removed + ' is removed');
+  }
+  assert.equal(await page.locator('#warpPrimaryBtn').textContent(), 'Connect');
+  assert.equal(await page.locator('#warpPrimaryBtn').isDisabled(), true, 'WARP button is disabled until WARP is enabled and configured');
+  assert.match(await page.locator('#warpStatusLine').textContent(), /WARP is off\. Normal HTTP proxy is used/);
+  assert.equal(await page.locator('#warpAdvanced').evaluate((el) => el.tagName), 'DETAILS');
+  assert.equal(await page.locator('#warpAdvanced').evaluate((el) => el.open), false, 'advanced gateway settings are collapsed');
   assert.equal(warp.state.healthChecks, 0, 'disabled WARP does not call a gateway');
+  assert.equal(warp.state.statusChecks, 0);
 
-  // Transitions are lightweight CSS transitions and reduced-motion support is present.
+  // Transitions remain lightweight and reduced-motion support is present.
   const motion = await page.evaluate(() => {
     const read = (selector) => {
       const el = document.querySelector(selector);
@@ -797,7 +849,6 @@ async function scenarioWarp(browser) {
     return {
       warpBody: read('.warp-body'),
       thumb: read('.segmented-thumb'),
-      notice: read('.warp-notice'),
       diag: read('.diag-panel'),
       dialog: read('.dialog-back'),
       reducedMotion: [...document.querySelectorAll('style')].some((style) => style.textContent.includes('prefers-reduced-motion'))
@@ -805,7 +856,6 @@ async function scenarioWarp(browser) {
   });
   assert.match(motion.warpBody.property, /grid-template-rows/);
   assert.match(motion.thumb.property, /transform/);
-  assert.match(motion.notice.property, /grid-template-rows/);
   assert.match(motion.diag.property, /opacity/);
   assert.match(motion.dialog.property, /opacity|visibility/);
   assert.equal(motion.reducedMotion, true);
@@ -818,119 +868,65 @@ async function scenarioWarp(browser) {
   assert.ok(reducedDuration <= 0.01, 'reduced-motion preference shortens WARP transitions (got ' + reducedDuration + 's)');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 
-  // Open WARP settings inside the existing proxy settings dialog.
-  await openWarpSettings(page);
+  // Open settings: WARP section stays collapsed until opened, and advanced config stays in a details section.
+  await openSettings(page);
+  assert.equal(await page.getAttribute('#warpSectionToggle', 'aria-expanded'), 'false');
+  await page.click('#warpSectionToggle');
+  await page.waitForFunction(() => document.getElementById('warpSection').classList.contains('open'));
   assert.equal(await page.getAttribute('#warpSectionToggle', 'aria-expanded'), 'true');
-  assert.equal(await page.locator('#warpAvailability').textContent(), 'Disabled — not configured');
-  assert.equal(await page.locator('#warpConnection').textContent(), 'Not connected');
-  assert.equal(await page.locator('#warpGatewayStatus').textContent(), 'Not configured');
-  assert.equal(await page.locator('#warpRoutingMode').textContent(), 'Normal proxy (WARP disabled)');
-  assert.equal(await page.locator('#warpLastCheck').textContent(), 'Never');
-  assert.equal(await page.locator('#warpLatency').textContent(), 'Not measured');
-  for (const id of ['warpCheckBtn', 'warpTestBtn', 'warpNormalBtn', 'warpSectionToggle', 'warpDetailsToggle', 'warpEnabledInput', 'warpGatewayInput', 'warpTokenInput']) {
-    assert.equal(await page.locator('#' + id).count(), 1, 'WARP control #' + id + ' exists');
-  }
+  assert.equal(await page.locator('#warpAdvanced').evaluate((el) => el.open), false, 'advanced settings stay hidden until opened');
+  await page.click('#warpAdvanced summary');
+  await page.waitForFunction(() => document.getElementById('warpAdvanced').open);
   assert.equal(await page.locator('#warpTokenInput').getAttribute('type'), 'password');
+  assert.equal(await page.locator('#warpModeControl').getAttribute('data-mode'), 'auto', 'automatic routing with normal-proxy fallback is the default');
 
-  // Configure the gateway, enable it and choose WARP-only mode. A configured URL alone must not
-  // show WARP as connected before the gateway confirms it.
+  // Configure and enable WARP. A configured URL alone must not show Connected; status comes from GET /api/warp/status.
   await page.fill('#warpGatewayInput', WARP_ORIGIN);
-  assert.equal(await page.locator('#warpConnection').textContent(), 'Not connected');
-  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Off');
-  assert.equal(warp.state.healthChecks, 0, 'typing a gateway URL alone does not mark WARP connected or call it');
+  assert.equal(await page.locator('#warpPrimaryBtn').isDisabled(), true);
+  assert.equal(warp.state.healthChecks, 0, 'typing a gateway URL alone does not call the gateway');
   await page.fill('#warpTokenInput', WARP_GATEWAY_TOKEN);
   await page.check('#warpEnabledInput');
-  await page.click('#warpModeControl [data-warp-mode="warp"]');
-  await page.waitForFunction(() => document.getElementById('warpConnection').textContent.includes('Connected — confirmed by gateway'), null, { timeout: 10000 });
-  assert.ok(warp.state.healthChecks >= 1, 'gateway health was checked');
-  assert.ok(warp.state.sessionRequests >= 1, 'gateway session was requested');
-  assert.equal(await page.locator('#warpGatewayStatus').textContent(), 'Online — warp.test');
-  assert.match(await page.locator('#warpAvailability').textContent(), /^Available/);
-  assert.equal(await page.locator('#warpRoutingMode').textContent(), 'WARP gateway');
-  assert.match(await page.locator('#warpLatency').textContent(), /health \d+ ms/);
-  assert.match(await page.locator('#warpLatency').textContent(), /WARP probe 52 ms/);
-  assert.match(await page.locator('#warpLastCheck').textContent(), /\d/);
-  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Connected');
-  assert.equal(await page.locator('#warpPill').getAttribute('data-route'), 'warp');
-  assert.equal(await page.locator('#warpIntegrationState').textContent(), 'Connected');
-  assert.equal(await page.locator('#warpIntegrationState').getAttribute('data-warp-state'), 'connected');
-  assert.ok(await page.locator('#warpSectionDot').evaluate((el) => el.classList.contains('connected')));
+  await page.waitForFunction(() => document.getElementById('warpStatusLine').textContent.includes('Disconnected — using the normal HTTP proxy') && document.getElementById('warpPrimaryBtn').textContent === 'Connect' && !document.getElementById('warpPrimaryBtn').disabled, null, { timeout: 10000 });
+  assert.ok(warp.state.statusChecks >= 1, 'enabling WARP checks GET /api/warp/status');
+  assert.ok(warp.state.healthChecks >= 1, 'gateway was checked automatically');
+  assert.equal(warp.state.sessionRequests, 0, 'no gateway session is requested while WARP is disconnected');
+  assert.equal(await page.locator('#warpPrimaryBtn').getAttribute('data-phase'), 'disconnected');
+  assert.match(await page.locator('#warpStatusLine').textContent(), /Disconnected — using the normal HTTP proxy/);
+  assert.equal((await page.locator('#warpStatusLine').textContent()).includes('Connected'), false);
 
-  // Explicit Check WARP connection button shows a success notice.
-  await page.click('#warpCheckBtn');
-  await page.waitForFunction(() => document.getElementById('warpNoticeText').textContent.includes('WARP connection confirmed by the gateway'), null, { timeout: 10000 });
-  await page.waitForFunction(() => document.getElementById('warpNotice').classList.contains('success'));
-  assert.match(await page.locator('#warpNoticeText').textContent(), /colo SJC/);
-  assert.match(await page.locator('#warpError').textContent(), /No connection errors/);
-
-  // Expand and collapse connection details with the animated disclosure.
-  assert.equal(await page.locator('#warpDetailsToggle').textContent(), 'Show connection details');
-  await page.click('#warpDetailsToggle');
-  await page.waitForFunction(() => document.getElementById('warpDetails').classList.contains('open'));
-  assert.equal(await page.getAttribute('#warpDetailsToggle', 'aria-expanded'), 'true');
-  assert.equal(await page.locator('#warpDetailsToggle').textContent(), 'Hide connection details');
-  const detailsText = await page.locator('#warpDetails').textContent();
-  assert.match(detailsText, /warp=on or warp=plus/);
-  assert.match(detailsText, /Cloud gaming sites may still require official clients/);
-  assert.match(detailsText, /never bypasses MDM or network filtering/);
-  assert.match(detailsText, /WebRTC media uses STUN\/TURN directly/);
-  assert.match(detailsText, /WebSocket upgrades and TCP traffic can use this gateway/);
-  assert.equal(await page.locator('#warpError').textContent().then((text) => text.includes(WARP_GATEWAY_TOKEN)), false);
-
-  // Real WARP control buttons call the gateway and only report connected after confirmation.
-  assert.equal(await page.locator('#warpControlState').textContent(), 'Connected (warp-cli control supported)');
-  await page.click('#warpDisconnectBtn');
-  await page.waitForFunction(() => document.getElementById('warpNoticeText').textContent.includes('WARP disconnected'), null, { timeout: 10000 });
-  assert.equal(warp.state.mode, 'warp-off');
-  assert.match(await page.locator('#warpConnection').textContent(), /Disconnected/);
-  assert.equal(await page.locator('#warpControlState').textContent(), 'Disconnected (warp-cli control supported)');
-  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Unavailable');
-  await page.click('#warpConnectBtn');
-  await page.waitForFunction(() => document.getElementById('warpNoticeText').textContent.includes('WARP connected and confirmed'), null, { timeout: 10000 });
+  // One click connects. Duplicate clicks are prevented while Connecting... is shown.
+  warp.state.controlDelayMs = 250;
+  await page.evaluate(() => { const btn = document.getElementById('warpPrimaryBtn'); btn.click(); btn.click(); });
+  await page.waitForFunction(() => document.getElementById('warpPrimaryBtn').textContent === 'Connecting...', null, { timeout: 3000 });
+  assert.equal(await page.locator('#warpPrimaryBtn').getAttribute('data-phase'), 'connecting');
+  assert.equal(await page.locator('#warpPrimaryBtn').isDisabled(), true, 'button is disabled while connecting');
+  assert.match(await page.locator('#warpStatusLine').textContent(), /^Connecting —/);
+  await page.waitForFunction(() => document.getElementById('warpPrimaryBtn').textContent === 'Disconnect', null, { timeout: 10000 });
+  await page.waitForFunction(() => document.getElementById('warpStatusLine').textContent.startsWith('Connected —'), null, { timeout: 10000 });
   assert.equal(warp.state.mode, 'confirmed');
-  assert.match(await page.locator('#warpConnection').textContent(), /Connected — confirmed by gateway/);
-  assert.equal(await page.locator('#warpControlState').textContent(), 'Connected (warp-cli control supported)');
-  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Connected');
-  assert.deepEqual(warp.state.controlActions, ['disconnect', 'connect']);
+  assert.equal(warp.state.controlRequests, 1, 'duplicate click sends only one control request');
+  assert.deepEqual(warp.state.controlActions, ['connect']);
+  assert.ok(warp.state.sessionRequests >= 1, 'signed gateway session is requested after confirmation');
+  const connectHeaders = warp.state.controlHeaders[0];
+  assert.equal(connectHeaders['x-warp-control'], '1', 'control request sends the CSRF guard header');
+  assert.match(connectHeaders['content-type'], /application\/json/, 'control request uses JSON content type');
+  assert.equal(connectHeaders['x-warp-gateway-token'], WARP_GATEWAY_TOKEN, 'control request sends the gateway token server-side header');
+  assert.match(await page.locator('#warpStatusLine').textContent(), /Connected — WARP confirmed by Cloudflare \(colo SJC, egress 203\.0\.113\.9\)/);
+  assert.equal(await page.locator('#warpPrimaryBtn').getAttribute('data-phase'), 'connected');
+  warp.state.controlDelayMs = 0;
 
-  // A failed control action reports Failed honestly and does not claim connected.
-  warp.state.controlFail = true;
-  await page.click('#warpConnectBtn');
-  await page.waitForFunction(() => document.getElementById('warpNoticeText').textContent.includes('WARP connect failed'), null, { timeout: 10000 });
-  assert.match(await page.locator('#warpControlState').textContent(), /^Failed — /);
-  assert.match(await page.locator('#warpNoticeText').textContent(), /warp-cli connect failed/);
-  warp.state.controlFail = false;
-  warp.state.mode = 'confirmed';
-  await page.click('#warpCheckBtn');
-  await page.waitForFunction(() => document.getElementById('warpNoticeText').textContent.includes('WARP connection confirmed'), null, { timeout: 10000 });
+  // Refresh keeps the real connected state: it asks the gateway instead of resetting to Disconnected.
+  const statusBeforeReload = warp.state.statusChecks;
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.getElementById('statusText').textContent === 'Proxy online', null, { timeout: 8000 });
+  await page.waitForFunction(() => document.getElementById('warpPrimaryBtn').textContent === 'Disconnect' && document.getElementById('warpStatusLine').textContent.startsWith('Connected —'), null, { timeout: 10000 });
+  assert.ok(warp.state.statusChecks > statusBeforeReload, 'reload calls GET /api/warp/status to recover the real state');
+  assert.equal(warp.state.mode, 'confirmed');
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('cm.proxy.warp.token.v1')), WARP_GATEWAY_TOKEN);
 
-  // Test connection uses the signed gateway route, never a URL token.
-  const beforeTest = warp.state.proxyRequests.length;
-  await page.click('#warpTestBtn');
-  await page.waitForFunction(() => document.getElementById('warpNoticeText').textContent.includes('Connection test passed'), null, { timeout: 10000 });
-  assert.ok(warp.state.proxyRequests.length > beforeTest, 'connection test requested the gateway proxy route');
-  assert.ok(warp.state.proxyRequests.some((entry) => entry.url.startsWith(WARP_ORIGIN + '/api/web/s/mock-session-token?url=') && entry.url.includes(encodeURIComponent('https://www.cloudflare.com/cdn-cgi/trace'))));
-  assert.match(await page.locator('#warpLatency').textContent(), /test \d+ ms/);
-  for (const entry of warp.state.proxyRequests) {
-    assert.equal(entry.headers['x-warp-gateway-token'], undefined, 'page/proxy route requests do not carry the gateway token header');
-    assert.equal(entry.url.includes(WARP_GATEWAY_TOKEN), false, 'gateway token is not in proxy route URLs');
-  }
-
-  // Gateway token stays in tab session storage only and is never displayed.
-  const tokenState = await page.evaluate((token) => ({
-    localStorageHasToken: Object.values(localStorage).some((value) => String(value).includes(token)),
-    sessionStorageValue: sessionStorage.getItem('cm.proxy.warp.token.v1'),
-    urlHasToken: location.href.includes(token),
-    settingsTextHasToken: document.querySelector('.dialog').innerText.includes(token),
-    gatewayInputIsPassword: document.getElementById('warpTokenInput').type === 'password'
-  }), WARP_GATEWAY_TOKEN);
-  assert.equal(tokenState.localStorageHasToken, false, 'gateway token is not persisted to localStorage');
-  assert.equal(tokenState.sessionStorageValue, WARP_GATEWAY_TOKEN, 'gateway token is stored in tab sessionStorage only');
-  assert.equal(tokenState.urlHasToken, false);
-  assert.equal(tokenState.settingsTextHasToken, false, 'gateway token is not visible in the settings UI');
-  assert.equal(tokenState.gatewayInputIsPassword, true);
-
-  // WARP-only mode routes a page through the signed gateway path.
+  // Automatic routing uses the confirmed WARP gateway; private targets never use the WARP gateway.
+  await openWarpSettings(page);
+  assert.equal(await page.locator('#warpModeControl').getAttribute('data-mode'), 'auto');
   await page.click('#closeSettingsBtn');
   await page.waitForFunction(() => !document.getElementById('settingsBack').classList.contains('show'));
   await loadByOmnibox(page, 'https://example.com/warp-mode-page');
@@ -939,9 +935,12 @@ async function scenarioWarp(browser) {
   assert.ok(warpSrc.startsWith(WARP_ORIGIN + '/api/web/s/mock-session-token?url='), 'WARP routing uses the signed gateway route, got ' + warpSrc);
   assert.ok(warp.state.proxyRequests.some((entry) => entry.url.includes(encodeURIComponent('https://example.com/warp-mode-page'))), 'page was requested through the WARP gateway');
   assert.equal(await page.inputValue('#addressInput'), 'https://example.com/warp-mode-page');
-  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Connected');
 
-  // Private/internal targets never use the WARP gateway even in WARP-only mode.
+  await openWarpSettings(page);
+  await page.click('#warpModeControl [data-warp-mode="warp"]');
+  await page.waitForFunction(() => document.getElementById('warpModeControl').dataset.mode === 'warp');
+  await page.click('#closeSettingsBtn');
+  await page.waitForFunction(() => !document.getElementById('settingsBack').classList.contains('show'));
   const beforePrivate = warp.state.proxyRequests.length;
   await loadByOmnibox(page, 'http://127.0.0.1/secret-warp-test');
   await page.waitForSelector('#proxyErrorCard');
@@ -954,66 +953,109 @@ async function scenarioWarp(browser) {
   await page.click('#proxyHomeBtn');
   await page.waitForFunction(() => !document.getElementById('proxyErrorCard') && !document.getElementById('stage').classList.contains('hidden'));
 
-  // Return to normal proxy routing button switches the routing mode immediately.
+  // Return to automatic mode for fallback checks.
   await openWarpSettings(page);
-  await page.click('#warpNormalBtn');
-  await page.waitForFunction(() => document.getElementById('warpModeControl').dataset.mode === 'normal');
-  assert.equal(await page.locator('#warpRoutingMode').textContent(), 'Normal proxy');
-  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Normal');
-  assert.equal(await page.locator('#warpPill').getAttribute('data-route'), 'normal');
-  assert.ok(await page.locator('#warpNotice').evaluate((el) => el.classList.contains('success')));
-  assert.equal(await page.getAttribute('#warpModeControl [data-warp-mode="normal"]', 'aria-pressed'), 'true');
-
-  // Automatic mode must use normal proxy when WARP is unavailable.
-  warp.state.mode = 'unavailable';
   await page.click('#warpModeControl [data-warp-mode="auto"]');
-  await page.waitForFunction(() => document.getElementById('warpRoutingMode').textContent.includes('Automatic — using normal proxy'), null, { timeout: 10000 });
-  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Auto → Normal');
-  assert.equal(await page.locator('#warpPill').getAttribute('data-route'), 'normal');
-  assert.match(await page.locator('#warpConnection').textContent(), /Disconnected/);
-  assert.match(await page.locator('#warpError').textContent(), /Last error:.*not reachable/i);
-  assert.match(await page.locator('#warpAvailability').textContent(), /^Unavailable/);
-  assert.equal(await page.locator('#warpIntegrationState').textContent(), 'Gateway online');
-  assert.equal(await page.locator('#warpIntegrationState').getAttribute('data-warp-state'), 'gateway-online');
+  await page.waitForFunction(() => document.getElementById('warpModeControl').dataset.mode === 'auto');
+
+  // One click disconnects. Disconnecting... is shown, and normal proxy routing returns.
+  warp.state.controlDelayMs = 200;
+  await page.click('#warpPrimaryBtn');
+  await page.waitForFunction(() => document.getElementById('warpPrimaryBtn').textContent === 'Disconnecting...', null, { timeout: 3000 });
+  assert.equal(await page.locator('#warpPrimaryBtn').getAttribute('data-phase'), 'disconnecting');
+  assert.equal(await page.locator('#warpPrimaryBtn').isDisabled(), true, 'button is disabled while disconnecting');
+  await page.waitForFunction(() => document.getElementById('warpPrimaryBtn').textContent === 'Connect' && document.getElementById('warpPrimaryBtn').getAttribute('data-phase') === 'disconnected', null, { timeout: 10000 });
+  assert.equal(warp.state.mode, 'warp-off');
+  assert.match(await page.locator('#warpStatusLine').textContent(), /Disconnected — using the normal HTTP proxy/);
+  assert.deepEqual(warp.state.controlActions, ['connect', 'disconnect']);
+  const disconnectHeaders = warp.state.controlHeaders[warp.state.controlHeaders.length - 1];
+  assert.equal(disconnectHeaders['x-warp-control'], '1');
+  warp.state.controlDelayMs = 0;
+
   await page.click('#closeSettingsBtn');
   await page.waitForFunction(() => !document.getElementById('settingsBack').classList.contains('show'));
   await loadByOmnibox(page, 'https://example.com/auto-fallback-page');
   await page.waitForFunction(() => document.getElementById('frame').classList.contains('show'));
   const fallbackSrc = await page.locator('#frame').getAttribute('src');
-  assert.ok(fallbackSrc.startsWith(BASE + '/api/web?url='), 'Automatic mode falls back to normal proxy when WARP is unavailable, got ' + fallbackSrc);
+  assert.ok(fallbackSrc.startsWith(BASE + '/api/web?url='), 'Automatic mode falls back to normal proxy when WARP is disconnected, got ' + fallbackSrc);
   assert.equal(warp.state.proxyRequests.some((entry) => entry.url.includes(encodeURIComponent('https://example.com/auto-fallback-page'))), false);
-  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Auto → Normal');
 
-  // Automatic mode uses WARP only when the gateway confirms it is connected.
-  warp.state.mode = 'confirmed';
+  // Failed connect shows Failed/Retry and never Connected.
   await openWarpSettings(page);
-  await page.click('#warpCheckBtn');
-  await page.waitForFunction(() => document.getElementById('warpNoticeText').textContent.includes('WARP connection confirmed'), null, { timeout: 10000 });
-  await page.waitForFunction(() => document.getElementById('warpRoutingMode').textContent.includes('Automatic — using WARP gateway'), null, { timeout: 10000 });
-  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Auto → WARP');
-  assert.equal(await page.locator('#warpPill').getAttribute('data-route'), 'auto');
+  warp.state.controlFail = true;
+  await page.click('#warpPrimaryBtn');
+  await page.waitForFunction(() => document.getElementById('warpPrimaryBtn').textContent === 'Retry', null, { timeout: 10000 });
+  assert.equal(await page.locator('#warpPrimaryBtn').getAttribute('data-phase'), 'failed');
+  assert.match(await page.locator('#warpStatusLine').textContent(), /^Failed — warp-cli connect failed: permission denied\./);
+  assert.equal((await page.locator('#warpStatusLine').textContent()).includes('Connected'), false, 'failed connect never displays Connected');
+  assert.equal(warp.state.mode, 'warp-off', 'failed connect does not mark the gateway connected');
+
+  // A successful exit code without trace/routing confirmation also stays Failed and never Connected.
+  warp.state.controlFail = false;
+  warp.state.controlNotConfirmed = true;
+  await page.click('#warpPrimaryBtn');
+  await page.waitForFunction(() => document.getElementById('warpStatusLine').textContent.includes('did not confirm WARP as connected'), null, { timeout: 10000 });
+  assert.equal(await page.locator('#warpPrimaryBtn').textContent(), 'Retry');
+  assert.equal((await page.locator('#warpStatusLine').textContent()).startsWith('Connected'), false);
+  assert.equal(warp.state.mode, 'warp-off');
+  warp.state.controlNotConfirmed = false;
+
+  // Retry repeats the failed action (connect) and succeeds.
+  await page.click('#warpPrimaryBtn');
+  await page.waitForFunction(() => document.getElementById('warpPrimaryBtn').textContent === 'Disconnect', null, { timeout: 10000 });
+  assert.equal(warp.state.mode, 'confirmed');
+  assert.match(await page.locator('#warpStatusLine').textContent(), /^Connected —/);
+
+  // Failed disconnect shows Failed/Retry; Retry repeats disconnect and returns to Disconnected.
+  warp.state.controlFail = true;
+  await page.click('#warpPrimaryBtn');
+  await page.waitForFunction(() => document.getElementById('warpPrimaryBtn').textContent === 'Retry', null, { timeout: 10000 });
+  assert.equal(await page.locator('#warpPrimaryBtn').getAttribute('data-phase'), 'failed');
+  assert.match(await page.locator('#warpStatusLine').textContent(), /^Failed — warp-cli disconnect failed/);
+  warp.state.controlFail = false;
+  await page.click('#warpPrimaryBtn');
+  await page.waitForFunction(() => document.getElementById('warpPrimaryBtn').textContent === 'Connect' && document.getElementById('warpPrimaryBtn').getAttribute('data-phase') === 'disconnected', null, { timeout: 10000 });
+  assert.equal(warp.state.mode, 'warp-off');
+
+  // Wrong gateway token fails closed (Failed/Retry) and never shows Connected.
+  await page.fill('#warpTokenInput', 'wrong-gateway-token');
+  await page.waitForFunction(() => document.getElementById('warpPrimaryBtn').textContent === 'Retry' && document.getElementById('warpStatusLine').textContent.startsWith('Failed — '), null, { timeout: 10000 });
+  assert.match(await page.locator('#warpStatusLine').textContent(), /access token/i);
+  assert.equal((await page.locator('#warpStatusLine').textContent()).includes('Connected'), false);
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('cm.proxy.warp.token.v1')), 'wrong-gateway-token');
+  await page.fill('#warpTokenInput', WARP_GATEWAY_TOKEN);
+  await page.waitForFunction(() => document.getElementById('warpPrimaryBtn').textContent === 'Connect' && document.getElementById('warpPrimaryBtn').getAttribute('data-phase') === 'disconnected', null, { timeout: 10000 });
+
+  // Gateway offline: status check times out/fails, button shows Retry, never Connected, auto mode falls back.
+  warp.state.offline = true;
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.getElementById('statusText').textContent === 'Proxy online', null, { timeout: 8000 });
+  await page.waitForFunction(() => document.getElementById('warpPrimaryBtn').textContent === 'Retry' && document.getElementById('warpStatusLine').textContent.startsWith('Failed — '), null, { timeout: 10000 });
+  assert.equal(await page.locator('#warpPrimaryBtn').getAttribute('data-phase'), 'failed');
+  assert.equal((await page.locator('#warpStatusLine').textContent()).includes('Connected'), false, 'offline gateway never displays Connected');
+  await openWarpSettings(page);
   await page.click('#closeSettingsBtn');
   await page.waitForFunction(() => !document.getElementById('settingsBack').classList.contains('show'));
-  await loadByOmnibox(page, 'https://example.com/auto-warp-page');
+  await loadByOmnibox(page, 'https://example.com/offline-fallback-page');
   await page.waitForFunction(() => document.getElementById('frame').classList.contains('show'));
-  const autoWarpSrc = await page.locator('#frame').getAttribute('src');
-  assert.ok(autoWarpSrc.startsWith(WARP_ORIGIN + '/api/web/s/mock-session-token?url='), 'Automatic mode routes through WARP when confirmed, got ' + autoWarpSrc);
-  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Auto → WARP');
-
-  // Explicit WARP-only mode must never silently fall back to the normal proxy.
-  warp.state.mode = 'unavailable';
+  const offlineFallbackSrc = await page.locator('#frame').getAttribute('src');
+  assert.ok(offlineFallbackSrc.startsWith(BASE + '/api/web?url='), 'Automatic mode falls back to normal proxy when the gateway is offline, got ' + offlineFallbackSrc);
+  warp.state.offline = false;
+  warp.state.mode = 'warp-off';
   await openWarpSettings(page);
+  await page.click('#warpPrimaryBtn');
+  await page.waitForFunction(() => document.getElementById('warpPrimaryBtn').textContent === 'Disconnect', null, { timeout: 10000 });
+  assert.equal(warp.state.mode, 'confirmed');
+
+  // WARP-only mode never silently falls back when WARP is unavailable.
   await page.click('#warpModeControl [data-warp-mode="warp"]');
-  await page.click('#warpCheckBtn');
-  await page.waitForFunction(() => document.getElementById('warpNoticeText').textContent.includes('WARP is not connected'), null, { timeout: 10000 });
-  await page.waitForFunction(() => document.getElementById('warpRoutingMode').textContent.includes('not ready'), null, { timeout: 10000 });
-  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Unavailable');
-  assert.equal(await page.locator('#warpPill').getAttribute('data-route'), 'warp-error');
-  assert.equal((await page.locator('#warpPillText').textContent()).includes('Connected'), false);
-  assert.match(await page.locator('#warpConnection').textContent(), /Disconnected/);
-  assert.ok(await page.locator('#warpNotice').evaluate((el) => el.classList.contains('error') && el.classList.contains('show')));
+  await page.waitForFunction(() => document.getElementById('warpModeControl').dataset.mode === 'warp');
+  warp.state.mode = 'unavailable';
   await page.click('#closeSettingsBtn');
   await page.waitForFunction(() => !document.getElementById('settingsBack').classList.contains('show'));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.getElementById('statusText').textContent === 'Proxy online', null, { timeout: 8000 });
+  await page.waitForFunction(() => document.getElementById('warpPrimaryBtn').textContent === 'Connect' && document.getElementById('warpStatusLine').textContent.startsWith('Disconnected'), null, { timeout: 10000 });
   const beforeNoFallback = warp.state.proxyRequests.length;
   await loadByOmnibox(page, 'https://example.com/no-fallback-page');
   await page.waitForSelector('#proxyErrorCard');
@@ -1024,33 +1066,19 @@ async function scenarioWarp(browser) {
   assert.equal(await page.locator('#frame').getAttribute('src'), 'about:blank');
   await page.waitForTimeout(150);
   assert.equal(warp.state.proxyRequests.slice(beforeNoFallback).some((entry) => entry.url.includes(encodeURIComponent('https://example.com/no-fallback-page'))), false, 'no WARP page request is made when WARP is unconfirmed');
-
-  // Wrong gateway token fails closed and never shows WARP as connected.
   await page.click('#proxyHomeBtn');
   await page.waitForFunction(() => !document.getElementById('proxyErrorCard') && !document.getElementById('stage').classList.contains('hidden'));
-  await openWarpSettings(page);
-  await page.fill('#warpTokenInput', 'wrong-gateway-token');
-  await page.click('#warpCheckBtn');
-  await page.waitForFunction(() => document.getElementById('warpNoticeText').textContent.includes('access token'), null, { timeout: 10000 });
-  assert.match(await page.locator('#warpNoticeText').textContent(), /WARP is not connected/);
-  assert.match(await page.locator('#warpError').textContent(), /access token/i);
-  assert.match(await page.locator('#warpGatewayStatus').textContent(), /Offline/);
-  assert.equal(await page.locator('#warpIntegrationState').textContent(), 'Connection failed');
-  assert.equal(await page.locator('#warpIntegrationState').getAttribute('data-warp-state'), 'connection-failed');
-  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Unavailable');
-  assert.equal((await page.locator('#warpPillText').textContent()).includes('Connected'), false);
-  assert.equal(await page.evaluate(() => sessionStorage.getItem('cm.proxy.warp.token.v1')), 'wrong-gateway-token');
 
-  // Restore the gateway and valid token; diagnostics include a WARP gateway health row and routing still works.
+  // Restore automatic connected state and verify the diagnostics WARP row.
   warp.state.mode = 'confirmed';
-  await page.fill('#warpTokenInput', WARP_GATEWAY_TOKEN);
-  await page.click('#warpCheckBtn');
-  await page.waitForFunction(() => document.getElementById('warpNoticeText').textContent.includes('WARP connection confirmed'), null, { timeout: 10000 });
+  await openWarpSettings(page);
+  await page.click('#warpModeControl [data-warp-mode="auto"]');
+  await page.waitForFunction(() => document.getElementById('warpModeControl').dataset.mode === 'auto');
   await page.click('#closeSettingsBtn');
   await page.waitForFunction(() => !document.getElementById('settingsBack').classList.contains('show'));
   await openDiagnostics(page);
   await page.click('#runDiagBtn');
-  await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed '), null, { timeout: 15000 });
+  await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed '), null, { timeout: 20000 });
   const status = await page.locator('#diagStatus').textContent();
   assert.match(status, /Completed 47 checks/);
   const rows = await page.locator('#diagnosticsBody tr').evaluateAll((trs) => trs.map((tr) => [...tr.children].map((td) => td.textContent.trim())));
@@ -1061,10 +1089,11 @@ async function scenarioWarp(browser) {
   assert.match(warpRow[2], /warp=on/);
   assert.match(warpRow[2], /colo SJC/);
   assert.match(warpRow[2], /egress 203\.0\.113\.9/);
+  assert.match(warpRow[2], /external IP routing confirmed/);
   assert.match(warpRow[3], /Connected — gateway online · WARP connected \(confirmed\)/);
   assert.ok(rows.some((row) => row[1].includes('https://example.com')), 'live diagnostic requests still run through the selected route');
 
-  // No credential or token ever appeared in a URL, and the normal backend never received it.
+  // No credential or token ever appeared in a URL, and page/proxy routes never carry the gateway token.
   const leakedUrls = requestLog.filter((entry) => entry.url.includes(WARP_GATEWAY_TOKEN));
   assert.equal(leakedUrls.length, 0, 'gateway token never appears in any request URL: ' + leakedUrls.map((entry) => entry.url).join(', '));
   for (const entry of requestLog) {
@@ -1077,10 +1106,12 @@ async function scenarioWarp(browser) {
   }
   const rawLeak = await page.evaluate((token) => ({
     localStorageHasToken: Object.values(localStorage).some((value) => String(value).includes(token)),
-    sessionHasToken: Object.values(sessionStorage).some((value) => String(value).includes(token))
+    sessionHasToken: Object.values(sessionStorage).some((value) => String(value).includes(token)),
+    settingsTextHasToken: document.querySelector('.dialog').innerText.includes(token)
   }), WARP_GATEWAY_TOKEN);
   assert.equal(rawLeak.localStorageHasToken, false);
   assert.equal(rawLeak.sessionHasToken, true);
+  assert.equal(rawLeak.settingsTextHasToken, false, 'gateway token is never shown in the settings UI');
 
   assert.deepEqual(pageErrors, [], 'no uncaught page errors in WARP scenario');
   await context.close();

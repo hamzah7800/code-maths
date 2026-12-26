@@ -87,7 +87,7 @@ Use WARP only where you are authorized to use it. It does not bypass school MDM,
 | `WARP_TRACE_URL` | `https://www.cloudflare.com/cdn-cgi/trace` | Fixed verification target. |
 | `WARP_GATEWAY_HOST` | `127.0.0.1` | Bind address. Keep loopback behind a TLS reverse proxy. |
 | `WARP_GATEWAY_PORT` | `8788` | Gateway listener port. |
-| `WARP_GATEWAY_TOKEN` | unset | Strong shared token required for `/api/warp/health`, `/api/warp/session`, `/api/warp/connect`, `/api/warp/disconnect`, `/api/warp/logout` and `/api/rtc/ice`. Set this before exposing the gateway. |
+| `WARP_GATEWAY_TOKEN` | unset | Strong shared token required for `/api/warp/health`, `/api/warp/status`, `/api/warp/session`, `/api/warp/connect`, `/api/warp/disconnect`, `/api/warp/logout` and `/api/rtc/ice`. Control endpoints stay disabled without it. Set this before exposing the gateway. |
 | `WARP_GATEWAY_ALLOWED_ORIGINS` | unset | Comma-separated browser origins allowed to call the gateway, e.g. `https://koma-reader-hz.netlify.app,https://hamzah7800.github.io,http://localhost:8787`. |
 | `WARP_SESSION_TTL_SECONDS` | `3600` | Signed page-session lifetime. Page navigation uses short-lived HMAC paths `/api/web/s/<token>`; the token never appears in page URLs. |
 | `WARP_TRACE_TIMEOUT_MS` | `6000` | Verification timeout. |
@@ -99,13 +99,25 @@ Use WARP only where you are authorized to use it. It does not bypass school MDM,
 | `WARP_GATEWAY_WS_MAX_CONNECTIONS` | `256` | Concurrent gateway WebSocket relay limit. |
 | `WEB_PROXY_WS_MAX_CONNECTIONS` | `128` | `proxy-server.mjs` WebSocket relay limit. |
 | `WEB_PROXY_SESSION_SECRET` | unset | Same login-session secret as the normal backend (>=16 chars). Required for gateway login sessions in production; otherwise the gateway creates an ephemeral one and warns. |
-| `WARP_CONTROL_ENABLED` | `false` | Enables the allowlisted `warp-cli connect` / `warp-cli disconnect` control endpoints. |
+| `WARP_CONTROL_ENABLED` | `false` | Enables the allowlisted `warp-cli status` / `warp-cli connect` / `warp-cli disconnect` control endpoints (also requires `WARP_GATEWAY_TOKEN`). |
 | `WARP_CLI_PATH` | `warp-cli` | Path to the Cloudflare WARP CLI binary. |
 | `WARP_CONTROL_SETTLE_MS` | `0` | Wait after the command before polling confirmation. |
-| `WARP_CONTROL_POLL_ATTEMPTS` | `1` | Poll attempts after the command before reporting failure. |
-| `WARP_CONTROL_TIMEOUT_MS` | `12000` | Command timeout. |
+| `WARP_CONTROL_POLL_ATTEMPTS` | `12` | Confirmation polls after the command before reporting failure. |
+| `WARP_CONTROL_POLL_INTERVAL_MS` | `1000` | Delay between confirmation polls. |
+| `WARP_CONTROL_TIMEOUT_MS` | `12000` | Per-command timeout for `warp-cli`. |
 
-Control safety: only the exact commands `warp-cli connect` and `warp-cli disconnect` are run, with no shell interpolation. The service user must be allowed to run `warp-cli`; the gateway reports `Unsupported — WARP control disabled on gateway` when `WARP_CONTROL_ENABLED=false`. A connect/disconnect is not reported successful unless the Cloudflare trace confirms the goal state; otherwise the API returns a 502-equivalent error (`WARP_CONNECT_NOT_CONFIRMED` / `WARP_DISCONNECT_NOT_CONFIRMED`).
+Control endpoints:
+
+- `GET /api/warp/status` (also `/api/warp/health`) reports the real runtime state. It runs a fresh probe: TCP to the local WARP proxy, Cloudflare `/cdn-cgi/trace` through the tunnel (`warp=on|plus`), and an external IP/routing check (valid public egress IP from the trace).
+- `POST /api/warp/connect` and `POST /api/warp/disconnect` accept no command from the browser. They run only fixed, allowlisted `warp-cli status`, `warp-cli connect` and `warp-cli disconnect` arguments with `shell: false`.
+- Control requests require the configured `WARP_GATEWAY_TOKEN`, an allowed `Origin`, `Content-Type: application/json` and `X-Warp-Control: 1` (CSRF guard that forces a CORS preflight). Missing/wrong token -> 401; missing CSRF headers -> 403; control without a configured gateway token -> 503 `WARP_CONTROL_AUTH_REQUIRED`.
+- One control operation runs at a time. Duplicate or conflicting requests while one is in flight get 409 `WARP_BUSY`; the lock lives only in process memory and is released in `finally` and on timeout/restart.
+- Connect verifies `warp-cli status` succeeds, runs `warp-cli connect`, waits/polls until Cloudflare trace reports `warp=on|plus` with a public egress IP, and only then returns success. If WARP is already confirmed connected it skips a duplicate `warp-cli connect` (`alreadyConnected: true`).
+- Disconnect runs `warp-cli disconnect`, verifies WARP is off, then performs a direct non-WARP trace request to confirm normal connectivity is restored before returning success.
+- Error messages are sanitized (fixed permission/registration/missing-client messages and exit codes); raw command output is never sent to the browser. A successful command exit code alone never reports Connected.
+- Error responses: 503 `WARP_CLIENT_MISSING` / `WARP_CONTROL_AUTH_REQUIRED`, 504 `WARP_CONNECT_TIMEOUT` / `WARP_DISCONNECT_TIMEOUT`, 502 `WARP_CONNECT_FAILED` / `WARP_DISCONNECT_FAILED` / `WARP_CONNECT_NOT_CONFIRMED` / `WARP_DISCONNECT_NOT_CONFIRMED` / `WARP_NORMAL_ROUTE_UNCONFIRMED`, 409 `WARP_BUSY`.
+
+The UI has exactly one primary WARP button with honest states: **Connect** (disconnected), **Connecting...**, **Disconnect** (connected), **Disconnecting...**, **Retry** (failed), plus one small status line. Advanced gateway URL/token/enable/routing settings are collapsed under **Advanced gateway settings**. Page load and refresh call `GET /api/warp/status` to recover the real tunnel state. Automatic routing (default) uses WARP only when confirmed and falls back to the normal HTTP proxy when WARP is unavailable; WARP-only mode errors instead of silently falling back. The service user must be allowed to run `warp-cli` (for example with Cloudflare's documented group/permission setup).
 
 ### Reverse proxy and TLS
 
@@ -144,14 +156,14 @@ User=codemaths
 WantedBy=multi-user.target
 ```
 
-5. Confirm health from the public URL:
+5. Confirm health/status from the public URL:
 
 ```bash
-curl -H "X-Warp-Gateway-Token: $WARP_GATEWAY_TOKEN" https://gateway.example.com/api/warp/health
+curl -H "X-Warp-Gateway-Token: $WARP_GATEWAY_TOKEN" https://gateway.example.com/api/warp/status
 ```
 
-The response must show `warp.confirmed: true`, `warp.warpState: "on"` or `"plus"`, `gateway.warpControlEnabled` consistent with your setting, and the WebSocket/ICE/service-worker capabilities you configured.
-6. In the proxy UI Settings → Cloudflare WARP gateway, enter `https://gateway.example.com`, optionally the gateway token (stored only in this tab's `sessionStorage`), enable WARP, and test **Normal proxy**, **WARP gateway** and **Automatic** routing. Automatic mode falls back to the normal Netlify proxy whenever the gateway is unavailable or unconfirmed; WARP-only mode never silently falls back and shows an error instead.
+The response must show `warp.confirmed: true`, `warp.warpState: "on"` or `"plus"`, `warp.checks.routing.ok: true` with a public `egressIp`, `gateway.warpControlEnabled` and `gateway.warpControlReady` matching your settings, and the WebSocket/ICE/service-worker capabilities you configured.
+6. In the proxy UI Settings → Cloudflare WARP, open **Advanced gateway settings**, enter `https://gateway.example.com` and the gateway token (stored only in this tab's `sessionStorage`), enable WARP, choose Automatic (default), WARP gateway or Normal proxy, and use the single **Connect/Disconnect/Retry** button. Page refresh re-reads `/api/warp/status` and shows the actual gateway state. Automatic mode falls back to the normal Netlify proxy whenever the gateway is unavailable or unconfirmed; WARP-only mode never silently falls back and shows an error instead.
 7. For WebSockets on pages served by Netlify, set `WEB_PROXY_WS_GATEWAY_URL=wss://gateway.example.com/api/web/ws`. The gateway also advertises its own endpoint in page metadata when pages are served through it.
 
 ## 3. WebSockets
@@ -252,5 +264,5 @@ Before claiming the external features work on a deployment, verify each one in t
 4. A supported login site keeps its session across navigation and reload; clearing logins removes it.
 5. EME site reports the browser's real key-system support; DRM-protected playback is tested only on a supported browser/site where you are authorized.
 6. Isolated site origin (`https://s-....site.example.com`) registers a service worker, intercepts a fetch after reload, and cookies remain isolated per subdomain.
-7. WARP health shows Connected only with trace `warp=on|plus`; Connect/Disconnect controls confirm state; Automatic mode falls back to the normal proxy when the gateway is stopped/unavailable; WARP-only mode shows an explicit error and does not fall back.
+7. WARP shows Connected only with trace `warp=on|plus` and a valid public egress IP; the single one-button control shows Connecting.../Disconnecting.../Retry honestly and rejects duplicate requests; page refresh restores the real state from `GET /api/warp/status`; Automatic mode falls back to the normal proxy when the gateway is stopped/unavailable; WARP-only mode shows an explicit error and does not fall back. Gateway tests cover connect/disconnect, routing verification, missing client, timeout, auth/CSRF failure, duplicate requests, refresh/status, restart recovery and normal-route confirmation.
 8. Existing games, Koma, Anix, APIs and normal proxy pages still load after deployment.
