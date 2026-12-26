@@ -246,7 +246,7 @@
   }
 </style>
 <style id="proxy9-ui">
-  /* Web Proxy 11.0: minimalist browser chrome with safe-area and touch support. */
+  /* Web Proxy 12.0: minimalist browser chrome with safe-area and touch support. */
   :root{
     color-scheme:light dark;
     --p-bg:#f3f6fa;--p-surface:#ffffff;--p-surface-2:#edf2f8;--p-surface-3:#e3eaf3;
@@ -434,7 +434,7 @@
   }
 </style>
 <style id="proxy11-ui">
-  /* Web Proxy 11.0 base: page tabs, compatibility lab and comparison view. */
+  /* Web Proxy 12.0 base: page tabs, compatibility lab and comparison view. */
   .page-tabs{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
   .page-tab-list{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;padding:1px}
   .page-tab-list::-webkit-scrollbar{display:none}
@@ -481,7 +481,7 @@
   }
 </style>
 <style id="proxy11-ui">
-  /* Web Proxy 11.0: restrained, fast, minimalist browser chrome. */
+  /* Web Proxy 12.0: restrained, fast, minimalist browser chrome. */
   :root, html[data-theme="dark"]{
     color-scheme:dark;
     --p-bg:#0d1117;--p-surface:#141b24;--p-surface-2:#1a232e;--p-surface-3:#243040;
@@ -666,7 +666,7 @@
   <header class="topbar" aria-label="Browser toolbar">
     <a class="brand" href="../index.html" title="Back to the games hub" aria-label="Code Maths home">
       <span class="brand-mark" aria-hidden="true">CM</span>
-      <span class="brand-text"><strong>Web Proxy</strong><span>11.0</span></span>
+      <span class="brand-text"><strong>Web Proxy</strong><span>12.0</span></span>
     </a>
     <div class="nav-btns primary-controls" role="group" aria-label="Browser controls">
       <button id="backBtn" class="icon-btn" type="button" title="Back" aria-label="Back" disabled><span aria-hidden="true">←</span></button>
@@ -692,6 +692,7 @@
       <button id="fullscreenBtn" class="menu-item" type="button" role="menuitem">Fullscreen</button>
       <button id="bookmarkBtn" class="menu-item bookmark-btn" type="button" role="menuitemcheckbox" aria-pressed="false" title="Bookmark this page">Bookmark</button>
       <button id="newTabBtn" class="menu-item" type="button" role="menuitem">Open in browser tab</button>
+      <button id="siteOriginBtn" class="menu-item" type="button" role="menuitem" hidden>Open in service-worker tab</button>
       <button id="cloakBtn" class="menu-item" type="button" role="menuitem">Open in about:blank tab</button>
       <button id="restorePageTabBtn" class="menu-item" type="button" role="menuitem" disabled>Restore closed tab</button>
       <div class="menu-sep" role="separator"></div>
@@ -729,7 +730,7 @@
       <button id="compatOpenBtn" class="cm-btn" type="button">Open original ↗</button>
       <button id="compatDismissBtn" class="cm-btn" type="button">Dismiss</button>
     </div>
-    <iframe id="frame" title="Web proxy viewport" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals allow-pointer-lock allow-presentation" allow="fullscreen; autoplay; clipboard-read; clipboard-write; encrypted-media" referrerpolicy="no-referrer"></iframe>
+    <iframe id="frame" title="Web proxy viewport" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals allow-pointer-lock allow-presentation" allow="fullscreen; autoplay; clipboard-read; clipboard-write; encrypted-media; camera; microphone; display-capture" referrerpolicy="no-referrer"></iframe>
 
     <section class="app-panel" id="appPanel" aria-label="Built-in application tab">
       <div class="app-panel-bar" id="appPanelBar" hidden>
@@ -744,9 +745,9 @@
 
     <div class="stage" id="stage">
       <div class="home" id="home">
-        <span class="cm-pill">Web Proxy 11.0</span>
+        <span class="cm-pill">Web Proxy 12.0</span>
         <h1>Browse the web</h1>
-        <p>Enter a web address or search words. Private networks, dangerous downloads and adult content are blocked. Cookies and logins are never forwarded. School network controls are never bypassed.</p>
+        <p>Enter a web address or search words. Private networks, dangerous downloads and adult content are blocked. Logins use an encrypted host-isolated session jar when the backend has a session secret. WebSockets use the configured gateway, WebRTC uses STUN/TURN, DRM is passthrough only, and service workers need the isolated site-origin gateway. School network controls are never bypassed.</p>
         <form class="home-form" id="homeForm">
           <input id="homeInput" class="cm-input" type="text" enterkeyhint="go" placeholder="Enter a web address or search" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" aria-label="Search or enter a web address" />
           <button class="cm-btn cm-btn-primary" type="submit">Go</button>
@@ -780,7 +781,7 @@
 
     <section class="diag-panel hidden" id="diagnosticsPanel" aria-label="Proxy diagnostics">
       <div class="diag-head">
-        <h2>Proxy diagnostics 11.0</h2>
+        <h2>Proxy diagnostics 12.0</h2>
         <button id="runDiagBtn" class="cm-btn cm-btn-primary" type="button">Run all tests</button>
         <button id="runGroupBtn" class="cm-btn" type="button">Run selected group</button>
         <button id="compatLabBtn" class="cm-btn" type="button">Run compatibility lab</button>
@@ -796,7 +797,7 @@
       </div>
       <div class="diag-status" id="diagStatus">Run the tests to measure real requests. Mocked unit tests are separate from these live checks.</div>
       <div class="diag-body">
-        <p class="diag-note">Each row shows a real request or component check, with its group and whether the result is <strong>live</strong>, <strong>mocked</strong> or <strong>inferred</strong>. <strong>Proxy/policy</strong> errors carry an <code>X-Proxy-Error-Code</code>; upstream errors show the website's HTTP status without a proxy code. Cookie forwarding is disabled by design, so sign-in sessions cannot work through the proxy; WebSocket upgrades, WebRTC media and DRM are not tunnelled. School network controls such as MDM, Securly, LGfL, DNS filtering and DPI are not bypassed.</p>
+        <p class="diag-note">Each row shows a real request or component check, with its group and whether the result is <strong>live</strong>, <strong>mocked</strong> or <strong>inferred</strong>, and a clear status: <strong>Supported</strong>, <strong>Unsupported</strong>, <strong>Connected</strong> or <strong>Failed</strong>. <strong>Proxy/policy</strong> errors carry an <code>X-Proxy-Error-Code</code>; upstream errors show the website's HTTP status without a proxy code. Logins use an encrypted host-isolated session jar when enabled; WebSockets are relayed by the configured gateway; WebRTC ICE/TURN is supplied by the gateway or coturn; DRM is left intact as browser EME passthrough (never decrypted or bypassed); service workers only register on the isolated per-site origin because the sandboxed iframe has an opaque origin. School network controls such as MDM, Securly, LGfL, DNS filtering and DPI are not bypassed.</p>
         <div class="diag-toolbar">
           <div class="diag-groups" id="diagGroups" role="group" aria-label="Diagnostic groups">
             <button class="diag-group-btn" type="button" data-diag-group="all" aria-pressed="true">All</button>
@@ -866,6 +867,8 @@
     <div class="dialog-actions" style="margin-top:8px">
       <button id="clearSearchHistorySettings" class="cm-btn" type="button">Clear search history</button>
       <button id="clearBookmarksSettings" class="cm-btn" type="button">Clear bookmarks</button>
+      <button id="clearLoginsBtn" class="cm-btn" type="button">Clear website logins</button>
+      <button id="siteOriginSettingsBtn" class="cm-btn" type="button" hidden>Open in service-worker tab</button>
     </div>
     <p class="storage-note" id="storageNote">Checking browser storage…</p>
 
@@ -901,6 +904,7 @@
             <div class="warp-status-card"><span>WARP availability</span><strong id="warpAvailability">Not configured</strong></div>
             <div class="warp-status-card"><span>Connection status</span><strong id="warpConnection">Not connected</strong></div>
             <div class="warp-status-card"><span>Gateway status</span><strong id="warpGatewayStatus">Not checked</strong></div>
+            <div class="warp-status-card"><span>WARP client control</span><strong id="warpControlState">Not checked</strong></div>
             <div class="warp-status-card"><span>Integration state</span><strong id="warpIntegrationState">Not configured</strong></div>
             <div class="warp-status-card"><span>Current routing mode</span><strong id="warpRoutingMode">Normal proxy</strong></div>
             <div class="warp-status-card"><span>Last health check</span><strong id="warpLastCheck">Never</strong></div>
@@ -910,6 +914,8 @@
           <div class="warp-actions">
             <button id="warpCheckBtn" class="cm-btn" type="button">Check WARP connection</button>
             <button id="warpTestBtn" class="cm-btn" type="button">Test connection</button>
+            <button id="warpConnectBtn" class="cm-btn" type="button">Connect WARP</button>
+            <button id="warpDisconnectBtn" class="cm-btn" type="button">Disconnect WARP</button>
             <button id="warpNormalBtn" class="cm-btn" type="button">Return to normal proxy routing</button>
           </div>
           <button class="warp-details-toggle" id="warpDetailsToggle" type="button" aria-expanded="false" aria-controls="warpDetails">Show connection details</button>
@@ -917,7 +923,7 @@
             <div class="warp-details-inner">
               <p class="warp-detail-line" id="warpError">No connection errors.</p>
               <p class="warp-detail-line" id="warpDetailsText">WARP is confirmed only when the gateway reaches its local WARP proxy and Cloudflare's trace endpoint through the tunnel reports warp=on or warp=plus. A configured URL alone never shows WARP as connected.</p>
-              <p class="warp-detail-line">Cloud gaming note: an HTTP proxy gateway does not carry UDP or WebRTC media. Xbox Cloud Gaming and GeForce NOW still need their official site and a real device-level WARP connection; HTML5 and WebGL games use normal HTTP assets and stay limited by the proxy sandbox.</p>
+              <p class="warp-detail-line" id="warpFeatureDetails">WebSocket upgrades and TCP traffic can use this gateway when its WebSocket relay is reachable. WebRTC media uses STUN/TURN directly in the browser: TURN (coturn) relays UDP when WEB_PROXY_TURN_URLS and WEB_PROXY_TURN_SECRET are configured. Connect/Disconnect buttons call warp-cli only when the gateway host enables WARP_CONTROL_ENABLED=true. Cloud gaming sites may still require official clients, anti-bot checks, DRM or device policies; the proxy never bypasses MDM or network filtering.</p>
             </div>
           </div>
           <p class="note">The gateway access token is stored in this tab's session memory only. Clear browsing session removes it. WARP client credentials never enter the browser or this proxy.</p>
@@ -929,7 +935,7 @@
       <strong>Netlify:</strong> deploy this repo. <code>/api/web</code> is served by <code>netlify/functions/web.mjs</code>.<br>
       <strong>Local / own server:</strong> run <code>node proxy-server.mjs</code> and open <code>http://localhost:8787/proxy/</code>.<br>
       <strong>GitHub Pages:</strong> GitHub Pages cannot run server code. Deploy the same repo to Netlify (or host the backend anywhere) and paste its full endpoint URL above.<br>
-      <strong>Limits:</strong> cookies and logins are never forwarded; WebRTC media is not tunnelled; DRM and anti-bot protections are never bypassed. External games use the proxy player, except Street Fighter which opens directly. Use <em>Open original website</em> for Xbox Cloud Gaming, GeForce NOW and protected video.
+      <strong>Web Proxy 12.0:</strong> encrypted host-isolated login sessions require <code>WEB_PROXY_SESSION_SECRET</code> on the backend (local gateway generates an ephemeral secret). WebSockets need a long-running gateway (local <code>proxy-server.mjs</code>, <code>warp-gateway.mjs</code> or <code>WEB_PROXY_WS_GATEWAY_URL</code>). WebRTC uses browser ICE with STUN and optional TURN/coturn UDP relay. DRM/EME is passthrough only and is never decrypted or bypassed. Service workers need the isolated site-origin gateway (<code>PROXY_SITE_DOMAIN</code>). Netlify Functions stay the normal fallback and cannot host persistent tunnels. External games use the proxy player, except Street Fighter which opens directly.
     </div>
     <div class="dialog-actions">
       <button id="testBackendBtn" class="cm-btn" type="button">Test connection</button>
@@ -1066,7 +1072,11 @@
       clientLatencyMs: null,
       testLatencyMs: null,
       proxyBase: '',
-      sessionExpiresAt: 0
+      sessionExpiresAt: 0,
+      controlling: false,
+      controlAction: '',
+      controlError: '',
+      controlResult: null
     };
   }
   function validWarpMode(mode) {
@@ -1492,6 +1502,67 @@
   function gatewayHostLabel() {
     try { return new URL(gatewayBase()).host; } catch (e) { return gatewayBase() ? 'gateway' : 'not configured'; }
   }
+  function siteOriginInfo() {
+    var info = state.health && state.health.serviceWorkers && state.health.serviceWorkers.siteOrigins;
+    if ((!info || !info.enabled) && state.warp.status && state.warp.status.serviceWorkers) info = state.warp.status.serviceWorkers.siteOrigins;
+    if (info && info.enabled && info.domain) return info;
+    var cfg = CFG.siteOrigin;
+    if (cfg && cfg.domain) return { enabled: true, scheme: cfg.scheme === 'http' ? 'http' : 'https', domain: String(cfg.domain).toLowerCase(), port: cfg.port || '' };
+    return null;
+  }
+  var SITE_BASE32 = 'abcdefghijklmnopqrstuvwxyz234567';
+  function encodeSiteLabelJs(target) {
+    var u;
+    try { u = new URL(target); } catch (e) { return ''; }
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+    if (u.username || u.password) return '';
+    var host = u.hostname.toLowerCase().replace(/\.$/, '');
+    var bytes = [];
+    for (var i = 0; i < host.length; i++) { var code = host.charCodeAt(i); if (code > 127) return ''; bytes.push(code); }
+    if (!bytes.length || bytes.length > 37) return '';
+    var bits = 0, value = 0, out = '';
+    for (var j = 0; j < bytes.length; j++) {
+      value = (value << 8) | bytes[j];
+      bits += 8;
+      while (bits >= 5) { out += SITE_BASE32[(value >>> (bits - 5)) & 31]; bits -= 5; }
+    }
+    if (bits > 0) out += SITE_BASE32[(value << (5 - bits)) & 31];
+    var label = (u.protocol === 'https:' ? 's-' : 'h-') + out;
+    return label.length <= 63 ? label : '';
+  }
+  function siteOriginUrlFor(target) {
+    var info = siteOriginInfo();
+    if (!info) return '';
+    var label = encodeSiteLabelJs(target);
+    if (!label) return '';
+    var u;
+    try { u = new URL(target); } catch (e) { return ''; }
+    var port = info.port == null ? '' : String(info.port);
+    var portPart = '';
+    if (port && !(info.scheme === 'https' && port === '443') && !(info.scheme === 'http' && port === '80')) portPart = ':' + port;
+    return info.scheme + '://' + label + '.' + String(info.domain).toLowerCase() + portPart + (u.pathname || '/') + u.search + u.hash;
+  }
+  function updateSiteOriginControls() {
+    var info = siteOriginInfo();
+    var url = currentUrl() ? siteOriginUrlFor(currentUrl()) : '';
+    var btns = [$('siteOriginBtn'), $('siteOriginSettingsBtn')];
+    for (var i = 0; i < btns.length; i++) {
+      if (!btns[i]) continue;
+      btns[i].hidden = !(info && info.enabled && currentUrl());
+      btns[i].disabled = !url;
+      btns[i].title = url ? ('Open on its isolated site origin: ' + url) : (info ? 'This address cannot use the site-origin gateway.' : 'Configure the isolated site-origin gateway to enable real service workers.');
+    }
+  }
+  function openSiteOriginTab() {
+    var target = currentUrl();
+    var url = target ? siteOriginUrlFor(target) : '';
+    if (!url) {
+      showToast(siteOriginInfo() ? 'This address cannot use the isolated site origin.' : 'Service-worker origins are not configured on this backend.');
+      return;
+    }
+    window.open(url, '_blank', 'noopener');
+    showToast('Opening isolated site origin: ' + target);
+  }
   function formatCheckedTime(ts) {
     if (!ts) return 'Never';
     try { return new Date(ts).toLocaleTimeString(); } catch (e) { return 'Just now'; }
@@ -1641,8 +1712,11 @@
       : mode === 'allowlist'
         ? 'Restricted allowlist mode is active on the server.'
         : 'Content filtering is off on the server; network safety blocks remain.';
+    var loginOn = Boolean(state.health && state.health.features && state.health.features.loginSessions);
+    var relayOn = Boolean(state.health && state.health.features && state.health.features.webSockets);
+    var siteOn = Boolean(siteOriginInfo());
     note.textContent = 'Current route: ' + routingModeLabel() + '. Proxy endpoint: ' + endpoint() + ' · ' + policyText +
-      ' Cookies and logins are never forwarded, and WebRTC media is not tunnelled — use Open original for Xbox Cloud Gaming, GeForce NOW and protected video.';
+      ' Login sessions: ' + (loginOn ? 'supported' : 'unsupported until WEB_PROXY_SESSION_SECRET is configured') + '. WebSocket relay: ' + (relayOn ? 'supported' : 'unsupported without a gateway') + '. Service-worker origins: ' + (siteOn ? 'supported' : 'unsupported without the site-origin gateway') + '. DRM/EME is passthrough only and is never decrypted or bypassed; WebRTC media uses browser STUN/TURN, not the HTTP proxy.';
   }
 
   function showWarpNotice(kind, text) {
@@ -1734,6 +1808,21 @@
       else if (w.lastChecked) { gw.textContent = 'Offline — ' + gatewayHostLabel(); gw.className = 'bad'; }
       else { gw.textContent = 'Not checked'; gw.className = ''; }
     }
+    var ctlEl = $('warpControlState');
+    var controlInfo = w.status && w.status.control ? w.status.control : null;
+    if (ctlEl) {
+      if (w.controlling) { ctlEl.textContent = (w.controlAction === 'disconnect' ? 'Disconnecting' : 'Connecting') + ' via warp-cli…'; ctlEl.className = 'warn'; }
+      else if (!configured) { ctlEl.textContent = 'Not checked'; ctlEl.className = ''; }
+      else if (w.checking && !w.status) { ctlEl.textContent = 'Checking…'; ctlEl.className = 'warn'; }
+      else if (!controlInfo) { ctlEl.textContent = 'Not reported'; ctlEl.className = 'warn'; }
+      else if (controlInfo.supported !== true) { ctlEl.textContent = 'Unsupported — WARP control disabled on gateway'; ctlEl.className = 'warn'; }
+      else if (w.controlError) { ctlEl.textContent = 'Failed — ' + w.controlError; ctlEl.className = 'bad'; }
+      else { ctlEl.textContent = controlInfo.connected ? 'Connected (warp-cli control supported)' : 'Disconnected (warp-cli control supported)'; ctlEl.className = controlInfo.connected ? 'ok' : 'warn'; }
+    }
+    var connectBtn = $('warpConnectBtn');
+    var disconnectBtn = $('warpDisconnectBtn');
+    if (connectBtn) connectBtn.disabled = Boolean(w.controlling || !configured || !controlInfo || controlInfo.supported !== true);
+    if (disconnectBtn) disconnectBtn.disabled = Boolean(w.controlling || !configured || !controlInfo || controlInfo.supported !== true);
     var integ = $('warpIntegrationState');
     if (integ) {
       var is = warpIntegrationState();
@@ -1784,6 +1873,7 @@
       }
       details.textContent = text;
     }
+    updateSiteOriginControls();
     renderWarpPill();
     updateHomeNote();
   }
@@ -1825,6 +1915,33 @@
         state.warp.lastError = err && err.message ? err.message : 'The WARP gateway session could not be created.';
         return false;
       });
+  }
+
+  function applyWarpHealthPayload(data) {
+    state.warp.reachedGateway = true;
+    state.warp.status = data;
+    state.warp.gatewayOk = Boolean(data && data.gateway && data.gateway.ok === true);
+    state.warp.warp = data && data.warp && typeof data.warp === 'object' ? data.warp : null;
+    state.warp.lastChecked = Date.now();
+    state.warp.lastError = state.warp.warp && state.warp.warp.error ? String(state.warp.warp.error) : '';
+    if (!state.warp.gatewayOk) {
+      state.warp.proxyBase = '';
+      state.warp.sessionExpiresAt = 0;
+      state.warp.lastError = state.warp.lastError || 'The WARP gateway health response was invalid.';
+      return Promise.resolve(false);
+    }
+    if (!warpConfirmed()) {
+      state.warp.proxyBase = '';
+      state.warp.sessionExpiresAt = 0;
+      return Promise.resolve(false);
+    }
+    if (data.auth && data.auth.required && !state.warp.token) {
+      state.warp.proxyBase = '';
+      state.warp.sessionExpiresAt = 0;
+      state.warp.lastError = 'This gateway requires an access token. Enter it in WARP settings and check again.';
+      return Promise.resolve(false);
+    }
+    return requestWarpSession();
   }
 
   function checkWarpConnection(silent, force) {
@@ -1881,35 +1998,14 @@
       .then(function (data) {
         if (checkSeq !== state.warp.checkSeq) return false;
         state.warp.clientLatencyMs = Math.round(performance.now() - started);
-        state.warp.status = data;
-        state.warp.gatewayOk = Boolean(data.gateway && data.gateway.ok === true);
-        state.warp.warp = data.warp && typeof data.warp === 'object' ? data.warp : null;
-        state.warp.lastChecked = Date.now();
-        state.warp.lastError = state.warp.warp && state.warp.warp.error ? String(state.warp.warp.error) : '';
-        if (!state.warp.gatewayOk) {
-          state.warp.proxyBase = '';
-          state.warp.sessionExpiresAt = 0;
-          state.warp.lastError = state.warp.lastError || 'The WARP gateway health response was invalid.';
-          return false;
-        }
-        if (!warpConfirmed()) {
-          state.warp.proxyBase = '';
-          state.warp.sessionExpiresAt = 0;
-          return false;
-        }
-        if (data.auth && data.auth.required && !state.warp.token) {
-          state.warp.proxyBase = '';
-          state.warp.sessionExpiresAt = 0;
-          state.warp.lastError = 'This gateway requires an access token. Enter it in WARP settings and check again.';
-          return false;
-        }
-        return requestWarpSession();
+        return applyWarpHealthPayload(data);
       })
       .catch(function (err) {
         clearTimeout(timer);
         if (checkSeq !== state.warp.checkSeq) return false;
         state.warp.clientLatencyMs = Math.round(performance.now() - started);
         state.warp.status = null;
+        state.warp.controlResult = null;
         state.warp.gatewayOk = false;
         state.warp.reachedGateway = gotGatewayResponse;
         state.warp.warp = null;
@@ -1944,6 +2040,98 @@
       });
     state.warp.checkPromise = promise;
     return promise;
+  }
+
+  function changeWarpControl(action) {
+    if (state.warp.controlling) return;
+    if (action !== 'connect' && action !== 'disconnect') return;
+    if (!applyWarpInputs()) return;
+    if (!state.warp.enabled || !warpConfigured()) {
+      showWarpNotice('error', 'Enable WARP gateway integration and enter a valid gateway URL first.');
+      renderWarpUi();
+      return;
+    }
+    var controlInfo = state.warp.status && state.warp.status.control;
+    if (!controlInfo || controlInfo.supported !== true) {
+      var unsupported = 'This gateway does not allow WARP client control. Set WARP_CONTROL_ENABLED=true on the gateway host where warp-cli is installed.';
+      state.warp.controlError = unsupported;
+      state.warp.lastError = unsupported;
+      showWarpNotice('error', unsupported);
+      renderWarpUi();
+      return;
+    }
+    state.warp.controlling = true;
+    state.warp.controlAction = action;
+    state.warp.controlError = '';
+    state.warp.controlResult = null;
+    showWarpNotice('checking', action === 'connect' ? 'Running warp-cli connect on the gateway and confirming through Cloudflare…' : 'Running warp-cli disconnect on the gateway…');
+    renderWarpUi();
+    var started = performance.now();
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 18000);
+    fetch(gatewayUrlFor('/api/warp/' + action), {
+      method: 'POST',
+      cache: 'no-store',
+      mode: 'cors',
+      credentials: 'omit',
+      headers: gatewayHeaders({ 'Accept': 'application/json' }),
+      signal: controller.signal
+    })
+      .then(function (res) {
+        clearTimeout(timer);
+        return res.text().then(function (text) {
+          var data = null;
+          try { data = JSON.parse(text); } catch (e) {}
+          if (!res.ok) {
+            var err = new Error(data && data.error ? data.error : ('WARP gateway control returned HTTP ' + res.status + '.'));
+            err.data = data;
+            err.code = (data && data.code) || 'WARP_CONTROL_FAILED';
+            throw err;
+          }
+          if (!data || data.ok !== true) throw new Error('The WARP gateway returned an invalid control response.');
+          return data;
+        });
+      })
+      .then(function (data) {
+        state.warp.clientLatencyMs = Math.round(performance.now() - started);
+        state.warp.controlResult = data.controlResult || null;
+        return applyWarpHealthPayload(data).then(function () {
+          if (action === 'connect' && !warpRouteUsable()) {
+            state.warp.controlError = state.warp.lastError || 'warp-cli connect ran, but WARP was not confirmed as connected.';
+          }
+          return true;
+        });
+      })
+      .catch(function (err) {
+        clearTimeout(timer);
+        state.warp.clientLatencyMs = Math.round(performance.now() - started);
+        var payload = err && err.data ? err.data : null;
+        if (payload && payload.warp && state.warp.status) {
+          state.warp.warp = payload.warp;
+          state.warp.status.warp = payload.warp;
+          if (state.warp.status.control) state.warp.status.control.connected = Boolean(payload.warp.connected);
+          state.warp.lastChecked = Date.now();
+        }
+        state.warp.controlError = err && err.name === 'AbortError' ? 'The WARP control command timed out.' : (err && err.message ? err.message : 'WARP control command failed.');
+        state.warp.lastError = state.warp.controlError;
+        if (action === 'connect') { state.warp.proxyBase = ''; state.warp.sessionExpiresAt = 0; }
+        return false;
+      })
+      .then(function () {
+        state.warp.controlling = false;
+        var ok = action === 'connect' ? warpRouteUsable() : !warpConfirmed();
+        if (ok) {
+          state.warp.controlError = '';
+          if (action === 'disconnect') { state.warp.proxyBase = ''; state.warp.sessionExpiresAt = 0; }
+          showWarpNotice('success', action === 'connect' ? 'WARP connected and confirmed by the gateway.' : 'WARP disconnected.');
+          showToast(action === 'connect' ? 'WARP connected' : 'WARP disconnected');
+        } else {
+          var msg = state.warp.controlError || state.warp.lastError || (action === 'connect' ? 'WARP connection was not confirmed.' : 'WARP disconnection was not confirmed.');
+          showWarpNotice('error', 'WARP ' + action + ' failed: ' + msg);
+          showToast('WARP ' + action + ' failed');
+        }
+        renderWarpUi();
+      });
   }
 
   function showToast(message) {
@@ -2992,6 +3180,30 @@
     }
   }
 
+  function clearWebsiteLogins() {
+    var tasks = [];
+    var normal = endpoint();
+    if (normal) {
+      var normalUrl = normal + (normal.includes('?') ? '&' : '?') + '__proxy_logout=1';
+      tasks.push(fetch(normalUrl, {
+        method: 'POST', credentials: 'include', mode: 'cors', cache: 'no-store',
+        headers: { 'Accept': 'application/json' }
+      }).then(function (res) { return res.ok; }).catch(function () { return false; }));
+    }
+    if (warpConfigured() && state.warp.gatewayOk) {
+      tasks.push(fetch(gatewayUrlFor('/api/warp/logout'), {
+        method: 'POST', credentials: 'include', mode: 'cors', cache: 'no-store',
+        headers: gatewayHeaders({ 'Accept': 'application/json' })
+      }).then(function (res) { return res.ok; }).catch(function () { return false; }));
+    }
+    if (!tasks.length) { showToast('No proxy backend is configured.'); return; }
+    Promise.all(tasks).then(function (results) {
+      var cleared = results.filter(Boolean).length;
+      if (cleared > 0) showToast('Website login sessions cleared on ' + cleared + ' backend' + (cleared === 1 ? '' : 's') + '.');
+      else showToast('Could not clear website logins; the backend may have sessions disabled.');
+    });
+  }
+
   function clearSession() {
     state.history = [];
     state.index = -1;
@@ -3174,6 +3386,10 @@
     state.warp.testLatencyMs = null;
     state.warp.proxyBase = '';
     state.warp.sessionExpiresAt = 0;
+    state.warp.controlling = false;
+    state.warp.controlAction = '';
+    state.warp.controlError = '';
+    state.warp.controlResult = null;
     state.activeRoute = '';
     state.activeProxyBase = '';
   }
@@ -3511,23 +3727,27 @@
         var expect = String(test.expect || '').toLowerCase();
         var pass = res.ok && !code;
         if (test.range) pass = pass && res.status === 206;
-        if (expect && expect !== '206' && expect !== 'not forwarded') pass = pass && ct.indexOf(expect) !== -1;
+        if (expect && expect !== '206' && expect !== 'not forwarded' && expect !== 'session jar') pass = pass && ct.indexOf(expect) !== -1;
         row.component = 'target:' + test.id;
         row.retestable = true;
-        if (expect === 'not forwarded') {
-          row.test = test.label + ' (design limit)';
-          row.error = row.error || 'Cookies are not forwarded to upstreams; sign-in sessions cannot persist through the proxy.';
-          row.ok = false;
-          row.retestable = false;
-          row.tone = 'note';
-          row.status = 'proxy ' + res.status + (headers.get('x-upstream-status') ? ' · upstream ' + headers.get('x-upstream-status') : '');
-          row.fix = 'Design limit: cookies and login sessions are never forwarded. Use Open original for sign-in workflows.';
+        if (expect === 'session jar') {
+          var loginOn = Boolean(state.health && state.health.features && state.health.features.loginSessions);
+          row.test = test.label + ' ' + (pass ? '✓' : '✗') + (loginOn ? ' Supported' : ' (Unsupported — login sessions disabled)');
+          row.status = 'proxy ' + res.status + (headers.get('x-upstream-status') ? ' · upstream ' + headers.get('x-upstream-status') : '') + ' · ' + (loginOn ? 'Supported — host-isolated encrypted session jar' : 'Unsupported — WEB_PROXY_SESSION_SECRET not configured');
+          row.ok = pass && loginOn;
+          row.tone = row.ok ? 'ok' : (pass ? 'note' : 'fail');
+          row.proof = 'live';
+          row.fix = loginOn ? 'Cookie jar is enabled. Set-Cookie is stored per host inside the encrypted session cookie; use Clear website logins to drop it.' : 'Set WEB_PROXY_SESSION_SECRET (16+ characters) on the backend to enable login sessions.';
+          if (!pass && !row.error) row.error = 'The cookie session jar probe request failed.';
+        } else if (expect === 'not forwarded') {
+          row.test = test.label + ' ✓';
+          row.ok = pass;
         } else {
           row.test = test.label + (pass ? ' ✓' : ' ✗');
           if (!pass && !row.error) row.error = expect && expect !== '206' ? 'Unexpected content type (expected ' + test.expect + ')' : 'Request failed or returned an unexpected status';
+          row.ok = pass;
           if (!pass) row.fix = 'Check the exact error code above. Retry once. If the browser could not reach the backend, use the School allowlist report.';
         }
-        row.ok = pass;
         return row;
       });
     }).catch(function (err) {
@@ -3580,11 +3800,13 @@
   }
 
   function webrtcRow() {
-    var row = { component: 'component:webrtc', retestable: false, tone: 'note', test: 'WebRTC (browser)', requested: 'local RTCPeerConnection', resolved: 'this browser', status: '', ms: 0, mime: '', size: '', cache: '', redirects: '', error: '', ok: false, group: 'browser', proof: 'capability', fix: 'WebRTC is not tunnelled by this HTTP proxy. Use the official site for video calls and cloud gaming.' };
+    var ice = state.health && state.health.ice ? state.health.ice : null;
+    var iceText = ice ? ('STUN ' + (ice.stunConfigured ? 'configured' : 'missing') + ' · TURN UDP relay ' + (ice.turnConfigured ? 'supported' : 'unsupported')) : 'ICE config not reported';
+    var row = { component: 'component:webrtc', retestable: false, tone: 'note', test: 'WebRTC (browser)', requested: 'local RTCPeerConnection offer', resolved: 'this browser · ' + iceText, status: '', ms: 0, mime: '', size: '', cache: '', redirects: '', error: '', ok: false, group: 'browser', proof: 'capability', fix: 'WebRTC media stays in the browser. Configure WEB_PROXY_STUN_URLS for STUN and WEB_PROXY_TURN_URLS + WEB_PROXY_TURN_SECRET with coturn for UDP relay.' };
     return new Promise(function (resolve) {
       if (typeof RTCPeerConnection === 'undefined') {
-        row.test = 'WebRTC (browser) ✗';
-        row.status = 'unavailable';
+        row.test = 'WebRTC (browser) ✗ Unsupported';
+        row.status = 'Unsupported — browser has no RTCPeerConnection';
         row.error = 'RTCPeerConnection is not available in this browser.';
         resolve(row);
         return;
@@ -3597,20 +3819,83 @@
         var finish = function (ok, msg) {
           if (done) return; done = true;
           try { pc.close(); } catch (e) {}
-          row.test = 'WebRTC (browser) ' + (ok ? '✓' : '✗');
-          row.status = ok ? 'peer connection created' : 'failed';
-          row.error = msg || 'The proxy never tunnels WebRTC media; Xbox Cloud Gaming and GeForce NOW streaming cannot pass through the proxy.';
-          row.ok = false;
+          row.test = 'WebRTC (browser) ' + (ok ? '✓ Supported' : '✗ Failed');
+          row.status = ok ? ('Supported — peer connection offer created · ' + iceText) : 'Failed — ' + (msg || 'offer failed');
+          row.error = ok ? '' : (msg || 'WebRTC offer failed.');
+          row.ok = ok;
+          row.tone = ok ? 'ok' : 'fail';
           resolve(row);
         };
         pc.createOffer().then(function () { finish(true); }, function (e) { finish(false, 'Offer failed: ' + e.message); });
         setTimeout(function () { finish(false, 'Offer timed out.'); }, 4000);
       } catch (e) {
-        row.test = 'WebRTC (browser) ✗';
-        row.status = 'error';
+        row.test = 'WebRTC (browser) ✗ Failed';
+        row.status = 'Failed — ' + e.message;
         row.error = 'WebRTC check failed: ' + e.message;
+        row.tone = 'fail';
         resolve(row);
       }
+    });
+  }
+
+  function webRtcIceDiagRow() {
+    var ice = state.health && state.health.ice ? state.health.ice : null;
+    var stun = Boolean(ice && ice.stunConfigured);
+    var turn = Boolean(ice && ice.turnConfigured && ice.udpRelay);
+    var ok = stun;
+    var status = !ice ? 'Unsupported — backend did not report ICE configuration'
+      : (turn ? 'Supported — STUN + TURN UDP relay configured' : (stun ? 'Supported (STUN only) · TURN UDP relay Unsupported' : 'Unsupported — no STUN/TURN configured'));
+    return {
+      component: 'component:webrtc-ice', retestable: false, tone: ok ? (turn ? 'ok' : 'note') : 'fail',
+      test: 'WebRTC ICE/TURN ' + (turn ? '✓ Supported' : (stun ? '✓ Partial' : '✗ Unsupported')),
+      requested: 'GET /api/rtc/ice + backend health', resolved: turn ? 'STUN + TURN UDP relay (coturn)' : (stun ? 'STUN only (UDP relay unsupported)' : 'no ICE servers'),
+      status: status, ms: 0, mime: '', size: '', cache: '', redirects: '',
+      error: turn ? '' : (ice && ice.error ? ice.error : (stun ? 'TURN is not configured. Direct peer connections can work, but relayed UDP media (symmetric NAT, restrictive networks) is unsupported until coturn and TURN credentials are set.' : 'Set WEB_PROXY_STUN_URLS on the backend.')),
+      ok: ok, group: 'browser', proof: 'inferred',
+      fix: turn ? 'No action needed for this check.' : 'Run coturn with the REST shared secret, then set WEB_PROXY_TURN_URLS and WEB_PROXY_TURN_SECRET on the backend/gateway.'
+    };
+  }
+
+  function cookieSessionDiagRow() {
+    var login = state.health && state.health.login ? state.health.login : null;
+    var on = Boolean(login && login.enabled);
+    return {
+      component: 'component:login-sessions', retestable: false, tone: on ? 'ok' : 'fail',
+      test: 'Login sessions / upstream cookies ' + (on ? '✓ Supported' : '✗ Unsupported'),
+      requested: 'encrypted host-isolated session jar', resolved: on ? 'backend ' + (state.health && state.health.service ? state.health.service : 'proxy') : 'this browser',
+      status: on ? ('Supported — AES-256-GCM host-isolated jar · cookie ' + (login.cookieName || 'cm_proxy_session') + ' · TTL ' + (login.ttlSeconds || '?') + ' s · jar limit ' + ((login && login.maxCookieBytes) || '?') + ' bytes') : 'Unsupported — ' + ((login && login.reason) || 'login session secret not configured'),
+      ms: 0, mime: '', size: '', cache: '', redirects: '',
+      error: on ? '' : ((login && login.reason) || 'Set WEB_PROXY_SESSION_SECRET (16+ characters) on the backend to enable secure login sessions.'),
+      ok: on, group: 'proxy', proof: 'inferred',
+      fix: on ? 'No action needed for this check. Use Clear website logins to drop stored upstream cookies.' : 'Set WEB_PROXY_SESSION_SECRET on the Netlify backend / gateway host and redeploy or restart.'
+    };
+  }
+
+  function drmEmeDiagRow() {
+    var hasApi = Boolean(navigator.requestMediaKeySystemAccess && window.MediaKeys);
+    var healthDrm = state.health && state.health.drm ? state.health.drm : null;
+    return new Promise(function (resolve) {
+      var row = { component: 'component:drm-eme', retestable: false, tone: 'note', test: 'DRM / EME passthrough', requested: 'navigator.requestMediaKeySystemAccess', resolved: 'this browser', status: '', ms: 0, mime: '', size: '', cache: '', redirects: '', error: '', ok: false, group: 'browser', proof: 'capability', fix: 'DRM is never decrypted or bypassed. Protected playback needs a browser/device with a supported CDM and the site licence server; use Open original if the CDM is missing.' };
+      if (!hasApi) {
+        row.test = 'DRM / EME passthrough ✗ Unsupported';
+        row.status = 'Unsupported — Encrypted Media Extensions API is missing in this browser';
+        row.error = 'navigator.requestMediaKeySystemAccess is not available.';
+        resolve(row); return;
+      }
+      var keys = [{ id: 'clearkey', label: 'ClearKey', config: [{ initDataTypes: ['keyids', 'webm'], videoCapabilities: [{ contentType: 'video/webm; codecs="vp9"' }] }] }, { id: 'widevine', label: 'Widevine', config: [{ initDataTypes: ['cenc'], videoCapabilities: [{ contentType: 'video/mp4; codecs="avc1.42E01E"' }] }] }, { id: 'playready', label: 'PlayReady', config: [{ initDataTypes: ['cenc'], videoCapabilities: [{ contentType: 'video/mp4; codecs="avc1.42E01E"' }] }] }];
+      var results = {};
+      Promise.all(keys.map(function (k) {
+        return Promise.resolve().then(function () { return navigator.requestMediaKeySystemAccess(k.id, k.config); }).then(function () { results[k.id] = true; }, function () { results[k.id] = false; });
+      })).then(function () {
+        var any = keys.some(function (k) { return results[k.id]; });
+        var detail = keys.map(function (k) { return k.label + ' ' + (results[k.id] ? 'Supported' : 'Unsupported'); }).join(' · ');
+        row.test = 'DRM / EME passthrough ' + (any ? '✓ Supported' : '✗ Unsupported');
+        row.status = (any ? 'Supported — EME API available (passthrough only) · ' : 'Unsupported — no supported CDM · ') + detail + (healthDrm && healthDrm.emePassthrough ? ' · proxy passthrough enabled' : '');
+        row.error = any ? '' : 'No CDM is available in this browser, so protected playback will not work here.';
+        row.ok = any;
+        row.tone = any ? 'ok' : 'fail';
+        resolve(row);
+      });
     });
   }
 
@@ -3619,10 +3904,10 @@
       return Promise.resolve({
         component: 'component:warp',
         retestable: false,
-        test: 'WARP gateway · not configured',
+        test: 'WARP gateway · Unsupported (not configured)',
         requested: 'WARP integration disabled or gateway URL missing',
         resolved: 'Normal proxy active · integration state: ' + warpIntegrationState().label,
-        status: 'not configured',
+        status: 'Unsupported — WARP gateway not configured; normal proxy is the fallback',
         ms: 0,
         mime: '',
         size: '',
@@ -3642,13 +3927,14 @@
       var ok = Boolean(w.gatewayOk && warp.connected === true && warp.confirmed === true && warpRouteUsable());
       var verified = [warp.warpState ? 'warp=' + warp.warpState : '', warp.colo ? 'colo ' + warp.colo : '', warp.egressIp ? 'egress ' + warp.egressIp : ''].filter(Boolean).join(' · ');
       var routeNote = w.mode === 'normal' ? 'normal proxy (WARP configured)' : w.mode === 'auto' ? 'automatic route' : 'WARP gateway route';
+      var controlNote = w.status && w.status.control ? ('control ' + (w.status.control.supported ? (w.status.control.connected ? 'Connected' : 'Disconnected') : 'Unsupported')) : '';
       return {
         component: 'component:warp',
         retestable: true,
-        test: 'WARP gateway ' + (ok ? '✓' : '✗'),
+        test: 'WARP gateway · ' + (ok ? 'Connected' : 'Failed'),
         requested: gatewayUrlFor('/api/warp/health'),
-        resolved: (ok ? ('WARP confirmed' + (verified ? ' · ' + verified : '') + ' · ' + routeNote) : (w.gatewayOk ? (warp.available ? 'WARP proxy reachable, not confirmed' : 'WARP gateway online, WARP unavailable') : 'WARP gateway unreachable')) + ' · integration state: ' + warpIntegrationState().label,
-        status: ok ? 'gateway online · WARP connected (confirmed)' : (w.gatewayOk ? 'gateway online · WARP not confirmed' : 'gateway unreachable'),
+        resolved: (ok ? ('WARP Connected' + (verified ? ' · ' + verified : '') + ' · ' + routeNote) : (w.gatewayOk ? (warp.available ? 'WARP proxy reachable, not confirmed' : 'WARP gateway online, WARP unavailable') : 'WARP gateway unreachable')) + ' · integration state: ' + warpIntegrationState().label + (controlNote ? ' · ' + controlNote : ''),
+        status: ok ? 'Connected — gateway online · WARP connected (confirmed)' : (w.gatewayOk ? 'Failed — gateway online · WARP not confirmed' : 'Failed — gateway unreachable'),
         ms: w.clientLatencyMs == null ? 0 : w.clientLatencyMs,
         mime: 'application/json',
         size: '',
@@ -3826,17 +4112,24 @@
 
   function websocketDiagRow() {
     var available = typeof WebSocket === 'function';
+    var realtime = state.health && state.health.realtime ? state.health.realtime : null;
+    var relay = Boolean(realtime && realtime.gatewayConfigured && realtime.endpoint);
+    var ok = available && relay;
+    var status;
+    if (!available) status = 'Unsupported — browser has no WebSocket API';
+    else if (relay) status = 'Supported — WebSocket relay configured (' + realtime.endpoint + ')';
+    else status = 'Unsupported — no long-running WebSocket relay is configured';
     return {
-      component: 'component:websocket', retestable: false, tone: 'note',
-      test: 'WebSocket capability (not tunnelled)',
-      requested: 'browser WebSocket API', resolved: 'this browser',
-      status: available ? 'available in browser · not relayed by proxy' : 'unavailable',
+      component: 'component:websocket', retestable: false, tone: ok ? 'ok' : 'fail',
+      test: 'WebSocket relay ' + (ok ? '✓ Supported' : '✗ Unsupported'),
+      requested: 'browser WebSocket API + gateway relay', resolved: relay ? realtime.endpoint : (available ? 'this browser (relay missing)' : 'this browser'),
+      status: status,
       ms: 0, mime: '', size: '', cache: '', redirects: '',
-      error: 'WebSocket upgrades cannot pass through an HTTP proxy. Real-time or WebSocket-dependent sites need Open original.',
-      ok: false,
+      error: ok ? '' : (!available ? 'WebSocket is not available in this browser.' : 'Set WEB_PROXY_WS_GATEWAY_URL to the wss:// relay endpoint, or use proxy-server.mjs / warp-gateway.mjs. Netlify Functions cannot accept WebSocket upgrades.'),
+      ok: ok,
       group: 'browser',
-      proof: 'unsupported',
-      fix: 'Use Open original in a supported browser for WebSocket-dependent sites.'
+      proof: ok ? 'inferred' : 'unsupported',
+      fix: ok ? 'No action needed for this check. Real socket traffic is covered by the WebSocket relay automated tests.' : 'Use the local proxy server or deploy warp-gateway.mjs and point WEB_PROXY_WS_GATEWAY_URL at its /api/web/ws endpoint.'
     };
   }
 
@@ -3993,13 +4286,23 @@
   }
   function serviceWorkerDiagRow() {
     var api = false; try { api = 'serviceWorker' in navigator && Boolean(navigator.serviceWorker); } catch (e) { api = false; }
+    var info = siteOriginInfo();
+    var siteReady = Boolean(info && info.enabled);
+    var ok = api && siteReady;
+    var sample = '';
+    try { sample = siteOriginUrlFor('https://example.com/'); } catch (e) { sample = ''; }
+    var status;
+    if (!api) status = 'Unsupported — browser has no Service Worker API';
+    else if (siteReady) status = 'Supported — isolated site-origin gateway configured; register on a site origin tab (sandboxed iframe remains unsupported)';
+    else status = 'Unsupported — sandboxed iframe has an opaque origin and no site-origin gateway is configured';
     return {
-      component: 'component:serviceworker', retestable: false, tone: 'note', test: 'Service Worker capability' + (api ? ' (inferred)' : ' ✗'),
-      requested: 'navigator.serviceWorker', resolved: 'this browser',
-      status: api ? 'API present — proxied iframe sandbox does not permit registration' : 'unavailable',
+      component: 'component:serviceworker', retestable: false, tone: ok ? 'ok' : 'note', test: 'Service Workers ' + (ok ? '✓ Supported' : '✗ Unsupported'),
+      requested: 'navigator.serviceWorker + isolated site origin', resolved: siteReady ? (info.scheme + '://s-<base32-host>.' + info.domain + (info.port && !((info.scheme === 'https' && String(info.port) === '443') || (info.scheme === 'http' && String(info.port) === '80')) ? ':' + info.port : '') + '/') : 'this browser (sandboxed iframe)',
+      status: status,
       ms: 0, mime: '', size: '', cache: '', redirects: '',
-      error: api ? 'Unsupported feature: the proxy sandbox blocks service worker registration and offline caching. The compatibility shim prevents page crashes.' : 'Service workers are not available in this browser or context.',
-      ok: false, group: 'browser', proof: 'unsupported', fix: 'Use Open original or the app\'s own top-level page for offline/PWA features.'
+      error: ok ? '' : (!api ? 'Service workers are not available in this browser or context.' : 'Real service workers need an isolated site origin: set PROXY_SITE_DOMAIN and run site-origin-gateway.mjs or the site-origin listener on warp-gateway.mjs. The /api/web iframe stays sandboxed without allow-same-origin.'),
+      ok: ok, group: 'browser', proof: 'capability',
+      fix: ok ? (sample ? 'Open a page in the service-worker tab (' + sample + ' pattern) and register the site SW on that isolated origin.' : 'Open a page in the service-worker tab.') : 'Configure PROXY_SITE_DOMAIN (wildcard DNS + TLS in production) and run the site-origin gateway; or use Open original for service workers.'
     };
   }
   function browserCompatDiagRow() {
@@ -4036,7 +4339,7 @@
     };
   }
 
-  /* ---------- Web Proxy 11.0 diagnostic groups: proxy, compatibility, storage, security ---------- */
+  /* ---------- Web Proxy 12.0 diagnostic groups: proxy, compatibility, storage, security ---------- */
   function routeBaseFor(target) {
     var route = resolvedProxyBase(target);
     var base = '';
@@ -4141,7 +4444,7 @@
         cache: res.headers.get('x-proxy-cache') || '', redirects: res.headers.get('x-proxy-redirects') || '',
         error: ok ? '' : (code ? 'Proxy error ' + code : 'Missing X-Code-Maths-Proxy or X-Proxy-Policy header; the backend may be outdated or a different service.'),
         ok: ok, group: 'proxy', proof: 'live',
-        fix: ok ? 'No action needed for this check.' : 'Check the backend URL in Settings and confirm the deployed backend reports Web Proxy 11.0.'
+        fix: ok ? 'No action needed for this check.' : 'Check the backend URL in Settings and confirm the deployed backend reports Web Proxy 12.0.'
       };
     }).catch(function (err) {
       return { component: 'component:proxy-policy', retestable: true, tone: 'fail', test: 'Proxy policy headers ✗', requested: target, resolved: '', status: 'network error', ms: Math.round(performance.now() - started), mime: '', size: '', cache: '', redirects: '', error: 'Policy header request failed: ' + (err && err.message ? err.message : 'network error') + ' — Likely cause: ' + browserReachFailureMeta().cause, ok: false, group: 'proxy', proof: 'inferred', fix: browserReachFailureMeta().fix };
@@ -4154,16 +4457,16 @@
     return fetch(url, { cache: 'no-store', mode: 'cors', credentials: 'omit' }).then(function (res) {
       return res.text().then(function (text) {
         var hasCore = text.indexOf('__cmProxyShim') !== -1 && text.indexOf('XMLHttpRequest') !== -1;
-        var hasV10 = text.indexOf('SharedWorker') !== -1 && text.indexOf('cm-proxy-rendered') !== -1 && text.indexOf('cm-proxy-error') !== -1;
-        var ok = res.ok && hasCore && hasV10;
+        var hasV12 = text.indexOf('SharedWorker') !== -1 && text.indexOf('cm-proxy-rendered') !== -1 && text.indexOf('cm-proxy-error') !== -1 && text.indexOf('NativeWebSocket') !== -1 && text.indexOf('NativeRTCPeerConnection') !== -1 && text.indexOf('__proxy_cookie=1') !== -1;
+        var ok = res.ok && hasCore && hasV12;
         return {
           component: 'component:proxy-shim', retestable: true, tone: ok ? 'ok' : 'fail',
-          test: 'Compatibility shim ' + (ok ? '✓' : '✗'), requested: url, resolved: state.health && state.health.service ? state.health.service : 'proxy backend',
-          status: 'HTTP ' + res.status + ' · ' + text.length + ' B · ' + (hasCore ? 'core shim' : 'missing shim') + (hasV10 ? ' · v11 hooks' : ' · v11 hooks missing'),
+          test: 'Compatibility shim ' + (ok ? '✓ Supported' : '✗ Failed'), requested: url, resolved: state.health && state.health.service ? state.health.service : 'proxy backend',
+          status: 'HTTP ' + res.status + ' · ' + text.length + ' B · ' + (hasCore ? 'core shim' : 'missing shim') + (hasV12 ? ' · v12 hooks Supported' : ' · v12 hooks missing'),
           ms: Math.round(performance.now() - started), mime: res.headers.get('content-type') || '', size: text.length + ' B',
           cache: res.headers.get('x-proxy-cache') || '', redirects: '',
-          error: ok ? '' : 'The compatibility shim endpoint did not return the expected Web Proxy 11.0 shim.', ok: ok, group: 'proxy', proof: 'live',
-          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Code Maths Web Proxy 11.0 and the shim endpoint is not blocked by the network.'
+          error: ok ? '' : 'The compatibility shim endpoint did not return the expected Web Proxy 12.0 shim.', ok: ok, group: 'proxy', proof: 'live',
+          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Code Maths Web Proxy 12.0 and the shim endpoint is not blocked by the network.'
         };
       });
     }).catch(function (err) {
@@ -4187,7 +4490,7 @@
           ms: Math.round(performance.now() - started), mime: res.headers.get('content-type') || '', size: buf.byteLength + ' B',
           cache: res.headers.get('x-proxy-cache') || '', redirects: res.headers.get('x-proxy-redirects') || '',
           error: ok ? '' : 'The backend did not report an HTML rewrite (header: ' + (rewrite || 'none') + ').', ok: ok, group: 'proxy', proof: 'live',
-          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Web Proxy 11.0 and the requested page returns HTML.'
+          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Web Proxy 12.0 and the requested page returns HTML.'
         };
       });
     }).catch(function (err) {
@@ -4429,10 +4732,13 @@
     list.push({ key: 'component:cache', group: 'proxy', run: function () { return cacheDiagRow(); } });
     list.push({ key: 'component:proxy-policy', group: 'proxy', run: function () { return proxyPolicyDiagRow(); } });
     list.push({ key: 'component:proxy-shim', group: 'proxy', run: function () { return proxyShimDiagRow(); } });
+    list.push({ key: 'component:login-sessions', group: 'proxy', run: function () { return Promise.resolve(cookieSessionDiagRow()); } });
     list.push({ key: 'component:proxy-rewrite', group: 'proxy', run: function () { return proxyRewriteDiagRow(); } });
     list.push({ key: 'component:websocket', group: 'browser', run: function () { return Promise.resolve(websocketDiagRow()); } });
     list.push({ key: 'component:webgl', group: 'browser', run: function () { return Promise.resolve(webglRow()); } });
     list.push({ key: 'component:webrtc', group: 'browser', run: function () { return webrtcRow(); } });
+    list.push({ key: 'component:webrtc-ice', group: 'browser', run: function () { return Promise.resolve(webRtcIceDiagRow()); } });
+    list.push({ key: 'component:drm-eme', group: 'browser', run: function () { return drmEmeDiagRow(); } });
     list.push({ key: 'component:indexeddb', group: 'storage', run: function () { return indexedDbDiagRow(); } });
     list.push({ key: 'component:fullscreen', group: 'browser', run: function () { return Promise.resolve(fullscreenDiagRow()); } });
     list.push({ key: 'component:gamepad', group: 'browser', run: function () { return Promise.resolve(gamepadDiagRow()); } });
@@ -4478,7 +4784,7 @@
     if (backendHost && !localHost(backendHost) && !services.some(function (s) { return (s.hosts || []).indexOf(backendHost) !== -1; })) {
       services.unshift({ service: 'Current proxy backend', hosts: [backendHost], reason: 'Backend endpoint: ' + endpoint(), required: true });
     }
-    lines.push('CODE MATHS — WEB PROXY 11.0 SCHOOL / MANAGED-NETWORK ALLOWLIST REPORT');
+    lines.push('CODE MATHS — WEB PROXY 12.0 SCHOOL / MANAGED-NETWORK ALLOWLIST REPORT');
     lines.push('Generated: ' + new Date().toISOString());
     lines.push('Page: ' + location.origin + location.pathname);
     lines.push('Proxy backend: ' + endpoint() + ' (' + (state.backendOnline ? 'online' : 'offline') + ')');
@@ -4524,11 +4830,11 @@
     lines.push('  If the site or backend is blocked before this page loads, ask the administrator to allow the hosts above and test again on the managed iPad.');
     lines.push('');
     lines.push('WHAT THIS PROXY CANNOT DO');
-    lines.push('  Cookies/logins are not forwarded. WebSocket upgrades, WebRTC/UDP media, DRM/EME protected video and service workers are not tunnelled. CAPTCHAs, paywalls and provider blocks are never bypassed.');
+    lines.push('  Login sessions require WEB_PROXY_SESSION_SECRET and stay host-isolated in one encrypted browser session cookie. WebSockets need a long-running gateway; WebRTC media uses STUN/TURN directly, with optional coturn UDP relay; DRM/EME is passthrough only and never decrypted or bypassed; service workers need the isolated site-origin gateway. CAPTCHAs, paywalls, MDM controls and provider network blocks are never bypassed.');
     lines.push('');
     lines.push('NEXT STEPS FOR THE ADMINISTRATOR');
     lines.push('  1. Allow the REQUIRED hosts first, then the needed OPTIONAL app hosts.');
-    lines.push('  2. Permit WebSockets only if a site needs them; this proxy does not carry WebSockets.');
+    lines.push('  2. Permit WebSockets only if a site needs them. WebSockets require the separately hosted long-running gateway, not Netlify Functions.');
     lines.push('  3. Do not disable certificate checks. If TLS inspection is enabled, allow the Code Maths hosts explicitly.');
     lines.push('  4. If Safari/MDM web-content filtering blocks the site, allow the category or URL in the management console.');
     return lines.join('\n');
@@ -5005,6 +5311,9 @@
   $('bookmarkBtn').addEventListener('click', toggleBookmark);
   $('cloakBtn').addEventListener('click', openCloak);
   $('clearSessionBtn').addEventListener('click', clearSession);
+  $('clearLoginsBtn').addEventListener('click', clearWebsiteLogins);
+  $('siteOriginBtn').addEventListener('click', function () { setMoreMenu(false); openSiteOriginTab(); });
+  $('siteOriginSettingsBtn').addEventListener('click', openSiteOriginTab);
   $('diagnosticsBtn').addEventListener('click', function () { if (state.diagnosticsOpen) closeDiagnostics(); else openDiagnostics(); });
   $('closeDiagBtn').addEventListener('click', closeDiagnostics);
   $('runDiagBtn').addEventListener('click', function () { runDiagnostics('all'); });
@@ -5106,6 +5415,8 @@
     checkWarpConnection(false, true);
   });
   $('warpTestBtn').addEventListener('click', testWarpConnection);
+  $('warpConnectBtn').addEventListener('click', function () { changeWarpControl('connect'); });
+  $('warpDisconnectBtn').addEventListener('click', function () { changeWarpControl('disconnect'); });
   $('warpNormalBtn').addEventListener('click', function () {
     applyWarpMode('normal', { quiet: true });
     showWarpNotice('success', 'Normal proxy routing is active.');

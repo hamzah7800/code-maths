@@ -6,15 +6,48 @@ import { createServer } from 'node:http';
 import { Readable } from 'node:stream';
 import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { handleWebProxy } from './netlify/functions/web.mjs';
+import { handleWebProxy, validateTarget } from './netlify/functions/web.mjs';
+import { handleWebSocketUpgrade, rejectUpgrade } from './proxy-lib/ws-relay.mjs';
+import { sessionConfig, sessionFromCookieHeader, verifySiteToken, cookieHeaderFor } from './proxy-lib/sessions.mjs';
+import { siteOriginConfigFromEnv, siteOriginSummary } from './proxy-lib/site-origin.mjs';
 import anixApiHandler from './netlify/functions/anix.mjs';
 import komaApiHandler from './api/proxy.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)));
 const PORT = Number(process.env.PORT) || 8787;
 const HOST = process.env.HOST || '127.0.0.1';
+if (!process.env.WEB_PROXY_SESSION_SECRET) {
+  process.env.WEB_PROXY_SESSION_SECRET = randomBytes(32).toString('hex');
+  console.warn('WEB_PROXY_SESSION_SECRET is not set. Using an ephemeral local secret; logins last until this server restarts.');
+}
+
+function requestScheme(req) {
+  const forwarded = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  return forwarded === 'https' ? 'https' : 'http';
+}
+function realtimeEndpoint(req) {
+  const host = String(req.headers.host || `${HOST}:${PORT}`);
+  return `${requestScheme(req) === 'https' ? 'wss' : 'ws'}://${host}/api/web/ws`;
+}
+function wsPageContext(req, targetMeta) {
+  const config = sessionConfig();
+  if (!config.enabled) return { origin: '', cookie: '' };
+  const url = new URL(req.url || '/', 'http://gateway.local');
+  const token = url.searchParams.get('__ps') || '';
+  const pageHost = String(url.searchParams.get('__ph') || '').toLowerCase().replace(/\.$/, '');
+  const session = sessionFromCookieHeader(req.headers.cookie || '', config);
+  if (!token || !pageHost || !verifySiteToken(config, session.jar, pageHost, token)) return { origin: '', cookie: '' };
+  let cookie = '';
+  if (targetMeta.host === pageHost && targetMeta.port === (targetMeta.isSecure ? 443 : 80)) {
+    cookie = cookieHeaderFor(session.jar, targetMeta.validateUrl);
+  }
+  return { origin: `${targetMeta.isSecure ? 'https' : 'http'}://${pageHost}`, cookie };
+}
+let wsConnections = 0;
+const WS_MAX_CONNECTIONS = Math.max(1, Number(process.env.WEB_PROXY_WS_MAX_CONNECTIONS) || 128);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -91,7 +124,7 @@ const server = createServer(async (req, res) => {
       const abortController = new AbortController();
       res.on('close', () => { if (!res.writableEnded) abortController.abort(); });
       const headers = new Headers();
-      const blocked = new Set(['host', 'connection', 'cookie', 'authorization', 'proxy-authorization', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip', 'x-warp-gateway-token', 'x-nf-client-connection-ip']);
+      const blocked = new Set(['host', 'connection', 'proxy-authorization', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip', 'x-warp-gateway-token', 'x-nf-client-connection-ip']);
       for (const [key, value] of Object.entries(req.headers)) {
         if (value == null) continue;
         if (blocked.has(key.toLowerCase())) continue;
@@ -114,7 +147,7 @@ const server = createServer(async (req, res) => {
         signal: abortController.signal,
         body: ['GET', 'HEAD'].includes(req.method || 'GET') ? undefined : body
       });
-      const response = await handleWebProxy(request, { ip: req.socket.remoteAddress || 'local' });
+      const response = await handleWebProxy(request, { ip: req.socket.remoteAddress || 'local', realtimeEndpoint: realtimeEndpoint(req), siteOrigins: siteOriginSummary(siteOriginConfigFromEnv()) });
       const outHeaders = {};
       response.headers.forEach((value, key) => { outHeaders[key] = value; });
       res.writeHead(response.status, outHeaders);
@@ -162,6 +195,26 @@ const server = createServer(async (req, res) => {
   }
 });
 
+server.on('upgrade', (req, socket, head) => {
+  try {
+    const url = new URL(req.url || '/', 'http://gateway.local');
+    if (url.pathname !== '/api/web/ws') {
+      rejectUpgrade(socket, 404, 'NOT_FOUND', 'WebSocket relay endpoint is /api/web/ws?url=wss://...');
+      return;
+    }
+    wsConnections += 1;
+    socket.once('close', () => { wsConnections = Math.max(0, wsConnections - 1); });
+    handleWebSocketUpgrade(req, socket, head, {
+      validateTarget,
+      limitConnections: () => wsConnections <= WS_MAX_CONNECTIONS,
+      originForRequest: (r, targetMeta) => wsPageContext(r, targetMeta).origin,
+      cookieForRequest: (r, targetMeta) => wsPageContext(r, targetMeta).cookie
+    });
+  } catch {
+    rejectUpgrade(socket, 400, 'WS_UPGRADE_FAILED', 'The WebSocket upgrade request was invalid.');
+  }
+});
+
 server.on('error', (error) => {
   if (error.code === 'EADDRINUSE') {
     console.error(`Port ${PORT} is already in use. Stop the other server or run: PORT=${PORT + 1} node proxy-server.mjs`);
@@ -177,4 +230,5 @@ server.listen(PORT, HOST, () => {
   console.log(`Koma API endpoint:     http://localhost:${PORT}/api/proxy`);
   console.log(`Anix TMDB endpoint:    http://localhost:${PORT}/api/anix`);
   console.log(`Web proxy endpoint:    http://localhost:${PORT}/api/web`);
+  console.log(`WebSocket relay:       ws://localhost:${PORT}/api/web/ws (ws:// and wss:// targets)`);
 });

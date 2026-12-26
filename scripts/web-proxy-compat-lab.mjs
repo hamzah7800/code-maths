@@ -1,4 +1,4 @@
-// Live website compatibility lab for Web Proxy 11.0.
+// Live website compatibility lab for Web Proxy 12.0.
 // Starts the real local proxy server, opens the real proxy UI in Chromium, runs the built-in
 // Website compatibility lab against the controlled destinations in proxy/config.js and prints
 // the measured report. This uses real upstream requests; a mocked browser test lives in

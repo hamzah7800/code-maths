@@ -1,0 +1,256 @@
+# Web Proxy 12.0 — external services, hosting and deployment
+
+Web Proxy 12.0 keeps the normal Netlify `/api/web` HTTP proxy and adds six features:
+
+1. real WebSocket (`ws://` and `wss://`) relay
+2. WebRTC ICE/STUN/TURN support with external coturn UDP relay and browser data channels
+3. encrypted, host-isolated login sessions and upstream cookies
+4. legitimate browser DRM/EME passthrough (never decrypted or bypassed)
+5. real service workers on isolated per-site origins
+6. a persistent Cloudflare WARP gateway with health checks, connect/disconnect control and automatic normal-proxy fallback
+
+**Netlify Functions are short-lived and cannot host WebSockets, a persistent WARP tunnel, wildcard service-worker origins or a TURN relay.** Netlify remains the normal HTTP proxy and fallback. The features below need services on a long-lived host that you control. No MDM, school network filter, DNS filter, administrator policy or DRM protection is bypassed.
+
+## What runs where
+
+| Component | Host | Why |
+| --- | --- | --- |
+| `netlify/functions/web.mjs` at `/api/web` | Netlify | Normal HTTP proxy, rewriting, diagnostics, encrypted login cookie jar, shim injection. Serverless fallback. |
+| `warp-gateway.mjs` at `https://gateway.example.com` | Long-lived VPS/container/home server | Persistent Cloudflare WARP tunnel, WebSocket relay, WARP health/control, ICE endpoint. |
+| `site-origin-gateway.mjs` (or the listener embedded in `warp-gateway.mjs`) at `https://*.site.example.com` | Long-lived host behind wildcard DNS/TLS | Real service-worker origins and native per-site cookies. |
+| coturn | Long-lived host with a public IP | TURN UDP relay for WebRTC media/data channels. |
+| Cloudflare WARP client | Same host as `warp-gateway.mjs` | Provides the local WARP proxy (`http://127.0.0.1:40000` or `socks5://127.0.0.1:40000`). |
+| `proxy-server.mjs` | Local development / self-hosting | Local static site + `/api/web` + WebSocket relay. |
+
+Useful local equivalents:
+
+- `npm run dev` — normal proxy on `http://localhost:8787/` with a real WebSocket relay at `ws://localhost:8787/api/web/ws` and an ephemeral login-session secret.
+- `npm run dev:warp` — WARP gateway on `http://127.0.0.1:8788` (requires a separate WARP local proxy).
+- `npm run dev:site` — isolated site-origin gateway on `http://127.0.0.1:8790`; local URLs use `http://s-<base32-host>.localhost:8790/`.
+
+## 1. Normal backend and Netlify environment
+
+Set these in Netlify → Site configuration → Environment variables (never commit secrets):
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `WEB_PROXY_ENABLED` | `true` | Set `false` to disable `/api/web`. |
+| `WEB_PROXY_SESSION_SECRET` | unset | **Required for login sessions in production.** At least 16 characters; strong random value. Without it the hosted backend reports login sessions unsupported. `proxy-server.mjs` and the gateway generate an ephemeral secret locally and warn that logins last only until restart. |
+| `WEB_PROXY_LOGIN_SESSIONS` | `true` | Set `false` to turn the cookie jar off while keeping the secret. |
+| `WEB_PROXY_SESSION_TTL_SECONDS` | `604800` | Login session cookie lifetime (60 s to 30 days). |
+| `WEB_PROXY_WS_GATEWAY_URL` | unset | Public `ws://` or `wss://` WebSocket relay endpoint advertised to proxied pages, e.g. `wss://gateway.example.com/api/web/ws`. Netlify cannot host the relay itself. |
+| `WEB_PROXY_STUN_URLS` | `stun:stun.cloudflare.com:3478` | Comma-separated STUN URLs injected into proxied pages. |
+| `WEB_PROXY_TURN_URLS` | unset | Comma-separated TURN URLs, e.g. `turn:turn.example.com:3478?transport=udp,turns:turn.example.com:5349?transport=tcp`. |
+| `WEB_PROXY_TURN_SECRET` | unset | coturn `static-auth-secret`; used for time-limited HMAC-SHA1 TURN REST credentials. Never expose it to the browser. |
+| `PROXY_SITE_DOMAIN` | unset | Wildcard domain for isolated service-worker origins, e.g. `site.example.com`. Show the same value to the UI via the gateway health report or `proxy/config.js` (`siteOrigin`). |
+| `PROXY_SITE_SCHEME` | `https` (`http` for `localhost`) | Public scheme for isolated site origins. |
+| `PROXY_SITE_PUBLIC_PORT` | `PROXY_SITE_PORT` | Public port when not 80/443. Usually leave empty for HTTPS 443 behind a reverse proxy. |
+| `WEB_PROXY_ALLOWED_HOSTS` / `WEB_PROXY_CONTENT_POLICY` | general | Existing allowlist policy controls. |
+| `WEB_PROXY_RATE_LIMIT_PER_MINUTE`, `WEB_PROXY_RATE_LIMIT_BURST` | `600`, `180` | Existing rate limits. |
+
+Existing optional variables (`WEB_PROXY_USER_AGENT`, `WEB_PROXY_BLOCKED_HOSTS`, `WEB_PROXY_BLOCK_DANGEROUS_DOWNLOADS`, `WEB_PROXY_TIMEOUT_MS`, `WEB_PROXY_IDLE_TIMEOUT_MS`, `WEB_PROXY_MAX_MEDIA_BYTES`, `TMDB_API_KEY` / `TMDB_ACCESS_TOKEN`, Koma provider variables) are unchanged.
+
+After deploying Netlify, verify:
+
+```text
+GET https://koma-reader-hz.netlify.app/api/web?health=1
+```
+
+The JSON must report `"version": "12.0"`, login session state, ICE state, realtime endpoint state, service-worker site-origin state, DRM/EME passthrough state and `schoolNetworkBypass: false`.
+
+## 2. Long-running WARP + WebSocket gateway
+
+Deploy `warp-gateway.mjs` on a host you control (VPS, container, or home server). Do **not** try to deploy it as a Netlify Function.
+
+### Cloudflare WARP client setup
+
+1. Install the official Cloudflare WARP / Cloudflare One client on the gateway host using Cloudflare's official instructions for your OS.
+2. Put it in local proxy mode and confirm the local proxy port (defaults in this project to `127.0.0.1:40000`):
+   - `warp-cli mode proxy` (the exact CLI spelling varies by WARP client version; follow Cloudflare's official documentation)
+   - `warp-cli proxy port 40000`
+   - `warp-cli connect`
+3. Verify the local proxy and tunnel before exposing the gateway:
+
+```bash
+curl --proxy http://127.0.0.1:40000 https://www.cloudflare.com/cdn-cgi/trace
+```
+
+The trace must include `warp=on` or `warp=plus`. A reachable local proxy without that trace is not reported as connected.
+
+Use WARP only where you are authorized to use it. It does not bypass school MDM, filtering or administrator controls.
+
+### Gateway configuration
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `WARP_PROXY_URL` | `http://127.0.0.1:40000` | Local WARP proxy (`http://` or `socks5://`, loopback only unless `WARP_PROXY_ALLOW_REMOTE=true`). |
+| `WARP_TRACE_URL` | `https://www.cloudflare.com/cdn-cgi/trace` | Fixed verification target. |
+| `WARP_GATEWAY_HOST` | `127.0.0.1` | Bind address. Keep loopback behind a TLS reverse proxy. |
+| `WARP_GATEWAY_PORT` | `8788` | Gateway listener port. |
+| `WARP_GATEWAY_TOKEN` | unset | Strong shared token required for `/api/warp/health`, `/api/warp/session`, `/api/warp/connect`, `/api/warp/disconnect`, `/api/warp/logout` and `/api/rtc/ice`. Set this before exposing the gateway. |
+| `WARP_GATEWAY_ALLOWED_ORIGINS` | unset | Comma-separated browser origins allowed to call the gateway, e.g. `https://koma-reader-hz.netlify.app,https://hamzah7800.github.io,http://localhost:8787`. |
+| `WARP_SESSION_TTL_SECONDS` | `3600` | Signed page-session lifetime. Page navigation uses short-lived HMAC paths `/api/web/s/<token>`; the token never appears in page URLs. |
+| `WARP_TRACE_TIMEOUT_MS` | `6000` | Verification timeout. |
+| `WARP_PROXY_ALLOW_REMOTE` | `false` | Allow non-loopback WARP proxy (not recommended). |
+| `WARP_TRACE_ALLOW_HTTP` | `false` | Test-only: allow an `http://` trace target. |
+| `WARP_GATEWAY_TRUST_PROXY` | `true` | Trust reverse-proxy scheme/host headers; disable only when not behind a proxy. |
+| `WEB_PROXY_TIMEOUT_MS` | `9000` | Shared HTTP timeout. |
+| `WEB_PROXY_WS_GATEWAY_URL` | unset | Optional public `wss://` relay endpoint advertised to proxied pages. You can also leave it empty on the gateway host because the gateway derives its own `/api/web/ws` or signed session `/api/web/s/<token>/ws` endpoint. |
+| `WARP_GATEWAY_WS_MAX_CONNECTIONS` | `256` | Concurrent gateway WebSocket relay limit. |
+| `WEB_PROXY_WS_MAX_CONNECTIONS` | `128` | `proxy-server.mjs` WebSocket relay limit. |
+| `WEB_PROXY_SESSION_SECRET` | unset | Same login-session secret as the normal backend (>=16 chars). Required for gateway login sessions in production; otherwise the gateway creates an ephemeral one and warns. |
+| `WARP_CONTROL_ENABLED` | `false` | Enables the allowlisted `warp-cli connect` / `warp-cli disconnect` control endpoints. |
+| `WARP_CLI_PATH` | `warp-cli` | Path to the Cloudflare WARP CLI binary. |
+| `WARP_CONTROL_SETTLE_MS` | `0` | Wait after the command before polling confirmation. |
+| `WARP_CONTROL_POLL_ATTEMPTS` | `1` | Poll attempts after the command before reporting failure. |
+| `WARP_CONTROL_TIMEOUT_MS` | `12000` | Command timeout. |
+
+Control safety: only the exact commands `warp-cli connect` and `warp-cli disconnect` are run, with no shell interpolation. The service user must be allowed to run `warp-cli`; the gateway reports `Unsupported — WARP control disabled on gateway` when `WARP_CONTROL_ENABLED=false`. A connect/disconnect is not reported successful unless the Cloudflare trace confirms the goal state; otherwise the API returns a 502-equivalent error (`WARP_CONNECT_NOT_CONFIRMED` / `WARP_DISCONNECT_NOT_CONFIRMED`).
+
+### Reverse proxy and TLS
+
+Put the Node listener behind HTTPS (`wss://` for WebSockets and `https://` for the API). Example Caddyfile:
+
+```caddyfile
+gateway.example.com {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8788
+}
+```
+
+The reverse proxy must forward WebSocket upgrades (`Upgrade` and `Connection: upgrade`) and preserve the `Host` header. Never expose the Node listener directly on the public internet without TLS and `WARP_GATEWAY_TOKEN`.
+
+### WARP gateway deployment steps
+
+1. Copy the repository files (or bake them into a container image) on the long-lived host. Node 22+ is required.
+2. Install and configure the Cloudflare WARP client as above.
+3. Set the environment variables from the table. At minimum: `WARP_GATEWAY_TOKEN`, `WARP_GATEWAY_ALLOWED_ORIGINS`, `WEB_PROXY_SESSION_SECRET`, `WARP_CONTROL_ENABLED=true`, `WARP_CLI_PATH`, `PROXY_SITE_DOMAIN` if you host service-worker origins on this host.
+4. Start the gateway with `node warp-gateway.mjs` under a process supervisor (systemd, Docker restart policy, etc.). Example systemd unit:
+
+```ini
+[Unit]
+Description=Code Maths Web Proxy 12 WARP gateway
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/code-maths
+EnvironmentFile=/etc/code-maths/warp-gateway.env
+ExecStart=/usr/bin/node warp-gateway.mjs
+Restart=on-failure
+User=codemaths
+
+[Install]
+WantedBy=multi-user.target
+```
+
+5. Confirm health from the public URL:
+
+```bash
+curl -H "X-Warp-Gateway-Token: $WARP_GATEWAY_TOKEN" https://gateway.example.com/api/warp/health
+```
+
+The response must show `warp.confirmed: true`, `warp.warpState: "on"` or `"plus"`, `gateway.warpControlEnabled` consistent with your setting, and the WebSocket/ICE/service-worker capabilities you configured.
+6. In the proxy UI Settings → Cloudflare WARP gateway, enter `https://gateway.example.com`, optionally the gateway token (stored only in this tab's `sessionStorage`), enable WARP, and test **Normal proxy**, **WARP gateway** and **Automatic** routing. Automatic mode falls back to the normal Netlify proxy whenever the gateway is unavailable or unconfirmed; WARP-only mode never silently falls back and shows an error instead.
+7. For WebSockets on pages served by Netlify, set `WEB_PROXY_WS_GATEWAY_URL=wss://gateway.example.com/api/web/ws`. The gateway also advertises its own endpoint in page metadata when pages are served through it.
+
+## 3. WebSockets
+
+- `proxy-lib/ws-relay.mjs` validates every target with the shared SSRF/DNS-pinning policy, accepts only `ws://` port 80 and `wss://` port 443, opens a real TCP or TLS connection (certificate verification and SNI stay enabled), and pipes bytes end-to-end. Frames are never decoded, faked or replaced.
+- The proxy shim maps `ws://`/`wss://` URLs from proxied pages to the configured gateway endpoint and preserves protocols (`Sec-WebSocket-Protocol`).
+- Tests: `tests/web-proxy-realtime.mjs` (real sockets, TLS verification, SNI, failures) and `tests/web-proxy-features-browser.mjs` (real browser WebSocket through the sandboxed shim to a `wss://` upstream).
+
+## 4. WebRTC / UDP and coturn
+
+The HTTP proxy does not carry UDP. WebRTC media and data channels stay in the browser, and the proxy injects STUN/TURN ICE servers into proxied pages (the shim merges them with page-provided ICE servers).
+
+1. Deploy coturn on a host with a public IP and configure `use-auth-secret` + `static-auth-secret` to match `WEB_PROXY_TURN_SECRET`. See `gateway/turnserver.conf.example`.
+2. Open the TURN listening port (for example `3478/udp` and `3478/tcp`) and the relay UDP port range (for example `49160–49200/udp`) in the host firewall/security group. TLS TURN on `5349` is optional.
+3. Set on the backend/gateway host (and Netlify for the normal route):
+   - `WEB_PROXY_TURN_URLS=turn:turn.example.com:3478?transport=udp`
+   - `WEB_PROXY_TURN_SECRET=<same static-auth-secret>`
+   - `WEB_PROXY_STUN_URLS=stun:stun.cloudflare.com:3478`
+4. Verify `/api/web?health=1` or the gateway `/api/warp/health` reports `ice.turnConfigured: true`, `ice.udpRelay: true`, and `/api/rtc/ice` returns time-limited TURN credentials. Credentials are short-lived HMAC-SHA1 TURN REST credentials; the secret itself never reaches the browser.
+5. Tests: `tests/web-proxy-features.mjs` verifies ICE/TURN payload/HMAC and injection; `tests/warp-gateway-smoke.mjs` verifies `/api/rtc/ice`; `tests/web-proxy-features-browser.mjs` opens a real WebRTC data channel and checks that injected STUN/TURN servers are merged into `RTCPeerConnection.getConfiguration()`. A public TURN relay and cloud-gaming media streams cannot be verified in this offline environment; test them on your deployed network.
+
+## 5. Login sessions and upstream cookies
+
+- One browser cookie `cm_proxy_session` holds an AES-256-GCM authenticated, compressed cookie jar keyed by upstream host. It is `HttpOnly; Secure; SameSite=None; Path=/` (or the local non-Secure form when needed), bounded to 3800 bytes and 120 cookies.
+- Cookies are matched by host (host-only cookies never go to subdomains), path, scheme and expiry. Redirects update the jar. Pages receive only their own host's cookies via a short-lived HMAC site token for that host; cross-host requests never receive another host's cookie.
+- `Clear website logins` in Settings clears the jar. The gateway also exposes `/api/warp/logout` for this.
+- Failure behavior: if `WEB_PROXY_SESSION_SECRET` is missing or shorter than 16 characters, health/diagnostics report login sessions unsupported and the jar is not used. Session tampering/wrong secret is rejected.
+- Tests: `tests/web-proxy-sessions.mjs` and `tests/web-proxy-features-browser.mjs` (native cookies on isolated site origins).
+- Limits: third-party OAuth popups, sites requiring device-bound credentials, cross-origin iframes with strict cookie policies, or anti-bot challenges may still fail. The proxy does not bypass logins, paywalls or access restrictions.
+
+## 6. DRM / EME passthrough
+
+- The iframe permissions include `encrypted-media`; the shim does not wrap, intercept, decrypt or remove EME. `navigator.requestMediaKeySystemAccess`, `MediaKeys` and license requests go directly to the browser and the site's licence server.
+- The proxy never decrypts, removes or bypasses DRM, and never spoofs DRM support.
+- Playback works only when the browser has a supported CDM (for example Widevine/PlayReady on supported desktop browsers) and the site allows playback under its licence/device rules. Headless Chromium in tests supports ClearKey only; it does not prove Widevine, YouTube, Netflix, TikTok or cloud-gaming playback. Check the DRM/EME diagnostics row: it reports Supported only when the browser exposes a usable key system, otherwise Unsupported honestly.
+- Tests: `tests/web-proxy-features.mjs` verifies the EME meta/iframe policy; `tests/web-proxy-features-browser.mjs` verifies ClearKey `requestMediaKeySystemAccess` in the sandboxed iframe and reports Widevine availability honestly.
+
+## 7. Service workers and isolated site origins
+
+Service workers cannot register in the sandboxed `/api/web` iframe because it has an opaque origin. Real service workers run on isolated per-site origins:
+
+`https://s-<base32(host)>.site.example.com/` (and `h-...` for `http://` upstreams).
+
+Requirements:
+
+1. A wildcard DNS record `*.site.example.com` pointing at your reverse proxy.
+2. A wildcard TLS certificate for `*.site.example.com` at the reverse proxy. Service workers require a secure context; localhost is the only HTTP exception.
+3. Run `site-origin-gateway.mjs` (or let `warp-gateway.mjs` start the embedded listener by setting `PROXY_SITE_DOMAIN`). Variables: `PROXY_SITE_DOMAIN`, `PROXY_SITE_PORT=8790`, `PROXY_SITE_BIND=127.0.0.1`, `PROXY_SITE_SCHEME=https`, `PROXY_SITE_PUBLIC_PORT=` (empty for 443).
+4. Reverse proxy example:
+
+```caddyfile
+*.site.example.com {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8790
+}
+```
+
+The site-origin listener decodes the host label with the shared target validation and SSRF/DNS-pinning rules, rewrites same-origin HTML/CSS/JS URLs to root-relative paths, strips upstream `<base>` and SRI `integrity`, maps redirects, removes `Domain` from upstream `Set-Cookie` so cookies stay host-only on the isolated origin, and serves service-worker scripts untouched with a JavaScript MIME type. Cookies for different sites are isolated by browser origin naturally. Private/internal targets are blocked. A script cannot use another host's isolated origin to reach private targets.
+
+- In the UI, `Open in service-worker tab` (More menu and Settings) opens a target on its isolated origin when configured (backend health or `proxy/config.js` `siteOrigin`).
+- Failure behavior: unknown/invalid labels return 404 `NOT_A_SITE_ORIGIN`; blocked/private targets return 403; unsupported methods return 405; bad DNS returns 502; a missing service-worker script makes browser registration fail and the UI/page reports the error rather than faking support.
+- Tests: `tests/web-proxy-features.mjs` and `tests/web-proxy-features-browser.mjs` (real registration, control, fetch interception after reload, cookie persistence/isolation and 404 failure on `*.localhost` origins).
+
+## 8. Diagnostics: Supported / Unsupported / Connected / Failed
+
+The UI Diagnostics panel includes new rows:
+
+- **Login sessions** — Supported (AES-256-GCM host-isolated jar) / Unsupported (secret not configured)
+- **WebSocket relay** — Supported (relay endpoint configured) / Unsupported (no gateway; Netlify alone cannot upgrade)
+- **WebRTC ICE/TURN** — Supported (STUN configured, TURN UDP relay configured) / partial or Unsupported
+- **DRM / EME passthrough** — Supported (ClearKey/browser key system available) or Unsupported honestly; passthrough policy always reported
+- **Service Workers** — capability/unsupported in sandbox; Supported only when isolated site origins are configured
+- **WARP gateway** — Connected (confirmed by Cloudflare trace), Unsupported (not configured/control disabled), Failed (gateway unreachable/unconfirmed)
+
+The panel also shows `Connected`, `Disconnected`, `Failed`, `Unsupported` for WARP control and gateway state. Statuses come from real health/config/browser checks, not hard-coded claims.
+
+## 9. Hosting and network policy limits
+
+- This project does not bypass Apple MDM, global HTTP proxy, Securly, LGfL, DNS filtering, DPI, TLS inspection, administrator restrictions or provider paywalls/DRM/anti-bot checks. Deploying services does not grant permission to bypass a managed network.
+- YouTube, TikTok, Xbox Cloud Gaming, GeForce NOW and similar sites may still require official clients/apps, direct network paths, Widevine/PlayReady CDMs, device integrity, account/region rules and anti-bot challenges. The proxy can relay HTTP assets, WebSockets when a relay is deployed, inject STUN/TURN for browser WebRTC and pass EME through, but no claim is made that those sites' playback or sign-in will work inside the sandbox. Use **Open original** where the official site/client is required.
+- Tests in this repository run locally/offline with real sockets and headless Chromium. Public gateway, coturn, real Cloudflare WARP account/client and real DRM/Widevine services are external and must be verified after deployment.
+
+## 10. Test and deployment checklist
+
+```bash
+npm test                         # offline suites, including sessions, realtime, features and gateway
+npm run test:browser             # Playwright: UI smoke, Anix smoke and real feature browser test
+npm run build                    # Netlify build (runs test:netlify then writes dist/)
+npm run test:proxy:live          # optional live public-site checks after deploy
+npm run test:compat              # optional live compatibility lab after deploy
+```
+
+Before claiming the external features work on a deployment, verify each one in the real deployed browser:
+
+1. UI health reports version 12.0 and login sessions supported.
+2. Diagnostics WebSocket row reports the gateway endpoint; a real WebSocket page connects and receives frames.
+3. Browser WebRTC page creates an `RTCPeerConnection`, reports the injected STUN/TURN servers and completes a data-channel/ICE test on your network.
+4. A supported login site keeps its session across navigation and reload; clearing logins removes it.
+5. EME site reports the browser's real key-system support; DRM-protected playback is tested only on a supported browser/site where you are authorized.
+6. Isolated site origin (`https://s-....site.example.com`) registers a service worker, intercepts a fetch after reload, and cookies remain isolated per subdomain.
+7. WARP health shows Connected only with trace `warp=on|plus`; Connect/Disconnect controls confirm state; Automatic mode falls back to the normal proxy when the gateway is stopped/unavailable; WARP-only mode shows an explicit error and does not fall back.
+8. Existing games, Koma, Anix, APIs and normal proxy pages still load after deployment.

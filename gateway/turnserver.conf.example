@@ -1,0 +1,44 @@
+# Example coturn configuration for Web Proxy 12.0 WebRTC UDP relay.
+# Copy to /etc/turnserver.conf, replace placeholders, and keep this file out of public repos
+# when it contains a real secret. Set WEB_PROXY_TURN_SECRET on the proxy backend/gateway to the
+# same value as static-auth-secret so time-limited TURN REST credentials validate.
+#
+# Install coturn from your OS package manager or official builds. Only deploy on a host and
+# network you control; TURN does not bypass firewalls, school MDM or administrator controls.
+
+listening-port=3478
+# Optional TURN over TLS (requires certificate files):
+# tls-listening-port=5349
+# cert=/etc/letsencrypt/live/turn.example.com/fullchain.pem
+# pkey=/etc/letsencrypt/live/turn.example.com/privkey.pem
+
+# Public IP of this host (required behind NAT/cloud providers):
+external-ip=203.0.113.10
+
+# Relay UDP port range. Open this range in the host firewall/security group.
+min-port=49160
+max-port=49200
+
+# Time-limited credentials compatible with WEB_PROXY_TURN_URLS + WEB_PROXY_TURN_SECRET.
+fingerprint
+lt-cred-mech
+use-auth-secret
+static-auth-secret=REPLACE_WITH_A_LONG_RANDOM_SECRET_AT_LEAST_32_CHARS
+realm=turn.example.com
+
+# Security hardening.
+no-multicast-peers
+no-loopback-peers
+no-cli
+# Disable the TURN admin CLI/HTTP interfaces unless you explicitly secure them.
+# no-tlsv1
+# no-tlsv1_1
+
+# Logging (adjust to your OS paths).
+log-file=/var/log/turnserver/turnserver.log
+simple-log
+
+# Example DNS name and certificates: use matching values in:
+#   WEB_PROXY_TURN_URLS=turn:turn.example.com:3478?transport=udp
+#   WEB_PROXY_TURN_SECRET=<same static-auth-secret>
+#   WEB_PROXY_STUN_URLS=stun:stun.cloudflare.com:3478

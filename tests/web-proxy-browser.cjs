@@ -1,5 +1,5 @@
 'use strict';
-// Real-browser smoke test for the Web Proxy 11.0 UI using Playwright.
+// Real-browser smoke test for the Web Proxy 12.0 UI using Playwright.
 // - Serves the real site with proxy-server.mjs on a test port.
 // - Mocks ONLY /api/web responses (health, page navigations and diagnostics) so the UI can be
 //   tested deterministically. Live website tests are run separately and are not mocked.
@@ -18,12 +18,17 @@ const PAGE_PATH = '/proxy/';
 const MOCK_HEALTH = {
   ok: true,
   service: 'Code Maths Web Proxy',
-  version: '11.0',
+  version: '12.0',
   enabled: true,
   policy: { mode: 'general', allowlistMode: false, blockAdult: true, blockMalicious: true, blockDangerousDownloads: true, note: 'heuristic' },
   allowlist: { custom: false, hosts: ['archive.org', 'cinesrc.st', 'vidsrc.ir', 'vidsrc2.ru', 'vidsrc.sh'] },
   rateLimit: { limitPerMinute: 600, burst: 180, scope: 'per-client-ip' },
-  features: { generalWebsites: true, streamingMedia: true, inspectionEngine: true, rateLimiting: true, cookieJar: false, loginSessions: false, webRtcProxy: false }
+  features: { generalWebsites: true, streamingMedia: true, inspectionEngine: true, rateLimiting: true, cookieJar: true, loginSessions: true, webSockets: true, websocketRelay: true, webRtcIce: true, webRtcUdpRelay: true, drmEmePassthrough: true, serviceWorkers: false, webRtcProxy: false },
+  login: { enabled: true, cookieName: 'cm_proxy_session', cookieAttributes: 'HttpOnly; SameSite=None; Secure; Path=/', encrypted: true, isolatedByHost: true, ttlSeconds: 604800, maxCookieBytes: 3800, reason: '' },
+  realtime: { gatewayConfigured: true, endpoint: 'wss://proxy.test/api/web/ws', note: 'Mock WebSocket relay' },
+  ice: { stunConfigured: true, turnConfigured: true, udpRelay: true, ttlSeconds: 21600, serverCount: 2, error: '', note: 'Mock STUN/TURN' },
+  drm: { emePassthrough: true, decryptionOrBypass: false, note: 'EME passthrough only' },
+  serviceWorkers: { sandboxedSupported: false, siteOrigins: { enabled: false, note: 'Not configured in this test' }, note: 'Sandboxed iframe is unsupported; site-origin gateway not configured' }
 };
 
 const MOCK_STATE = {
@@ -57,7 +62,7 @@ function handleWebRoute(route) {
     return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': '*' }, body: JSON.stringify(MOCK_HEALTH) });
   }
   if (url.searchParams.get('__proxy_shim') === '1') {
-    return route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', headers: { 'Access-Control-Allow-Origin': '*', 'X-Proxy-Cache': 'BYPASS' }, body: "(function(){window.__cmProxyShim=true;XMLHttpRequest;SharedWorker;window.addEventListener('error',function(){parent.postMessage({source:'cm-proxy',type:'cm-proxy-error',message:'mock'},'*');});window.parent.postMessage({source:'cm-proxy',type:'cm-proxy-rendered',url:location.href,title:'Mock shim',readyState:'complete',bodyTextLength:12,elementCount:3,scripts:1,images:0},'*');})();" });
+    return route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', headers: { 'Access-Control-Allow-Origin': '*', 'X-Proxy-Cache': 'BYPASS' }, body: "(function(){window.__cmProxyShim=true;XMLHttpRequest;SharedWorker;NativeWebSocket;NativeRTCPeerConnection;var u='?__proxy_cookie=1';window.addEventListener('error',function(){parent.postMessage({source:'cm-proxy',type:'cm-proxy-error',message:'mock'},'*');});window.parent.postMessage({source:'cm-proxy',type:'cm-proxy-rendered',url:location.href,title:'Mock shim',readyState:'complete',bodyTextLength:12,elementCount:3,scripts:1,images:0},'*');})();" });
   }
   if (url.searchParams.get('suggest') === '1') {
     const q = url.searchParams.get('q') || '';
@@ -91,9 +96,9 @@ function handleWebRoute(route) {
     }
     let compatibility = { primary: 'standard-html', categories: ['standard-html'], status: 'supported', limitations: [], signals: { requiresJavaScript: true } };
     if (pathname.indexOf('webrtc-app') !== -1) {
-      compatibility = { primary: 'webrtc', categories: ['webrtc', 'javascript-application'], status: 'unsupported', limitations: ['WebRTC audio/video and UDP traffic are not carried by this HTTP proxy. Video calls, cloud gaming and peer-to-peer apps need the original site directly.'], signals: { webrtc: true } };
+      compatibility = { primary: 'webrtc', categories: ['webrtc', 'javascript-application'], status: 'limited', limitations: ['WebRTC media and UDP run in the browser, not through the HTTP proxy. The proxy injects STUN/TURN ICE servers when configured, so direct or TURN-relayed calls can work in a supporting browser; cloud gaming and restrictive networks may still need Open original.'], signals: { webrtc: true } };
     } else if (pathname.indexOf('websocket-app') !== -1) {
-      compatibility = { primary: 'websocket', categories: ['websocket', 'javascript-application'], status: 'limited', limitations: ['WebSocket upgrades are not relayed by this proxy. Real-time features that need WebSocket may fail; the page itself can still load.'], signals: { websocket: true } };
+      compatibility = { primary: 'websocket', categories: ['websocket', 'javascript-application'], status: 'limited', limitations: ['WebSockets are relayed only when a long-running gateway (proxy-server.mjs, warp-gateway.mjs or WEB_PROXY_WS_GATEWAY_URL) is reachable; Netlify Functions alone cannot accept upgrades. Without the gateway real-time features fail.'], signals: { websocket: true } };
     }
     const hit = MOCK_STATE.inspectSeen.has(target);
     MOCK_STATE.inspectSeen.add(target);
@@ -240,14 +245,46 @@ function createWarpMock() {
       const payload = {
         ok: true,
         service: 'Code Maths WARP Gateway',
-        version: '1.0',
-        gateway: { ok: true, uptimeMs: 12345, authRequired: Boolean(state.expectedToken), allowedOriginsConfigured: true, proxyProtocol: 'http' },
+        version: '2.0',
+        gateway: { ok: true, uptimeMs: 12345, authRequired: Boolean(state.expectedToken), allowedOriginsConfigured: true, proxyProtocol: 'http', warpControlEnabled: true },
         warp,
         auth: { required: Boolean(state.expectedToken), header: 'X-Warp-Gateway-Token', sessionPath: '/api/warp/session' },
         proxyPath: state.expectedToken ? null : '/api/web',
-        features: { httpProxy: true, httpsProxy: true, tcpOnly: true, udp: false, webRtc: false, privateTargets: false, dnsPinning: true, warpConfirmed: confirmed }
+        features: { httpProxy: true, httpsProxy: true, webSockets: true, webSocketTls: true, webRtc: true, webRtcIce: true, udp: true, webRtcUdpRelay: true, turnConfigured: true, warpControl: true, privateTargets: false, dnsPinning: true, warpConfirmed: confirmed },
+        websocket: { path: '/api/web/s/<session-token>/ws', protocols: ['ws:', 'wss:'] },
+        ice: { stunConfigured: true, turnConfigured: true, udpRelay: true, endpoint: '/api/rtc/ice' },
+        serviceWorkers: { sandboxedSupported: false, siteOrigins: { enabled: false } },
+        control: { supported: true, connected: confirmed, actions: ['connect', 'disconnect'] }
       };
       return route.fulfill({ status: 200, contentType: 'application/json', headers: cors(origin), body: JSON.stringify(payload) });
+    }
+    if (url.pathname === '/api/warp/connect' || url.pathname === '/api/warp/disconnect') {
+      if (req.method() !== 'POST') return route.fulfill({ status: 405, contentType: 'application/json', headers: cors(origin), body: JSON.stringify({ ok: false, code: 'METHOD_NOT_ALLOWED', error: 'Method not allowed.' }) });
+      if (state.expectedToken && req.headers()['x-warp-gateway-token'] !== state.expectedToken) {
+        return route.fulfill({ status: 401, contentType: 'application/json', headers: cors(origin), body: JSON.stringify({ ok: false, code: 'WARP_GATEWAY_UNAUTHORIZED', error: 'Gateway access token is required.' }) });
+      }
+      const action = url.pathname.endsWith('disconnect') ? 'disconnect' : 'connect';
+      state.controlActions = state.controlActions || [];
+      state.controlActions.push(action);
+      if (state.controlFail) return route.fulfill({ status: 502, contentType: 'application/json', headers: cors(origin), body: JSON.stringify({ ok: false, code: 'WARP_CONNECT_FAILED', error: 'warp-cli connect failed: permission denied' }) });
+      state.mode = action === 'connect' ? 'confirmed' : 'warp-off';
+      const connected = action === 'connect';
+      const payload = {
+        ok: true,
+        gateway: { ok: true, uptimeMs: 12345, authRequired: Boolean(state.expectedToken), allowedOriginsConfigured: true, proxyProtocol: 'http', warpControlEnabled: true },
+        warp: { configured: true, available: true, connected, confirmed: connected, warpState: connected ? 'on' : 'off', colo: connected ? 'SJC' : '', egressIp: connected ? '203.0.113.9' : '', latencyMs: 20, error: connected ? '' : 'WARP disconnected', checks: { proxy: { ok: true, latencyMs: 2, error: '' }, trace: { ok: true, latencyMs: 18, error: '' } } },
+        auth: { required: Boolean(state.expectedToken), header: 'X-Warp-Gateway-Token', sessionPath: '/api/warp/session' },
+        features: { webSockets: true, webRtc: true, udp: true, warpControl: true, warpConfirmed: connected },
+        serviceWorkers: { sandboxedSupported: false, siteOrigins: { enabled: false } },
+        control: { supported: true, connected, actions: ['connect', 'disconnect'] },
+        controlResult: { action, commandOk: true, exitCode: 0, connected }
+      };
+      return route.fulfill({ status: 200, contentType: 'application/json', headers: cors(origin), body: JSON.stringify(payload) });
+    }
+    if (url.pathname === '/api/warp/logout') {
+      if (req.method() !== 'POST') return route.fulfill({ status: 405, contentType: 'application/json', headers: cors(origin), body: JSON.stringify({ ok: false, code: 'METHOD_NOT_ALLOWED', error: 'Method not allowed.' }) });
+      state.logoutRequests = (state.logoutRequests || 0) + 1;
+      return route.fulfill({ status: 200, contentType: 'application/json', headers: { ...cors(origin), 'Set-Cookie': 'cm_proxy_session=; Path=/; HttpOnly; SameSite=None; Secure; Max-Age=0' }, body: JSON.stringify({ ok: true, cleared: true }) });
     }
     if (url.pathname === '/api/warp/session') {
       if (req.method() !== 'POST') {
@@ -493,12 +530,12 @@ async function scenarioDiagnostics(browser) {
   await page.click('#runDiagBtn');
   await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed '), null, { timeout: 15000 });
   const status = await page.locator('#diagStatus').textContent();
-  assert.match(status, /Completed 44 checks/);
+  assert.match(status, /Completed 47 checks/);
   assert.match(status, /live HTTP requests through the selected proxy route/);
   assert.match(status, /browser capability checks/);
   assert.match(status, /WARP gateway health check/);
   const rows = await page.locator('#diagnosticsBody tr').evaluateAll((trs) => trs.map((tr) => [...tr.children].map((td) => td.textContent.trim())));
-  assert.ok(rows.length >= 44, 'diagnostics table has a row per check');
+  assert.ok(rows.length >= 47, 'diagnostics table has a row per check');
   const headerRow = await page.locator('#diagTable thead th').allTextContents();
   for (const expected of ['Requested website', 'Resolved destination', 'Status', 'Time', 'MIME type', 'Size', 'Cache', 'Redirects', 'Error details', 'Proof', 'Group', 'Suggested fix']) {
     assert.ok(headerRow.includes(expected), 'diagnostics header has ' + expected);
@@ -516,7 +553,7 @@ async function scenarioDiagnostics(browser) {
   assert.equal(findRow('Backend health')[11], 'backend', 'backend group is labelled');
   assert.equal(findRow('WARP gateway')[11], 'warp', 'WARP row is reported in the WARP group');
   assert.equal(findRow('WebGL')[10], 'capability', 'WebGL capability detection is labelled capability');
-  assert.equal(findRow('Service Worker')[10], 'unsupported', 'Service Worker limitation is labelled unsupported');
+  assert.equal(findRow('Service Workers')[10], 'capability', 'Service Worker check is labelled capability');
   const storageQuotaRow = findRow('Storage quota');
   assert.ok(storageQuotaRow, 'Storage quota row exists');
   assert.equal(storageQuotaRow[10], 'capability');
@@ -528,7 +565,7 @@ async function scenarioDiagnostics(browser) {
   const shimRow = findRow('Compatibility shim');
   assert.ok(shimRow && shimRow[0].includes('✓'), 'Compatibility shim row passes');
   assert.equal(shimRow[10], 'live'); assert.equal(shimRow[11], 'proxy');
-  assert.match(shimRow[3], /v11 hooks/);
+  assert.match(shimRow[3], /v12 hooks Supported/);
   const rewriteRow = findRow('HTML rewrite header');
   assert.ok(rewriteRow && rewriteRow[0].includes('✓'), 'HTML rewrite header row passes');
   assert.equal(rewriteRow[10], 'live'); assert.equal(rewriteRow[11], 'proxy');
@@ -579,7 +616,8 @@ async function scenarioDiagnostics(browser) {
 
   const cookieRow = findRow('Cookies');
   assert.ok(cookieRow, 'cookies row exists');
-  assert.match(cookieRow[9], /Cookies are not forwarded/);
+  assert.match(cookieRow[0], /Supported/, 'cookie session row reports Supported when login sessions are enabled');
+  assert.match(cookieRow[12], /Cookie jar is enabled/);
 
   const fontRow = findRow('Font');
   assert.ok(fontRow && fontRow[0].includes('✓'));
@@ -587,9 +625,20 @@ async function scenarioDiagnostics(browser) {
 
   const webglRow = findRow('WebGL');
   assert.ok(webglRow, 'WebGL capability row exists');
-  const webrtcRow = findRow('WebRTC');
+  const webrtcRow = findRow('WebRTC (browser)');
   assert.ok(webrtcRow, 'WebRTC capability row exists');
-  assert.match(webrtcRow[9], /WebRTC|tunnels/i);
+  assert.match(webrtcRow[0], /Supported/, 'WebRTC reports Supported when an offer can be created');
+  assert.match(webrtcRow[3], /STUN configured · TURN UDP relay supported/);
+  const iceRow = findRow('WebRTC ICE/TURN');
+  assert.ok(iceRow && iceRow[0].includes('Supported'), 'ICE/TURN row reports Supported when STUN and TURN are configured');
+  assert.match(iceRow[3], /STUN \+ TURN UDP relay configured/);
+  const loginRow = findRow('Login sessions');
+  assert.ok(loginRow && loginRow[0].includes('Supported'), 'login session row reports Supported');
+  assert.match(loginRow[3], /Supported — AES-256-GCM host-isolated jar/);
+  const drmRow = findRow('DRM / EME passthrough');
+  assert.ok(drmRow, 'DRM/EME row exists');
+  assert.match(drmRow[0], /Supported|Unsupported/);
+  assert.match(drmRow[3], /passthrough only|no supported CDM/);
 
   const warpRow = findRow('WARP gateway');
   assert.ok(warpRow, 'WARP gateway row exists');
@@ -603,17 +652,18 @@ async function scenarioDiagnostics(browser) {
   assert.equal(httpRow[1], 'http://example.com/');
   const backendRow = findRow('Backend health');
   assert.ok(backendRow && backendRow[0].includes('✓'), 'backend health row passes');
-  assert.match(backendRow[2], /Code Maths Web Proxy v11.0/);
+  assert.match(backendRow[2], /Code Maths Web Proxy v12.0/);
   const dnsRow = findRow('DNS resolution');
   assert.ok(dnsRow && dnsRow[0].includes('✓'), 'DNS inspection row passes');
   assert.match(dnsRow[2], /example\.com → 93\.184\.216\.34/);
   const cacheRow = findRow('Cache reuse');
   assert.ok(cacheRow && cacheRow[0].includes('✓'), 'cache reuse row passes');
   assert.match(cacheRow[3], /first .* → second HIT/);
-  const wsRow = findRow('WebSocket capability');
-  assert.ok(wsRow, 'WebSocket capability row exists');
-  assert.match(wsRow[9], /WebSocket upgrades cannot pass/);
-  assert.equal(wsRow[10], 'unsupported', 'WebSocket is labelled unsupported');
+  const wsRow = findRow('WebSocket relay');
+  assert.ok(wsRow, 'WebSocket relay row exists');
+  assert.match(wsRow[0], /Supported/, 'WebSocket reports Supported when a relay endpoint is configured');
+  assert.match(wsRow[3], /Supported — WebSocket relay configured/);
+  assert.equal(wsRow[10], 'inferred');
   for (const id of ['inspectPageBtn', 'retestFailedBtn', 'copyDiagBtn', 'clearDiagBtn', 'exportDiagBtn', 'runGroupBtn', 'compatLabBtn', 'compareDiagBtn']) {
     assert.equal(await page.locator('#' + id).count(), 1, 'diagnostics control #' + id + ' exists');
   }
@@ -635,7 +685,7 @@ async function scenarioDiagnostics(browser) {
   await page.click('#copyAllowlistReportBtn');
   await page.waitForFunction(() => document.getElementById('toast').textContent === 'Allowlist report copied');
   const allowClipboard = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
-  assert.match(allowClipboard, /CODE MATHS — WEB PROXY 11\.0 SCHOOL \/ MANAGED-NETWORK ALLOWLIST REPORT/);
+  assert.match(allowClipboard, /CODE MATHS — WEB PROXY 12\.0 SCHOOL \/ MANAGED-NETWORK ALLOWLIST REPORT/);
   const allowDownloadPromise = page.waitForEvent('download');
   await page.click('#downloadAllowlistBtn');
   const allowDownload = await allowDownloadPromise;
@@ -647,7 +697,7 @@ async function scenarioDiagnostics(browser) {
   assert.ok(browserOnly.length >= 1 && browserOnly.every((group) => group === 'browser'), 'Browser group filter only shows browser rows');
   await page.click('#diagGroups [data-diag-group="all"]');
   const allRowsAgain = await page.locator('#diagnosticsBody tr').count();
-  assert.ok(allRowsAgain >= 44, 'All group restores every diagnostics row');
+  assert.ok(allRowsAgain >= 47, 'All group restores every diagnostics row');
 
   // Run a single group, compare runs, then run all again and compare again.
   await page.click('#diagGroups [data-diag-group="security"]');
@@ -661,11 +711,11 @@ async function scenarioDiagnostics(browser) {
   let compareText = await page.locator('#diagCompareOutput').textContent();
   assert.match(compareText, /Comparing latest run/);
   assert.match(compareText, /security, 4 checks/);
-  assert.match(compareText, /0 status changes, 0 new, 40 removed/);
+  assert.match(compareText, /0 status changes, 0 new, 43 removed/);
   await page.click('#diagGroups [data-diag-group="all"]');
   assert.equal(await page.locator('#runGroupBtn').textContent(), 'Run all tests');
   await page.click('#runDiagBtn');
-  await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed 44 checks'), null, { timeout: 15000 });
+  await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed 47 checks'), null, { timeout: 15000 });
   await page.click('#runDiagBtn');
   await page.waitForFunction(() => JSON.parse(sessionStorage.getItem('cm.proxy.diagSnapshots.v1') || '[]').length >= 4, null, { timeout: 15000 });
   await page.click('#compareDiagBtn');
@@ -677,8 +727,8 @@ async function scenarioDiagnostics(browser) {
   const download = await downloadPromise;
   assert.match(download.suggestedFilename(), /^code-maths-proxy-diagnostics-.*\.json$/);
   const exported = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
-  assert.equal(exported.health.version, '11.0');
-  assert.ok(exported.rows.length >= 44, 'exported diagnostics include every row');
+  assert.equal(exported.health.version, '12.0');
+  assert.ok(exported.rows.length >= 47, 'exported diagnostics include every row');
   assert.ok(exported.rows.some((row) => String(row.test).startsWith('HTML')));
   await page.click('#clearDiagBtn');
   await page.waitForFunction(() => document.getElementById('diagnosticsBody').textContent.includes('No requests recorded yet.'));
@@ -821,10 +871,38 @@ async function scenarioWarp(browser) {
   assert.equal(await page.locator('#warpDetailsToggle').textContent(), 'Hide connection details');
   const detailsText = await page.locator('#warpDetails').textContent();
   assert.match(detailsText, /warp=on or warp=plus/);
-  assert.match(detailsText, /Xbox Cloud Gaming/);
-  assert.match(detailsText, /does not carry UDP or WebRTC/);
-  assert.match(detailsText, /HTTP proxy gateway/);
+  assert.match(detailsText, /Cloud gaming sites may still require official clients/);
+  assert.match(detailsText, /never bypasses MDM or network filtering/);
+  assert.match(detailsText, /WebRTC media uses STUN\/TURN directly/);
+  assert.match(detailsText, /WebSocket upgrades and TCP traffic can use this gateway/);
   assert.equal(await page.locator('#warpError').textContent().then((text) => text.includes(WARP_GATEWAY_TOKEN)), false);
+
+  // Real WARP control buttons call the gateway and only report connected after confirmation.
+  assert.equal(await page.locator('#warpControlState').textContent(), 'Connected (warp-cli control supported)');
+  await page.click('#warpDisconnectBtn');
+  await page.waitForFunction(() => document.getElementById('warpNoticeText').textContent.includes('WARP disconnected'), null, { timeout: 10000 });
+  assert.equal(warp.state.mode, 'warp-off');
+  assert.match(await page.locator('#warpConnection').textContent(), /Disconnected/);
+  assert.equal(await page.locator('#warpControlState').textContent(), 'Disconnected (warp-cli control supported)');
+  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Unavailable');
+  await page.click('#warpConnectBtn');
+  await page.waitForFunction(() => document.getElementById('warpNoticeText').textContent.includes('WARP connected and confirmed'), null, { timeout: 10000 });
+  assert.equal(warp.state.mode, 'confirmed');
+  assert.match(await page.locator('#warpConnection').textContent(), /Connected — confirmed by gateway/);
+  assert.equal(await page.locator('#warpControlState').textContent(), 'Connected (warp-cli control supported)');
+  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Connected');
+  assert.deepEqual(warp.state.controlActions, ['disconnect', 'connect']);
+
+  // A failed control action reports Failed honestly and does not claim connected.
+  warp.state.controlFail = true;
+  await page.click('#warpConnectBtn');
+  await page.waitForFunction(() => document.getElementById('warpNoticeText').textContent.includes('WARP connect failed'), null, { timeout: 10000 });
+  assert.match(await page.locator('#warpControlState').textContent(), /^Failed — /);
+  assert.match(await page.locator('#warpNoticeText').textContent(), /warp-cli connect failed/);
+  warp.state.controlFail = false;
+  warp.state.mode = 'confirmed';
+  await page.click('#warpCheckBtn');
+  await page.waitForFunction(() => document.getElementById('warpNoticeText').textContent.includes('WARP connection confirmed'), null, { timeout: 10000 });
 
   // Test connection uses the signed gateway route, never a URL token.
   const beforeTest = warp.state.proxyRequests.length;
@@ -974,16 +1052,16 @@ async function scenarioWarp(browser) {
   await page.click('#runDiagBtn');
   await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed '), null, { timeout: 15000 });
   const status = await page.locator('#diagStatus').textContent();
-  assert.match(status, /Completed 44 checks/);
+  assert.match(status, /Completed 47 checks/);
   const rows = await page.locator('#diagnosticsBody tr').evaluateAll((trs) => trs.map((tr) => [...tr.children].map((td) => td.textContent.trim())));
   const warpRow = rows.find((row) => row[0].startsWith('WARP gateway'));
   assert.ok(warpRow, 'diagnostics includes a WARP row');
-  assert.match(warpRow[0], /✓/);
-  assert.match(warpRow[2], /WARP confirmed/);
+  assert.match(warpRow[0], /Connected/);
+  assert.match(warpRow[2], /WARP Connected/);
   assert.match(warpRow[2], /warp=on/);
   assert.match(warpRow[2], /colo SJC/);
   assert.match(warpRow[2], /egress 203\.0\.113\.9/);
-  assert.match(warpRow[3], /gateway online · WARP connected \(confirmed\)/);
+  assert.match(warpRow[3], /Connected — gateway online · WARP connected \(confirmed\)/);
   assert.ok(rows.some((row) => row[1].includes('https://example.com')), 'live diagnostic requests still run through the selected route');
 
   // No credential or token ever appeared in a URL, and the normal backend never received it.
@@ -1014,11 +1092,11 @@ async function scenarioCompatibility(browser) {
   await page.waitForFunction(() => document.getElementById('frame').classList.contains('show'));
   await page.waitForSelector('#compatBanner.show', { timeout: 8000 });
   const bannerText = await page.locator('#compatBannerText').textContent();
-  assert.match(bannerText, /Not fully supported: WebRTC application/);
-  assert.match(bannerText, /WebRTC audio\/video and UDP traffic are not carried/);
+  assert.match(bannerText, /Limited compatibility: WebRTC application/);
+  assert.match(bannerText, /WebRTC media and UDP run in the browser/);
   assert.equal(await page.locator('#compatBanner').getAttribute('data-compat-primary'), 'webrtc');
-  assert.equal(await page.locator('#compatBanner').getAttribute('data-compat-status'), 'unsupported');
-  assert.ok(await page.locator('#compatBanner').evaluate((el) => el.classList.contains('unsupported')));
+  assert.equal(await page.locator('#compatBanner').getAttribute('data-compat-status'), 'limited');
+  assert.ok(await page.locator('#compatBanner').evaluate((el) => el.classList.contains('limited')));
   const transition = await page.locator('#compatBanner').evaluate((el) => getComputedStyle(el).transitionProperty);
   assert.match(transition, /opacity/);
   await page.click('#compatDismissBtn');

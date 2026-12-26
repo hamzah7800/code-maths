@@ -9,7 +9,7 @@ import handler, {
   __resetProxyInternalState
 } from '../netlify/functions/web.mjs';
 
-// Web Proxy 11.0 JavaScript rewrite regression tests.
+// Web Proxy 12.0 JavaScript rewrite regression tests.
 // Every transformed module is parsed with Node's real parser (node --check) as well as asserted
 // for the exact expression structure, so a browser SyntaxError like the Archive.org regression
 // cannot pass silently.
@@ -63,7 +63,7 @@ async function transform(origin, pathName, source) {
 }
 
 function helperFrom(code) {
-  const match = /var __cmProxyResolveDynamicImport_11_0=([\s\S]*?);\n/.exec(code);
+  const match = /var __cmProxyResolveDynamicImport_12_0=([\s\S]*?);\n/.exec(code);
   assert.ok(match, 'dynamic helper is present');
   return new Function('return ' + match[1])();
 }
@@ -85,7 +85,7 @@ export{a,b};`;
     assert.ok(code.includes(`import("${px('https://archive.org/offshoot_assets/login-page-B4Pdawj7.js')}").then(e=>e.t)`), 'chained .then stays after the proxied import');
     assert.ok(!code.includes(`import(${px('https://archive.org/offshoot_assets/staff-only-notice-C-wlnRyt.js')}))`), 'no extra closing parenthesis is added');
     assert.ok(code.includes('"offshoot_assets/staff-only-notice-C-wlnRyt.js"'), 'Vite dependency map strings remain intact for the preload helper');
-    assert.ok(!code.includes('__cmProxyResolveDynamicImport_11_0'), 'plain backtick imports do not need the runtime helper');
+    assert.ok(!code.includes('__cmProxyResolveDynamicImport_12_0'), 'plain backtick imports do not need the runtime helper');
   }
 
   // ---------- Computed dynamic imports: parens, nesting, chaining, optional chaining ----------
@@ -100,9 +100,9 @@ const notImport = obj?.import('./property.js');
 export { lazy, tpl, cond, nested, grouped, optional, notImport };`;
     const { code } = await transform('https://example.com', '/nested.js', source);
     assertParses(code, 'nested/computed dynamic imports');
-    assert.ok(code.includes("import(__cmProxyResolveDynamicImport_11_0(('./lazy-' + name + '.js'), \"https://example.com/nested.js\"))"), 'computed import keeps its expression and closing parenthesis');
+    assert.ok(code.includes("import(__cmProxyResolveDynamicImport_12_0(('./lazy-' + name + '.js'), \"https://example.com/nested.js\"))"), 'computed import keeps its expression and closing parenthesis');
     assert.ok(code.includes(`).then(m => m.default).catch(() => null)`), 'chained .then().catch() stays attached');
-    assert.ok(code.includes(`import(__cmProxyResolveDynamicImport_11_0((\`./tpl-\${id}.js\`), "https://example.com/nested.js"), { with: { type: 'javascript' } })`), 'interpolated template import keeps options');
+    assert.ok(code.includes(`import(__cmProxyResolveDynamicImport_12_0((\`./tpl-\${id}.js\`), "https://example.com/nested.js"), { with: { type: 'javascript' } })`), 'interpolated template import keeps options');
     assert.ok(code.includes(`import('${px('https://example.com/a.js')}')`) && code.includes(`import('${px('https://example.com/b.js')}')`), 'nested dynamic imports are proxied');
     assert.ok(code.includes(`const optional = obj?.loader?.(import('${px('https://example.com/optional.js')}'))`), 'optional chaining/callback structure is preserved');
     assert.ok(code.includes(`obj?.import('./property.js')`), 'a property named import is not rewritten');
@@ -125,7 +125,7 @@ export { plain, plainWithOptions, dynamic, text };`;
     assertParses(code, 'template imports');
     assert.ok(code.includes(`import("${px('https://example.com/plain.js')}")`), 'plain template import becomes a proxied string');
     assert.ok(code.includes(`import("${px('https://example.com/plain-options.js')}", { with: { type: 'javascript' } })`), 'plain template import preserves options');
-    assert.ok(code.includes(`import(__cmProxyResolveDynamicImport_11_0((\`./lazy-\${id}.js\`), "https://example.com/templates.js"))`), 'interpolated template import resolves at runtime');
+    assert.ok(code.includes(`import(__cmProxyResolveDynamicImport_12_0((\`./lazy-\${id}.js\`), "https://example.com/templates.js"))`), 'interpolated template import resolves at runtime');
     assert.ok(code.includes("import('./not-js.js')"), 'plain template text is not rewritten');
     assert.ok(code.includes(`import('${px('https://example.com/inside.js')}')`), 'dynamic import inside a template expression is rewritten');
   }
@@ -235,7 +235,7 @@ export { s, t, re, tpl };`;
     assert.match(res.headers.get('x-proxy-rewrite') || '', /^js;rewrites=/);
   }
 
-  console.log('Web Proxy 11.0 JavaScript rewrite tests passed: Archive.org bundle, nested/computed dynamic imports, .then/.catch chaining, optional chaining, template literals, static imports/exports with attributes, cross-origin and protocol-relative URLs, import.meta.url, Vite preload helpers, workers/importScripts, comments/strings/regex, already-proxied URLs and malformed input; every transformed fixture parsed with node --check.');
+  console.log('Web Proxy 12.0 JavaScript rewrite tests passed: Archive.org bundle, nested/computed dynamic imports, .then/.catch chaining, optional chaining, template literals, static imports/exports with attributes, cross-origin and protocol-relative URLs, import.meta.url, Vite preload helpers, workers/importScripts, comments/strings/regex, already-proxied URLs and malformed input; every transformed fixture parsed with node --check.');
 }
 
 main().catch((error) => {

@@ -1,12 +1,56 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import net from 'node:net';
+import { createHash, createHmac } from 'node:crypto';
 import { __setDnsLookupForTests, __resetProxyInternalState } from '../netlify/functions/web.mjs';
 import {
   buildGatewayConfig,
   createWarpGatewayServer,
-  verifySessionToken
+  verifySessionToken,
+  buildIcePayload
 } from '../warp-gateway.mjs';
+import { createEmptyJar, applySetCookie, sealJar, sessionConfig, sessionCookieHeader, createSiteToken, SESSION_COOKIE } from '../proxy-lib/sessions.mjs';
+
+function wsAccept(key) {
+  return createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+}
+function serverFrame(text) {
+  const payload = Buffer.from(String(text));
+  return Buffer.concat([Buffer.from([0x81, payload.length]), payload]);
+}
+function readWsFrames(buffer, onText) {
+  let offset = 0;
+  while (offset + 2 <= buffer.length) {
+    const first = buffer[offset];
+    const second = buffer[offset + 1];
+    const masked = (second & 0x80) !== 0;
+    let length = second & 0x7f;
+    let cursor = offset + 2;
+    if (length === 126) { if (buffer.length < cursor + 2) break; length = buffer.readUInt16BE(cursor); cursor += 2; }
+    else if (length === 127) break;
+    const maskEnd = cursor + (masked ? 4 : 0);
+    if (buffer.length < maskEnd + length) break;
+    const mask = masked ? buffer.slice(cursor, cursor + 4) : null;
+    const payload = Buffer.from(buffer.slice(maskEnd, maskEnd + length));
+    if (mask) for (let i = 0; i < payload.length; i++) payload[i] ^= mask[i % 4];
+    if (first === 0x81) onText(payload.toString('utf8'));
+    else if (first === 0x88) onText(null);
+    offset = maskEnd + length;
+  }
+  return offset;
+}
+function connectNodeWs(url, options = {}) {
+  return new Promise((resolve) => {
+    const ws = new WebSocket(url, options.protocols);
+    let settled = false;
+    const done = (result) => { if (settled) return; settled = true; clearTimeout(timer); try { ws.close(); } catch {} resolve(result); };
+    const timer = setTimeout(() => done({ ok: false, why: 'timeout' }), 6000);
+    ws.onopen = () => ws.send(options.message || 'hello');
+    ws.onmessage = (event) => done({ ok: true, message: event.data });
+    ws.onerror = () => done({ ok: false, why: 'error' });
+    ws.onclose = (event) => done({ ok: false, why: 'close', code: event.code });
+  });
+}
 
 // Offline tests for the optional WARP gateway. A local HTTP/SOCKS5 mock stands in for the
 // Cloudflare WARP local proxy and a local origin stands in for the internet. No real network,
@@ -64,7 +108,12 @@ async function listen(server) {
 }
 
 async function closeServer(server) {
-  await new Promise((resolve) => server.close(() => resolve()));
+  await new Promise((resolve) => { try { server.close(() => resolve()); } catch { resolve(); } });
+}
+function trackSockets(server) {
+  const sockets = new Set();
+  server.on('connection', (socket) => { sockets.add(socket); socket.on('close', () => sockets.delete(socket)); });
+  return { destroyAll() { for (const socket of sockets) { try { socket.destroy(); } catch {} } } };
 }
 
 async function unusedPort() {
@@ -75,7 +124,7 @@ async function unusedPort() {
 }
 
 function startOrigin() {
-  const state = { warpState: 'on', requests: [] };
+  const state = { warpState: 'on', requests: [], upgrades: [] };
   const server = http.createServer((req, res) => {
     state.requests.push({ url: req.url, host: req.headers.host || '', headers: req.headers });
     if (req.url.startsWith('/cdn-cgi/trace')) {
@@ -106,7 +155,28 @@ function startOrigin() {
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('ok');
   });
-  return { server, state };
+  server.on('upgrade', (req, socket, head) => {
+    state.upgrades.push({ url: req.url, headers: req.headers });
+    if (req.url && req.url.startsWith('/ws-reject')) {
+      socket.write('HTTP/1.1 403 Forbidden\r\nContent-Length: 9\r\nConnection: close\r\n\r\nforbidden');
+      socket.end();
+      return;
+    }
+    const accept = wsAccept(req.headers['sec-websocket-key'] || '');
+    socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
+    let pending = head && head.length ? Buffer.from(head) : Buffer.alloc(0);
+    const processFrames = () => {
+      pending = pending.slice(readWsFrames(pending, (text) => {
+        if (text === null) { try { socket.end(); } catch {} return; }
+        socket.write(serverFrame('tunnel-echo:' + text));
+      }));
+    };
+    if (pending.length) processFrames();
+    socket.on('data', (chunk) => { pending = Buffer.concat([pending, chunk]); processFrames(); });
+    socket.on('error', () => {});
+  });
+  const tracker = trackSockets(server);
+  return { server, state, destroySockets: tracker.destroyAll };
 }
 
 function startHttpWarpProxy(originPort) {
@@ -137,11 +207,14 @@ function startHttpWarpProxy(originPort) {
         upstream.pipe(client);
       });
       upstream.on('error', () => client.destroy());
+      client.on('close', () => { try { upstream.destroy(); } catch {} });
+      upstream.on('close', () => { try { client.destroy(); } catch {} });
     };
     client.on('data', onData);
     client.on('error', () => {});
   });
-  return listen(server).then((port) => ({ server, port, stats }));
+  const tracker = trackSockets(server);
+  return listen(server).then((port) => ({ server, port, stats, destroySockets: tracker.destroyAll }));
 }
 
 function startSocks5Proxy(originPort) {
@@ -181,16 +254,20 @@ function startSocks5Proxy(originPort) {
           upstream.pipe(client);
         });
         upstream.on('error', () => client.destroy());
+        client.on('close', () => { try { upstream.destroy(); } catch {} });
+        upstream.on('close', () => { try { client.destroy(); } catch {} });
       }
     };
     client.on('data', onData);
     client.on('error', () => {});
   });
-  return listen(server).then((port) => ({ server, port, stats }));
+  const tracker = trackSockets(server);
+  return listen(server).then((port) => ({ server, port, stats, destroySockets: tracker.destroyAll }));
 }
 
 async function startGateway(options) {
   const gateway = createWarpGatewayServer({ port: 0, host: '127.0.0.1', healthCacheMs: 0, allowedOrigins: [ORIGIN], ...options });
+  const tracker = trackSockets(gateway.server);
   await new Promise((resolve, reject) => {
     gateway.server.once('error', reject);
     gateway.server.listen(0, '127.0.0.1', resolve);
@@ -201,7 +278,8 @@ async function startGateway(options) {
     gateway,
     base,
     async close() {
-      await new Promise((resolve) => gateway.server.close(() => resolve()));
+      tracker.destroyAll();
+      await new Promise((resolve) => { try { gateway.server.close(() => resolve()); } catch { resolve(); } });
       await new Promise((resolve) => setImmediate(resolve));
     }
   };
@@ -295,10 +373,22 @@ let sessionPath = '';
   assert.equal(typeof health.json.warp.checks.trace.latencyMs, 'number');
   assert.equal(health.json.proxyPath, null, 'token-protected gateway does not advertise an unsigned page path');
   assert.equal(health.json.auth.required, true);
-  assert.equal(health.json.features.tcpOnly, true);
+  assert.equal(health.json.features.webSockets, true);
+  assert.equal(health.json.features.webSocketTls, true);
+  assert.equal(health.json.features.webRtc, true);
+  assert.equal(health.json.features.webRtcIce, true);
+  assert.equal(health.json.features.udp, false, 'UDP relay is honest false until TURN is configured');
+  assert.equal(health.json.features.webRtcUdpRelay, false);
   assert.equal(health.json.features.udp, false);
-  assert.equal(health.json.features.webRtc, false);
   assert.equal(health.json.features.privateTargets, false);
+  assert.equal(health.json.websocket.path, '/api/web/s/<session-token>/ws');
+  assert.deepEqual(health.json.websocket.protocols, ['ws:', 'wss:']);
+  assert.equal(health.json.ice.endpoint, '/api/rtc/ice');
+  assert.equal(health.json.ice.turnConfigured, false);
+  assert.equal(health.json.serviceWorkers.sandboxedSupported, false);
+  assert.equal(health.json.serviceWorkers.siteOrigins.enabled, false);
+  assert.equal(health.json.control.supported, false);
+  assert.equal(health.json.gateway.warpControlEnabled, false);
   assert.equal(health.json.features.warpConfirmed, true);
   assert.equal(health.json.features.dnsPinning, true);
   assert.match(health.json.note, /Netlify Functions cannot host a persistent WARP tunnel/);
@@ -424,7 +514,224 @@ let sessionPath = '';
   httpProxy.stats.reject = false;
 }
 
+// ---------- WebSocket relay through the pinned WARP tunnel ----------
+{
+  const session = await rawRequest(gateway.base + '/api/warp/session', { method: 'POST', headers: authHeaders });
+  assert.equal(session.status, 200);
+  const wsPath = session.json.proxyPath;
+  const gatewayPort = new URL(gateway.base).port;
+  const wsUrl = (target) => `ws://127.0.0.1:${gatewayPort}${wsPath}/ws?url=${encodeURIComponent(target)}`;
+
+  origin.state.upgrades.length = 0;
+  httpProxy.stats.connects.length = 0;
+  const echoed = await connectNodeWs(wsUrl('ws://example.test/chat?room=1'), { message: 'through-warp' });
+  assert.equal(echoed.ok, true, 'WebSocket connects through the WARP gateway');
+  assert.equal(echoed.message, 'tunnel-echo:through-warp', 'browser frames round-trip through the tunnel');
+  assert.equal(origin.state.upgrades.length, 1);
+  assert.equal(origin.state.upgrades[0].url, '/chat?room=1');
+  assert.equal(origin.state.upgrades[0].headers.host, 'example.test');
+  assert.deepEqual(httpProxy.stats.connects, ['93.184.216.34:80'], 'WebSocket tunnel CONNECT uses the validated pinned IP');
+
+  const rejectedUpstream = await connectNodeWs(wsUrl('ws://example.test/ws-reject'));
+  assert.equal(rejectedUpstream.ok, false, 'an upstream non-101 response is not an open WebSocket');
+
+  const beforeBlocked = origin.state.upgrades.length;
+  const blockedWs = await connectNodeWs(wsUrl('ws://127.0.0.1/secret'));
+  assert.equal(blockedWs.ok, false, 'WebSocket to a private target is blocked');
+  assert.equal(origin.state.upgrades.length, beforeBlocked, 'blocked WebSocket never reaches upstream');
+  const blockedBadPort = await connectNodeWs(wsUrl('ws://example.test:8080/chat'));
+  assert.equal(blockedBadPort.ok, false, 'non-standard WebSocket ports are rejected');
+  const missingTarget = await connectNodeWs(`ws://127.0.0.1:${gatewayPort}${wsPath}/ws`);
+  assert.equal(missingTarget.ok, false);
+
+  // Session jar cookies and the signed page origin are attached to same-host WebSockets only.
+  const previousSecret = process.env.WEB_PROXY_SESSION_SECRET;
+  process.env.WEB_PROXY_SESSION_SECRET = '0123456789abcdef0123456789abcdef';
+  try {
+    const cfg = sessionConfig();
+    const jar = createEmptyJar();
+    applySetCookie(jar, 'sid=ws-login-cookie; Path=/', 'https://example.test/', Date.now());
+    const sealed = sealJar(jar, cfg);
+    const siteToken = createSiteToken(cfg, jar, 'example.test');
+    const cookiePair = `${SESSION_COOKIE}=${sealed}`;
+    const rawUpgrade = (targetPath, extraHeaders = {}) => new Promise((resolve) => {
+      const socket = net.connect(Number(gatewayPort), '127.0.0.1', () => {
+        const headers = {
+          Host: `127.0.0.1:${gatewayPort}`,
+          Upgrade: 'websocket',
+          Connection: 'Upgrade',
+          'Sec-WebSocket-Key': 'dGhlIHNhbXBsZSBub25jZQ==',
+          'Sec-WebSocket-Version': '13',
+          ...extraHeaders
+        };
+        socket.write(`GET ${targetPath} HTTP/1.1\r\n` + Object.entries(headers).map(([k, v]) => `${k}: ${v}`).join('\r\n') + '\r\n\r\n');
+      });
+      let text = '';
+      socket.on('data', (chunk) => { text += chunk.toString('latin1'); if (text.includes('\r\n\r\n')) { /* keep for headers */ } });
+      socket.on('error', () => resolve({ text }));
+      setTimeout(() => { try { socket.destroy(); } catch {} resolve({ text }); }, 350);
+    });
+    origin.state.upgrades.length = 0;
+    const withCreds = `/api/web/s/${wsPath.slice('/api/web/s/'.length)}/ws?url=${encodeURIComponent('ws://example.test/auth-chat')}&__ps=${encodeURIComponent(siteToken)}&__ph=example.test`;
+    const raw = await rawUpgrade(withCreds, { Cookie: cookiePair, Origin: ORIGIN });
+    assert.match(raw.text, /^HTTP\/1\.1 101 /, 'authenticated WebSocket upgrades successfully');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(origin.state.upgrades.length, 1);
+    assert.equal(origin.state.upgrades[0].headers.cookie, 'sid=ws-login-cookie', 'same-host session jar cookie reaches the upstream WebSocket');
+    assert.equal(origin.state.upgrades[0].headers.origin, 'http://example.test', 'the signed page origin is restored for the upstream WebSocket');
+
+    // A token for a different host must not attach the cookie.
+    origin.state.upgrades.length = 0;
+    const wrongHostToken = createSiteToken(cfg, jar, 'other.test');
+    const wrong = await rawUpgrade(`/api/web/s/${wsPath.slice('/api/web/s/'.length)}/ws?url=${encodeURIComponent('ws://example.test/auth-chat')}&__ps=${encodeURIComponent(wrongHostToken)}&__ph=other.test`, { Cookie: cookiePair, Origin: ORIGIN });
+    assert.match(wrong.text, /^HTTP\/1\.1 101 /);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(origin.state.upgrades.length, 1);
+    assert.equal(origin.state.upgrades[0].headers.cookie, undefined, 'a page token for another host never gets the login cookie on a WebSocket');
+  } finally {
+    if (previousSecret === undefined) delete process.env.WEB_PROXY_SESSION_SECRET;
+    else process.env.WEB_PROXY_SESSION_SECRET = previousSecret;
+  }
+}
+
+// ---------- ICE/TURN endpoint and control-disabled failure ----------
+{
+  const noToken = await rawRequest(gateway.base + '/api/rtc/ice', { headers: { Origin: ORIGIN, Accept: 'application/json' } });
+  assert.equal(noToken.status, 401);
+  const badOrigin = await rawRequest(gateway.base + '/api/rtc/ice', { headers: { ...authHeaders, Origin: 'https://evil.example' } });
+  assert.equal(badOrigin.status, 403);
+  const postIce = await rawRequest(gateway.base + '/api/rtc/ice', { method: 'POST', headers: authHeaders });
+  assert.equal(postIce.status, 405);
+  const previousTurn = { urls: process.env.WEB_PROXY_TURN_URLS, secret: process.env.WEB_PROXY_TURN_SECRET, stun: process.env.WEB_PROXY_STUN_URLS };
+  process.env.WEB_PROXY_STUN_URLS = 'stun:stun.example.net:3478';
+  process.env.WEB_PROXY_TURN_URLS = 'turn:turn.example.com:3478?transport=udp,turns:turn.example.com:5349?transport=tcp';
+  process.env.WEB_PROXY_TURN_SECRET = 'turn-shared-secret-0123456789';
+  try {
+    const ice = await rawRequest(gateway.base + '/api/rtc/ice', { headers: authHeaders });
+    assert.equal(ice.status, 200);
+    assert.equal(ice.headers['access-control-allow-origin'], ORIGIN);
+    assert.equal(ice.json.ok, true);
+    assert.equal(ice.json.turnConfigured, true);
+    assert.equal(ice.json.udpRelay, true);
+    assert.equal(ice.json.iceServers.length, 2);
+    const turn = ice.json.iceServers[1];
+    assert.equal(turn.credential, createHmac('sha1', 'turn-shared-secret-0123456789').update(turn.username).digest('base64'), 'ICE endpoint issues coturn REST HMAC credentials');
+    assert.match(turn.username, /^\d+:cmgw[0-9a-f]{16}$/);
+    assert.equal(ice.text.includes('turn-shared-secret'), false, 'TURN shared secret is never sent to the client');
+    const healthWithTurn = await rawRequest(gateway.base + '/api/warp/health?refresh=1', { headers: authHeaders });
+    assert.equal(healthWithTurn.json.features.udp, true);
+    assert.equal(healthWithTurn.json.features.webRtcUdpRelay, true);
+    assert.equal(healthWithTurn.json.features.turnConfigured, true);
+    assert.equal(healthWithTurn.json.ice.turnConfigured, true);
+    delete process.env.WEB_PROXY_TURN_SECRET;
+    const missingSecretIce = await rawRequest(gateway.base + '/api/rtc/ice', { headers: authHeaders });
+    assert.equal(missingSecretIce.json.turnConfigured, false);
+    assert.equal(missingSecretIce.json.udpRelay, false);
+    assert.match(missingSecretIce.json.error, /WEB_PROXY_TURN_SECRET/);
+  } finally {
+    for (const [k, v] of [['WEB_PROXY_TURN_URLS', previousTurn.urls], ['WEB_PROXY_TURN_SECRET', previousTurn.secret], ['WEB_PROXY_STUN_URLS', previousTurn.stun]]) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+  }
+
+  const controlOff = await rawRequest(gateway.base + '/api/warp/connect', { method: 'POST', headers: authHeaders });
+  assert.equal(controlOff.status, 501);
+  assert.equal(controlOff.json.code, 'WARP_CONTROL_UNAVAILABLE');
+  const controlNoToken = await rawRequest(gateway.base + '/api/warp/connect', { method: 'POST', headers: { Origin: ORIGIN, Accept: 'application/json' } });
+  assert.equal(controlNoToken.status, 401);
+  const controlGet = await rawRequest(gateway.base + '/api/warp/disconnect', { headers: authHeaders });
+  assert.equal(controlGet.status, 405);
+}
+
 await gateway.close();
+
+// ---------- Real warp-cli connect/disconnect control (mocked runner) ----------
+{
+  const runnerState = { actions: [], fail: false, noConfirm: false };
+  const controlGateway = await startGateway({
+    warpProxyUrl: `http://127.0.0.1:${httpProxy.port}`,
+    traceUrl,
+    allowHttpTrace: true,
+    token: TOKEN,
+    dnsLookup,
+    warpControl: true,
+    warpControlRunner: async (action) => {
+      runnerState.actions.push(action);
+      if (runnerState.fail) throw Object.assign(new Error('warp-cli: permission denied'), { exitCode: 1 });
+      if (!runnerState.noConfirm) origin.state.warpState = action === 'connect' ? 'on' : 'off';
+      return action + ' ok';
+    },
+    siteOrigins: { enabled: true, scheme: 'https', domain: 'proxy.example.com', port: '443', note: 'test' }
+  });
+  try {
+    origin.state.warpState = 'off';
+    const health = await rawRequest(controlGateway.base + '/api/warp/health?refresh=1', { headers: authHeaders });
+    assert.equal(health.json.gateway.warpControlEnabled, true);
+    assert.equal(health.json.control.supported, true);
+    assert.equal(health.json.control.connected, false);
+    assert.equal(health.json.serviceWorkers.siteOrigins.enabled, true);
+    assert.equal(health.json.serviceWorkers.sandboxedSupported, false);
+
+    const connect = await rawRequest(controlGateway.base + '/api/warp/connect', { method: 'POST', headers: authHeaders });
+    assert.equal(connect.status, 200);
+    assert.equal(connect.json.ok, true);
+    assert.equal(connect.json.controlResult.action, 'connect');
+    assert.equal(connect.json.controlResult.connected, true);
+    assert.equal(connect.json.warp.connected, true, 'connect is confirmed by the Cloudflare trace probe');
+    assert.equal(connect.json.warp.confirmed, true);
+    assert.equal(connect.json.control.connected, true);
+    assert.deepEqual(runnerState.actions, ['connect']);
+
+    const disconnect = await rawRequest(controlGateway.base + '/api/warp/disconnect', { method: 'POST', headers: authHeaders });
+    assert.equal(disconnect.status, 200);
+    assert.equal(disconnect.json.ok, true);
+    assert.equal(disconnect.json.controlResult.connected, false);
+    assert.equal(disconnect.json.warp.connected, false);
+    assert.equal(disconnect.json.control.connected, false);
+    assert.deepEqual(runnerState.actions, ['connect', 'disconnect']);
+
+    runnerState.fail = true;
+    const failed = await rawRequest(controlGateway.base + '/api/warp/connect', { method: 'POST', headers: authHeaders });
+    assert.equal(failed.status, 502);
+    assert.equal(failed.json.code, 'WARP_CONNECT_FAILED');
+    assert.match(failed.json.error, /warp-cli connect failed.*permission denied/i);
+    runnerState.fail = false;
+
+    origin.state.warpState = 'off';
+    runnerState.noConfirm = true;
+    const notConfirmed = await rawRequest(controlGateway.base + '/api/warp/connect', { method: 'POST', headers: authHeaders });
+    assert.equal(notConfirmed.status, 502);
+    assert.equal(notConfirmed.json.code, 'WARP_CONNECT_NOT_CONFIRMED');
+    assert.equal(notConfirmed.json.warp.connected, false, 'a successful exit code alone never reports WARP connected');
+    runnerState.noConfirm = false;
+
+    const badOrigin = await rawRequest(controlGateway.base + '/api/warp/connect', { method: 'POST', headers: { ...authHeaders, Origin: 'https://evil.example' } });
+    assert.equal(badOrigin.status, 403);
+    const noToken = await rawRequest(controlGateway.base + '/api/warp/disconnect', { method: 'POST', headers: { Origin: ORIGIN, Accept: 'application/json' } });
+    assert.equal(noToken.status, 401);
+
+    // Gateway logout clears the session cookie on the gateway origin.
+    const logout = await rawRequest(controlGateway.base + '/api/warp/logout', { method: 'POST', headers: { ...authHeaders, Cookie: SESSION_COOKIE + '=anything' } });
+    assert.equal(logout.status, 200);
+    assert.match(logout.headers['set-cookie'][0] || '', /Max-Age=0/);
+    assert.equal(logout.json.cleared, true);
+  } finally {
+    origin.state.warpState = 'on';
+    await controlGateway.close();
+  }
+}
+
+// ---------- ICE payload helper unit checks ----------
+{
+  const stun = buildIcePayload({ WEB_PROXY_STUN_URLS: 'stun:stun.example.net:3478' });
+  assert.equal(stun.turnConfigured, false);
+  assert.equal(stun.iceServers.length, 1);
+  const both = buildIcePayload({ WEB_PROXY_STUN_URLS: 'stun:stun.example.net:3478', WEB_PROXY_TURN_URLS: 'turn:turn.example.com:3478', WEB_PROXY_TURN_SECRET: 'turn-shared-secret-0123456789' });
+  assert.equal(both.turnConfigured, true);
+  assert.equal(both.udpRelay, true);
+  assert.equal(both.iceServers.length, 2);
+  assert.equal(both.iceServers[1].credential, createHmac('sha1', 'turn-shared-secret-0123456789').update(both.iceServers[1].username).digest('base64'));
+}
 
 // ---------- Unavailable local WARP proxy ----------
 {
@@ -507,11 +814,14 @@ await gateway.close();
     assert.equal(socks.stats.connects.length, before, 'SOCKS5 tunnel is not opened for a private target');
     await gateway.close();
   } finally {
+    socks.destroySockets();
     await closeServer(socks.server);
   }
 }
 
+httpProxy.destroySockets();
 await closeServer(httpProxy.server);
+origin.destroySockets();
 await closeServer(origin.server);
 __setDnsLookupForTests(null);
 __resetProxyInternalState();
