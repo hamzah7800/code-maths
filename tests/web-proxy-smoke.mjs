@@ -6,8 +6,20 @@ import handler, {
   __resetProxyInternalState
 } from '../netlify/functions/web.mjs';
 
-// Offline tests for the Web Proxy 3.0 backend. No real network or DNS requests are made:
+// Offline tests for the Web Proxy 8.0 backend. No real network or DNS requests are made:
 // the network transport and DNS lookup are replaced with deterministic mocks.
+const REAL_FETCH = globalThis.fetch.bind(globalThis);
+const suggestFetchLog = [];
+globalThis.fetch = async (url, init) => {
+  const target = String(url);
+  if (target.startsWith('https://duckduckgo.com/ac/')) {
+    suggestFetchLog.push({ url: target, method: (init && init.method) || 'GET', headers: init && init.headers });
+    return new Response(JSON.stringify([
+      { phrase: 'web dev' }, { phrase: 'web development' }, { phrase: 'web dev' }, { phrase: 'x'.repeat(150) }
+    ]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+  throw new Error('Unexpected global fetch in offline test: ' + target);
+};
 const BASE = 'https://koma-reader-hz.netlify.app/api/web';
 const ENV_KEYS = ['WEB_PROXY_ENABLED', 'WEB_PROXY_ALLOWED_HOSTS', 'WEB_PROXY_BLOCKED_HOSTS', 'WEB_PROXY_CONTENT_POLICY', 'WEB_PROXY_BLOCK_ADULT', 'WEB_PROXY_BLOCK_MALICIOUS', 'WEB_PROXY_BLOCK_DANGEROUS_DOWNLOADS'];
 
@@ -228,7 +240,7 @@ try {
   assert.equal(health.status, 200);
   const healthBody = await health.json();
   assert.equal(healthBody.ok, true);
-  assert.equal(healthBody.version, '3.0');
+  assert.equal(healthBody.version, '8.0');
   assert.equal(healthBody.policy.mode, 'general');
   assert.equal(healthBody.policy.blockAdult, true);
   assert.equal(healthBody.policy.blockMalicious, true);
@@ -248,6 +260,33 @@ try {
   assert.equal(healthBody.features.cookieJar, false);
   assert.ok(healthBody.deployment.note.includes('Netlify'));
   assert.ok(healthBody.limits.responseCacheMaxBytes > 0);
+  assert.equal(healthBody.features.duckDuckGoSuggestions, true);
+  assert.ok(healthBody.limits.suggestCacheEntries > 0);
+
+  // ---------- DuckDuckGo autocomplete endpoint (fixed host, cached, bounded) ----------
+  const suggestBefore = suggestFetchLog.length;
+  const sug = await handler(req('?suggest=1&q=web%20dev'), { ip: '127.0.0.50' });
+  assert.equal(sug.status, 200);
+  assert.equal(sug.headers.get('x-proxy-cache'), 'MISS');
+  const sugBody = await sug.json();
+  assert.equal(sugBody.ok, true);
+  assert.equal(sugBody.query, 'web dev');
+  assert.deepEqual(sugBody.suggestions, ['web dev', 'web development']);
+  assert.equal(sug.fetchSequence, undefined);
+  assert.equal(suggestFetchLog.length - suggestBefore, 1, 'first suggestion request calls DuckDuckGo once');
+  assert.ok(suggestFetchLog[suggestFetchLog.length - 1].url.startsWith('https://duckduckgo.com/ac/?q=web%20dev'), 'fixed DuckDuckGo autocomplete host and encoded query');
+  const sugCached = await handler(req('?suggest=1&q=web%20dev'), { ip: '127.0.0.50' });
+  assert.equal(sugCached.headers.get('x-proxy-cache'), 'HIT');
+  assert.equal(suggestFetchLog.length - suggestBefore, 1, 'cached suggestion response avoids a second upstream request');
+  const sugMissing = await handler(req('?suggest=1'), { ip: '127.0.0.50' });
+  assert.equal(sugMissing.status, 400);
+  assert.equal((await sugMissing.json()).code, 'MISSING_QUERY');
+  const sugPost = await handler(req('?suggest=1&q=test', { method: 'POST' }), { ip: '127.0.0.50' });
+  assert.equal(sugPost.status, 405);
+  const longQuery = 'a'.repeat(200);
+  const sugLong = await handler(req('?suggest=1&q=' + longQuery), { ip: '127.0.0.50' });
+  assert.equal(sugLong.status, 200);
+  assert.equal((await sugLong.json()).query.length, 80, 'suggestion query is capped at 80 characters');
 
   // ---------- CORS preflight reflects origins/headers safely ----------
   const optPlain = await handler(req('', { method: 'OPTIONS' }), { ip: '127.0.0.50' });
@@ -648,7 +687,8 @@ try {
   console.log('Web proxy smoke tests passed: general public policy, adult/malicious/download filters, SSRF + DNS pinning/rebinding, IDN, redirects, HTML/CSS/JS-safe rewriting, shim, ranges, HEAD, gzip, charset, cache, dedupe, retries, timeouts, credential stripping, CORS credentials and disabled mode.');
 } finally {
   resetEnv();
-  __setTransportForTests(null);
-  __setDnsLookupForTests(null);
-  __resetProxyInternalState();
+      __setTransportForTests(null);
+    __setDnsLookupForTests(null);
+    __resetProxyInternalState();
+    globalThis.fetch = REAL_FETCH;
 }

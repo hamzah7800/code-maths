@@ -27,7 +27,7 @@
   .icon-btn:focus-visible,.omnibox input:focus-visible,.icon-btn:focus-visible,.cm-btn:focus-visible{outline:2px solid #7fe3ff;outline-offset:2px}
   .icon-btn:disabled{opacity:.32;cursor:not-allowed}
   .icon-btn.active{background:rgba(56,189,248,.22);border-color:rgba(125,220,255,.65)}
-  .omnibox{flex:1 1 340px;min-width:0;display:flex;align-items:center;gap:5px;padding:3px 4px 3px 6px;border-radius:999px;
+  .omnibox{flex:1 1 340px;min-width:0;display:flex;align-items:center;gap:5px;padding:3px 4px 3px 6px;border-radius:999px;position:relative;
     background:rgba(4,11,24,.66);border:1px solid var(--cm-line-strong,#2f5580)}
   .omnibox:focus-within{border-color:rgba(125,225,255,.8);box-shadow:0 0 0 3px rgba(56,189,248,.14)}
   .secure-pill{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;padding:4px 8px;border-radius:999px;border:1px solid rgba(125,190,255,.22);
@@ -43,6 +43,43 @@
   .status-dot{width:7px;height:7px;border-radius:50%;background:#f5b455}
   .status-pill.online .status-dot{background:#5fe3a6}
   .status-pill.offline .status-dot{background:#ff8296}
+  .app-tabs{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+  .app-tab{padding:5px 12px;border-radius:999px;border:1px solid var(--cm-line,#1f3858);background:rgba(255,255,255,.035);color:var(--cm-muted,#9db2d0);font:inherit;font-size:11px;font-weight:800;letter-spacing:.02em;cursor:pointer}
+  .app-tab:hover{color:#fff;border-color:rgba(125,210,255,.45);background:rgba(56,189,248,.08)}
+  .app-tab[aria-selected="true"]{color:#04101f;background:linear-gradient(135deg,#7fe3ff,#38bdf8 55%,#2dd4bf);border-color:transparent}
+  .app-tab:focus-visible{outline:2px solid #7fe3ff;outline-offset:2px}
+  .player-bar{display:none;align-items:center;gap:6px;flex:0 0 auto;padding:6px 8px;border-radius:12px;border:1px solid var(--cm-line,#1f3858);background:rgba(8,17,32,.92)}
+  .player-bar strong{font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto}
+  .player-route{font-size:10px;font-weight:700;color:#8fdcf5;white-space:nowrap}
+  .player-bar .cm-btn{padding:6px 10px;font-size:11px;flex:0 0 auto}
+  #suggestPanel{position:absolute;top:calc(100% + 8px);left:0;right:0;z-index:35;display:none;padding:6px;border-radius:14px;border:1px solid var(--cm-line-strong,#2f5580);background:#0b1a30;box-shadow:0 18px 44px rgba(0,0,0,.55);text-align:left}
+  #suggestPanel.show{display:block}
+  .suggest-head{padding:4px 7px 3px;font-size:9.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--cm-dim,#6f84a4)}
+  .suggest-item{display:flex;align-items:center;gap:7px;width:100%;padding:7px 8px;border:0;border-radius:9px;background:transparent;color:var(--cm-text,#eef6ff);font:inherit;font-size:12px;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+  .suggest-item:hover,.suggest-item:focus-visible{background:rgba(56,189,248,.14);outline:none}
+  .suggest-item small{margin-left:auto;color:var(--cm-dim,#6f84a4);font-size:10px;white-space:nowrap}
+  .suggest-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 7px 2px;border-top:1px solid rgba(125,190,255,.12);margin-top:4px;font-size:10px;color:var(--cm-dim,#6f84a4)}
+  .suggest-clear{border:0;background:transparent;color:#ffd58a;font:inherit;font-size:10px;font-weight:700;cursor:pointer;padding:2px 0}
+  .suggest-clear:hover{text-decoration:underline}
+  .home-history{margin:12px auto 0;max-width:640px;display:flex;align-items:center;gap:6px;justify-content:center;flex-wrap:wrap;font-size:10.5px;color:var(--cm-dim,#6f84a4)}
+  .home-history[hidden]{display:none}
+  .home-history-chip{padding:3px 9px;border-radius:999px;border:1px solid var(--cm-line,#1f3858);background:rgba(255,255,255,.04);color:var(--cm-text,#eef6ff);font:inherit;font-size:10.5px;cursor:pointer;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .home-history-chip:hover{border-color:rgba(125,210,255,.45);background:rgba(56,189,248,.1)}
+  .home-history-clear{border:0;background:transparent;color:#ffd58a;font:inherit;font-size:10.5px;cursor:pointer;text-decoration:underline}
+  .app-panel{position:absolute;inset:0;z-index:8;display:none;flex-direction:column;background:#07090f}
+  .app-panel.show{display:flex}
+  .app-panel-body{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto}
+  .app-frame{flex:1;width:100%;min-height:0;border:0;background:#fff}
+  .xbox-panel{padding:18px;max-width:820px;margin:0 auto;overflow:auto;color:var(--cm-text,#eef6ff)}
+  .xbox-panel h2{margin:0 0 8px;font-size:20px}
+  .xbox-panel p{margin:0 0 10px;font-size:12.5px;line-height:1.6;color:var(--cm-muted,#9db2d0)}
+  .xbox-panel .xbox-facts{padding:11px 12px;border-radius:12px;border:1px solid var(--cm-line,#1f3858);background:rgba(255,255,255,.035);font-size:11.5px;line-height:1.6;margin:0 0 12px}
+  .xbox-panel .xbox-actions{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+  .xbox-caps{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px 12px;border-radius:12px;border:1px solid var(--cm-line,#1f3858);background:rgba(4,11,24,.55);font-size:11px;line-height:1.55;color:#bfeaff;margin:0}
+  .player-mode .topbar,.player-mode .quick-row,.player-mode .app-tabs{display:none}
+  .player-mode .app{padding:0;max-width:none;gap:0}
+  .player-mode .player-bar{display:flex;border-radius:0;border-left:0;border-right:0;border-top:0}
+  .player-mode .viewport{border-radius:0;border-left:0;border-right:0;border-bottom:0;flex:1}
   .quick-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-height:30px}
   .quick-label{font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--cm-dim,#6f84a4)}
   .quick-chip{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;border:1px solid var(--cm-line,#1f3858);
@@ -84,28 +121,39 @@
   .loader.hidden{display:none}
   .loader strong{font-size:15px}
   .loader span{font-size:12px;color:var(--cm-muted,#9db2d0);max-width:520px;line-height:1.5}
-  .diag-panel{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;background:rgba(7,12,22,.97);overflow:hidden}
-  .diag-panel.hidden{display:none}
+  .diag-panel{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;background:rgba(7,12,22,.97);overflow:hidden;opacity:1;visibility:visible;transform:translateY(0);transition:opacity .18s ease,transform .18s ease,visibility .18s ease}
+  .diag-panel.hidden{opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-8px)}
   .diag-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 14px;border-bottom:1px solid var(--cm-line,#1f3858)}
   .diag-head h2{margin:0;font-size:16px;flex:1 1 160px}
   .diag-head .cm-btn{padding:7px 11px;font-size:11.5px}
   .diag-status{padding:8px 14px;font-size:12px;color:var(--cm-muted,#9db2d0);border-bottom:1px solid rgba(125,190,255,.1)}
-  .diag-body{flex:1;min-height:0;overflow:auto;padding:10px 14px 18px}
+  .diag-body{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px 14px 18px}
   .diag-note{font-size:11.5px;color:var(--cm-muted,#9db2d0);line-height:1.5;margin:0 0 10px}
-  .diag-table{width:100%;border-collapse:collapse;font-size:11px}
+  .diag-table{width:100%;min-width:1280px;border-collapse:collapse;font-size:11px}
   .diag-table th,.diag-table td{text-align:left;padding:6px 7px;border-bottom:1px solid rgba(125,190,255,.12);vertical-align:top;overflow-wrap:anywhere}
-  .diag-table th{position:sticky;top:0;background:#0a1628;color:#9db2d0;font-size:10px;text-transform:uppercase;letter-spacing:.06em}
+  .diag-table th{position:sticky;top:0;background:#0a1628;color:#9db2d0;font-size:10px;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;overflow-wrap:normal}
   .diag-table td.ok{color:#8ef0c4}
   .diag-table td.fail{color:#ffa2b1}
   .diag-table td.note{color:#ffd58a}
   .diag-table code{font-size:10px;color:#8fdcf5}
+  .inspect-box{margin-top:12px;padding:10px 12px;border-radius:12px;border:1px solid rgba(125,190,255,.18);background:rgba(4,11,24,.48);opacity:1;transform:translateY(0);transition:opacity .18s ease,transform .18s ease}
+  .inspect-box.hidden{opacity:0;transform:translateY(6px);pointer-events:none;max-height:0;padding-top:0;padding-bottom:0;margin-top:0;border-width:0;overflow:hidden}
+  .inspect-box h3{margin:0 0 6px;font-size:12px}
+  .inspect-box pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:10.5px;line-height:1.5;color:#bfeaff;max-height:260px;overflow:auto}
+  .compat-banner{position:absolute;top:8px;left:10px;right:10px;z-index:7;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:12px;background:rgba(14,31,54,.96);border:1px solid rgba(125,210,255,.35);color:#eef6ff;font-size:11.5px;line-height:1.45;box-shadow:0 10px 28px rgba(0,0,0,.35);opacity:0;transform:translateY(-8px);pointer-events:none;transition:opacity .18s ease,transform .18s ease}
+  .compat-banner.show{opacity:1;transform:translateY(0);pointer-events:auto}
+  .compat-banner.limited{border-color:rgba(245,180,85,.45);background:rgba(38,29,12,.95)}
+  .compat-banner.unsupported{border-color:rgba(255,130,150,.5);background:rgba(46,15,24,.95)}
+  .compat-banner span{flex:1 1 260px;min-width:0}
+  .compat-banner .cm-btn{padding:5px 9px;font-size:10.5px}
   .toast{position:fixed;left:50%;bottom:16px;z-index:30;transform:translate(-50%,12px);opacity:0;pointer-events:none;padding:9px 15px;border-radius:999px;
     background:rgba(8,20,40,.97);border:1px solid var(--cm-line-strong,#2f5580);color:#fff;font-size:12px;font-weight:700;box-shadow:0 12px 30px rgba(0,0,0,.5);transition:opacity .18s,transform .18s;max-width:92vw;text-align:center}
   .toast.show{opacity:1;transform:translate(-50%,0)}
-  .dialog-back{position:fixed;inset:0;z-index:40;background:rgba(2,6,12,.72);display:none;align-items:center;justify-content:center;padding:16px}
-  .dialog-back.show{display:flex}
-  .dialog{width:min(560px,100%);max-height:88vh;overflow:auto;padding:20px;border-radius:18px;background:linear-gradient(160deg,#10213c,#0a1628);
-    border:1px solid var(--cm-line-strong,#2f5580);box-shadow:0 24px 64px rgba(0,0,0,.6)}
+  .dialog-back{position:fixed;inset:0;z-index:40;background:rgba(2,6,12,.72);display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,visibility .18s ease}
+  .dialog-back.show{opacity:1;visibility:visible;pointer-events:auto}
+  .dialog{width:min(660px,100%);max-height:88vh;overflow:auto;padding:20px;border-radius:18px;background:linear-gradient(160deg,#10213c,#0a1628);
+    border:1px solid var(--cm-line-strong,#2f5580);box-shadow:0 24px 64px rgba(0,0,0,.6);transform:translateY(10px) scale(.985);transition:transform .2s ease}
+  .dialog-back.show .dialog{transform:translateY(0) scale(1)}
   .dialog h2{margin:0 0 6px;font-size:18px}
   .dialog p{margin:0 0 10px;color:var(--cm-muted,#9db2d0);font-size:12px;line-height:1.55}
   .dialog label{display:block;margin:12px 0 5px;font-size:11px;font-weight:800;color:var(--cm-muted,#9db2d0);letter-spacing:.03em}
@@ -113,9 +161,73 @@
   .dialog-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
   .dialog-actions .cm-btn{flex:1 1 auto}
   .note{font-size:11px;color:var(--cm-dim,#6f84a4);line-height:1.55;margin-top:10px}
+  .warp-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid var(--cm-line,#1f3858);background:rgba(4,12,26,.45);color:var(--cm-muted,#9db2d0);font-size:10.5px;font-weight:800;cursor:pointer;white-space:nowrap;flex:0 0 auto;transition:border-color .18s ease,background .18s ease,color .18s ease}
+  .warp-pill:hover{border-color:rgba(125,210,255,.5);background:rgba(56,189,248,.1)}
+  .warp-pill .warp-dot{width:7px;height:7px;border-radius:50%;background:#6f84a4;transition:background .18s ease,box-shadow .18s ease}
+  .warp-pill[data-route="warp"]{color:#8ef0c4;border-color:rgba(95,227,166,.4);background:rgba(95,227,166,.08)}
+  .warp-pill[data-route="warp"] .warp-dot{background:#5fe3a6}
+  .warp-pill[data-route="auto"]{color:#8fdcf5;border-color:rgba(125,210,255,.36);background:rgba(56,189,248,.08)}
+  .warp-pill[data-route="auto"] .warp-dot{background:#38bdf8}
+  .warp-pill[data-route="warp-wait"]{color:#ffd58a;border-color:rgba(245,180,85,.4);background:rgba(245,180,85,.08)}
+  .warp-pill[data-route="warp-wait"] .warp-dot{background:#f5b455}
+  .warp-pill[data-route="warp-error"]{color:#ff9aab;border-color:rgba(255,130,150,.4);background:rgba(255,130,150,.08)}
+  .warp-pill[data-route="warp-error"] .warp-dot{background:#ff8296}
+  .warp-section{margin-top:14px;border:1px solid var(--cm-line,#1f3858);border-radius:14px;background:rgba(4,11,24,.34);overflow:hidden;transition:border-color .18s ease,background .18s ease}
+  .warp-section.open{border-color:rgba(125,210,255,.42);background:rgba(7,18,34,.52)}
+  .warp-toggle{width:100%;display:flex;align-items:center;gap:8px;padding:11px 12px;border:0;background:transparent;color:var(--cm-text,#eef6ff);font:inherit;font-size:12.5px;font-weight:800;text-align:left;cursor:pointer}
+  .warp-toggle:hover{background:rgba(56,189,248,.07)}
+  .warp-toggle .warp-dot{width:8px;height:8px;border-radius:50%;background:#6f84a4;flex:0 0 auto}
+  .warp-toggle .warp-dot.connected{background:#5fe3a6}
+  .warp-toggle .warp-dot.error{background:#ff8296}
+  .warp-toggle .warp-dot.available{background:#f5b455}
+  .warp-toggle .chev{margin-left:auto;color:var(--cm-muted,#9db2d0);transition:transform .18s ease}
+  .warp-section.open .warp-toggle .chev{transform:rotate(180deg)}
+  .warp-body{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .22s ease,opacity .18s ease}
+  .warp-section.open .warp-body{grid-template-rows:1fr;opacity:1}
+  .warp-body-inner{overflow:hidden;min-height:0;padding:0 12px}
+  .warp-section.open .warp-body-inner{padding-bottom:12px}
+  .warp-status-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:7px;margin:10px 0}
+  .warp-status-card{padding:8px 9px;border-radius:10px;border:1px solid rgba(125,190,255,.14);background:rgba(255,255,255,.03);min-width:0}
+  .warp-status-card span{display:block;font-size:9.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--cm-dim,#6f84a4);margin-bottom:3px}
+  .warp-status-card strong{display:block;font-size:11.5px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}
+  .warp-status-card strong.ok{color:#8ef0c4}
+  .warp-status-card strong.warn{color:#ffd58a}
+  .warp-status-card strong.bad{color:#ffa2b1}
+  .segmented{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:3px;border:1px solid var(--cm-line-strong,#2f5580);border-radius:11px;background:rgba(4,11,24,.62);margin:7px 0 10px}
+  .segmented-thumb{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 9px) / 3);border-radius:8px;background:rgba(56,189,248,.2);border:1px solid rgba(125,210,255,.46);transition:transform .2s ease,background .2s ease;pointer-events:none}
+  .segmented[data-mode="warp"] .segmented-thumb{transform:translateX(calc(100% + 3px));background:rgba(95,227,166,.17);border-color:rgba(95,227,166,.45)}
+  .segmented[data-mode="auto"] .segmented-thumb{transform:translateX(calc(200% + 6px));background:rgba(125,210,255,.16);border-color:rgba(125,210,255,.42)}
+  .segmented button{position:relative;z-index:1;padding:7px 4px;border:0;border-radius:8px;background:transparent;color:var(--cm-muted,#9db2d0);font:inherit;font-size:11px;font-weight:800;cursor:pointer;transition:color .18s ease}
+  .segmented button[aria-pressed="true"]{color:#fff}
+  .segmented button:hover{color:#fff}
+  .warp-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .warp-grid .full{grid-column:1/-1}
+  .warp-check{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;font-weight:700;color:var(--cm-text,#eef6ff)}
+  .warp-check input{width:16px;height:16px;accent-color:#38bdf8;flex:0 0 auto}
+  .warp-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+  .warp-actions .cm-btn{padding:7px 10px;font-size:11.5px}
+  .warp-notice{display:grid;grid-template-rows:0fr;opacity:0;overflow:hidden;border-radius:10px;transition:grid-template-rows .2s ease,opacity .18s ease,margin .18s ease;margin-top:0}
+  .warp-notice.show{grid-template-rows:1fr;opacity:1;margin-top:9px}
+  .warp-notice > div{min-height:0;padding:0 10px;font-size:11.5px;line-height:1.5}
+  .warp-notice.show > div{padding:8px 10px}
+  .warp-notice.success{background:rgba(95,227,166,.1);border:1px solid rgba(95,227,166,.32);color:#b7f7da}
+  .warp-notice.error{background:rgba(255,130,150,.1);border:1px solid rgba(255,130,150,.36);color:#ffc2cd}
+  .warp-notice.checking{background:rgba(56,189,248,.1);border:1px solid rgba(125,210,255,.3);color:#bfeaff}
+  .warp-details{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .2s ease,opacity .18s ease}
+  .warp-details.open{grid-template-rows:1fr;opacity:1}
+  .warp-details-inner{overflow:hidden;min-height:0}
+  .warp-details-toggle{margin-top:8px;padding:0;border:0;background:transparent;color:#8fdcf5;font:inherit;font-size:11px;font-weight:700;cursor:pointer}
+  .warp-details-toggle:hover{text-decoration:underline}
+  .warp-detail-line{font-size:11px;line-height:1.55;color:var(--cm-muted,#9db2d0);margin:7px 0 0;overflow-wrap:anywhere}
+  .warp-section .note strong{color:var(--cm-text,#eef6ff)}
+  .warp-section code{color:#8fdcf5}
   .app:fullscreen{border-radius:0;padding:5px}
   .app:fullscreen .viewport{border-radius:10px}
   @media (max-width:900px){
+    .app-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+    .app-tabs::-webkit-scrollbar{display:none}
+    .app-tab{white-space:nowrap}
+    .player-route{display:none}
     .brand-text{display:none}
     .topbar{gap:5px;padding:6px 7px;border-radius:14px}
     .omnibox{order:9;flex:1 1 100%}
@@ -125,6 +237,8 @@
     .quick-row::-webkit-scrollbar{display:none}
     .quick-chip{white-space:nowrap}
     .icon-btn{width:32px;height:32px}
+    .warp-pill{padding:4px 8px;font-size:10px}
+    .warp-grid{grid-template-columns:1fr}
   }
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
@@ -148,11 +262,13 @@
     <form class="omnibox" id="omniboxForm" role="search" autocomplete="off">
       <span id="securePill" class="secure-pill" title="Security indicator"><span id="secureIcon" aria-hidden="true">🔒</span><span id="secureText">Proxy</span></span>
       <label for="addressInput" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Search or type a web address</label>
-      <input id="addressInput" type="text" inputmode="url" placeholder="Search the web or type a URL…" spellcheck="false" autocapitalize="off" />
+      <input id="addressInput" type="text" inputmode="url" placeholder="Search DuckDuckGo or type a URL…" spellcheck="false" autocapitalize="off" autocomplete="off" aria-controls="suggestPanel" aria-expanded="false" />
       <button id="copyUrlBtn" class="icon-btn" type="button" title="Copy URL" aria-label="Copy URL">⧉</button>
       <button id="goBtn" class="cm-btn cm-btn-primary" type="submit">Go</button>
+      <div id="suggestPanel" role="listbox" aria-label="DuckDuckGo suggestions and search history"></div>
     </form>
     <span id="statusPill" class="status-pill" aria-live="polite"><span class="status-dot" aria-hidden="true"></span><span id="statusText">Checking proxy…</span></span>
+    <button id="warpPill" class="warp-pill" type="button" data-route="normal" title="WARP routing — open WARP settings" aria-label="Open WARP settings"><span class="warp-dot" aria-hidden="true"></span><span id="warpPillText">WARP: Normal</span></button>
     <div class="nav-btns" role="group" aria-label="Page and window">
       <button id="openOriginalBtn" class="icon-btn" type="button" title="Open original website" aria-label="Open original website">↗</button>
       <button id="fullscreenBtn" class="icon-btn" type="button" title="Fullscreen" aria-label="Fullscreen">⛶</button>
@@ -164,21 +280,53 @@
     </div>
   </header>
 
+  <nav class="app-tabs" id="appTabs" role="tablist" aria-label="Code Maths applications">
+    <button class="app-tab" type="button" role="tab" data-app-tab="browse" aria-selected="true">Browse</button>
+    <button class="app-tab" type="button" role="tab" data-app-tab="games" aria-selected="false">Games</button>
+    <button class="app-tab" type="button" role="tab" data-app-tab="koma" aria-selected="false">Koma</button>
+    <button class="app-tab" type="button" role="tab" data-app-tab="anix" aria-selected="false">Anix</button>
+    <button class="app-tab" type="button" role="tab" data-app-tab="xbox" aria-selected="false">Xbox Cloud Gaming</button>
+  </nav>
+
+  <div class="player-bar" id="playerBar" aria-label="External game player controls">
+    <strong id="playerTitle">Game player</strong>
+    <span class="player-route" id="playerRoute">Routed through Web Proxy</span>
+    <button id="playerBackBtn" class="cm-btn" type="button">← Games hub</button>
+    <button id="playerReloadBtn" class="cm-btn" type="button">Reload</button>
+    <button id="playerFullscreenBtn" class="cm-btn" type="button">Fullscreen</button>
+    <button id="playerExitBtn" class="cm-btn" type="button">Exit</button>
+  </div>
+
   <div class="quick-row" id="quickRow" aria-label="Quick links"></div>
 
   <main class="viewport" id="viewport">
     <div id="progressBar" class="progress hidden" aria-hidden="true"><span></span></div>
+    <div id="compatBanner" class="compat-banner" role="status" aria-live="polite" aria-hidden="true">
+      <span id="compatBannerText"></span>
+      <button id="compatOpenBtn" class="cm-btn" type="button">Open original ↗</button>
+      <button id="compatDismissBtn" class="cm-btn" type="button">Dismiss</button>
+    </div>
     <iframe id="frame" title="Web proxy viewport" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals allow-pointer-lock allow-presentation" allow="fullscreen; autoplay; clipboard-read; clipboard-write; encrypted-media" referrerpolicy="no-referrer"></iframe>
+
+    <section class="app-panel" id="appPanel" aria-label="Built-in application tab">
+      <div class="app-panel-body" id="appPanelBody"></div>
+    </section>
 
     <div class="stage" id="stage">
       <div class="home" id="home">
-        <span class="cm-pill">Omnibox · Web Proxy 3.0</span>
+        <span class="cm-pill">Omnibox · Web Proxy 8.0</span>
         <h1>Browse ordinary websites in <span>one clean window.</span></h1>
         <p>Type a web address to open a public website through the proxy, or type words to search. Private networks and dangerous destinations are blocked, cookies and logins are never forwarded, and protected media services should be opened directly.</p>
         <form class="home-form" id="homeForm">
           <input id="homeInput" class="cm-input" type="text" placeholder="e.g. wikipedia.org or science quiz" spellcheck="false" autocomplete="off" aria-label="Search or enter a web address" />
           <button class="cm-btn cm-btn-primary" type="submit">Open ↗</button>
         </form>
+        <div class="home-history" id="homeHistory" hidden>
+          <span>Recent searches</span>
+          <span id="homeHistoryChips" style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:center"></span>
+          <button class="home-history-clear" id="clearHomeHistoryBtn" type="button">Clear</button>
+        </div>
+        <p class="note">DuckDuckGo is the default search engine. Type at least two characters for suggestions; your search history stays in this browser until you clear it.</p>
         <div id="homeCards" class="home-cards"></div>
         <p class="note" id="homeNote"></p>
       </div>
@@ -194,17 +342,26 @@
         <h2>Proxy diagnostics</h2>
         <button id="runDiagBtn" class="cm-btn cm-btn-primary" type="button">Run all tests</button>
         <button id="probePageBtn" class="cm-btn" type="button">Probe current page</button>
+        <button id="inspectPageBtn" class="cm-btn" type="button">Inspect current page</button>
+        <button id="retestFailedBtn" class="cm-btn" type="button">Retest failed</button>
+        <button id="copyDiagBtn" class="cm-btn" type="button">Copy logs</button>
+        <button id="clearDiagBtn" class="cm-btn" type="button">Clear logs</button>
+        <button id="exportDiagBtn" class="cm-btn" type="button">Export diagnostics</button>
         <button id="closeDiagBtn" class="cm-btn" type="button">Close</button>
       </div>
       <div class="diag-status" id="diagStatus">Run the tests to measure real requests. Mocked unit tests are separate from these live checks.</div>
       <div class="diag-body">
-        <p class="diag-note">Each row shows a real request through the proxy. <strong>Proxy/policy</strong> errors carry an <code>X-Proxy-Error-Code</code>; upstream errors show the website's HTTP status without a proxy code. WebGL and WebRTC are tested in this browser. Cookie forwarding is disabled by design, so sign-in sessions cannot work through the proxy.</p>
+        <p class="diag-note">Each row shows a real request or component check. <strong>Proxy/policy</strong> errors carry an <code>X-Proxy-Error-Code</code>; upstream errors show the website's HTTP status without a proxy code. DNS, backend health, cache reuse, HTML/CSS/JS/image/font/binary/range, WebSocket capability, WebGL and WebRTC are tested separately. Cookie forwarding is disabled by design, so sign-in sessions cannot work through the proxy; WebSocket upgrades, WebRTC media and DRM are not tunnelled.</p>
         <table class="diag-table" id="diagTable">
           <thead><tr>
             <th>Test</th><th>Requested website</th><th>Resolved destination</th><th>Status</th><th>Time</th><th>MIME type</th><th>Size</th><th>Cache</th><th>Redirects</th><th>Error details</th>
           </tr></thead>
           <tbody id="diagnosticsBody"></tbody>
         </table>
+        <div class="inspect-box hidden" id="inspectBox">
+          <h3>Page inspection</h3>
+          <pre id="inspectOutput"></pre>
+        </div>
       </div>
     </section>
   </main>
@@ -220,11 +377,70 @@
     <input id="backendInput" type="url" placeholder="Leave blank for same-origin /api/web" spellcheck="false" />
     <label for="engineSelect">Search engine</label>
     <select id="engineSelect"></select>
+    <p class="note" id="searchPrivacyNote">DuckDuckGo is the default search engine. Suggestions use the fixed DuckDuckGo autocomplete endpoint only after you type. Search history is stored only in this browser; privacy controls never send browsing history anywhere.</p>
+    <div class="dialog-actions" style="margin-top:8px">
+      <button id="clearSearchHistorySettings" class="cm-btn" type="button">Clear search history</button>
+    </div>
+
+    <section class="warp-section" id="warpSection" aria-labelledby="warpSectionTitle">
+      <button class="warp-toggle" id="warpSectionToggle" type="button" aria-expanded="false" aria-controls="warpBody">
+        <span class="warp-dot" id="warpSectionDot"></span>
+        <span id="warpSectionTitle">Cloudflare WARP gateway</span>
+        <span class="chev" aria-hidden="true">⌄</span>
+      </button>
+      <div class="warp-body" id="warpBody">
+        <div class="warp-body-inner">
+          <p class="note" style="margin-top:0">WARP runs on a separate long-running gateway host. Netlify Functions cannot run a persistent WARP tunnel. The normal proxy stays the fallback.</p>
+          <label class="warp-check" for="warpEnabledInput"><input id="warpEnabledInput" type="checkbox" autocomplete="off" /><span>Enable WARP gateway integration</span></label>
+          <div class="warp-grid">
+            <div class="full">
+              <label for="warpGatewayInput">WARP gateway URL</label>
+              <input id="warpGatewayInput" type="url" placeholder="https://warp-gateway.example.com" spellcheck="false" autocomplete="off" />
+            </div>
+            <div class="full">
+              <label for="warpTokenInput">Gateway access token (optional)</label>
+              <input id="warpTokenInput" type="password" placeholder="Kept in this tab only, never saved to disk" spellcheck="false" autocomplete="off" />
+            </div>
+          </div>
+          <label>Routing mode</label>
+          <div class="segmented" id="warpModeControl" data-mode="normal" role="group" aria-label="WARP routing mode">
+            <span class="segmented-thumb" aria-hidden="true"></span>
+            <button type="button" data-warp-mode="normal" aria-pressed="true">Normal proxy</button>
+            <button type="button" data-warp-mode="warp" aria-pressed="false">WARP gateway</button>
+            <button type="button" data-warp-mode="auto" aria-pressed="false">Automatic</button>
+          </div>
+          <div class="warp-status-grid">
+            <div class="warp-status-card"><span>WARP availability</span><strong id="warpAvailability">Not configured</strong></div>
+            <div class="warp-status-card"><span>Connection status</span><strong id="warpConnection">Not connected</strong></div>
+            <div class="warp-status-card"><span>Gateway status</span><strong id="warpGatewayStatus">Not checked</strong></div>
+            <div class="warp-status-card"><span>Current routing mode</span><strong id="warpRoutingMode">Normal proxy</strong></div>
+            <div class="warp-status-card"><span>Last health check</span><strong id="warpLastCheck">Never</strong></div>
+            <div class="warp-status-card"><span>Latency</span><strong id="warpLatency">Not measured</strong></div>
+          </div>
+          <div id="warpNotice" class="warp-notice" role="status" aria-live="polite"><div id="warpNoticeText"></div></div>
+          <div class="warp-actions">
+            <button id="warpCheckBtn" class="cm-btn" type="button">Check WARP connection</button>
+            <button id="warpTestBtn" class="cm-btn" type="button">Test connection</button>
+            <button id="warpNormalBtn" class="cm-btn" type="button">Return to normal proxy routing</button>
+          </div>
+          <button class="warp-details-toggle" id="warpDetailsToggle" type="button" aria-expanded="false" aria-controls="warpDetails">Show connection details</button>
+          <div class="warp-details" id="warpDetails">
+            <div class="warp-details-inner">
+              <p class="warp-detail-line" id="warpError">No connection errors.</p>
+              <p class="warp-detail-line" id="warpDetailsText">WARP is confirmed only when the gateway reaches its local WARP proxy and Cloudflare's trace endpoint through the tunnel reports warp=on or warp=plus. A configured URL alone never shows WARP as connected.</p>
+              <p class="warp-detail-line">Cloud gaming note: an HTTP proxy gateway does not carry UDP or WebRTC media. Xbox Cloud Gaming and GeForce NOW still need their official site and a real device-level WARP connection; HTML5 and WebGL games use normal HTTP assets and stay limited by the proxy sandbox.</p>
+            </div>
+          </div>
+          <p class="note">The gateway access token is stored in this tab's session memory only. Clear browsing session removes it. WARP client credentials never enter the browser or this proxy.</p>
+        </div>
+      </div>
+    </section>
+
     <div class="note" id="policyNote">
       <strong>Netlify:</strong> deploy this repo. <code>/api/web</code> is served by <code>netlify/functions/web.mjs</code>.<br>
       <strong>Local / own server:</strong> run <code>node proxy-server.mjs</code> and open <code>http://localhost:8787/proxy/</code>.<br>
       <strong>GitHub Pages:</strong> GitHub Pages cannot run server code. Deploy the same repo to Netlify (or host the backend anywhere) and paste its full endpoint URL above.<br>
-      <strong>Limits:</strong> cookies and logins are never forwarded; WebRTC media is not tunnelled; DRM and anti-bot protections are never bypassed. Use <em>Open original website</em> for Xbox Cloud Gaming, GeForce NOW and protected video.
+      <strong>Limits:</strong> cookies and logins are never forwarded; WebRTC media is not tunnelled; DRM and anti-bot protections are never bypassed. External games use the proxy player, except Street Fighter which opens directly. Use <em>Open original website</em> for Xbox Cloud Gaming, GeForce NOW and protected video.
     </div>
     <div class="dialog-actions">
       <button id="testBackendBtn" class="cm-btn" type="button">Test connection</button>
@@ -245,6 +461,9 @@
   };
   var SETTINGS_KEY = 'cm.proxy.settings.v1';
   var SESSION_KEY = 'cm.proxy.session.v1';
+  var WARP_TOKEN_KEY = 'cm.proxy.warp.token.v1';
+  var SEARCH_HISTORY_KEY = 'cm.proxy.searchHistory.v1';
+  var SEARCH_HISTORY_MAX = 20;
   var ERROR_MESSAGES = {
     MISSING_URL: 'No address was given to the proxy.',
     INVALID_URL: 'That is not a valid web address.',
@@ -267,7 +486,10 @@
     TOO_MANY_REDIRECTS: 'The website redirected too many times.',
     BAD_REDIRECT: 'The website returned an invalid redirect.',
     DISABLED: 'The web proxy is disabled on this deployment.',
-    CANCELLED: 'The request was cancelled.'
+    CANCELLED: 'The request was cancelled.',
+    WARP_UNAVAILABLE: 'The WARP gateway could not establish a connection through Cloudflare WARP.',
+    WARP_NOT_CONFIGURED: 'Enter a valid WARP gateway URL in Settings, or switch to Normal proxy.',
+    WARP_ROUTE_UNAVAILABLE: 'The WARP gateway is connected, but the page route is not ready yet. Check the gateway token or session.'
   };
   var state = {
     backend: '',
@@ -282,26 +504,93 @@
     loadTimer: 0,
     pendingOriginal: '',
     diagRows: [],
+    diagDescriptors: {},
+    inspectCache: {},
+    lastInspect: null,
+    compatDismissed: {},
+    compatSeq: 0,
     diagnosticsOpen: false,
     diagPrevFrame: false,
     diagRunning: false,
-    lastLoadStart: 0
+    lastLoadStart: 0,
+    loadSeq: 0,
+    lastProbe: null,
+    activeRoute: '',
+    activeProxyBase: '',
+    offlineNote: '',
+    searchHistory: [],
+    suggest: { seq: 0, timer: 0, items: [], query: '', loading: false },
+    activeTab: 'browse',
+    appFrames: {},
+    playerMode: null,
+    warp: createWarpState()
   };
   var $ = function (id) { return document.getElementById(id); };
 
+  function createWarpState() {
+    return {
+      enabled: false,
+      mode: 'normal',
+      gatewayUrl: '',
+      token: '',
+      checkSeq: 0,
+      gatewayOk: false,
+      warp: null,
+      checking: false,
+      checkPromise: null,
+      lastChecked: 0,
+      lastError: '',
+      clientLatencyMs: null,
+      testLatencyMs: null,
+      proxyBase: '',
+      sessionExpiresAt: 0
+    };
+  }
+  function validWarpMode(mode) {
+    return mode === 'warp' || mode === 'auto' || mode === 'normal' ? mode : 'normal';
+  }
+  function normalizeGatewayUrl(raw) {
+    var value = String(raw == null ? '' : raw).trim();
+    if (!value) return '';
+    try {
+      var u = new URL(value, location.href);
+      var localHttp = u.protocol === 'http:' && ['localhost', '127.0.0.1', '::1', '[::1]'].indexOf(u.hostname.toLowerCase()) !== -1;
+      if (u.protocol !== 'https:' && !localHttp) return '';
+      if (u.username || u.password) return '';
+      u.hash = '';
+      u.search = '';
+      return u.href.replace(/\/+$/, '');
+    } catch (e) { return ''; }
+  }
+
   function loadSettings() {
     state.backend = CFG.backendUrl || '';
-    try {
-      var saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
-      if (saved) {
-        if (typeof saved.backend === 'string') state.backend = saved.backend.trim();
-        if (typeof saved.engine === 'string' && SEARCH[saved.engine]) state.engine = saved.engine;
-      }
-    } catch (e) {}
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null'); } catch (e) { saved = null; }
+    if (saved) {
+      if (typeof saved.backend === 'string') state.backend = saved.backend.trim();
+      if (typeof saved.engine === 'string' && SEARCH[saved.engine]) state.engine = saved.engine;
+      if (typeof saved.warpEnabled === 'boolean') state.warp.enabled = saved.warpEnabled;
+      if (typeof saved.warpMode === 'string') state.warp.mode = validWarpMode(saved.warpMode);
+      if (typeof saved.warpGatewayUrl === 'string') state.warp.gatewayUrl = normalizeGatewayUrl(saved.warpGatewayUrl) || saved.warpGatewayUrl.trim();
+    }
+    try { state.warp.token = sessionStorage.getItem(WARP_TOKEN_KEY) || ''; } catch (e) {}
     if (!SEARCH[state.engine]) state.engine = Object.keys(SEARCH)[0];
   }
   function saveSettings() {
-    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ backend: state.backend, engine: state.engine })); } catch (e) {}
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+        backend: state.backend,
+        engine: state.engine,
+        warpEnabled: state.warp.enabled,
+        warpMode: validWarpMode(state.warp.mode),
+        warpGatewayUrl: state.warp.gatewayUrl
+      }));
+    } catch (e) {}
+    try {
+      if (state.warp.token) sessionStorage.setItem(WARP_TOKEN_KEY, state.warp.token);
+      else sessionStorage.removeItem(WARP_TOKEN_KEY);
+    } catch (e) {}
   }
   function loadSession() {
     try {
@@ -368,9 +657,460 @@
       return u.href;
     } catch (e) { return defaultEndpoint(); }
   }
+  function buildProxyUrl(base, target) {
+    return base + (base.includes('?') ? '&' : '?') + 'url=' + encodeURIComponent(target);
+  }
   function proxyUrlFor(target) {
-    var ep = endpoint();
-    return ep + (ep.includes('?') ? '&' : '?') + 'url=' + encodeURIComponent(target);
+    var route = resolvedProxyBase(target);
+    return buildProxyUrl(route.base || endpoint(), target);
+  }
+
+  function warpConfigured() {
+    return Boolean(state.warp.enabled && normalizeGatewayUrl(state.warp.gatewayUrl));
+  }
+  function warpConfirmed() {
+    var warp = state.warp.warp;
+    return Boolean(state.warp.gatewayOk && warp && warp.connected === true && warp.confirmed === true);
+  }
+  function warpRouteUsable() {
+    var expiresAt = Number(state.warp.sessionExpiresAt) || 0;
+    return Boolean(warpConfigured() && warpConfirmed() && state.warp.proxyBase && (!expiresAt || Date.now() < expiresAt - 15000));
+  }
+  function gatewayBase() { return normalizeGatewayUrl(state.warp.gatewayUrl); }
+  function gatewayUrlFor(path) {
+    var base = gatewayBase();
+    return base ? base + path : '';
+  }
+  function gatewayHeaders(extra) {
+    var headers = extra || {};
+    if (state.warp.token) headers['X-Warp-Gateway-Token'] = state.warp.token;
+    return headers;
+  }
+  function gatewayHostLabel() {
+    try { return new URL(gatewayBase()).host; } catch (e) { return gatewayBase() ? 'gateway' : 'not configured'; }
+  }
+  function formatCheckedTime(ts) {
+    if (!ts) return 'Never';
+    try { return new Date(ts).toLocaleTimeString(); } catch (e) { return 'Just now'; }
+  }
+
+  function routingModeLabel() {
+    var w = state.warp;
+    if (!w.enabled) return 'Normal proxy (WARP disabled)';
+    if (w.mode === 'normal') return 'Normal proxy';
+    if (!warpConfigured()) return w.mode === 'warp' ? 'WARP gateway (not configured)' : 'Automatic (normal proxy; gateway not configured)';
+    if (w.mode === 'warp') return warpRouteUsable() ? 'WARP gateway' : 'WARP gateway (not ready)';
+    return warpRouteUsable() ? 'Automatic — using WARP gateway' : 'Automatic — using normal proxy';
+  }
+
+  function resolvedProxyBase(target) {
+    var normalBase = endpoint();
+    var w = state.warp;
+    if (isObviouslyPrivate(target)) {
+      if (w.enabled && w.mode === 'warp') {
+        return { mode: 'warp', base: '', blockedPrivate: true, reason: 'Private, loopback and internal destinations never use the WARP gateway.' };
+      }
+      return { mode: 'normal', base: normalBase };
+    }
+    if (!w.enabled || w.mode === 'normal') return { mode: 'normal', base: normalBase };
+    if (!warpConfigured()) {
+      if (w.mode === 'auto') return { mode: 'normal', base: normalBase, fallbackReason: 'WARP gateway URL is not configured.' };
+      return { mode: 'warp', base: '', reason: 'WARP gateway URL is not configured.' };
+    }
+    if (warpRouteUsable()) return { mode: 'warp', base: w.proxyBase };
+    if (w.mode === 'auto') return { mode: 'normal', base: normalBase, fallbackReason: w.lastError || 'WARP gateway is not confirmed.' };
+    return { mode: 'warp', base: '', reason: w.checking ? 'The WARP gateway is still being checked.' : (w.lastError || 'WARP gateway is not confirmed as connected.') };
+  }
+
+  function ensureNormalBackend() {
+    if (state.backendOnline) return Promise.resolve({ mode: 'normal', base: endpoint() });
+    return checkBackend(true).then(function (ok) {
+      if (ok) return { mode: 'normal', base: endpoint() };
+      return {
+        mode: 'normal',
+        base: '',
+        error: {
+          title: 'Proxy backend is not reachable',
+          message: 'This static site has no server of its own, so it needs a proxy backend to open web pages. Start the local server or deploy the Netlify function, then set the backend URL in Settings.',
+          code: endpoint()
+        }
+      };
+    });
+  }
+
+  function ensureRouteFor(target) {
+    var w = state.warp;
+    if (isObviouslyPrivate(target)) {
+      if (w.enabled && w.mode === 'warp') {
+        return Promise.resolve({
+          mode: 'warp',
+          base: '',
+          error: {
+            title: 'Blocked address',
+            message: 'Private, loopback, internal and non-standard-port destinations are never routed through the WARP gateway.',
+            code: 'PRIVATE_IP'
+          }
+        });
+      }
+      return ensureNormalBackend();
+    }
+    if (!w.enabled || w.mode === 'normal') {
+      return ensureNormalBackend().then(function (route) {
+        if (route.base) route.mode = 'normal';
+        return route;
+      });
+    }
+    if (!warpConfigured()) {
+      if (w.mode === 'auto') {
+        return ensureNormalBackend().then(function (route) {
+          if (route.base) {
+            route.mode = 'normal';
+            route.fallbackReason = 'Automatic mode: WARP gateway is not configured, so normal proxy is used.';
+          }
+          return route;
+        });
+      }
+      return Promise.resolve({
+        mode: 'warp',
+        base: '',
+        error: {
+          title: 'WARP gateway not configured',
+          message: 'Enter a valid HTTPS WARP gateway URL in Settings, or switch to Normal proxy. No page was routed through the normal proxy in WARP-only mode.',
+          code: 'WARP_NOT_CONFIGURED'
+        }
+      });
+    }
+    var fresh = w.lastChecked && (Date.now() - w.lastChecked) < 30000;
+    var ready = (warpRouteUsable() && fresh) ? Promise.resolve(true) : checkWarpConnection(true, true);
+    return ready.then(function () {
+      if (warpRouteUsable()) return { mode: 'warp', base: w.proxyBase };
+      if (w.mode === 'auto') {
+        return ensureNormalBackend().then(function (route) {
+          if (route.base) {
+            route.mode = 'normal';
+            route.fallbackReason = w.lastError || 'WARP gateway is unavailable or not confirmed.';
+          }
+          return route;
+        });
+      }
+      return {
+        mode: 'warp',
+        base: '',
+        error: {
+          title: 'WARP gateway unavailable',
+          message: (w.lastError || 'The WARP gateway is not confirmed as connected.') + ' No page was loaded through the normal proxy in WARP-only mode. Switch to Normal proxy or Automatic in Settings.',
+          code: warpConfirmed() ? 'WARP_ROUTE_UNAVAILABLE' : 'WARP_UNAVAILABLE'
+        }
+      };
+    });
+  }
+
+  function updateHomeNote(message) {
+    var note = $('homeNote');
+    if (!note) return;
+    if (message) state.offlineNote = message;
+    if (!state.backendOnline) {
+      note.textContent = (state.offlineNote || 'Proxy backend is offline.') + (state.warp.enabled && state.warp.mode !== 'normal' ? ' WARP route: ' + routingModeLabel() + '.' : '');
+      return;
+    }
+    var policy = (state.health && state.health.policy) || {};
+    var mode = policy.mode || 'general';
+    var policyText = mode === 'general'
+      ? 'General public websites are allowed. Adult content, known-malicious domains and dangerous downloads are blocked by policy; the filters are heuristic and can miss or over-block.'
+      : mode === 'allowlist'
+        ? 'Restricted allowlist mode is active on the server.'
+        : 'Content filtering is off on the server; network safety blocks remain.';
+    note.textContent = 'Current route: ' + routingModeLabel() + '. Proxy endpoint: ' + endpoint() + ' · ' + policyText +
+      ' Cookies and logins are never forwarded, and WebRTC media is not tunnelled — use Open original for Xbox Cloud Gaming, GeForce NOW and protected video.';
+  }
+
+  function showWarpNotice(kind, text) {
+    var notice = $('warpNotice');
+    var label = $('warpNoticeText');
+    if (!notice || !label) return;
+    label.textContent = text || '';
+    notice.className = 'warp-notice' + (text ? ' ' + (kind || 'checking') : '');
+    if (text) { void notice.offsetWidth; notice.classList.add('show'); }
+    else notice.classList.remove('show');
+  }
+
+  function renderWarpPill() {
+    var pill = $('warpPill');
+    var text = $('warpPillText');
+    if (!pill || !text) return;
+    var w = state.warp;
+    var route = 'normal';
+    var label = 'WARP: Off';
+    if (w.enabled) {
+      if (w.mode === 'normal') {
+        label = 'WARP: Normal';
+      } else if (w.mode === 'auto') {
+        route = warpRouteUsable() ? 'auto' : 'normal';
+        label = warpRouteUsable() ? 'WARP: Auto → WARP' : 'WARP: Auto → Normal';
+      } else if (warpRouteUsable()) {
+        route = 'warp';
+        label = 'WARP: Connected';
+      } else if (w.checking) {
+        route = 'warp-wait';
+        label = 'WARP: Checking';
+      } else if (warpConfirmed()) {
+        route = 'warp-error';
+        label = 'WARP: Setup needed';
+      } else {
+        route = 'warp-error';
+        label = 'WARP: Unavailable';
+      }
+    }
+    pill.dataset.route = route;
+    text.textContent = label;
+    pill.title = 'Routing: ' + routingModeLabel() + '. Open WARP settings.';
+  }
+
+  function renderWarpUi() {
+    var w = state.warp;
+    var configured = warpConfigured();
+    var warp = w.warp || null;
+    var confirmed = warpConfirmed();
+    var usable = warpRouteUsable();
+
+    var control = $('warpModeControl');
+    if (control) control.dataset.mode = validWarpMode(w.mode);
+    var modeButtons = document.querySelectorAll('#warpModeControl [data-warp-mode]');
+    for (var i = 0; i < modeButtons.length; i++) {
+      var btn = modeButtons[i];
+      var on = btn.getAttribute('data-warp-mode') === validWarpMode(w.mode);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.disabled = Boolean(w.checking);
+    }
+    var dot = $('warpSectionDot');
+    if (dot) dot.className = 'warp-dot' + (w.checking ? '' : confirmed ? (usable ? ' connected' : ' available') : (configured && w.lastChecked ? ' error' : ''));
+
+    var avail = $('warpAvailability');
+    if (avail) {
+      if (!configured) { avail.textContent = w.enabled ? 'Gateway URL needed' : 'Disabled — not configured'; avail.className = 'warn'; }
+      else if (w.checking) { avail.textContent = 'Checking gateway…'; avail.className = 'warn'; }
+      else if (warp && warp.available === true) { avail.textContent = 'Available (local WARP proxy reachable)'; avail.className = 'ok'; }
+      else if (warp && warp.configured === true) { avail.textContent = 'Unavailable (local WARP proxy not reachable)'; avail.className = 'bad'; }
+      else if (w.lastChecked) { avail.textContent = 'Gateway health check failed'; avail.className = 'bad'; }
+      else { avail.textContent = 'Not checked yet'; avail.className = 'warn'; }
+    }
+
+    var conn = $('warpConnection');
+    if (conn) {
+      if (!configured) { conn.textContent = 'Not connected'; conn.className = ''; }
+      else if (w.checking) { conn.textContent = 'Checking…'; conn.className = 'warn'; }
+      else if (confirmed) { conn.textContent = usable ? 'Connected — confirmed by gateway' : 'Confirmed, but route session not ready'; conn.className = usable ? 'ok' : 'warn'; }
+      else if (warp && warp.connected === true) { conn.textContent = 'Not confirmed'; conn.className = 'warn'; }
+      else if (w.lastChecked) { conn.textContent = 'Disconnected'; conn.className = 'bad'; }
+      else { conn.textContent = 'Not checked'; conn.className = ''; }
+    }
+
+    var gw = $('warpGatewayStatus');
+    if (gw) {
+      if (!configured) { gw.textContent = 'Not configured'; gw.className = ''; }
+      else if (w.checking) { gw.textContent = 'Checking ' + gatewayHostLabel() + '…'; gw.className = 'warn'; }
+      else if (w.gatewayOk) { gw.textContent = 'Online — ' + gatewayHostLabel(); gw.className = 'ok'; }
+      else if (w.lastChecked) { gw.textContent = 'Offline — ' + gatewayHostLabel(); gw.className = 'bad'; }
+      else { gw.textContent = 'Not checked'; gw.className = ''; }
+    }
+
+    var routing = $('warpRoutingMode');
+    if (routing) {
+      routing.textContent = routingModeLabel();
+      routing.className = w.mode === 'normal' || !w.enabled ? '' : (w.mode === 'warp' ? (usable ? 'ok' : 'warn') : (usable ? 'ok' : ''));
+    }
+
+    var last = $('warpLastCheck');
+    if (last) last.textContent = formatCheckedTime(w.lastChecked);
+
+    var lat = $('warpLatency');
+    if (lat) {
+      var parts = [];
+      if (w.clientLatencyMs != null) parts.push('health ' + w.clientLatencyMs + ' ms');
+      if (warp && warp.latencyMs != null) parts.push('WARP probe ' + warp.latencyMs + ' ms');
+      if (warp && warp.checks && warp.checks.proxy && warp.checks.proxy.latencyMs != null) parts.push('proxy port ' + warp.checks.proxy.latencyMs + ' ms');
+      if (warp && warp.checks && warp.checks.trace && warp.checks.trace.latencyMs != null) parts.push('trace ' + warp.checks.trace.latencyMs + ' ms');
+      if (w.testLatencyMs != null) parts.push('test ' + w.testLatencyMs + ' ms');
+      lat.textContent = parts.length ? parts.join(' · ') : 'Not measured';
+    }
+
+    var errEl = $('warpError');
+    if (errEl) {
+      if (w.lastError) { errEl.textContent = 'Last error: ' + w.lastError; errEl.style.color = '#ffc2cd'; }
+      else if (!configured) { errEl.textContent = 'No connection errors. WARP integration is disabled or not configured.'; errEl.style.color = ''; }
+      else if (confirmed) {
+        var where = [warp && warp.egressIp ? 'Egress IP ' + warp.egressIp : '', warp && warp.colo ? 'colo ' + warp.colo : '', warp && warp.warpState ? 'warp=' + warp.warpState : ''].filter(Boolean).join(' · ');
+        errEl.textContent = 'No connection errors.' + (where ? ' ' + where + '.' : '');
+        errEl.style.color = '';
+      } else if (w.checking) { errEl.textContent = 'Checking the gateway…'; errEl.style.color = ''; }
+      else { errEl.textContent = 'No connection errors recorded.'; errEl.style.color = ''; }
+    }
+
+    var details = $('warpDetailsText');
+    if (details) {
+      var text = 'WARP is confirmed only when the gateway reaches its local WARP proxy and Cloudflare\'s trace endpoint through the tunnel reports warp=on or warp=plus. A configured URL alone never shows WARP as connected.';
+      if (w.status) {
+        var authNote = w.status.auth && w.status.auth.required ? ' Gateway token required: ' + (w.token ? 'supplied for this tab (session path only, never in a URL beyond the short-lived session path)' : 'missing') + '.' : ' Gateway token not required.';
+        var proxyNote = w.status.gateway && w.status.gateway.proxyProtocol ? ' Local WARP proxy protocol: ' + w.status.gateway.proxyProtocol + '.' : '';
+        text += authNote + proxyNote;
+      }
+      details.textContent = text;
+    }
+    renderWarpPill();
+    updateHomeNote();
+  }
+
+  function requestWarpSession() {
+    var sessionUrl = gatewayUrlFor('/api/warp/session');
+    if (!sessionUrl) return Promise.resolve(false);
+    return fetch(sessionUrl, {
+      method: 'POST',
+      headers: gatewayHeaders({ 'Accept': 'application/json' }),
+      cache: 'no-store',
+      mode: 'cors',
+      credentials: 'omit'
+    })
+      .then(function (res) {
+        return res.text().then(function (text) {
+          var data = null;
+          try { data = JSON.parse(text); } catch (e) {}
+          if (!res.ok) {
+            var msg = data && data.error ? data.error : ('Gateway session request failed with HTTP ' + res.status + '.');
+            var err = new Error(msg);
+            err.code = (data && data.code) || 'WARP_SESSION_FAILED';
+            throw err;
+          }
+          if (!data || data.ok !== true) throw new Error('The WARP gateway returned an invalid session response.');
+          return data;
+        });
+      })
+      .then(function (data) {
+        var path = typeof data.proxyPath === 'string' ? data.proxyPath : '/api/web';
+        if (path !== '/api/web' && !/^\/api\/web\/s\/[A-Za-z0-9._-]+$/.test(path)) throw new Error('The WARP gateway returned an invalid proxy path.');
+        state.warp.proxyBase = gatewayBase() + path;
+        state.warp.sessionExpiresAt = Number(data.expiresAt) || 0;
+        return true;
+      })
+      .catch(function (err) {
+        state.warp.proxyBase = '';
+        state.warp.sessionExpiresAt = 0;
+        state.warp.lastError = err && err.message ? err.message : 'The WARP gateway session could not be created.';
+        return false;
+      });
+  }
+
+  function checkWarpConnection(silent, force) {
+    if (state.warp.checking) return state.warp.checkPromise || Promise.resolve(warpRouteUsable());
+    var base = gatewayBase();
+    if (!state.warp.enabled || !base) {
+      state.warp.status = null;
+      state.warp.gatewayOk = false;
+      state.warp.warp = null;
+      state.warp.proxyBase = '';
+      state.warp.sessionExpiresAt = 0;
+      state.warp.clientLatencyMs = null;
+      state.warp.lastChecked = Date.now();
+      state.warp.lastError = state.warp.enabled && !base ? 'Enter a valid HTTPS WARP gateway URL (HTTP is allowed only for localhost).' : '';
+      renderWarpUi();
+      if (!silent) showWarpNotice('error', state.warp.lastError || 'Enable WARP gateway integration and enter a gateway URL first.');
+      return Promise.resolve(false);
+    }
+    state.warp.checking = true;
+    state.warp.lastError = '';
+    var checkSeq = ++state.warp.checkSeq;
+    showWarpNotice('checking', 'Checking the WARP gateway and confirming WARP through Cloudflare…');
+    renderWarpUi();
+    var started = performance.now();
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 9000);
+    var url = base + '/api/warp/health' + (force === false ? '' : '?refresh=1');
+    var promise = fetch(url, {
+      cache: 'no-store',
+      mode: 'cors',
+      credentials: 'omit',
+      headers: gatewayHeaders({ 'Accept': 'application/json' }),
+      signal: controller.signal
+    })
+      .then(function (res) {
+        clearTimeout(timer);
+        return res.text().then(function (text) {
+          var data = null;
+          try { data = JSON.parse(text); } catch (e) {}
+          if (!res.ok) {
+            var msg = data && data.error ? data.error : ('Gateway health request returned HTTP ' + res.status + '.');
+            var err = new Error(msg);
+            err.code = (data && data.code) || 'GATEWAY_HTTP_' + res.status;
+            throw err;
+          }
+          if (!data || typeof data !== 'object') throw new Error('The WARP gateway returned an invalid health response.');
+          return data;
+        });
+      })
+      .then(function (data) {
+        if (checkSeq !== state.warp.checkSeq) return false;
+        state.warp.clientLatencyMs = Math.round(performance.now() - started);
+        state.warp.status = data;
+        state.warp.gatewayOk = Boolean(data.gateway && data.gateway.ok === true);
+        state.warp.warp = data.warp && typeof data.warp === 'object' ? data.warp : null;
+        state.warp.lastChecked = Date.now();
+        state.warp.lastError = state.warp.warp && state.warp.warp.error ? String(state.warp.warp.error) : '';
+        if (!state.warp.gatewayOk) {
+          state.warp.proxyBase = '';
+          state.warp.sessionExpiresAt = 0;
+          state.warp.lastError = state.warp.lastError || 'The WARP gateway health response was invalid.';
+          return false;
+        }
+        if (!warpConfirmed()) {
+          state.warp.proxyBase = '';
+          state.warp.sessionExpiresAt = 0;
+          return false;
+        }
+        if (data.auth && data.auth.required && !state.warp.token) {
+          state.warp.proxyBase = '';
+          state.warp.sessionExpiresAt = 0;
+          state.warp.lastError = 'This gateway requires an access token. Enter it in WARP settings and check again.';
+          return false;
+        }
+        return requestWarpSession();
+      })
+      .catch(function (err) {
+        clearTimeout(timer);
+        if (checkSeq !== state.warp.checkSeq) return false;
+        state.warp.clientLatencyMs = Math.round(performance.now() - started);
+        state.warp.status = null;
+        state.warp.gatewayOk = false;
+        state.warp.warp = null;
+        state.warp.proxyBase = '';
+        state.warp.sessionExpiresAt = 0;
+        state.warp.lastChecked = Date.now();
+        state.warp.lastError = err && err.name === 'AbortError' ? 'The WARP gateway health check timed out.' : (err && err.message ? err.message : 'The WARP gateway could not be reached.');
+        return false;
+      })
+      .then(function () {
+        if (checkSeq !== state.warp.checkSeq) return false;
+        state.warp.checking = false;
+        state.warp.checkPromise = null;
+        var usable = warpRouteUsable();
+        renderWarpUi();
+        if (!silent) {
+          if (usable) {
+            var extra = state.warp.status && state.warp.status.warp ? [state.warp.warp && state.warp.warp.colo ? 'colo ' + state.warp.warp.colo : '', state.warp.clientLatencyMs != null ? 'health ' + state.warp.clientLatencyMs + ' ms' : ''].filter(Boolean).join(' · ') : '';
+            showWarpNotice('success', 'WARP connection confirmed by the gateway' + (extra ? ' (' + extra + ')' : '') + '.');
+            showToast('WARP connected');
+          } else if (warpConfirmed()) {
+            showWarpNotice('error', 'WARP is confirmed, but the page route is not ready: ' + (state.warp.lastError || 'session unavailable') + '.');
+            showToast('WARP route not ready');
+          } else {
+            showWarpNotice('error', 'WARP is not connected: ' + (state.warp.lastError || 'gateway or WARP proxy unavailable') + '.');
+            showToast('WARP unavailable');
+          }
+        } else if (!usable && warpConfigured() && state.warp.mode === 'warp') {
+          showWarpNotice('error', 'WARP is not connected: ' + (state.warp.lastError || 'gateway or WARP proxy unavailable') + '.');
+        }
+        return usable;
+      });
+    state.warp.checkPromise = promise;
+    return promise;
   }
 
   function showToast(message) {
@@ -390,6 +1130,233 @@
 
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]); }); }
   function escAttr(v) { return esc(v).replace(/[\r\n]/g, ''); }
+
+  /* ---------- search history + DuckDuckGo suggestions ---------- */
+  function loadSearchHistory() {
+    state.searchHistory = [];
+    try {
+      var saved = JSON.parse(localStorage.getItem(SEARCH_HISTORY_KEY) || '[]');
+      if (Array.isArray(saved)) {
+        state.searchHistory = saved.filter(function (item) { return typeof item === 'string' && item.trim(); }).map(function (item) { return item.trim().slice(0, 80); }).slice(0, SEARCH_HISTORY_MAX);
+      }
+    } catch (e) { state.searchHistory = []; }
+  }
+  function saveSearchHistory() {
+    try { localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(state.searchHistory.slice(0, SEARCH_HISTORY_MAX))); } catch (e) {}
+  }
+  function rememberSearch(query) {
+    var q = String(query || '').trim().slice(0, 80);
+    if (!q) return;
+    state.searchHistory = [q].concat(state.searchHistory.filter(function (item) { return item.toLowerCase() !== q.toLowerCase(); })).slice(0, SEARCH_HISTORY_MAX);
+    saveSearchHistory();
+    renderHomeHistory();
+  }
+  function clearSearchHistory() {
+    state.searchHistory = [];
+    try { localStorage.removeItem(SEARCH_HISTORY_KEY); } catch (e) {}
+    hideSuggestPanel();
+    renderHomeHistory();
+    showToast('Search history cleared');
+  }
+  function renderHomeHistory() {
+    var wrap = $('homeHistory');
+    var chips = $('homeHistoryChips');
+    if (!wrap || !chips) return;
+    chips.innerHTML = '';
+    if (!state.searchHistory.length) { wrap.hidden = true; return; }
+    state.searchHistory.slice(0, 8).forEach(function (q) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'home-history-chip';
+      b.textContent = q;
+      b.title = 'Search again: ' + q;
+      b.addEventListener('click', function () { $('homeInput').value = q; submitRaw(q); });
+      chips.appendChild(b);
+    });
+    wrap.hidden = false;
+  }
+  function looksLikeSearchText(raw) {
+    var v = String(raw || '').trim();
+    if (v.length < 2) return false;
+    if (isBlockedScheme(v) || looksLikeUrl(v) || /^https?:\/\//i.test(v)) return false;
+    return true;
+  }
+  function hideSuggestPanel() {
+    var panel = $('suggestPanel');
+    var input = $('addressInput');
+    if (panel) { panel.classList.remove('show'); panel.innerHTML = ''; }
+    if (input) input.setAttribute('aria-expanded', 'false');
+  }
+  function renderSuggestPanel() {
+    var panel = $('suggestPanel');
+    var input = $('addressInput');
+    if (!panel || !input) return;
+    var q = input.value.trim();
+    if (!looksLikeSearchText(q)) { hideSuggestPanel(); return; }
+    var lower = q.toLowerCase();
+    var historyMatches = state.searchHistory.filter(function (item) { return item.toLowerCase().indexOf(lower) !== -1; }).slice(0, 4);
+    var ddgItems = (state.suggest.query === q) ? state.suggest.items : [];
+    var html = '';
+    if (historyMatches.length) {
+      html += '<div class="suggest-head">Search history</div>';
+      historyMatches.forEach(function (item) {
+        html += '<button class="suggest-item" type="button" role="option" data-suggest="' + escAttr(item) + '"><span>' + esc(item) + '</span><small>History</small></button>';
+      });
+    }
+    if (ddgItems.length) {
+      html += '<div class="suggest-head">DuckDuckGo suggestions</div>';
+      ddgItems.forEach(function (item) {
+        html += '<button class="suggest-item" type="button" role="option" data-suggest="' + escAttr(item) + '"><span>' + esc(item) + '</span><small>DuckDuckGo</small></button>';
+      });
+    }
+    if (!historyMatches.length && !ddgItems.length) {
+      html += '<div class="suggest-head">Search</div>';
+      html += '<button class="suggest-item" type="button" role="option" data-suggest="' + escAttr(q) + '"><span>Search DuckDuckGo for “' + esc(q) + '”</span><small>DuckDuckGo</small></button>';
+    }
+    html += '<div class="suggest-foot"><span>' + (state.suggest.loading ? 'Fetching DuckDuckGo suggestions…' : 'Suggestions: DuckDuckGo · history stays in this browser') + '</span>' +
+      (state.searchHistory.length ? '<button class="suggest-clear" id="suggestClearBtn" type="button">Clear history</button>' : '') + '</div>';
+    panel.innerHTML = html;
+    panel.classList.add('show');
+    input.setAttribute('aria-expanded', 'true');
+  }
+  function requestSearchSuggestions(raw) {
+    var q = String(raw || '').trim();
+    state.suggest.seq += 1;
+    var seq = state.suggest.seq;
+    if (state.suggest.timer) clearTimeout(state.suggest.timer);
+    if (!looksLikeSearchText(q)) {
+      state.suggest.items = [];
+      state.suggest.query = '';
+      state.suggest.loading = false;
+      renderSuggestPanel();
+      return;
+    }
+    state.suggest.items = [];
+    state.suggest.query = q;
+    state.suggest.loading = true;
+    renderSuggestPanel();
+    state.suggest.timer = setTimeout(function () {
+      if (seq !== state.suggest.seq) return;
+      var ep = endpoint();
+      if (!ep) { state.suggest.loading = false; renderSuggestPanel(); return; }
+      var suggestUrl = ep + (ep.indexOf('?') === -1 ? '?' : '&') + 'suggest=1&q=' + encodeURIComponent(q);
+      fetch(suggestUrl, { cache: 'no-store', mode: 'cors', credentials: 'omit' })
+        .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+        .then(function (data) {
+          if (seq !== state.suggest.seq) return;
+          var items = data && Array.isArray(data.suggestions) ? data.suggestions : [];
+          var seen = {};
+          state.suggest.items = items.filter(function (item) {
+            if (typeof item !== 'string') return false;
+            var clean = item.trim();
+            if (!clean || clean.length > 100 || seen[clean.toLowerCase()]) return false;
+            seen[clean.toLowerCase()] = true;
+            return true;
+          }).slice(0, 8);
+          state.suggest.loading = false;
+          if ($('addressInput').value.trim() === q) renderSuggestPanel();
+        })
+        .catch(function () {
+          if (seq !== state.suggest.seq) return;
+          state.suggest.loading = false;
+          state.suggest.items = [];
+          if ($('addressInput').value.trim() === q) renderSuggestPanel();
+        });
+    }, 180);
+  }
+
+  /* ---------- built-in app tabs (lazy iframes) + Xbox panel ---------- */
+  var APP_TABS = {
+    games: { title: 'Games hub', src: '../index.html?embedded=1' },
+    koma: { title: 'Koma — Manga & Book Reader', src: '../games/koma/index.html' },
+    anix: { title: 'Anix — Film & TV Streamer', src: '../games/anix/index.html' }
+  };
+  function syncAppTabs() {
+    var buttons = document.querySelectorAll('#appTabs [data-app-tab]');
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].setAttribute('aria-selected', buttons[i].getAttribute('data-app-tab') === state.activeTab ? 'true' : 'false');
+    }
+  }
+  function deactivateAppTab() {
+    state.activeTab = 'browse';
+    $('appPanel').classList.remove('show');
+    syncAppTabs();
+  }
+  function closeAppPanel() {
+    if (state.activeTab === 'browse') return;
+    deactivateAppTab();
+    if (state.current) {
+      if (!state.diagnosticsOpen && !state.loading) { $('stage').classList.add('hidden'); $('frame').classList.add('show'); }
+    } else {
+      showHome();
+    }
+  }
+  function xboxCapabilityReport() {
+    var lines = [];
+    function add(label, value) { lines.push((value ? '✓' : '✗') + ' ' + label + ': ' + (value ? 'detected' : 'not detected')); }
+    add('WebRTC (RTCPeerConnection)', typeof RTCPeerConnection === 'function');
+    add('Gamepad API (navigator.getGamepads)', typeof navigator.getGamepads === 'function');
+    add('Fullscreen API', Boolean(document.fullscreenEnabled));
+    add('MediaSource Extensions', typeof MediaSource === 'function');
+    add('Encrypted Media Extensions (capability only)', typeof navigator.requestMediaKeySystemAccess === 'function');
+    var webgl2 = false, webgl = false;
+    try { webgl2 = Boolean(document.createElement('canvas').getContext('webgl2')); } catch (e) {}
+    try { webgl = Boolean(document.createElement('canvas').getContext('webgl') || document.createElement('canvas').getContext('experimental-webgl')); } catch (e) {}
+    add('WebGL 2', webgl2); add('WebGL 1', webgl);
+    add('WebGPU (navigator.gpu)', Boolean(navigator.gpu));
+    lines.push('');
+    lines.push('These are browser capability checks only. They do not prove that Xbox Cloud Gaming or Fortnite streaming works: sign-in, account eligibility, network/firewall rules, latency and real gameplay still depend on the official Xbox site and a supported browser.');
+    return lines.join('\n');
+  }
+  function createXboxNode() {
+    var policy = (window.CMRouting && window.CMRouting.providerPolicy) ? window.CMRouting.providerPolicy('xbox') : null;
+    var url = (policy && policy.url) || 'https://www.xbox.com/play';
+    var reason = (policy && policy.reason) || 'Xbox Cloud Gaming blocks embedding and needs account sign-in plus low-latency WebRTC/UDP media. The HTTP proxy does not tunnel WebRTC/UDP and does not bypass frame, DRM, account or network restrictions.';
+    var wrap = document.createElement('div');
+    wrap.className = 'xbox-panel';
+    var h = document.createElement('h2'); h.textContent = 'Xbox Cloud Gaming'; wrap.appendChild(h);
+    var p1 = document.createElement('p'); p1.textContent = 'Official destination: ' + url; wrap.appendChild(p1);
+    var facts = document.createElement('div'); facts.className = 'xbox-facts';
+    facts.textContent = 'Status: not embedded. ' + reason; wrap.appendChild(facts);
+    var actions = document.createElement('div'); actions.className = 'xbox-actions';
+    var openLink = document.createElement('a'); openLink.className = 'cm-btn cm-btn-primary'; openLink.href = url; openLink.target = '_blank'; openLink.rel = 'noopener noreferrer'; openLink.textContent = 'Open Xbox Cloud Gaming ↗';
+    var tryBtn = document.createElement('button'); tryBtn.type = 'button'; tryBtn.className = 'cm-btn'; tryBtn.id = 'xboxProxyBtn'; tryBtn.textContent = 'Try loading through proxy';
+    var capBtn = document.createElement('button'); capBtn.type = 'button'; capBtn.className = 'cm-btn'; capBtn.id = 'xboxCheckBtn'; capBtn.textContent = 'Check browser capabilities';
+    actions.appendChild(openLink); actions.appendChild(tryBtn); actions.appendChild(capBtn); wrap.appendChild(actions);
+    var p2 = document.createElement('p'); p2.textContent = 'The official site must be used for sign-in and Fortnite gameplay. Loading the Xbox homepage through the proxy, or seeing WebRTC as available, is not proof that streaming or gameplay works. No school firewall, DRM, account restriction or provider security is bypassed.'; wrap.appendChild(p2);
+    var out = document.createElement('pre'); out.className = 'xbox-caps'; out.id = 'xboxCapsOut'; out.textContent = 'Capabilities not checked yet. Select “Check browser capabilities” to run local detection.'; wrap.appendChild(out);
+    tryBtn.addEventListener('click', function () {
+      closeAppPanel();
+      loadTarget(url);
+      showToast('Trying Xbox in the proxy. Sign-in and gameplay normally need the official top-level site.');
+    });
+    capBtn.addEventListener('click', function () { out.textContent = xboxCapabilityReport(); });
+    return wrap;
+  }
+  function selectAppTab(name) {
+    if (name === 'browse') { closeAppPanel(); return; }
+    if (name !== 'xbox' && !APP_TABS[name]) return;
+    state.activeTab = name;
+    syncAppTabs();
+    var body = $('appPanelBody');
+    $('appPanel').classList.add('show');
+    if (name === 'xbox') {
+      body.replaceChildren(createXboxNode());
+      return;
+    }
+    var frame = state.appFrames[name];
+    if (!frame) {
+      frame = document.createElement('iframe');
+      frame.className = 'app-frame';
+      frame.title = APP_TABS[name].title;
+      frame.src = APP_TABS[name].src;
+      frame.setAttribute('allow', 'fullscreen; autoplay; encrypted-media; clipboard-read; clipboard-write');
+      frame.setAttribute('allowfullscreen', '');
+      frame.setAttribute('referrerpolicy', 'no-referrer');
+      state.appFrames[name] = frame;
+    }
+    body.replaceChildren(frame);
+  }
 
   function isValidHttpUrl(value) {
     try {
@@ -477,6 +1444,8 @@
 
   function showHome() {
     state.current = null;
+    deactivateAppTab();
+    hideSuggestPanel();
     $('frame').classList.remove('show');
     $('frame').src = 'about:blank';
     $('loader').classList.add('hidden');
@@ -485,6 +1454,9 @@
     $('addressInput').value = '';
     setProgress(false);
     setSecurity('');
+    hideCompatBanner();
+    state.lastProbe = null;
+    state.compatSeq += 1;
     hideError();
     updateHistoryButtons();
     if (!state.backendOnline) setStatus('offline', 'Backend offline');
@@ -493,6 +1465,8 @@
   function showFrameError(title, message, detail, originalUrl) {
     clearTimeout(state.loadTimer);
     state.loading = false;
+    hideCompatBanner();
+    state.compatSeq += 1;
     setProgress(false);
     $('loader').classList.add('hidden');
     $('frame').classList.remove('show');
@@ -547,16 +1521,10 @@
         if (!data || data.ok !== true) throw new Error('Bad health reply');
         state.backendOnline = true;
         state.health = data;
+        state.offlineNote = '';
         setStatus('online', 'Proxy online');
-        var policy = data.policy || {};
-        var mode = policy.mode || 'general';
-        var policyText = mode === 'general'
-          ? 'General public websites are allowed. Adult content, known-malicious domains and dangerous downloads are blocked by policy; the filters are heuristic and can miss or over-block.'
-          : mode === 'allowlist'
-            ? 'Restricted allowlist mode is active on the server.'
-            : 'Content filtering is off on the server; network safety blocks remain.';
-        $('homeNote').textContent = 'Proxy endpoint: ' + ep + ' · ' + policyText +
-          ' Cookies and logins are never forwarded, and WebRTC media is not tunnelled — use Open original for Xbox Cloud Gaming, GeForce NOW and protected video.';
+        updateHomeNote();
+        renderWarpUi();
         if (!silent) showToast('Proxy backend is online');
         return true;
       })
@@ -576,7 +1544,9 @@
         state.health = null;
         setStatus('offline', 'Backend offline');
         var msg = (err && err.name === 'AbortError') ? 'The proxy backend did not answer in time.' : 'The proxy backend could not be reached.';
-        $('homeNote').textContent = msg + ' Deploy this site on Netlify, run "node proxy-server.mjs" locally, or set a backend URL in Settings.';
+        state.offlineNote = msg + ' Deploy this site on Netlify, run "node proxy-server.mjs" locally, or set a backend URL in Settings.';
+        updateHomeNote();
+        renderWarpUi();
         if (!silent) showToast(msg);
         return false;
       });
@@ -629,9 +1599,16 @@
   }
 
   function probeNavigation(target) {
-    if (!state.backendOnline) return;
+    var probeNow = performance.now();
+    if (state.lastProbe && state.lastProbe.url === target && probeNow - state.lastProbe.at < 1200) return;
+    state.lastProbe = { url: target, at: probeNow };
+    var route = resolvedProxyBase(target);
+    var base = '';
+    if (route.base) base = (state.activeProxyBase && state.activeRoute === route.mode) ? state.activeProxyBase : route.base;
+    if (!base) return;
+    if (route.mode === 'normal' && !state.backendOnline && !state.activeProxyBase) return;
     var started = performance.now();
-    fetch(proxyUrlFor(target), { method: 'HEAD', cache: 'no-store', mode: 'cors', credentials: 'omit' })
+    fetch(buildProxyUrl(base, target), { method: 'HEAD', cache: 'no-store', mode: 'cors', credentials: 'omit' })
       .then(function (res) {
         var row = rowFromHeaders(target, res, Math.round(performance.now() - started), { label: 'Navigation', cache: 'BYPASS' });
         recordDiagRow(row);
@@ -639,7 +1616,7 @@
         var upstream = Number(res.headers.get('x-upstream-status') || 0);
         var stillCurrent = state.current && state.current.url === target && !state.diagnosticsOpen;
         if (stillCurrent && code) {
-          var title = /CONTENT_BLOCKED|DANGEROUS/.test(code) ? 'Blocked by policy' : /PRIVATE|LOCAL|HOST_NOT_ALLOWED|BLOCKED_HOST/.test(code) ? 'Blocked address' : /TIMEOUT/.test(code) ? 'Website timed out' : 'Could not load page';
+          var title = /CONTENT_BLOCKED|DANGEROUS/.test(code) ? 'Blocked by policy' : /PRIVATE|LOCAL|HOST_NOT_ALLOWED|BLOCKED_HOST/.test(code) ? 'Blocked address' : /TIMEOUT/.test(code) ? 'Website timed out' : /^WARP/.test(code) ? 'WARP gateway unavailable' : 'Could not load page';
           showFrameError(title, ERROR_MESSAGES[code] || 'The proxy blocked or could not load this address.', code, target);
         } else if (stillCurrent && res.status >= 400 && !upstream) {
           showFrameError('Proxy error', 'The proxy could not load this page.', 'HTTP ' + res.status, target);
@@ -655,6 +1632,11 @@
       showToast('Blocked: only http:// and https:// links are allowed.');
       return;
     }
+    if (state.activeTab !== 'browse') deactivateAppTab();
+    hideSuggestPanel();
+    hideCompatBanner();
+    state.compatSeq += 1;
+    state.lastProbe = null;
     hideError();
     if (pushHistory !== false) {
       state.history = state.history.slice(0, state.index + 1);
@@ -677,7 +1659,7 @@
     setProgress(true);
     var host = 'page';
     try { host = new URL(target).hostname; } catch (e) {}
-    showLoading('Loading ' + host + '…', state.backendOnline ? 'Fetching and rewriting the page through the proxy.' : 'Proxy backend is offline. Trying anyway…');
+    showLoading('Loading ' + host + '…', (state.warp.enabled && state.warp.mode !== 'normal') ? 'Checking the selected route and fetching the page.' : (state.backendOnline ? 'Fetching and rewriting the page through the proxy.' : 'Proxy backend is offline. Trying anyway…'));
 
     clearTimeout(state.loadTimer);
     state.loadTimer = setTimeout(function () {
@@ -686,26 +1668,44 @@
       showFrameError('Page timed out', 'The proxied page did not finish loading in time.', target, target);
     }, 24000);
 
-    // If the backend is definitely offline, do not silently show a blank frame.
-    if (!state.backendOnline) {
-      checkBackend(true).then(function (ok) {
-        if (!ok) {
-          state.loading = false;
-          showFrameError('Proxy backend is not reachable', 'This static site has no server of its own, so it needs a proxy backend to open web pages. Start the local server or deploy the Netlify function, then set the backend URL in Settings.', endpoint(), target);
-          return;
-        }
-        actuallyLoad(target);
-      });
-      return;
-    }
-    actuallyLoad(target);
+    var seq = ++state.loadSeq;
+    ensureRouteFor(target).then(function (route) {
+      if (seq !== state.loadSeq) return;
+      if (route.error) {
+        state.loading = false;
+        clearTimeout(state.loadTimer);
+        setProgress(false);
+        $('loader').classList.add('hidden');
+        state.activeRoute = '';
+        state.activeProxyBase = '';
+        showFrameError(route.error.title, route.error.message, route.error.code, target);
+        return;
+      }
+      state.activeRoute = route.mode;
+      state.activeProxyBase = route.base;
+      if (route.fallbackReason && state.warp.mode === 'auto') showToast('Automatic routing used the normal proxy: WARP route unavailable');
+      actuallyLoad(target, route.base);
+    }).catch(function (err) {
+      if (seq !== state.loadSeq) return;
+      state.loading = false;
+      clearTimeout(state.loadTimer);
+      setProgress(false);
+      $('loader').classList.add('hidden');
+      showFrameError('Could not choose a route', err && err.message ? err.message : 'Routing failed.', 'ROUTE_ERROR', target);
+    });
   }
 
-  function actuallyLoad(target) {
+  function actuallyLoad(target, routeBase) {
     var frame = $('frame');
-    frame.src = proxyUrlFor(target);
+    var base = routeBase || state.activeProxyBase || activeProxyBaseFor(target) || endpoint();
+    frame.src = buildProxyUrl(base, target);
     frame.classList.add('show');
     $('loader').classList.remove('hidden');
+  }
+
+  function activeProxyBaseFor(target) {
+    var route = resolvedProxyBase(target);
+    return route.base || '';
   }
 
   $('frame').addEventListener('load', function () {
@@ -719,7 +1719,10 @@
       $('stage').classList.add('hidden');
       $('frame').classList.add('show');
     }
-    if (state.current) probeNavigation(state.current.url);
+    if (state.current) {
+      probeNavigation(state.current.url);
+      detectPageCompatibility(state.current.url);
+    }
   });
 
   window.addEventListener('message', function (event) {
@@ -736,6 +1739,16 @@
     setProgress(false);
     var currentUrl = state.current && state.current.url;
     if (currentUrl === newUrl) { $('addressInput').value = newUrl; setSecurity(newUrl); return; }
+    if (event.data.replace && state.index >= 0 && state.history[state.index]) {
+      state.history[state.index] = { url: newUrl, display: newUrl };
+      state.current = { url: newUrl, display: newUrl };
+      $('addressInput').value = newUrl;
+      setSecurity(newUrl);
+      updateHistoryButtons();
+      saveSession();
+      probeNavigation(newUrl);
+      return;
+    }
     state.history = state.history.slice(0, state.index + 1);
     state.history.push({ url: newUrl, display: newUrl });
     if (state.history.length > 50) state.history = state.history.slice(-50);
@@ -749,13 +1762,17 @@
   });
 
   function submitRaw(raw) {
-    var resolved = resolveInput(raw);
+    var value = String(raw == null ? '' : raw).trim();
+    var resolved = resolveInput(value);
     if (resolved.error) { showToast(resolved.error); return; }
-    if (/^https?:\/\//i.test(raw) || looksLikeUrl(raw)) {
+    var isSearch = !/^https?:\/\//i.test(value) && !looksLikeUrl(value);
+    if (/^https?:\/\//i.test(value) || looksLikeUrl(value)) {
       $('addressInput').value = resolved.display;
     } else {
-      $('addressInput').value = raw.trim();
+      $('addressInput').value = value;
     }
+    if (isSearch) rememberSearch(value);
+    hideSuggestPanel();
     loadTarget(resolved.url);
   }
 
@@ -790,13 +1807,22 @@
   function openNewTab() {
     var current = currentUrl();
     if (!current) { showToast('Nothing to open yet.'); return; }
-    if (!state.backendOnline) { openOriginal(); return; }
-    window.open(proxyUrlFor(current), '_blank', 'noopener');
+    var route = resolvedProxyBase(current);
+    if (!route.base) {
+      showToast(state.warp.enabled && state.warp.mode === 'warp' ? 'WARP gateway is not ready. Open WARP settings.' : 'No proxy route is available.');
+      return;
+    }
+    window.open(buildProxyUrl(route.base, current), '_blank', 'noopener');
   }
 
   function openCloak() {
     var current = currentUrl();
-    var src = (current && state.backendOnline) ? proxyUrlFor(current) : 'about:blank';
+    var route = current ? resolvedProxyBase(current) : null;
+    if (current && !route.base) {
+      showToast(state.warp.enabled && state.warp.mode === 'warp' ? 'WARP gateway is not ready. Open WARP settings.' : 'No proxy route is available.');
+      return;
+    }
+    var src = (current && route.base) ? buildProxyUrl(route.base, current) : 'about:blank';
     var w = window.open('about:blank', '_blank');
     if (!w) { showToast('Your browser blocked the new tab. Allow pop-ups and try again.'); return; }
     try {
@@ -824,11 +1850,24 @@
     state.current = null;
     state.pendingOriginal = '';
     state.diagRows = [];
-    try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+    state.diagDescriptors = {};
+    state.inspectCache = {};
+    state.lastInspect = null;
+    state.compatDismissed = {};
+    state.compatSeq += 1;
+    hideCompatBanner();
+    var inspectBoxClear = $('inspectBox');
+    if (inspectBoxClear) inspectBoxClear.classList.add('hidden');
+    var inspectOutClear = $('inspectOutput');
+    if (inspectOutClear) inspectOutClear.textContent = '';
+    state.warp.token = '';
+    resetWarpRuntime();
+    try { sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(WARP_TOKEN_KEY); } catch (e) {}
     closeDiagnostics();
     hideError();
     showHome();
     renderDiagnostics();
+    renderWarpUi();
     showToast('Browsing session cleared');
   }
 
@@ -850,6 +1889,23 @@
     row.appendChild(label);
     (CFG.quickLinks || []).forEach(function (link) {
       if (link.internal) {
+        if (link.tab) {
+          var tabChip = document.createElement('button');
+          tabChip.type = 'button';
+          tabChip.className = 'quick-chip';
+          tabChip.textContent = link.name;
+          tabChip.title = 'Open ' + link.name + ' inside the proxy';
+          tabChip.addEventListener('click', function () { selectAppTab(link.tab); });
+          row.appendChild(tabChip);
+          var tabCard = document.createElement('div');
+          tabCard.className = 'card-link';
+          tabCard.innerHTML = '<strong>' + esc(link.name) + '</strong><span>Open inside this proxy window</span>' +
+            '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="cm-btn" type="button" style="padding:6px 10px;font-size:11px">Open tab</button>' +
+            '<a class="cm-btn" href="' + escAttr(link.url) + '" style="padding:6px 10px;font-size:11px">Open full page</a></div>';
+          tabCard.querySelector('button').addEventListener('click', function () { selectAppTab(link.tab); });
+          cards.appendChild(tabCard);
+          return;
+        }
         var internal = document.createElement('a');
         internal.className = 'quick-chip';
         internal.href = link.url;
@@ -889,7 +1945,139 @@
     });
   }
 
-  function openSettings() {
+  function setWarpSectionOpen(open) {
+    var sec = $('warpSection');
+    var btn = $('warpSectionToggle');
+    if (!sec || !btn) return;
+    sec.classList.toggle('open', Boolean(open));
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  function setWarpDetailsOpen(open) {
+    var details = $('warpDetails');
+    var btn = $('warpDetailsToggle');
+    if (!details || !btn) return;
+    details.classList.toggle('open', Boolean(open));
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.textContent = open ? 'Hide connection details' : 'Show connection details';
+  }
+  function syncWarpInputs() {
+    var en = $('warpEnabledInput');
+    if (en) en.checked = Boolean(state.warp.enabled);
+    var gw = $('warpGatewayInput');
+    if (gw) gw.value = state.warp.gatewayUrl || '';
+    var tk = $('warpTokenInput');
+    if (tk) tk.value = state.warp.token || '';
+  }
+  function applyWarpInputs() {
+    var rawGateway = $('warpGatewayInput') ? $('warpGatewayInput').value.trim() : '';
+    var normalized = normalizeGatewayUrl(rawGateway);
+    if (rawGateway && !normalized) {
+      showToast('Enter a valid HTTPS gateway URL (HTTP is allowed only for localhost).');
+      return false;
+    }
+    var tokenInput = $('warpTokenInput');
+    var enabledInput = $('warpEnabledInput');
+    state.warp.gatewayUrl = normalized;
+    state.warp.token = tokenInput ? tokenInput.value.trim() : '';
+    state.warp.enabled = enabledInput ? enabledInput.checked : state.warp.enabled;
+    try {
+      if (state.warp.token) sessionStorage.setItem(WARP_TOKEN_KEY, state.warp.token);
+      else sessionStorage.removeItem(WARP_TOKEN_KEY);
+    } catch (e) {}
+    return true;
+  }
+  function resetWarpRuntime() {
+    state.warp.checkSeq = (state.warp.checkSeq || 0) + 1;
+    state.warp.gatewayOk = false;
+    state.warp.warp = null;
+    state.warp.status = null;
+    state.warp.checking = false;
+    state.warp.checkPromise = null;
+    state.warp.lastChecked = 0;
+    state.warp.lastError = '';
+    state.warp.clientLatencyMs = null;
+    state.warp.testLatencyMs = null;
+    state.warp.proxyBase = '';
+    state.warp.sessionExpiresAt = 0;
+    state.activeRoute = '';
+    state.activeProxyBase = '';
+  }
+  function applyWarpMode(mode, opts) {
+    var next = validWarpMode(mode);
+    var changed = state.warp.mode !== next;
+    state.warp.mode = next;
+    state.warp.testLatencyMs = null;
+    saveSettings();
+    renderWarpUi();
+    if (next === 'normal') showWarpNotice('success', 'Normal proxy routing is active.');
+    else if (next === 'warp' && (!state.warp.enabled || !warpConfigured())) {
+      showWarpNotice('error', !state.warp.enabled ? 'Enable WARP gateway integration first.' : 'Enter a valid WARP gateway URL first.');
+    } else if (next !== 'normal') showWarpNotice('', '');
+    if (changed) {
+      if (!(opts && opts.quiet)) showToast('Routing mode: ' + routingModeLabel());
+      if (next !== 'normal' && state.warp.enabled && warpConfigured()) checkWarpConnection(true, true);
+    }
+    renderWarpUi();
+  }
+  function testWarpConnection() {
+    if (!applyWarpInputs()) return;
+    if (!state.warp.enabled) {
+      showWarpNotice('error', 'Enable WARP gateway integration first.');
+      renderWarpUi();
+      return;
+    }
+    if (!warpConfigured()) {
+      state.warp.lastChecked = Date.now();
+      state.warp.lastError = 'Enter a valid HTTPS WARP gateway URL first.';
+      showWarpNotice('error', state.warp.lastError);
+      renderWarpUi();
+      return;
+    }
+    state.warp.testLatencyMs = null;
+    showWarpNotice('checking', 'Testing the WARP gateway and proxy route…');
+    renderWarpUi();
+    checkWarpConnection(true, true).then(function () {
+      if (!warpRouteUsable()) {
+        showWarpNotice('error', 'Connection test failed: ' + (state.warp.lastError || 'WARP is not confirmed as connected.'));
+        renderWarpUi();
+        return;
+      }
+      var testUrl = 'https://www.cloudflare.com/cdn-cgi/trace';
+      var base = state.warp.proxyBase;
+      var started = performance.now();
+      fetch(buildProxyUrl(base, testUrl), { cache: 'no-store', mode: 'cors', credentials: 'omit' })
+        .then(function (res) {
+          state.warp.testLatencyMs = Math.round(performance.now() - started);
+          var code = res.headers.get('x-proxy-error-code') || '';
+          var upstream = res.headers.get('x-upstream-status') || '';
+          if (res.ok && !code) {
+            showWarpNotice('success', 'Connection test passed in ' + state.warp.testLatencyMs + ' ms through the WARP gateway route' + (upstream ? ' (upstream HTTP ' + upstream + ')' : '') + '.');
+            showToast('WARP gateway test passed');
+            renderWarpUi();
+            return;
+          }
+          state.warp.lastError = code
+            ? ('Gateway proxy error ' + code + ': ' + (ERROR_MESSAGES[code] || 'request failed') + '.')
+            : ('Gateway test returned HTTP ' + res.status + (upstream ? ' (upstream ' + upstream + ')' : '') + '.');
+          showWarpNotice('error', 'Connection test failed: ' + state.warp.lastError);
+          renderWarpUi();
+        })
+        .catch(function (err) {
+          state.warp.testLatencyMs = Math.round(performance.now() - started);
+          state.warp.lastError = err && err.message ? err.message : 'Network error during gateway test.';
+          showWarpNotice('error', 'Connection test failed: ' + state.warp.lastError);
+          renderWarpUi();
+        });
+    });
+  }
+  function openWarpSettings() {
+    openSettings({ openWarp: true });
+    if (state.warp.enabled && warpConfigured() && (!state.warp.lastChecked || (Date.now() - state.warp.lastChecked) > 30000)) {
+      checkWarpConnection(true, true);
+    }
+  }
+
+  function openSettings(options) {
     $('backendInput').value = state.backend;
     var sel = $('engineSelect');
     sel.innerHTML = '';
@@ -906,9 +2094,176 @@
       if (!extra) { extra = document.createElement('div'); extra.id = 'livePolicyNote'; extra.className = 'note'; $('policyNote').appendChild(extra); }
       extra.textContent = 'Server policy: mode=' + p.mode + ', adult filter=' + (p.blockAdult ? 'on' : 'off') + ', malicious filter=' + (p.blockMalicious ? 'on' : 'off') + ', dangerous downloads=' + (p.blockDangerousDownloads ? 'on' : 'off') + '. Filters are heuristic.';
     }
+    syncWarpInputs();
+    var shouldOpenWarp = Boolean(options && options.openWarp === true) || state.warp.enabled || state.warp.mode !== 'normal';
+    setWarpSectionOpen(shouldOpenWarp);
+    setWarpDetailsOpen(false);
+    renderWarpUi();
     $('settingsBack').classList.add('show');
   }
   function closeSettings() { $('settingsBack').classList.remove('show'); }
+
+  /* ---------- Compatibility detection and public page inspection ---------- */
+  function compatibilityLabel(primary) {
+    var labels = {
+      'standard-html': 'Standard HTML website',
+      'javascript-application': 'JavaScript application',
+      'api-driven': 'API-driven application',
+      'media': 'Media website',
+      'html5-game': 'HTML5 game',
+      'webgl-game': 'WebGL game',
+      'websocket': 'WebSocket application',
+      'webrtc': 'WebRTC application',
+      'auth-dependent': 'Sign-in dependent website',
+      'restricted': 'Restricted website'
+    };
+    return labels[primary] || primary || 'Website';
+  }
+  function hideCompatBanner() {
+    var banner = $('compatBanner');
+    if (!banner) return;
+    banner.classList.remove('show', 'limited', 'unsupported');
+    banner.setAttribute('aria-hidden', 'true');
+  }
+  function setCompatBanner(info, target) {
+    var banner = $('compatBanner');
+    var text = $('compatBannerText');
+    if (!banner || !text) return;
+    var compat = info && info.compatibility;
+    if (!compat || compat.status === 'supported' || state.compatDismissed[target]) {
+      hideCompatBanner();
+      return;
+    }
+    var status = compat.status === 'unsupported' ? 'unsupported' : 'limited';
+    var line = (status === 'unsupported' ? 'Not fully supported: ' : 'Limited compatibility: ') + compatibilityLabel(compat.primary);
+    if (compat.limitations && compat.limitations.length) line += ' — ' + compat.limitations[0];
+    text.textContent = line;
+    banner.classList.remove('limited', 'unsupported');
+    banner.classList.add(status, 'show');
+    banner.setAttribute('aria-hidden', 'false');
+    banner.setAttribute('data-compat-primary', compat.primary || '');
+    banner.setAttribute('data-compat-status', compat.status || '');
+  }
+  function inspectUrlFor(target) {
+    var route = resolvedProxyBase(target);
+    if (!route.base) return '';
+    var base = (state.activeProxyBase && state.activeRoute === route.mode) ? state.activeProxyBase : route.base;
+    return buildProxyUrl(base, target) + '&inspect=1';
+  }
+  function trimInspectCache() {
+    var keys = Object.keys(state.inspectCache);
+    while (keys.length >= 20) {
+      var oldest = keys.shift();
+      delete state.inspectCache[oldest];
+    }
+  }
+  function fetchInspection(target, force) {
+    if (!isValidHttpUrl(target) || isObviouslyPrivate(target)) return Promise.reject(new Error('Private or invalid targets cannot be inspected.'));
+    var now = Date.now();
+    var cached = state.inspectCache[target];
+    if (!force && cached) {
+      if (cached.promise) return cached.promise;
+      if (cached.data && cached.expires > now) return Promise.resolve(cached.data);
+    }
+    var url = inspectUrlFor(target);
+    if (!url) return Promise.reject(new Error('No proxy route is available for inspection.'));
+    var started = performance.now();
+    var promise = fetch(url, { cache: 'no-store', mode: 'cors', credentials: 'omit', headers: { Accept: 'application/json' } })
+      .then(function (res) {
+        return res.text().then(function (text) {
+          var data = null;
+          try { data = JSON.parse(text); } catch (e) { data = null; }
+          if (!res.ok || !data || data.ok === false) {
+            var err = new Error((data && data.error) || ('Inspection failed with HTTP ' + res.status));
+            err.code = (data && data.code) || '';
+            throw err;
+          }
+          data.__clientMs = Math.round(performance.now() - started);
+          trimInspectCache();
+          state.inspectCache[target] = { expires: Date.now() + 60000, data: data };
+          return data;
+        });
+      })
+      .catch(function (err) {
+        if (state.inspectCache[target] && state.inspectCache[target].promise === promise) delete state.inspectCache[target];
+        throw err;
+      });
+    trimInspectCache();
+    state.inspectCache[target] = { expires: 0, promise: promise };
+    return promise;
+  }
+  function detectPageCompatibility(target) {
+    if (!target || !isValidHttpUrl(target) || isObviouslyPrivate(target) || state.diagnosticsOpen) return;
+    var seq = ++state.compatSeq;
+    fetchInspection(target).then(function (info) {
+      if (seq !== state.compatSeq) return;
+      if (!state.current || state.current.url !== target) return;
+      state.lastInspect = info;
+      setCompatBanner(info, target);
+    }).catch(function () {
+      if (seq !== state.compatSeq) return;
+      hideCompatBanner();
+    });
+  }
+  function renderInspectBox(data) {
+    var box = $('inspectBox');
+    var out = $('inspectOutput');
+    if (!box || !out) return;
+    var lines = [];
+    lines.push('Final URL: ' + (data.finalUrl || data.requestedUrl || ''));
+    lines.push('Kind: ' + data.kind + ' · HTTP ' + data.status + ' · ' + (data.mime || '') + ' · ' + (data.sizeBytes == null ? '?' : data.sizeBytes) + ' B · ' + (data.timing && data.timing.totalMs != null ? data.timing.totalMs : data.__clientMs || 0) + ' ms' + (data.cached ? ' (cached)' : ''));
+    if (data.dns) {
+      var addresses = (data.dns.addresses || []).map(function (a) { return a.address; }).join(', ');
+      lines.push('DNS: ' + (data.dns.host || '') + ' → ' + (addresses || 'no address'));
+    }
+    if (data.compatibility) {
+      lines.push('Compatibility: ' + data.compatibility.primary + ' · ' + data.compatibility.status);
+      if (data.compatibility.categories && data.compatibility.categories.length) lines.push('Categories: ' + data.compatibility.categories.join(', '));
+      (data.compatibility.limitations || []).forEach(function (line) { lines.push('Limitation: ' + line); });
+    }
+    if (data.metadata) {
+      if (data.metadata.title) lines.push('Title: ' + data.metadata.title);
+      if (data.metadata.description) lines.push('Description: ' + data.metadata.description);
+      if (data.metadata.canonical) lines.push('Canonical: ' + data.metadata.canonical);
+      if (data.metadata.manifest) lines.push('Manifest: ' + data.metadata.manifest);
+    }
+    if (data.resources) {
+      var r = data.resources;
+      lines.push('Resources: ' + (r.links || []).length + ' links, ' + (r.images || []).length + ' images, ' + (r.scripts || []).length + ' scripts, ' + (r.stylesheets || []).length + ' stylesheets, ' + (r.forms || []).length + ' forms, ' + (r.media || []).length + ' media, ' + (r.iframes || []).length + ' iframes, ' + (r.jsonEndpoints || []).length + ' API endpoints');
+      (r.links || []).slice(0, 12).forEach(function (l) { lines.push('Link: ' + l.url + (l.text ? ' — ' + l.text : '')); });
+      (r.images || []).slice(0, 8).forEach(function (img) { lines.push('Image: ' + img.url + (img.alt ? ' — ' + img.alt : '')); });
+      (r.jsonEndpoints || []).slice(0, 8).forEach(function (endpoint) { lines.push('API: ' + endpoint); });
+    }
+    if (data.pagination) {
+      lines.push('Pagination: next=' + (data.pagination.next || 'none') + ' · prev=' + (data.pagination.prev || 'none') + ' · pages=' + ((data.pagination.pages || []).length));
+    }
+    if (data.analysis) {
+      var a = data.analysis;
+      lines.push('Analysis: scripts=' + a.scriptCount + ' (modules ' + a.moduleScripts + '), stylesheets=' + a.stylesheetCount + ', images=' + a.imageCount + ', links=' + a.linkCount + ', forms=' + a.formCount + ', WebGL=' + a.hasWebGL + ', WebSocket=' + a.hasWebSocket + ', WebRTC=' + a.hasWebRTC + ', serviceWorker=' + a.hasServiceWorker);
+    }
+    if (data.json) lines.push('JSON: ' + data.json.type + ' · keys=' + (data.json.keys || []).join(', '));
+    out.textContent = lines.join('\n');
+    box.classList.remove('hidden');
+  }
+  function inspectCurrentPage() {
+    var current = currentUrl();
+    if (!current) { showToast('Open a page first.'); return; }
+    if (isObviouslyPrivate(current)) { showToast('Private or local targets cannot be inspected.'); return; }
+    $('diagStatus').textContent = 'Inspecting ' + current + '…';
+    fetchInspection(current, true).then(function (data) {
+      state.lastInspect = data;
+      renderInspectBox(data);
+      $('diagStatus').textContent = 'Inspection complete: ' + (data.compatibility ? data.compatibility.primary + ' (' + data.compatibility.status + ')' : data.kind) + ' · HTTP ' + data.status + ' · ' + ((data.timing && data.timing.totalMs) || data.__clientMs || 0) + ' ms.';
+      showToast('Page inspected');
+    }).catch(function (err) {
+      var box = $('inspectBox');
+      var out = $('inspectOutput');
+      if (box) box.classList.remove('hidden');
+      if (out) out.textContent = 'Inspection failed: ' + (err && err.message ? err.message : 'unknown error');
+      $('diagStatus').textContent = 'Inspection failed for ' + current + '.';
+      showToast('Inspection failed');
+    });
+  }
 
   /* ---------- Diagnostics ---------- */
   function normalizeDiagTargets() {
@@ -918,10 +2273,31 @@
   }
 
   function fetchDiagnostic(test) {
+    var route = resolvedProxyBase(test.url);
+    if (!route.base) {
+      return Promise.resolve({
+        component: 'target:' + test.id,
+        retestable: true,
+        test: test.label + ' ✗',
+        requested: test.url,
+        resolved: '',
+        status: 'route unavailable',
+        ms: 0,
+        mime: '',
+        size: '',
+        cache: '',
+        redirects: '',
+        error: state.warp.enabled && state.warp.mode === 'warp'
+          ? 'WARP gateway unavailable: ' + (state.warp.lastError || 'not confirmed as connected') + '. Normal proxy fallback was not used in WARP-only mode.'
+          : 'No proxy route is available for this request.',
+        ok: false,
+        tone: state.warp.enabled && state.warp.mode === 'warp' ? 'fail' : 'note'
+      });
+    }
     var started = performance.now();
     var init = { cache: 'no-store', mode: 'cors', credentials: 'omit' };
     if (test.range) init.headers = { Range: test.range };
-    return fetch(proxyUrlFor(test.url), init).then(function (res) {
+    return fetch(buildProxyUrl(route.base, test.url), init).then(function (res) {
       var headers = res.headers;
       return res.arrayBuffer().then(function (buf) {
         var row = rowFromHeaders(test.url, res, Math.round(performance.now() - started), { label: test.label });
@@ -932,10 +2308,14 @@
         var pass = res.ok && !code;
         if (test.range) pass = pass && res.status === 206;
         if (expect && expect !== '206' && expect !== 'not forwarded') pass = pass && ct.indexOf(expect) !== -1;
+        row.component = 'target:' + test.id;
+        row.retestable = true;
         if (expect === 'not forwarded') {
           row.test = test.label + ' (design limit)';
           row.error = row.error || 'Cookies are not forwarded to upstreams; sign-in sessions cannot persist through the proxy.';
           row.ok = false;
+          row.retestable = false;
+          row.tone = 'note';
           row.status = 'proxy ' + res.status + (headers.get('x-upstream-status') ? ' · upstream ' + headers.get('x-upstream-status') : '');
         } else {
           row.test = test.label + (pass ? ' ✓' : ' ✗');
@@ -946,6 +2326,8 @@
       });
     }).catch(function (err) {
       return {
+        component: 'target:' + test.id,
+        retestable: true,
         test: test.label + ' ✗',
         requested: test.url,
         resolved: '',
@@ -962,7 +2344,7 @@
   }
 
   function webglRow() {
-    var row = { test: 'WebGL (browser)', requested: 'local canvas', resolved: 'this browser', status: '', ms: 0, mime: '', size: '', cache: '', redirects: '', error: '', ok: false };
+    var row = { component: 'component:webgl', retestable: true, test: 'WebGL (browser)', requested: 'local canvas', resolved: 'this browser', status: '', ms: 0, mime: '', size: '', cache: '', redirects: '', error: '', ok: false };
     try {
       var canvas = document.createElement('canvas');
       var gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
@@ -987,7 +2369,7 @@
   }
 
   function webrtcRow() {
-    var row = { test: 'WebRTC (browser)', requested: 'local RTCPeerConnection', resolved: 'this browser', status: '', ms: 0, mime: '', size: '', cache: '', redirects: '', error: '', ok: false };
+    var row = { component: 'component:webrtc', retestable: false, tone: 'note', test: 'WebRTC (browser)', requested: 'local RTCPeerConnection', resolved: 'this browser', status: '', ms: 0, mime: '', size: '', cache: '', redirects: '', error: '', ok: false };
     return new Promise(function (resolve) {
       if (typeof RTCPeerConnection === 'undefined') {
         row.test = 'WebRTC (browser) ✗';
@@ -1021,6 +2403,356 @@
     });
   }
 
+  function warpDiagRow() {
+    if (!warpConfigured()) {
+      return Promise.resolve({
+        component: 'component:warp',
+        retestable: false,
+        test: 'WARP gateway · not configured',
+        requested: 'WARP integration disabled or gateway URL missing',
+        resolved: 'Normal proxy active',
+        status: 'not configured',
+        ms: 0,
+        mime: '',
+        size: '',
+        cache: '',
+        redirects: '',
+        error: state.warp.enabled ? 'Enter a valid HTTPS WARP gateway URL in Settings.' : 'WARP integration is disabled; normal proxy routing is active. Configure it in Settings → Cloudflare WARP gateway.',
+        ok: false,
+        tone: 'note'
+      });
+    }
+    return checkWarpConnection(true, true).then(function () {
+      var w = state.warp;
+      var warp = w.warp || {};
+      var ok = Boolean(w.gatewayOk && warp.connected === true && warp.confirmed === true && warpRouteUsable());
+      var verified = [warp.warpState ? 'warp=' + warp.warpState : '', warp.colo ? 'colo ' + warp.colo : '', warp.egressIp ? 'egress ' + warp.egressIp : ''].filter(Boolean).join(' · ');
+      var routeNote = w.mode === 'normal' ? 'normal proxy (WARP configured)' : w.mode === 'auto' ? 'automatic route' : 'WARP gateway route';
+      return {
+        component: 'component:warp',
+        retestable: true,
+        test: 'WARP gateway ' + (ok ? '✓' : '✗'),
+        requested: gatewayUrlFor('/api/warp/health'),
+        resolved: ok ? ('WARP confirmed' + (verified ? ' · ' + verified : '') + ' · ' + routeNote) : (w.gatewayOk ? (warp.available ? 'WARP proxy reachable, not confirmed' : 'WARP gateway online, WARP unavailable') : 'WARP gateway unreachable'),
+        status: ok ? 'gateway online · WARP connected (confirmed)' : (w.gatewayOk ? 'gateway online · WARP not confirmed' : 'gateway unreachable'),
+        ms: w.clientLatencyMs == null ? 0 : w.clientLatencyMs,
+        mime: 'application/json',
+        size: '',
+        cache: 'BYPASS',
+        redirects: '',
+        error: ok ? '' : (w.lastError || (warp.confirmed ? 'Page route session is not ready.' : 'The gateway did not confirm WARP as connected.')),
+        ok: ok,
+        tone: ok ? 'ok' : 'fail'
+      };
+    });
+  }
+
+  function backendDiagRow() {
+    var started = performance.now();
+    var ep = endpoint();
+    var healthUrl = ep + (ep.includes('?') ? '&' : '?') + 'health=1';
+    return fetch(healthUrl, { cache: 'no-store', mode: 'cors' }).then(function (res) {
+      return res.text().then(function (text) {
+        var data = null;
+        try { data = JSON.parse(text); } catch (e) { data = null; }
+        var ok = res.ok && data && data.ok === true;
+        var ms = Math.round(performance.now() - started);
+        return {
+          component: 'component:backend',
+          retestable: true,
+          tone: ok ? 'ok' : 'fail',
+          test: 'Backend health ' + (ok ? '✓' : '✗'),
+          requested: healthUrl,
+          resolved: ok ? ((data.service || 'Proxy backend') + ' v' + (data.version || '?')) : (res.status ? 'HTTP ' + res.status : ''),
+          status: 'HTTP ' + res.status,
+          ms: ms,
+          mime: res.headers.get('content-type') || '',
+          size: text.length + ' B',
+          cache: 'BYPASS',
+          redirects: '',
+          error: ok ? '' : ((data && data.error) || 'Backend health endpoint did not return ok:true.'),
+          ok: ok
+        };
+      });
+    }).catch(function (err) {
+      return {
+        component: 'component:backend',
+        retestable: true,
+        tone: 'fail',
+        test: 'Backend health ✗',
+        requested: healthUrl,
+        resolved: '',
+        status: 'network error',
+        ms: Math.round(performance.now() - started),
+        mime: '',
+        size: '',
+        cache: '',
+        redirects: '',
+        error: 'Backend health request failed: ' + (err && err.message ? err.message : 'network error'),
+        ok: false
+      };
+    });
+  }
+
+  function dnsDiagRow() {
+    var target = 'https://example.com/';
+    var route = resolvedProxyBase(target);
+    var base = '';
+    if (route.base) base = (state.activeProxyBase && state.activeRoute === route.mode) ? state.activeProxyBase : route.base;
+    if (!base) {
+      return Promise.resolve({
+        component: 'component:dns', retestable: true, tone: state.warp.enabled && state.warp.mode === 'warp' ? 'fail' : 'note',
+        test: 'DNS resolution ✗', requested: target, resolved: '', status: 'route unavailable', ms: 0,
+        mime: '', size: '', cache: '', redirects: '',
+        error: 'No proxy route is available for the DNS inspection request.', ok: false
+      });
+    }
+    var url = buildProxyUrl(base, target) + '&inspect=1&dnsprobe=' + Date.now();
+    var started = performance.now();
+    return fetch(url, { cache: 'no-store', mode: 'cors', credentials: 'omit', headers: { Accept: 'application/json' } })
+      .then(function (res) {
+        return res.text().then(function (text) {
+          var data = null;
+          try { data = JSON.parse(text); } catch (e) { data = null; }
+          var addresses = data && data.dns && Array.isArray(data.dns.addresses) ? data.dns.addresses : [];
+          var host = data && data.dns && data.dns.host ? data.dns.host : 'example.com';
+          var ok = res.ok && data && data.ok !== false && addresses.length > 0;
+          var ms = data && data.timing && data.timing.totalMs != null ? data.timing.totalMs : Math.round(performance.now() - started);
+          return {
+            component: 'component:dns', retestable: true, tone: ok ? 'ok' : 'fail',
+            test: 'DNS resolution ' + (ok ? '✓' : '✗'),
+            requested: target + ' (inspection)',
+            resolved: host + ' → ' + addresses.map(function (a) { return a.address; }).join(', '),
+            status: data && data.status ? 'inspected HTTP ' + data.status : 'HTTP ' + res.status,
+            ms: ms, mime: data && data.mime ? data.mime : '', size: data && data.sizeBytes != null ? data.sizeBytes + ' B' : '',
+            cache: res.headers.get('x-inspect-cache') || '',
+            redirects: data && data.redirects ? String(data.redirects.length) : '',
+            error: ok ? '' : ((data && data.error) || 'Inspection returned no resolved addresses.'),
+            ok: ok
+          };
+        });
+      })
+      .catch(function (err) {
+        return {
+          component: 'component:dns', retestable: true, tone: 'fail',
+          test: 'DNS resolution ✗', requested: target + ' (inspection)', resolved: '', status: 'network error',
+          ms: Math.round(performance.now() - started), mime: '', size: '', cache: '', redirects: '',
+          error: 'DNS inspection request failed: ' + (err && err.message ? err.message : 'network error'), ok: false
+        };
+      });
+  }
+
+  function cacheDiagRow() {
+    var target = 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css?cm-cache-probe=1';
+    var route = resolvedProxyBase(target);
+    var base = '';
+    if (route.base) base = (state.activeProxyBase && state.activeRoute === route.mode) ? state.activeProxyBase : route.base;
+    if (!base) {
+      return Promise.resolve({
+        component: 'component:cache', retestable: true, tone: state.warp.enabled && state.warp.mode === 'warp' ? 'fail' : 'note',
+        test: 'Cache reuse ✗', requested: target, resolved: '', status: 'route unavailable', ms: 0,
+        mime: '', size: '', cache: '', redirects: '',
+        error: 'No proxy route is available for the cache check.', ok: false
+      });
+    }
+    var url = buildProxyUrl(base, target);
+    var started = performance.now();
+    function once() {
+      return fetch(url, { cache: 'no-store', mode: 'cors', credentials: 'omit' });
+    }
+    return once().then(function (res1) {
+      return res1.arrayBuffer().then(function () {
+        var c1 = res1.headers.get('x-proxy-cache') || 'BYPASS';
+        return once().then(function (res2) {
+          return res2.arrayBuffer().then(function (buf) {
+            var c2 = res2.headers.get('x-proxy-cache') || 'BYPASS';
+            var code = res2.headers.get('x-proxy-error-code') || '';
+            var ok = res1.ok && res2.ok && !code && c2 === 'HIT';
+            var host = 'cdn.jsdelivr.net';
+            var ip = res2.headers.get('x-proxy-resolved-ip') || '';
+            return {
+              component: 'component:cache', retestable: true, tone: ok ? 'ok' : 'fail',
+              test: 'Cache reuse ' + (ok ? '✓' : '✗'),
+              requested: target,
+              resolved: host + (ip ? ' → ' + ip : ''),
+              status: 'first ' + c1 + ' → second ' + c2,
+              ms: Math.round(performance.now() - started),
+              mime: res2.headers.get('content-type') || '', size: buf.byteLength + ' B',
+              cache: c1 + ' → ' + c2, redirects: res2.headers.get('x-proxy-redirects') || '',
+              error: ok ? '' : ('The second identical request did not return a cache HIT (got ' + c2 + '). The upstream may forbid caching or this route may not cache responses. First request was ' + c1 + '.'),
+              ok: ok
+            };
+          });
+        });
+      });
+    }).catch(function (err) {
+      return {
+        component: 'component:cache', retestable: true, tone: 'fail',
+        test: 'Cache reuse ✗', requested: target, resolved: '', status: 'network error',
+        ms: Math.round(performance.now() - started), mime: '', size: '', cache: '', redirects: '',
+        error: 'Cache check failed: ' + (err && err.message ? err.message : 'network error'), ok: false
+      };
+    });
+  }
+
+  function websocketDiagRow() {
+    var available = typeof WebSocket === 'function';
+    return {
+      component: 'component:websocket', retestable: false, tone: 'note',
+      test: 'WebSocket capability (not tunnelled)',
+      requested: 'browser WebSocket API', resolved: 'this browser',
+      status: available ? 'available in browser · not relayed by proxy' : 'unavailable',
+      ms: 0, mime: '', size: '', cache: '', redirects: '',
+      error: 'WebSocket upgrades cannot pass through an HTTP proxy. Real-time or WebSocket-dependent sites need Open original.',
+      ok: false
+    };
+  }
+
+  function buildDiagnosticDescriptors() {
+    var tests = normalizeDiagTargets();
+    var list = [];
+    tests.forEach(function (test) {
+      list.push({ key: 'target:' + test.id, run: function () {
+        return fetchDiagnostic(test).then(function (row) {
+          if (!row.component) row.component = 'target:' + test.id;
+          if (row.retestable === undefined) row.retestable = true;
+          return row;
+        });
+      } });
+    });
+    list.push({ key: 'component:backend', run: function () { return backendDiagRow(); } });
+    list.push({ key: 'component:dns', run: function () { return dnsDiagRow(); } });
+    list.push({ key: 'component:cache', run: function () { return cacheDiagRow(); } });
+    list.push({ key: 'component:websocket', run: function () { return Promise.resolve(websocketDiagRow()); } });
+    list.push({ key: 'component:webgl', run: function () { return Promise.resolve(webglRow()); } });
+    list.push({ key: 'component:webrtc', run: function () { return webrtcRow(); } });
+    list.push({ key: 'component:warp', run: function () { return warpDiagRow(); } });
+    return list;
+  }
+
+  function diagnosticsLogText() {
+    var lines = [];
+    lines.push('Code Maths Web Proxy diagnostics');
+    lines.push('Log exported: ' + new Date().toISOString());
+    lines.push('Backend: ' + endpoint() + ' · ' + (state.backendOnline ? 'online' : 'offline'));
+    if (state.health) lines.push('Backend version: ' + (state.health.version || 'unknown') + ' · policy=' + ((state.health.policy && state.health.policy.mode) || 'unknown') + ' · rateLimit=' + ((state.health.rateLimit && state.health.rateLimit.limitPerMinute) || 'unknown/minute'));
+    if (state.lastInspect) lines.push('Last inspection: ' + (state.lastInspect.finalUrl || state.lastInspect.requestedUrl) + ' · ' + (state.lastInspect.compatibility ? state.lastInspect.compatibility.primary + ' (' + state.lastInspect.compatibility.status + ')' : state.lastInspect.kind));
+    lines.push('Status: ' + $('diagStatus').textContent);
+    lines.push('---');
+    state.diagRows.forEach(function (row) {
+      lines.push([row.test, row.requested, row.resolved, row.status, row.ms + ' ms', row.mime, row.size, row.cache, row.redirects, row.error || ''].join(' | '));
+    });
+    return lines.join('\n');
+  }
+  function fallbackCopyText(text, okMessage, failMessage) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var copied = document.execCommand('copy');
+      ta.remove();
+      showToast(copied ? okMessage : failMessage);
+    } catch (e) { showToast(failMessage); }
+  }
+  function copyDiagnosticsLogs() {
+    var text = diagnosticsLogText();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { showToast('Diagnostics logs copied'); }, function () { fallbackCopyText(text, 'Diagnostics logs copied', 'Clipboard access was blocked'); });
+    } else {
+      fallbackCopyText(text, 'Diagnostics logs copied', 'Clipboard access was blocked');
+    }
+  }
+  function clearDiagnosticsLogs() {
+    state.diagRows = [];
+    state.diagDescriptors = {};
+    renderDiagnostics();
+    var box = $('inspectBox');
+    if (box) box.classList.add('hidden');
+    var out = $('inspectOutput');
+    if (out) out.textContent = '';
+    $('diagStatus').textContent = 'Diagnostics logs cleared.';
+    showToast('Diagnostics logs cleared');
+  }
+  function exportDiagnostics() {
+    var payload = {
+      exportedAt: new Date().toISOString(),
+      proxyVersion: (state.health && state.health.version) || '',
+      endpoint: endpoint(),
+      backendOnline: state.backendOnline,
+      routing: { warpEnabled: state.warp.enabled, mode: state.warp.mode, activeRoute: state.activeRoute },
+      currentUrl: currentUrl(),
+      status: $('diagStatus').textContent,
+      health: state.health,
+      lastInspection: state.lastInspect || null,
+      rows: state.diagRows
+    };
+    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'code-maths-proxy-diagnostics-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+    showToast('Diagnostics exported');
+  }
+  function retestFailedComponents() {
+    if (state.diagRunning) return;
+    var failedKeys = [];
+    var seen = {};
+    state.diagRows.forEach(function (row) {
+      if (row && row.retestable && row.ok === false && row.component && !seen[row.component]) {
+        seen[row.component] = true;
+        failedKeys.push(row.component);
+      }
+    });
+    if (!failedKeys.length) {
+      $('diagStatus').textContent = 'No retestable failed components in the current diagnostics log.';
+      showToast('No failed components to retest');
+      return;
+    }
+    var descriptors = buildDiagnosticDescriptors();
+    var targets = descriptors.filter(function (d) { return seen[d.key]; });
+    if (!targets.length) {
+      $('diagStatus').textContent = 'No failed components could be matched to a retest.';
+      showToast('No failed components to retest');
+      return;
+    }
+    state.diagRunning = true;
+    $('runDiagBtn').disabled = true;
+    $('retestFailedBtn').disabled = true;
+    $('diagStatus').textContent = 'Retesting ' + targets.length + ' failed component' + (targets.length === 1 ? '' : 's') + '…';
+    Promise.all(targets.map(function (d) { return d.run(); })).then(function (rows) {
+      var replaced = {};
+      rows.forEach(function (row) { if (!row.component) row.component = ''; replaced[row.component] = row; });
+      var used = {};
+      state.diagRows = state.diagRows.map(function (row) {
+        if (row && row.retestable && row.ok === false && replaced[row.component]) {
+          used[row.component] = true;
+          return replaced[row.component];
+        }
+        return row;
+      });
+      rows.forEach(function (row) { if (!used[row.component]) state.diagRows.push(row); });
+      if (state.diagRows.length > 60) state.diagRows = state.diagRows.slice(-60);
+      var passed = rows.filter(function (r) { return r.ok; }).length;
+      state.diagRunning = false;
+      $('runDiagBtn').disabled = false;
+      $('retestFailedBtn').disabled = false;
+      renderDiagnostics();
+      $('diagStatus').textContent = 'Retested ' + rows.length + ' failed component' + (rows.length === 1 ? '' : 's') + ' (' + passed + ' now passed, ' + (rows.length - passed) + ' still failing).';
+    }).catch(function (err) {
+      state.diagRunning = false;
+      $('runDiagBtn').disabled = false;
+      $('retestFailedBtn').disabled = false;
+      $('diagStatus').textContent = 'Retest failed: ' + (err && err.message ? err.message : 'unknown error');
+    });
+  }
+
   function renderDiagnostics() {
     var body = $('diagnosticsBody');
     if (!body) return;
@@ -1029,7 +2761,7 @@
       return;
     }
     body.innerHTML = state.diagRows.slice().reverse().map(function (row) {
-      var cls = row.ok ? 'ok' : (/design limit|Upstream website/.test(row.error || '') ? 'note' : 'fail');
+      var cls = row.tone === 'ok' ? 'ok' : row.tone === 'fail' ? 'fail' : row.tone === 'note' ? 'note' : (row.ok ? 'ok' : (/design limit|Upstream website/.test(row.error || '') ? 'note' : 'fail'));
       return '<tr>' +
         '<td class="' + cls + '">' + esc(row.test) + '</td>' +
         '<td>' + esc(row.requested) + '</td>' +
@@ -1049,42 +2781,59 @@
     if (state.diagRunning) return;
     var tests = normalizeDiagTargets();
     if (!tests.length) { showToast('No diagnostic targets are configured.'); return; }
+    var descriptors = buildDiagnosticDescriptors();
+    state.diagDescriptors = {};
+    descriptors.forEach(function (d) { state.diagDescriptors[d.key] = d; });
     state.diagRunning = true;
     $('runDiagBtn').disabled = true;
-    $('diagStatus').textContent = 'Running ' + tests.length + ' live proxy tests plus browser WebGL and WebRTC checks…';
-    var jobs = tests.map(fetchDiagnostic);
-    var browserJobs = [Promise.resolve(webglRow()), webrtcRow()];
-    Promise.all(jobs.concat(browserJobs)).then(function (rows) {
-      rows.forEach(function (row) { state.diagRows.push(row); });
+    $('retestFailedBtn').disabled = true;
+    $('diagStatus').textContent = 'Running ' + descriptors.length + ' checks: ' + tests.length + ' live proxy targets, backend health, DNS/inspection, cache reuse, WebSocket/WebGL/WebRTC capability and a WARP gateway check…';
+    Promise.all(descriptors.map(function (d) { return d.run(); })).then(function (rows) {
+      rows.forEach(function (row) { if (!row.component) row.component = ''; state.diagRows.push(row); });
       if (state.diagRows.length > 60) state.diagRows = state.diagRows.slice(-60);
       var passed = rows.filter(function (r) { return r.ok; }).length;
-      $('diagStatus').textContent = 'Completed ' + rows.length + ' checks (' + passed + ' passed). ' + tests.length + ' were live HTTP requests through the proxy; 2 were browser capability checks. Review each row for proxy errors versus upstream website restrictions.';
+      $('diagStatus').textContent = 'Completed ' + rows.length + ' checks (' + passed + ' passed). ' + tests.length + ' were live HTTP requests through the selected proxy route; the rest were backend, DNS/inspection, cache, 2 browser capability checks and 1 WARP gateway health check. Review each row for proxy errors versus upstream website restrictions.';
       state.diagRunning = false;
       $('runDiagBtn').disabled = false;
+      $('retestFailedBtn').disabled = false;
       renderDiagnostics();
+    }).catch(function (err) {
+      state.diagRunning = false;
+      $('runDiagBtn').disabled = false;
+      $('retestFailedBtn').disabled = false;
+      $('diagStatus').textContent = 'Diagnostics run failed: ' + (err && err.message ? err.message : 'unknown error');
+      showToast('Diagnostics run failed');
     });
   }
 
   function probeCurrentPage() {
     var current = currentUrl();
     if (!current) { showToast('Open a page first.'); return; }
+    var route = resolvedProxyBase(current);
+    if (!route.base) { showToast('This page has no available proxy route. Check WARP settings.'); return; }
+    var base = (state.activeProxyBase && (!state.activeRoute || state.activeRoute === route.mode)) ? state.activeProxyBase : route.base;
     var started = performance.now();
-    fetch(proxyUrlFor(current), { method: 'HEAD', cache: 'no-store', mode: 'cors', credentials: 'omit' })
+    fetch(buildProxyUrl(base, current), { method: 'HEAD', cache: 'no-store', mode: 'cors', credentials: 'omit' })
       .then(function (res) {
         var row = rowFromHeaders(current, res, Math.round(performance.now() - started), { label: 'Probe current page', cache: 'BYPASS' });
+        row.component = 'component:probe';
+        row.retestable = false;
         state.diagRows.push(row);
         if (state.diagRows.length > 60) state.diagRows = state.diagRows.slice(-60);
         $('diagStatus').textContent = 'Probed ' + current + ' with a HEAD request.';
         renderDiagnostics();
       })
       .catch(function (err) {
-        state.diagRows.push({ test: 'Probe current page ✗', requested: current, resolved: '', status: 'network error', ms: Math.round(performance.now() - started), mime: '', size: '', cache: '', redirects: '', error: 'Probe failed: ' + (err && err.message ? err.message : 'network error'), ok: false });
+        state.diagRows.push({ component: 'component:probe', retestable: false, test: 'Probe current page ✗', requested: current, resolved: '', status: 'network error', ms: Math.round(performance.now() - started), mime: '', size: '', cache: '', redirects: '', error: 'Probe failed: ' + (err && err.message ? err.message : 'network error'), ok: false });
         renderDiagnostics();
       });
   }
 
   function openDiagnostics() {
     state.diagnosticsOpen = true;
+    if (state.activeTab !== 'browse') deactivateAppTab();
+    hideSuggestPanel();
+    hideCompatBanner();
     state.diagPrevFrame = $('frame').classList.contains('show');
     state.diagPrevStage = !$('stage').classList.contains('hidden');
     $('frame').classList.remove('show');
@@ -1107,12 +2856,56 @@
     } else {
       $('stage').classList.remove('hidden');
     }
+    if (state.current) detectPageCompatibility(state.current.url);
   }
 
   // Wiring
   $('omniboxForm').addEventListener('submit', function (e) { e.preventDefault(); submitRaw($('addressInput').value); });
   $('homeForm').addEventListener('submit', function (e) { e.preventDefault(); submitRaw($('homeInput').value); });
-  $('addressInput').addEventListener('keydown', function (e) { if (e.key === 'Escape') { $('addressInput').value = ''; } });
+  $('addressInput').addEventListener('input', function () {
+    renderSuggestPanel();
+    requestSearchSuggestions(this.value);
+  });
+  $('addressInput').addEventListener('focus', function () { renderSuggestPanel(); });
+  $('addressInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { $('addressInput').value = ''; hideSuggestPanel(); }
+    else if (e.key === 'ArrowDown') {
+      var first = document.querySelector('#suggestPanel .suggest-item');
+      if (first) { e.preventDefault(); first.focus(); }
+    }
+  });
+  $('suggestPanel').addEventListener('mousedown', function (e) { e.preventDefault(); });
+  $('suggestPanel').addEventListener('click', function (e) {
+    if (e.target.closest('#suggestClearBtn')) { clearSearchHistory(); return; }
+    var item = e.target.closest('[data-suggest]');
+    if (!item) return;
+    var value = item.getAttribute('data-suggest') || '';
+    $('addressInput').value = value;
+    submitRaw(value);
+  });
+  document.addEventListener('click', function (e) {
+    if (!(e.target instanceof Element) || !e.target.closest('.omnibox')) hideSuggestPanel();
+  });
+  $('clearHomeHistoryBtn').addEventListener('click', clearSearchHistory);
+  if ($('clearSearchHistorySettings')) $('clearSearchHistorySettings').addEventListener('click', clearSearchHistory);
+  var appTabButtons = document.querySelectorAll('#appTabs [data-app-tab]');
+  for (var ati = 0; ati < appTabButtons.length; ati++) {
+    appTabButtons[ati].addEventListener('click', function () {
+      var name = this.getAttribute('data-app-tab');
+      if (name === 'browse') { closeAppPanel(); return; }
+      if (state.diagnosticsOpen) closeDiagnostics();
+      selectAppTab(name);
+    });
+  }
+  $('playerBackBtn').addEventListener('click', function () { window.location.href = '../index.html#gamesSection'; });
+  $('playerReloadBtn').addEventListener('click', function () {
+    if (state.playerMode && isValidHttpUrl(state.playerMode.target)) loadTarget(state.playerMode.target, false);
+  });
+  $('playerFullscreenBtn').addEventListener('click', toggleFullscreen);
+  $('playerExitBtn').addEventListener('click', function () {
+    try { window.close(); } catch (e) {}
+    setTimeout(function () { if (!window.closed) window.location.href = '../index.html#gamesSection'; }, 150);
+  });
   $('backBtn').addEventListener('click', function () {
     if (state.index <= 0) return;
     state.index--; var item = state.history[state.index]; saveSession(); loadTarget(item.url, false);
@@ -1136,6 +2929,17 @@
   $('closeDiagBtn').addEventListener('click', closeDiagnostics);
   $('runDiagBtn').addEventListener('click', runDiagnostics);
   $('probePageBtn').addEventListener('click', probeCurrentPage);
+  $('inspectPageBtn').addEventListener('click', inspectCurrentPage);
+  $('retestFailedBtn').addEventListener('click', retestFailedComponents);
+  $('copyDiagBtn').addEventListener('click', copyDiagnosticsLogs);
+  $('clearDiagBtn').addEventListener('click', clearDiagnosticsLogs);
+  $('exportDiagBtn').addEventListener('click', exportDiagnostics);
+  $('compatOpenBtn').addEventListener('click', openOriginal);
+  $('compatDismissBtn').addEventListener('click', function () {
+    var current = currentUrl();
+    if (current) state.compatDismissed[current] = true;
+    hideCompatBanner();
+  });
   $('settingsBtn').addEventListener('click', openSettings);
   $('closeSettingsBtn').addEventListener('click', closeSettings);
   $('settingsBack').addEventListener('click', function (e) { if (e.target === $('settingsBack')) closeSettings(); });
@@ -1145,14 +2949,86 @@
     state.backend = typed;
     checkBackend(false);
   });
+  $('warpPill').addEventListener('click', openWarpSettings);
+  $('warpSectionToggle').addEventListener('click', function () {
+    var sec = $('warpSection');
+    setWarpSectionOpen(!sec.classList.contains('open'));
+  });
+  $('warpDetailsToggle').addEventListener('click', function () {
+    var details = $('warpDetails');
+    setWarpDetailsOpen(!details.classList.contains('open'));
+  });
+  var warpModeButtons = document.querySelectorAll('#warpModeControl [data-warp-mode]');
+  for (var wbi = 0; wbi < warpModeButtons.length; wbi++) {
+    warpModeButtons[wbi].addEventListener('click', function () {
+      applyWarpMode(this.getAttribute('data-warp-mode'));
+    });
+  }
+  $('warpEnabledInput').addEventListener('change', function () {
+    state.warp.enabled = $('warpEnabledInput').checked;
+    resetWarpRuntime();
+    if (state.warp.enabled && !normalizeGatewayUrl($('warpGatewayInput').value)) {
+      state.warp.lastError = 'Enter a valid HTTPS WARP gateway URL (HTTP is allowed only for localhost).';
+    }
+    renderWarpUi();
+  });
+  $('warpGatewayInput').addEventListener('input', function () {
+    var raw = this.value.trim();
+    var normalized = normalizeGatewayUrl(raw);
+    if (raw && normalized && normalized !== state.warp.gatewayUrl) {
+      state.warp.gatewayUrl = normalized;
+      resetWarpRuntime();
+      renderWarpUi();
+    } else if (!normalized && (state.warp.gatewayUrl || this.value !== '')) {
+      resetWarpRuntime();
+      state.warp.lastError = raw ? 'Enter a valid HTTPS WARP gateway URL (HTTP is allowed only for localhost).' : '';
+      if (!raw) state.warp.gatewayUrl = '';
+      renderWarpUi();
+    }
+  });
+  $('warpTokenInput').addEventListener('input', function () {
+    var next = this.value.trim();
+    if (next !== state.warp.token) {
+      state.warp.token = next;
+      resetWarpRuntime();
+      try {
+        if (next) sessionStorage.setItem(WARP_TOKEN_KEY, next);
+        else sessionStorage.removeItem(WARP_TOKEN_KEY);
+      } catch (e) {}
+      renderWarpUi();
+    }
+  });
+  $('warpCheckBtn').addEventListener('click', function () {
+    if (!applyWarpInputs()) return;
+    if (!state.warp.enabled) {
+      showWarpNotice('error', 'Enable WARP gateway integration first.');
+      renderWarpUi();
+      return;
+    }
+    resetWarpRuntime();
+    checkWarpConnection(false, true);
+  });
+  $('warpTestBtn').addEventListener('click', testWarpConnection);
+  $('warpNormalBtn').addEventListener('click', function () {
+    applyWarpMode('normal', { quiet: true });
+    showWarpNotice('success', 'Normal proxy routing is active.');
+    showToast('Normal proxy routing active');
+    if (state.current) loadTarget(state.current.url, false);
+    renderWarpUi();
+  });
   $('saveSettingsBtn').addEventListener('click', function () {
     var typed = $('backendInput').value.trim();
     if (typed && !isValidHttpUrl(typed)) { showToast('Enter a full http(s) URL or leave the field blank.'); return; }
+    if (!applyWarpInputs()) return;
     state.backend = typed;
     state.engine = $('engineSelect').value;
+    resetWarpRuntime();
     saveSettings();
     closeSettings();
-    checkBackend(true).then(function () { showToast('Settings saved'); });
+    checkBackend(true).then(function () {
+      if (state.warp.enabled && warpConfigured()) return checkWarpConnection(true, true);
+      return false;
+    }).then(function () { renderWarpUi(); showToast('Settings saved'); });
   });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
@@ -1162,26 +3038,56 @@
   });
 
   loadSettings();
-  loadSession();
-  renderQuickLinks();
-  renderDiagnostics();
-  if (state.current) {
-    updateHistoryButtons();
-    $('addressInput').value = state.current.url;
-    setSecurity(state.current.url);
+  loadSearchHistory();
+  var initParams = new URLSearchParams(location.search);
+  var playerRequested = initParams.get('player') === '1';
+  if (playerRequested) {
+    document.body.classList.add('player-mode');
+    state.playerMode = {
+      target: String(initParams.get('url') || ''),
+      title: String(initParams.get('title') || 'Game player')
+    };
+    $('playerTitle').textContent = state.playerMode.title;
+    $('playerRoute').textContent = 'Routed through Web Proxy';
+    showLoading('Loading game…', 'Opening the external game in the proxy player.');
   } else {
-    showHome();
+    loadSession();
+    renderQuickLinks();
+    renderDiagnostics();
+    renderWarpUi();
+    renderHomeHistory();
+    if (state.current) {
+      updateHistoryButtons();
+      $('addressInput').value = state.current.url;
+      setSecurity(state.current.url);
+    } else {
+      showHome();
+    }
   }
-  checkBackend(true).then(function (ok) {
-    if (!ok) return;
+  syncAppTabs();
+  var warpStart = (state.warp.enabled && warpConfigured()) ? checkWarpConnection(true, true) : Promise.resolve(false);
+  Promise.all([checkBackend(true), warpStart]).then(function (results) {
+    var ok = results[0];
+    if (playerRequested) {
+      var ptarget = state.playerMode && state.playerMode.target;
+      if (!ptarget || isBlockedScheme(ptarget) || !isValidHttpUrl(ptarget)) {
+        state.loading = false;
+        setProgress(false);
+        $('loader').classList.add('hidden');
+        showFrameError('Invalid game address', 'This proxy player link has no valid http(s) destination.', 'PLAYER_INVALID_URL', '');
+        return;
+      }
+      loadTarget(ptarget, false);
+      return;
+    }
+    if (!ok && !warpRouteUsable()) return;
     if (state.current) {
       // Restore the last session page after a reload of the proxy UI.
       loadTarget(state.current.url, false);
       return;
     }
-    var params = new URLSearchParams(location.search);
-    var q = params.get('q');
-    var u = params.get('url');
+    var q = initParams.get('q');
+    var u = initParams.get('url');
     if (u && !isBlockedScheme(u)) {
       submitRaw(u);
     } else if (q) {

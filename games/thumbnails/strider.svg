@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Strider icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#08261f"/><stop offset="1" stop-color="#0e5c46"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#a3e635" stop-opacity="0.42"/><stop offset="0.6" stop-color="#a3e635" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<rect x="74" y="400" width="364" height="26" rx="6" fill="#a3e635" />
+    <rect x="120" y="306" width="140" height="24" rx="6" fill="#a3e635" />
+    <rect x="314" y="228" width="124" height="24" rx="6" fill="#a3e635" />
+    <circle cx="246" cy="176" r="30" fill="#fde68a" />
+    <rect x="224" y="206" width="44" height="72" rx="12" fill="#fde68a" />
+    <rect x="210" y="274" width="24" height="60" rx="8" fill="#fde68a" transform="rotate(24 222 274)"/>
+    <rect x="262" y="274" width="24" height="60" rx="8" fill="#fde68a" transform="rotate(-26 274 274)"/>
+    <rect x="268" y="214" width="62" height="16" rx="8" fill="#f8fafc" transform="rotate(-14 268 214)"/>
+    <rect x="360" y="360" width="40" height="40" rx="6" fill="#fb7185" />
+</svg>

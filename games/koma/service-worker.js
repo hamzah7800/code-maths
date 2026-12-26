@@ -1,6 +1,6 @@
 /* Koma offline shell cache.
    API and third-party requests are deliberately left to the browser. */
-const VERSION = 'koma-shell-v25';
+const VERSION = 'koma-shell-v26';
 const SHELL = `${VERSION}-shell`;
 const SCOPE = new URL('./', self.registration.scope);
 const APP_FILES = [
@@ -8,6 +8,7 @@ const APP_FILES = [
   new URL('./index.html', SCOPE).href,
   new URL('./manifest.webmanifest', SCOPE).href,
   new URL('./config.js', SCOPE).href,
+  new URL('../_shared/routing.js', SCOPE).href,
   new URL('./icon.svg', SCOPE).href,
   new URL('./vendor/jszip.min.js', SCOPE).href
 ];

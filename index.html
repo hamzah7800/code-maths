@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#07090f">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="games/_shared/theme.css">
+<script src="games/_shared/routing.js"></script>
 <script src="games/catalogue.js"></script>
 <link rel="stylesheet" href="games/_shared/hub.css">
 </head>
@@ -170,7 +171,7 @@
   <footer>
     <p class="footer-note">
       Code Maths Arcade originals are free, lightweight HTML5 games released under the MIT licence.
-      Legacy external links are clearly marked and open on other websites; they are not counted as in-site games.
+      External games open in the Web Proxy player and route through the proxy; Street Fighter is the single direct, non-proxied exception.
       Favourites and recently played are stored only in this browser.
     </p>
     <a class="btn discord-link" href="https://discord.gg/D9ASGfSjk4" target="_blank" rel="noopener noreferrer">
@@ -813,8 +814,11 @@ function searchWeb() {
 }
 
 // ---------- new-tab launcher ----------
-// Every game and app opens in its own new tab. A short guard ignores double-clicks
-// so one click never opens two tabs.
+// Central routing policy (games/_shared/routing.js):
+//   local games/apps -> direct local tab
+//   external games    -> proxy/index.html?player=1&url=... (routed through /api/web)
+//   Street Fighter    -> explicit direct exception, never /api/web
+// A short guard ignores double-clicks so one click never opens two tabs.
 const LAUNCH_GUARD_MS = 1200;
 
 function launchGame(game) {
@@ -826,16 +830,31 @@ function launchGame(game) {
     showToast(`${game.name} is currently unavailable.`);
     return;
   }
+  const route = window.CMRouting && window.CMRouting.decideGameRoute
+    ? window.CMRouting.decideGameRoute(game, { baseUrl: window.location.href })
+    : null;
+  if (!route) {
+    showToast('Routing policy is unavailable. Reload the page and try again.');
+    return;
+  }
+  if (route.mode === 'blocked' || route.mode === 'unavailable') {
+    showToast(route.reason || `${game.name} is currently unavailable.`);
+    return;
+  }
   const now = Date.now();
   if (lastLaunch.id === game.id && now - lastLaunch.at < LAUNCH_GUARD_MS) return;
   lastLaunch = { id: game.id, at: now };
-  const destination = new URL(game.url, window.location.href).href;
+  const destination = route.destination;
   const opened = window.open(destination, '_blank', 'noopener,noreferrer');
   // window.open can block on slow machines. Refresh the guard time after it
   // returns so a queued double-click still sees the full guard window.
   lastLaunch = { id: game.id, at: Date.now() };
   if (!opened) {
     showToast('Your browser blocked the new tab. Allow pop-ups for this site and try again.');
+  } else if (route.mode === 'proxy-player') {
+    showToast(`Opening ${game.name} in the proxy player…`);
+  } else if (route.mode === 'direct-exception') {
+    showToast(`Opening ${game.name} directly (Street Fighter exception)…`);
   } else {
     showToast(`Opening ${game.name} in a new tab…`);
   }

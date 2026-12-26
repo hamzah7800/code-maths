@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Bullet Hell icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a0a14"/><stop offset="1" stop-color="#7f1228"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#ff8a4c" stop-opacity="0.42"/><stop offset="0.6" stop-color="#ff8a4c" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<polygon points="256,104 300,250 256,226 212,250" fill="#ff8a4c"/>
+    <circle cx="256" cy="280" r="12" fill="#ffffff" />
+    <circle cx="130" cy="150" r="12" fill="#f472b6" /><circle cx="100" cy="240" r="9" fill="#f472b6" /><circle cx="160" cy="330" r="10" fill="#f472b6" />
+    <circle cx="382" cy="140" r="10" fill="#60a5fa" /><circle cx="410" cy="240" r="14" fill="#60a5fa" /><circle cx="360" cy="340" r="9" fill="#60a5fa" />
+    <circle cx="256" cy="390" r="10" fill="#ff8a4c" /><circle cx="200" cy="420" r="8" fill="#ff8a4c" /><circle cx="312" cy="420" r="8" fill="#ff8a4c" />
+    <circle cx="256" cy="280" r="40" fill="none" stroke="#ff8a4c" stroke-width="7" opacity="0.5"/>
+</svg>

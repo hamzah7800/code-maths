@@ -32,16 +32,17 @@ window.CM_WEB_PROXY_CONFIG = {
     { id: 'crazygames', name: 'CrazyGames', url: 'https://www.crazygames.com/', note: 'HTML5 games can load; login and some embeds need Open original' },
     { id: 'game2048', name: '2048 game', url: 'https://2048game.com/', note: 'Simple HTML5 game — keyboard and New Game work through the proxy' },
     { id: 'webgl', name: 'WebGL demo', url: 'https://get.webgl.org/', note: 'Checks WebGL rendering inside the proxy' },
-    { id: 'xbox', name: 'Xbox Cloud Gaming', url: 'https://www.xbox.com/play', note: 'Sign-in, WebRTC and controller streaming need the official site — Open original' },
+    { id: 'xbox', name: 'Xbox Cloud Gaming', url: 'https://www.xbox.com/play', note: 'Not embeddable; sign-in, WebRTC and controller streaming need the official site — use the Xbox tab for capability checks' },
     { id: 'geforce', name: 'GeForce NOW', url: 'https://play.geforcenow.com/', note: 'Login and low-latency WebRTC streaming need the official site — Open original' },
     { id: 'archive', name: 'Internet Archive', url: 'https://archive.org/', note: 'Public catalogue and media (large media may be limited on Netlify)' },
-    { id: 'koma', name: 'Koma Reader', url: '../games/koma/index.html', internal: true },
-    { id: 'anix', name: 'Anix Player', url: '../games/anix/index.html', internal: true },
-    { id: 'hub', name: 'Games Hub', url: '../index.html', internal: true }
+    { id: 'koma', name: 'Koma Reader', url: '../games/koma/index.html', internal: true, tab: 'koma' },
+    { id: 'anix', name: 'Anix Player', url: '../games/anix/index.html', internal: true, tab: 'anix' },
+    { id: 'hub', name: 'Games Hub', url: '../index.html', internal: true, tab: 'games' }
   ],
   // Live targets for the Diagnostics page. Replace with other permitted public URLs if needed.
   diagnosticsTargets: [
     { id: 'html', label: 'HTML', url: 'https://en.wikipedia.org/wiki/Web_browser', expect: 'text/html' },
+    { id: 'http', label: 'HTTP request', url: 'http://example.com/', expect: 'text/html' },
     { id: 'css', label: 'CSS', url: 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css', expect: 'text/css' },
     { id: 'js', label: 'JavaScript', url: 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js', expect: 'javascript' },
     { id: 'image', label: 'Image', url: 'https://en.wikipedia.org/static/images/icons/wikipedia.png', expect: 'image/' },

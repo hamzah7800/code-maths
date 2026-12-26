@@ -306,9 +306,17 @@
       return {
         ok: Boolean(hasUpstreamStatus && headerStatus < 500),
         status: result.status,
+        proxyStatus: result.status || 0,
         upstreamStatus: hasUpstreamStatus ? headerStatus : 0,
         hasUpstreamStatus: hasUpstreamStatus,
         latencyMs: result.latencyMs,
+        route: proxyUrl,
+        requestedUrl: targetUrl,
+        requestedRoute: '/api/web (HEAD ' + targetUrl + ')',
+        method: 'HEAD',
+        mime: (result.headers && result.headers.get('content-type')) || '',
+        cache: (result.headers && result.headers.get('x-proxy-cache')) || '',
+        proxyTimeMs: (result.headers && result.headers.get('x-proxy-time-ms')) || '',
         data: result.data,
         error: result.error || (result.data && result.data.error) || '',
         code: proxyCode

@@ -341,6 +341,7 @@ body.no-animations *,body.no-animations *::before,body.no-animations *::after{an
 <div class="network-status" id="networkStatus" role="status" aria-live="polite"></div>
 
 <script src="./config.js"></script>
+<script src="../_shared/routing.js"></script>
 <script src="./vendor/jszip.min.js"></script>
 <script>
 'use strict';
@@ -2152,7 +2153,22 @@ function renderSourceDiagnostics(data){
       provider.pages?'<span>Pages: '+safeText(provider.pages)+'</span>':'',
       provider.fullText?'<span>Full text: '+safeText(provider.fullText)+'</span>':''
     ].filter(Boolean).join('');
-    return '<article class="diagnostic-card"><div class="diagnostic-head"><strong class="diagnostic-name">'+safeText(provider.name||'Provider')+'</strong><span class="diagnostic-status-pill '+safeText(status)+'">'+safeText(label)+'</span></div><div class="diagnostic-capabilities">'+caps+'</div><div class="diagnostic-detail">'+safeText(provider.detail||'No additional details.')+'</div></article>';
+    const routeInfo=(window.CMRouting&&window.CMRouting.providerRoute)?window.CMRouting.providerRoute('koma',provider.name):null;
+    const route=provider.route||(routeInfo&&routeInfo.route)||'/api/proxy (fixed-route server relay)';
+    const requested=provider.requestedUrl||(routeInfo&&routeInfo.hosts&&routeInfo.hosts.join(', '))||'not recorded';
+    const metaRows=[
+      ['Requested URL',requested],
+      ['Actual route',route],
+      ['Proxy response',provider.proxyStatus!=null?'HTTP '+provider.proxyStatus:'not separately reported'],
+      ['Upstream status',provider.upstreamStatus!=null?'HTTP '+provider.upstreamStatus:'not captured'],
+      ['MIME type',provider.mime||'not separately captured'],
+      ['Response time',provider.responseTimeMs!=null?provider.responseTimeMs+' ms':'not measured'],
+      ['Cache',provider.cacheResult||provider.cache||'not measured'],
+      ['Compatibility',provider.compatibility||provider.classification||label],
+      ['Failure reason',provider.failureReason||'none']
+    ];
+    const metaHtml='<div style="margin-top:6px;display:grid;gap:2px;font-size:10.5px;line-height:1.45;color:#9db2d0">'+metaRows.map(([k,v])=>'<div><strong>'+safeText(k)+':</strong> '+safeText(v)+'</div>').join('')+'</div>';
+    return '<article class="diagnostic-card"><div class="diagnostic-head"><strong class="diagnostic-name">'+safeText(provider.name||'Provider')+'</strong><span class="diagnostic-status-pill '+safeText(status)+'">'+safeText(label)+'</span></div><div class="diagnostic-capabilities">'+caps+'</div><div class="diagnostic-detail">'+safeText(provider.detail||'No additional details.')+metaHtml+'</div></article>';
   }).join('');
   const configured=data?.configured||{};
   const onlineReading=rows.filter(row=>['MangaFire','1Manga','Asura Scans','MangaKatana','MangaRead','MangaPill'].includes(row.name)&&row.status==='online').map(row=>row.name);
@@ -2161,7 +2177,8 @@ function renderSourceDiagnostics(data){
     ' · optional keys: Tenrai '+(configured.tenraiServerKeys||0)+
     ', MAL '+(configured.myAnimeListClientIds||0)+
     ' · Consumet server '+(configured.consumetServer?'configured':'not configured')+
-    ' · Comick chapter switch '+(configured.comickChapterAccessEnabled?'enabled':'off');
+    ' · Comick chapter switch '+(configured.comickChapterAccessEnabled?'enabled':'off')+
+    ' · provider route: /api/proxy fixed-route server relay (no /api/web, no arbitrary URL proxy)';
 }
 async function runSourceDiagnostics(){
   const button=$('runDiagnosticsBtn'),status=$('sourceDiagnosticsStatus');

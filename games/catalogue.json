@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-23",
+  "generated": "2026-12-26",
   "categories": [
     "All",
     "Action",
@@ -1030,6 +1030,314 @@
       "source": "Original — Code Maths Arcade",
       "licence": "MIT",
       "popularity": 63
+    },
+    {
+      "id": "star-battle",
+      "name": "Star Battle",
+      "category": "Action",
+      "tags": [
+        "Arcade"
+      ],
+      "description": "Pilot a spaceship through waves of enemies, collect fuel and survive as long as possible. Canvas space shooter with pause and mute.",
+      "url": "games/star-battle/index.html",
+      "thumbnail": "games/thumbnails/star-battle.svg",
+      "kind": "game",
+      "status": "available",
+      "source": "GitHub — gd4Ark/star-battle",
+      "licence": "MIT",
+      "controls": "WASD / arrows, Space to fire, P pause, M mute",
+      "repository": "https://github.com/gd4Ark/star-battle",
+      "commit": "b600e9e91012886f6273d6b3c91d6ab83b5eecad",
+      "popularity": 86,
+      "added": "2026-12"
+    },
+    {
+      "id": "classic-pool",
+      "name": "Classic 8-Ball Pool",
+      "category": "Sports",
+      "tags": [
+        "Casual",
+        "Multiplayer"
+      ],
+      "description": "Play a full 8-ball pool table against the computer at four difficulty levels or against a friend on the same device.",
+      "url": "games/classic-pool/index.html",
+      "thumbnail": "games/thumbnails/classic-pool.svg",
+      "kind": "game",
+      "status": "available",
+      "source": "GitHub — henshmi/Classic-Pool-Game",
+      "licence": "MIT",
+      "controls": "Mouse to aim and shoot, W/S power, Esc menu",
+      "repository": "https://github.com/henshmi/Classic-Pool-Game",
+      "commit": "f60e9b824648faabe1d931e9116b20333559da2a",
+      "popularity": 88,
+      "added": "2026-12"
+    },
+    {
+      "id": "chrome-dino",
+      "name": "Dino Dash",
+      "category": "Arcade",
+      "tags": [
+        "Casual"
+      ],
+      "description": "An offline-friendly endless runner inspired by the classic browser dinosaur. Jump rocks, birds and pits as the speed rises.",
+      "url": "games/chrome-dino/index.html",
+      "thumbnail": "games/thumbnails/chrome-dino.svg",
+      "kind": "game",
+      "status": "available",
+      "source": "GitHub — KarthikNedunchezhiyan/google-chrome-dino",
+      "licence": "MIT",
+      "controls": "Space / Up to jump, click / tap",
+      "repository": "https://github.com/KarthikNedunchezhiyan/google-chrome-dino",
+      "commit": "318da0e4807db34165219675fd5861e4a86cfadf",
+      "popularity": 89,
+      "added": "2026-12"
+    },
+    {
+      "id": "wordpluck",
+      "name": "Word Pluck",
+      "category": "Casual",
+      "tags": [
+        "Puzzle"
+      ],
+      "description": "A fast typing game: letters fall from the sky and you type complete words before they reach the bottom.",
+      "url": "games/wordpluck/index.html",
+      "thumbnail": "games/thumbnails/wordpluck.svg",
+      "kind": "game",
+      "status": "available",
+      "source": "GitHub — knadh/wordpluck",
+      "licence": "MIT",
+      "controls": "Keyboard typing, Space to pause or resume",
+      "repository": "https://github.com/knadh/wordpluck",
+      "commit": "3fc5e18ccd2aeb982cfb5d91eef2ac7f8f4a7aca",
+      "popularity": 82,
+      "added": "2026-12"
+    },
+    {
+      "id": "anti-pacman",
+      "name": "Anti-PacMan",
+      "category": "Arcade",
+      "tags": [
+        "Action",
+        "Puzzle"
+      ],
+      "description": "Turn the maze chase around: draw the ghost symbol with a mouse, finger or arrow keys and hunt the Pac-Man down.",
+      "url": "games/anti-pacman/index.html",
+      "thumbnail": "games/thumbnails/anti-pacman.svg",
+      "kind": "game",
+      "status": "available",
+      "source": "GitHub — vmikhav/AntiPacMan",
+      "licence": "MIT",
+      "controls": "Arrow keys, mouse or touch gesture drawing",
+      "repository": "https://github.com/vmikhav/AntiPacMan",
+      "commit": "3e1ff995596022ec4f42bd6d2bbc1d1429e83c5b",
+      "popularity": 85,
+      "added": "2026-12"
+    },
+    {
+      "id": "bullet-hell",
+      "name": "Bullet Hell",
+      "category": "Action",
+      "tags": [
+        "Arcade"
+      ],
+      "description": "Dodge dense bullet patterns, focus time, use bombs and blast through increasingly hard levels.",
+      "url": "games/bullet-hell/index.html",
+      "thumbnail": "games/thumbnails/bullet-hell.svg",
+      "kind": "game",
+      "status": "available",
+      "source": "GitHub — selenebun/bullethell",
+      "licence": "MIT",
+      "controls": "Arrows/WASD move, Z/B fire, X/N slow, C/M bomb, P pause",
+      "repository": "https://github.com/selenebun/bullethell",
+      "commit": "75173f8c37868ac7f30b886da6d28560e8e4418b",
+      "popularity": 87,
+      "added": "2026-12"
+    },
+    {
+      "id": "factorish",
+      "name": "Factorish",
+      "category": "Strategy",
+      "tags": [
+        "Simulation"
+      ],
+      "description": "Build conveyor lines, assemblers and power in a compact Factorio-style factory puzzle with save and load.",
+      "url": "games/factorish/index.html",
+      "thumbnail": "games/thumbnails/factorish.svg",
+      "kind": "game",
+      "status": "available",
+      "source": "GitHub — msakuta/FactorishJS",
+      "licence": "MIT",
+      "controls": "Mouse and building toolbar, click Start to generate a map",
+      "repository": "https://github.com/msakuta/FactorishJS",
+      "commit": "1078e008ce233d9f50d4163a835338bc07d77b7e",
+      "popularity": 84,
+      "added": "2026-12"
+    },
+    {
+      "id": "strider",
+      "name": "Strider",
+      "category": "Platformer",
+      "tags": [
+        "Action",
+        "Adventure"
+      ],
+      "description": "A sci-fi platformer: run, jump and fight through a moon facility to reach the extraction point.",
+      "url": "games/strider/index.html",
+      "thumbnail": "games/thumbnails/strider.svg",
+      "kind": "game",
+      "status": "available",
+      "source": "GitHub — kenamick/strider",
+      "licence": "MIT",
+      "controls": "Arrow keys, Space / X to jump and shoot, Esc skips intro",
+      "repository": "https://github.com/kenamick/strider",
+      "commit": "9b6f1c56c66b25a87a21d8b558d94b0432b1bb58",
+      "popularity": 83,
+      "added": "2026-12"
+    },
+    {
+      "id": "gomoku",
+      "name": "Gomoku",
+      "category": "Strategy",
+      "tags": [
+        "Casual"
+      ],
+      "description": "A clean 19×19 five-in-a-row board game for two players sharing the same screen.",
+      "url": "games/gomoku/index.html",
+      "thumbnail": "games/thumbnails/gomoku.svg",
+      "kind": "game",
+      "status": "available",
+      "source": "GitHub — clucle/omok",
+      "licence": "MIT",
+      "controls": "Mouse / touch to place stones",
+      "repository": "https://github.com/clucle/omok",
+      "commit": "22687b6cd7c51b071f08676e5542cfada17bb6da",
+      "popularity": 78,
+      "added": "2026-12"
+    },
+    {
+      "id": "xonix",
+      "name": "Xonix",
+      "category": "Arcade",
+      "tags": [
+        "Strategy",
+        "Casual"
+      ],
+      "description": "Claim territory by drawing lines from the edge while avoiding bouncing hazards. Classic Qix-style arcade play.",
+      "url": "games/xonix/index.html",
+      "thumbnail": "games/thumbnails/xonix.svg",
+      "kind": "game",
+      "status": "available",
+      "source": "GitHub — michelebucelli/xonix-js",
+      "licence": "MIT",
+      "controls": "Arrow keys or WASD to move into the field",
+      "repository": "https://github.com/michelebucelli/xonix-js",
+      "commit": "841e2667e92049482f9c54b2a08622bd7128ffc8",
+      "popularity": 80,
+      "added": "2026-12"
+    },
+    {
+      "id": "jezzball",
+      "name": "Jezzball",
+      "category": "Puzzle",
+      "tags": [
+        "Arcade",
+        "Casual"
+      ],
+      "description": "Trap bouncing balls by growing walls across the chamber. Clear enough space to advance before you lose all lives.",
+      "url": "games/jezzball/index.html",
+      "thumbnail": "games/thumbnails/jezzball.svg",
+      "kind": "game",
+      "status": "available",
+      "source": "GitHub — tassaron/jezzball-transgender",
+      "licence": "MIT",
+      "controls": "Mouse / tap to place walls, right-click or swap box to change direction, P pause",
+      "repository": "https://github.com/tassaron/jezzball-transgender",
+      "commit": "265c9778d0b49c070841fa7203e11ae293be9cec",
+      "popularity": 81,
+      "added": "2026-12"
+    },
+    {
+      "id": "pixel-leap",
+      "name": "Pixel Leap",
+      "category": "Platformer",
+      "tags": [
+        "Casual",
+        "Arcade"
+      ],
+      "description": "An auto-bouncing pixel hero hops across glowing platforms. Collect stars, chain jumps and avoid falling.",
+      "url": "games/pixel-leap/index.html",
+      "thumbnail": "games/thumbnails/pixel-leap.svg",
+      "kind": "game",
+      "status": "available",
+      "source": "GitHub — chenjunquan798/pixel-leap",
+      "licence": "MIT",
+      "controls": "Arrow keys / A D, Space start, P pause, M mute",
+      "repository": "https://github.com/chenjunquan798/pixel-leap",
+      "commit": "d824cb1b905b543e2a102eed3e4d635d90826ff3",
+      "popularity": 84,
+      "added": "2026-12"
+    },
+    {
+      "id": "factors-game",
+      "name": "Factors Game",
+      "category": "Puzzle",
+      "tags": [
+        "Strategy",
+        "Casual"
+      ],
+      "description": "A math puzzle with a twist: divide by factors, add other numbers and guide your value as close to 1 as possible.",
+      "url": "games/factors-game/index.html",
+      "thumbnail": "games/thumbnails/factors-game.svg",
+      "kind": "game",
+      "status": "available",
+      "source": "GitHub — mnito/factors-game",
+      "licence": "MIT",
+      "controls": "Arrow keys or swipe to move and restart",
+      "repository": "https://github.com/mnito/factors-game",
+      "commit": "aba7558f6aab203a2cc991ac4ae6da2439ef9aaa",
+      "popularity": 79,
+      "added": "2026-12"
+    },
+    {
+      "id": "javascript-racer",
+      "name": "Pseudo-3D Racer",
+      "category": "Racing",
+      "tags": [
+        "Arcade"
+      ],
+      "description": "An OutRun-style pseudo-3D road racer with curves, hills, traffic and a speedometer. Three.js-free canvas rendering.",
+      "url": "games/javascript-racer/index.html",
+      "thumbnail": "games/thumbnails/javascript-racer.svg",
+      "kind": "game",
+      "status": "available",
+      "source": "GitHub — jakesgordon/javascript-racer",
+      "licence": "MIT",
+      "controls": "Arrow keys to accelerate, brake and steer",
+      "repository": "https://github.com/jakesgordon/javascript-racer",
+      "commit": "3e8a060b5900755db27f899612a74a77427c853e",
+      "popularity": 88,
+      "added": "2026-12"
+    },
+    {
+      "id": "astray",
+      "name": "Astray",
+      "category": "Puzzle",
+      "tags": [
+        "Adventure",
+        "Simulation"
+      ],
+      "description": "A first-person 3D WebGL maze: find the exit through procedurally built corridors using physics-driven movement.",
+      "url": "games/astray/index.html",
+      "thumbnail": "games/thumbnails/astray.svg",
+      "kind": "game",
+      "status": "available",
+      "source": "GitHub — wwwtyro/Astray",
+      "licence": "Unlicense (public domain)",
+      "controls": "WASD / arrows and mouse, hold I for instructions",
+      "repository": "https://github.com/wwwtyro/Astray",
+      "commit": "d3c4f61f2cbbe35752fbfa205f85a41d7f9fe0f0",
+      "popularity": 82,
+      "added": "2026-12"
     },
     {
       "id": "street-fighter",

@@ -3,7 +3,22 @@ KOMA — GITHUB WEB + NETLIFY ONLY
 This is an OVERLAY for the existing hamzah7800/code-maths repository.
 Do not replace the repository or delete index.html, auth.js, favicon.png, or other games.
 
-UPLOAD THESE FILES TO THE ROOT OF THE EXISTING REPOSITORY, preserving folders:
+OVERHAUL 8.0 UPLOAD LIST (CODE MATHS)
+Upload the full repository changes to GitHub, preserving folders:
+- index.html (hub: central routing policy loaded; external games open in the proxy player; Street Fighter remains direct)
+- games/_shared/routing.js (NEW central routing policy used by hub, proxy, Koma and Anix)
+- games/catalogue.json and games/catalogue.js (74 playable games, 2 apps, 25 external entries)
+- games/{star-battle,classic-pool,chrome-dino,wordpluck,anti-pacman,bullet-hell,factorish,strider,gomoku,xonix,jezzball,pixel-leap,factors-game,javascript-racer,astray}/ (15 new locally hosted GitHub games, each with LICENSE and SOURCE.md)
+- games/thumbnails/star-battle.svg ... astray.svg (15 new SVG thumbnails; run node scripts/build-game-icons.mjs to regenerate all icons)
+- scripts/build-game-icons.mjs and scripts/icons/glyphs-github.mjs
+- proxy/index.html, proxy/config.js (Web Proxy 8.0: lazy app tabs, proxy player mode, DuckDuckGo suggestions/history, Xbox panel)
+- netlify/functions/web.mjs (Web Proxy 8.0 backend with fixed-host DuckDuckGo suggestions endpoint)
+- api/proxy.js (Koma provider diagnostics routing metadata)
+- games/koma/index.html and games/koma/service-worker.js (cache koma-shell-v26, provider diagnostic details)
+- games/anix/index.html, anix-backend.js, anix-app.js (central routing script + provider diagnostic metadata)
+- tests/* updated for version 8.0 and new features
+
+ORIGINAL OVERLAY FILE LIST
 - api/proxy.js (replace existing file)
 - games/koma/index.html (replace existing file)
 - games/koma/icon.svg
@@ -14,10 +29,11 @@ UPLOAD THESE FILES TO THE ROOT OF THE EXISTING REPOSITORY, preserving folders:
 - netlify/functions/anix.mjs
 - netlify/functions/web.mjs
 - games/anix/index.html, anix.css, providers-config.js, anix-backend.js, providers.js, anix-store.js, anix-metadata.js, anix-player.js, anix-app.js (replace the old Anix page; drive.js is no longer loaded)
-- tests/anix-providers-smoke.mjs, tests/anix-tmdb-smoke.mjs, tests/anix-store-smoke.mjs, tests/web-proxy-smoke.mjs, tests/web-proxy-browser.cjs, tests/fake-indexeddb.mjs, tests/anix-browser-smoke.cjs
-- proxy/index.html, proxy/config.js (Web Proxy 3.0 front-end)
+- tests/anix-providers-smoke.mjs, tests/anix-tmdb-smoke.mjs, tests/anix-store-smoke.mjs, tests/web-proxy-smoke.mjs, tests/web-proxy-reliability-smoke.mjs, tests/web-proxy-live.mjs, tests/warp-gateway-smoke.mjs, tests/web-proxy-browser.cjs, tests/fake-indexeddb.mjs, tests/anix-browser-smoke.cjs
+- proxy/index.html, proxy/config.js (Web Proxy 8.0 front-end with WARP settings/routing, compatibility banner, inspect box, 18-check diagnostics, app tabs, proxy player, DuckDuckGo suggestions/history and Xbox panel)
+- warp-gateway.mjs (optional self-hosted WARP gateway; not deployed to Netlify)
 - netlify.toml
-- scripts/build-netlify.mjs
+- scripts/build-netlify.mjs, scripts/benchmark-proxy.mjs
 - tests/netlify-function-smoke.mjs
 - package.json (replace the tiny existing package.json; this preserves private/type=module and adds the Netlify build script)
 
@@ -70,16 +86,18 @@ Check the endpoints first:
 
 Notes:
 - Backend URLs are centralised in games/anix/anix-backend.js. Netlify hosts use same-origin /api/anix and /api/web; GitHub Pages uses https://koma-reader-hz.netlify.app. Requests never silently bypass the proxy.
-- Metadata comes from TMDB through /api/anix. Playback uses CineSrc as primary and the VidSrc mirrors (vidsrc.ir, vidsrc2.ru, vidsrc.sh) as fallbacks. Only these hosts are allowlisted in games/anix/providers-config.js. Web Proxy 3.0 allows ordinary public websites by default, so Anix can still run HEAD availability checks through /api/web; restricted allowlist mode remains available with WEB_PROXY_ALLOWED_HOSTS or WEB_PROXY_CONTENT_POLICY=allowlist. Playback itself stays in the provider iframe.
+- Metadata comes from TMDB through /api/anix. Playback uses CineSrc as primary and the VidSrc mirrors (vidsrc.ir, vidsrc2.ru, vidsrc.sh) as fallbacks. Only these hosts are allowlisted in games/anix/providers-config.js. Web Proxy 8.0 allows ordinary public websites by default, so Anix can still run HEAD availability checks through /api/web; restricted allowlist mode remains available with WEB_PROXY_ALLOWED_HOSTS or WEB_PROXY_CONTENT_POLICY=allowlist. Playback itself stays in the provider iframe because cookies, DRM/EME, CineSrc postMessage origin checks and WebRTC media are not supported by the HTTP proxy. Provider diagnostics now report requested URL, route, proxy/upstream status, MIME, timing, cache, failure reason and compatibility.
 - Library data (watchlist, favourites, Continue Watching, history, personal 1-10 ratings, search history and settings) is stored on-device in IndexedDB (anix.v2.db, store version 2). Legacy anix.v1.* localStorage keys are copied without being deleted and can be rolled back from Providers & settings. Older backups imported without ratings keep existing personal ratings.
 - The diagnostics screen separately checks backend availability, Anix API, TMDB auth, TMDB search, TMDB details, provider configuration, provider availability and web proxy connectivity, showing real HTTP statuses/errors. Providers that fail an availability check are shown as unavailable and skipped for playback. A provider is only checked when the user runs a check or diagnostics; nothing is invented.
 - The static GitHub Pages copy calls the same public /api/anix and /api/web endpoints on the Netlify site, so the TMDB env var must be set on Netlify for GitHub Pages metadata to work.
 - Playback availability depends on the embed providers. Anix does not proxy video streams or expose any TMDB key to the page.
 
-WEB PROXY 3.0 (GENERAL WEBSITE PROXY + DIAGNOSTICS)
+WEB PROXY 8.0 (GENERAL WEBSITE PROXY + DIAGNOSTICS + APP TABS + PLAYER)
 After the Netlify deploy finishes, check:
 - https://koma-reader-hz.netlify.app/api/web?health=1
-  Expected JSON includes: "ok": true, "version": "3.0" and "service": "Code Maths Web Proxy".
+  Expected JSON includes: "ok": true, "version": "8.0" and "service": "Code Maths Web Proxy".
+- https://koma-reader-hz.netlify.app/api/web?suggest=1&q=code
+  Expected JSON includes: "ok": true and a bounded array of DuckDuckGo suggestions (fixed upstream host duckduckgo.com/ac/, cached briefly).
 - https://koma-reader-hz.netlify.app/proxy/
   Browser-like proxy UI. Open Diagnostics (▤) and run all tests to see live request rows.
 - GitHub Pages front-end: https://hamzah7800.github.io/code-maths/proxy/
@@ -87,9 +105,20 @@ After the Netlify deploy finishes, check:
 
 Notes:
 - Default policy allows ordinary public sites and blocks private/local/metadata IPs, localhost, non-http(s), dangerous ports, unusual/encoded IPs, adult heuristics, known malicious test domains and executable downloads. Content filters are heuristic and cannot perfectly classify every site.
-- Env vars: WEB_PROXY_ENABLED=false, WEB_PROXY_USER_AGENT, WEB_PROXY_ALLOWED_HOSTS / WEB_PROXY_CONTENT_POLICY=allowlist, WEB_PROXY_CONTENT_POLICY=off (keeps SSRF controls), WEB_PROXY_BLOCKED_HOSTS, WEB_PROXY_BLOCK_DANGEROUS_DOWNLOADS=false, WEB_PROXY_TIMEOUT_MS.
-- Netlify Functions are serverless per-instance and have execution/response-size/time limits; keep-alive and caches are per warm instance. Streaming rewritten HTML is not implemented. Login sessions, cookies, service workers, IndexedDB, DRM/anti-bot video playback, YouTube playback, Xbox Cloud Gaming and GeForce NOW do not work through this HTTP proxy; the UI offers one-click official-open links.
-- Tests: npm test, npm run build, npm run test:browser (includes web-proxy-browser.cjs). Mocked browser tests are separate from live diagnostics.
+- Env vars: WEB_PROXY_ENABLED=false, WEB_PROXY_USER_AGENT, WEB_PROXY_ALLOWED_HOSTS / WEB_PROXY_CONTENT_POLICY=allowlist, WEB_PROXY_CONTENT_POLICY=off (keeps SSRF controls), WEB_PROXY_BLOCKED_HOSTS, WEB_PROXY_BLOCK_DANGEROUS_DOWNLOADS=false, WEB_PROXY_TIMEOUT_MS, WEB_PROXY_IDLE_TIMEOUT_MS, WEB_PROXY_MAX_MEDIA_BYTES, WEB_PROXY_RATE_LIMIT_PER_MINUTE (default 600), WEB_PROXY_RATE_LIMIT_BURST (default 180).
+- Web Proxy 8.0 UI: built-in lazy tabs (Games, Koma, Anix, Xbox Cloud Gaming) create their iframe only when selected. External games open via `proxy/index.html?player=1&url=...` with Back, Reload, Fullscreen and Exit controls; Street Fighter is the only direct external game exception. Koma and Anix internal backends remain internal and are not recursively proxied. Searches default to DuckDuckGo; typing 2+ characters requests suggestions from `/api/web?suggest=1&q=...`; search history is stored only in this browser and can be cleared from the home page, suggestion panel or Settings. The Xbox tab explains that embedding/streaming is blocked, offers the official https://www.xbox.com/play link, and runs local browser capability detection without claiming gameplay works.
+- Koma provider routing: every configured provider (MangaDex, MangaFire, 1Manga, Asura Scans, MangaKatana, MangaRead, MangaPill, Comick when explicitly enabled, optional Consumet, plus metadata sources) runs inside the existing fixed-route `/api/proxy` server relay. Koma diagnostics show requested URL, route, proxy/upstream status, timing, cache, failure reason and compatibility. No arbitrary URL proxy and no silent direct fallback.
+- Inspection/scraping helper: GET `/api/web?inspect=1&url=https://example.com/` (also `inspect=true`) returns metadata/OG/Twitter, links/images/scripts/stylesheets/media/iframes/forms/API endpoints, pagination and a compatibility classification with limitations. It is GET/HEAD only, rate limited, SSRF-validated and cached briefly.
+- Netlify Functions are serverless per-instance and have execution/response-size/time limits; keep-alive, rate-limit buckets and caches are per warm instance. Streaming rewritten HTML is not implemented (HTML/CSS/JS is buffered; media is streamed with caps). Login sessions, cookies, service workers, IndexedDB, DRM/anti-bot video playback, YouTube playback, Xbox Cloud Gaming and GeForce NOW do not work through this HTTP proxy; the UI offers one-click official-open links. WebSocket/WebRTC are classified but not relayed. Direct location.assign/location.href navigation and some SPA routers remain browser limitations.
+- Tests: npm test, npm run build, npm run test:browser (includes web-proxy-browser.cjs). Optional live page checks: npm run test:proxy:live (destination availability is reported separately from proxy failures). Mocked browser tests are separate from live diagnostics.
+
+OPTIONAL CLOUDFLARE WARP GATEWAY (NOT ON NETLIFY)
+- Netlify Functions cannot run a persistent Cloudflare WARP tunnel. Setting a proxy environment variable on Netlify does not enable WARP. The normal Netlify /api/web backend remains the fallback.
+- Optional gateway: deploy warp-gateway.mjs on a long-lived host (VPS/container/home server) where the Cloudflare WARP/Cloudflare One client runs in local proxy mode (default http://127.0.0.1:40000, also socks5://127.0.0.1:40000). Put it behind HTTPS (TLS reverse proxy such as Caddy/nginx; keep the Node listener on loopback). Never install WARP silently or change host networking without permission.
+- Gateway env: WARP_PROXY_URL=http://127.0.0.1:40000, WARP_TRACE_URL=https://www.cloudflare.com/cdn-cgi/trace, WARP_GATEWAY_HOST=127.0.0.1, WARP_GATEWAY_PORT=8788, WARP_GATEWAY_TOKEN=<strong random token>, WARP_GATEWAY_ALLOWED_ORIGINS=<comma-separated proxy UI origins, e.g. https://koma-reader-hz.netlify.app,https://hamzah7800.github.io>, WARP_SESSION_TTL_SECONDS=3600, WARP_TRACE_TIMEOUT_MS=6000, WEB_PROXY_TIMEOUT_MS=9000.
+- In the existing proxy Settings > Cloudflare WARP gateway, enter the HTTPS gateway base URL, optional gateway token (kept in tab sessionStorage only), enable integration, choose Normal proxy / WARP gateway / Automatic. WARP is displayed connected only when the gateway confirms the local WARP proxy is reachable and Cloudflare trace reports warp=on or warp=plus. Normal routing is unaffected when WARP is disabled.
+- Routing: Normal proxy uses /api/web; WARP gateway uses the signed gateway session path and never silently falls back; Automatic uses WARP only when confirmed, otherwise normal proxy. Private/internal targets never use the gateway. Shared validation pins DNS and blocks SSRF/rebinding/unsafe redirects.
+- Limits: TCP/HTTP only. No UDP or WebRTC relay; no bypass of school/firewall rules, DRM, account restrictions or provider security. Xbox Cloud Gaming and GeForce NOW still need a real device-level WARP/network connection and the official site/client; an HTTP proxy gateway cannot make their cloud gaming streams work. HTML5/WebGL games work only as normal HTTP assets inside the proxy sandbox. Do not claim WARP improves latency without measurements. Run node tests/warp-gateway-smoke.mjs and node scripts/benchmark-proxy.mjs --json (normal proxy measurements only).
 
 SAFETY
 - Do not add API keys to GitHub or HTML.

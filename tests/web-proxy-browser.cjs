@@ -1,5 +1,5 @@
 'use strict';
-// Real-browser smoke test for the Web Proxy 3.0 UI using Playwright.
+// Real-browser smoke test for the Web Proxy 8.0 UI using Playwright.
 // - Serves the real site with proxy-server.mjs on a test port.
 // - Mocks ONLY /api/web responses (health, page navigations and diagnostics) so the UI can be
 //   tested deterministically. Live website tests are run separately and are not mocked.
@@ -8,6 +8,7 @@ const { chromium } = require('playwright');
 const { spawn } = require('node:child_process');
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const fs = require('node:fs');
 
 const ROOT = path.resolve(__dirname, '..');
 const PORT = Number(process.env.PROXY_TEST_PORT) || 8797;
@@ -17,11 +18,19 @@ const PAGE_PATH = '/proxy/';
 const MOCK_HEALTH = {
   ok: true,
   service: 'Code Maths Web Proxy',
-  version: '3.0',
+  version: '8.0',
   enabled: true,
   policy: { mode: 'general', allowlistMode: false, blockAdult: true, blockMalicious: true, blockDangerousDownloads: true, note: 'heuristic' },
   allowlist: { custom: false, hosts: ['archive.org', 'cinesrc.st', 'vidsrc.ir', 'vidsrc2.ru', 'vidsrc.sh'] },
-  features: { generalWebsites: true, streamingMedia: true, cookieJar: false, loginSessions: false, webRtcProxy: false }
+  rateLimit: { limitPerMinute: 600, burst: 180, scope: 'per-client-ip' },
+  features: { generalWebsites: true, streamingMedia: true, inspectionEngine: true, rateLimiting: true, cookieJar: false, loginSessions: false, webRtcProxy: false }
+};
+
+const MOCK_STATE = {
+  cacheSeen: new Set(),
+  inspectSeen: new Set(),
+  failOnce: new Set(),
+  customPages: {}
 };
 
 function baseHeaders(target, extra) {
@@ -36,7 +45,8 @@ function baseHeaders(target, extra) {
     'X-Proxy-Resolved-Ip': '93.184.216.34',
     'X-Proxy-Response-Size': '120',
     'X-Proxy-Final-Url': target,
-    'X-Proxy-Policy': 'general;adult-filter=on;malicious-filter=on'
+    'X-Proxy-Policy': 'general;adult-filter=on;malicious-filter=on',
+    'Access-Control-Expose-Headers': 'Content-Type, Content-Length, Content-Range, Accept-Ranges, X-Upstream-Status, X-Proxy-Error-Code, X-Proxy-Cache, X-Proxy-Redirects, X-Proxy-Time-Ms, X-Proxy-Resolved-Ip, X-Proxy-Response-Size, X-Proxy-Policy, X-Proxy-Final-Url, X-Proxy-Rewrite, X-Inspect-Cache'
   }, extra || {});
 }
 
@@ -46,12 +56,48 @@ function handleWebRoute(route) {
   if (url.searchParams.get('health') === '1') {
     return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': '*' }, body: JSON.stringify(MOCK_HEALTH) });
   }
+  if (url.searchParams.get('suggest') === '1') {
+    const q = url.searchParams.get('q') || '';
+    const fixture = q.toLowerCase().includes('matrix') ? ['matrix movie', 'matrix cast'] : [q + ' tutorial', q + ' guide'];
+    return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*', 'X-Proxy-Cache': 'MISS' }, body: JSON.stringify({ ok: true, query: q, suggestions: fixture, source: 'DuckDuckGo autocomplete' }) });
+  }
   const target = url.searchParams.get('url') || '';
   const method = request.method();
   let parsed;
   try { parsed = new URL(target); } catch (error) { return route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'INVALID_URL' }) }); }
   const host = parsed.hostname;
   const pathname = parsed.pathname;
+
+  if (MOCK_STATE.failOnce.has(target)) {
+    MOCK_STATE.failOnce.delete(target);
+    return route.fulfill({ status: 502, contentType: 'application/json', headers: baseHeaders(target, { 'X-Proxy-Error-Code': 'TEST_TEMPORARY_FAILURE', 'X-Upstream-Status': '0' }), body: JSON.stringify({ ok: false, code: 'TEST_TEMPORARY_FAILURE', error: 'Temporary mock failure for retest testing.' }) });
+  }
+
+  if (url.searchParams.get('inspect') === '1') {
+    if (host === 'pornhub.com' || host === '127.0.0.1') {
+      return route.fulfill({ status: 403, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*', 'X-Proxy-Error-Code': 'CONTENT_BLOCKED_ADULT' }, body: JSON.stringify({ ok: false, code: 'CONTENT_BLOCKED_ADULT', error: 'Blocked by content policy.' }) });
+    }
+    let compatibility = { primary: 'standard-html', categories: ['standard-html'], status: 'supported', limitations: [], signals: { requiresJavaScript: true } };
+    if (pathname.indexOf('webrtc-app') !== -1) {
+      compatibility = { primary: 'webrtc', categories: ['webrtc', 'javascript-application'], status: 'unsupported', limitations: ['WebRTC audio/video and UDP traffic are not carried by this HTTP proxy. Video calls, cloud gaming and peer-to-peer apps need the original site directly.'], signals: { webrtc: true } };
+    } else if (pathname.indexOf('websocket-app') !== -1) {
+      compatibility = { primary: 'websocket', categories: ['websocket', 'javascript-application'], status: 'limited', limitations: ['WebSocket upgrades are not relayed by this proxy. Real-time features that need WebSocket may fail; the page itself can still load.'], signals: { websocket: true } };
+    }
+    const hit = MOCK_STATE.inspectSeen.has(target);
+    MOCK_STATE.inspectSeen.add(target);
+    const payload = {
+      ok: true, kind: 'html', requestedUrl: target, finalUrl: target, status: 200,
+      mime: 'text/html; charset=utf-8', sizeBytes: 1234, cached: false,
+      dns: { host, addresses: [{ address: host === 'fonts.gstatic.com' ? '142.250.187.131' : '93.184.216.34', family: 4 }] },
+      redirects: [], timing: { totalMs: 6, validateMs: 0, upstreamMs: 5 },
+      metadata: { title: 'Mock inspected page', description: 'Mock inspection fixture', language: 'en', canonical: target, openGraph: {}, twitter: {} },
+      resources: { links: [{ url: target.replace(/\/$/, '') + '/about', text: 'About', rel: '', internal: true }], images: [], scripts: [], stylesheets: [], media: [], iframes: [], forms: [], jsonEndpoints: [] },
+      pagination: { next: null, prev: null, pages: [], detected: false },
+      analysis: { scriptCount: 1, externalScriptCount: 1, inlineScriptCount: 0, moduleScripts: 0, stylesheetCount: 1, inlineStyleBlocks: 0, imageCount: 0, linkCount: 1, formCount: 0, jsonEndpointCount: 0, hasCanvas: false, hasWebGL: false, hasWebSocket: compatibility.primary === 'websocket', hasWebRTC: compatibility.primary === 'webrtc', hasServiceWorker: false, hasImportMap: false, hasManifest: false, hasNoscript: false, hasDynamicRoot: false, hasPasswordField: false, hasMedia: false, fetchCalls: 0, xhrCalls: 0, requiresJavaScript: true },
+      compatibility
+    };
+    return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'X-Inspect-Cache', 'X-Inspect-Cache': hit ? 'HIT' : 'MISS' }, body: JSON.stringify(payload) });
+  }
 
   if (host === 'pornhub.com') {
     return route.fulfill({ status: 403, contentType: 'text/html; charset=utf-8', headers: baseHeaders(target, { 'X-Proxy-Error-Code': 'CONTENT_BLOCKED_ADULT' }), body: '<!doctype html><html><body>Blocked by content policy</body></html>' });
@@ -75,24 +121,35 @@ function handleWebRoute(route) {
     'httpbin.org:/json': { type: 'application/json; charset=utf-8' },
     'www.w3.org:/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf': { type: 'application/pdf' },
     'httpbin.org:/redirect/2': { type: 'application/json; charset=utf-8', redirects: '2', final: 'https://httpbin.org/get' },
-    'httpbin.org:/cookies/set?cm_proxy_test=1': { type: 'application/json; charset=utf-8' }
+    'httpbin.org:/cookies/set?cm_proxy_test=1': { type: 'application/json; charset=utf-8' },
+    'example.com:/': { type: 'text/html; charset=utf-8' },
+    'cdn.jsdelivr.net:/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css?cm-cache-probe=1': { type: 'text/css; charset=utf-8' }
   };
   const key = host + ':' + pathname + parsed.search;
   const diag = headerMap[key];
   if (diag) {
     const isRange = Boolean(request.headers()['range']);
     const status = key.includes('dummy.pdf') && isRange ? 206 : 200;
+    let cacheState = 'MISS';
+    if (key.includes('cm-cache-probe=1') && method !== 'HEAD') {
+      cacheState = MOCK_STATE.cacheSeen.has(key) ? 'HIT' : 'MISS';
+      MOCK_STATE.cacheSeen.add(key);
+    }
     const headers = baseHeaders(target, {
       'Content-Type': diag.type,
       'X-Proxy-Redirects': diag.redirects || '0',
       'X-Proxy-Final-Url': diag.final || target,
       'X-Proxy-Resolved-Ip': host === 'fonts.gstatic.com' ? '142.250.187.131' : '93.184.216.34',
-      'X-Proxy-Cache': 'MISS',
+      'X-Proxy-Cache': cacheState,
       'X-Proxy-Response-Size': '2048',
       ...(status === 206 ? { 'Content-Range': 'bytes 0-99/4721', 'Accept-Ranges': 'bytes' } : {})
     });
     const body = method === 'HEAD' ? '' : 'x'.repeat(method === 'HEAD' ? 0 : (status === 206 ? 100 : 512));
     return route.fulfill({ status, contentType: diag.type, headers, body });
+  }
+  if (MOCK_STATE.customPages[target]) {
+    const custom = MOCK_STATE.customPages[target];
+    return route.fulfill({ status: 200, contentType: custom.contentType || 'text/html; charset=utf-8', headers: baseHeaders(target, { 'Cache-Control': 'no-store' }), body: custom.body || '' });
   }
   return route.fulfill({
     status: 200,
@@ -100,6 +157,105 @@ function handleWebRoute(route) {
     headers: baseHeaders(target, { 'Cache-Control': 'no-store' }),
     body: '<!doctype html><html><head><meta charset="utf-8"><title>Mock proxied page</title></head><body><h1>Mock page for ' + host + '</h1></body></html>'
   });
+}
+
+const WARP_ORIGIN = 'https://warp.test';
+const WARP_GATEWAY_TOKEN = 'browser-test-gateway-token-98765';
+
+function createWarpMock() {
+  const state = {
+    mode: 'confirmed', // confirmed | unavailable | warp-off | error
+    expectedToken: WARP_GATEWAY_TOKEN,
+    healthChecks: 0,
+    sessionRequests: 0,
+    proxyRequests: [],
+    sessionPath: '/api/web/s/mock-session-token'
+  };
+  function cors(origin) {
+    return {
+      'Access-Control-Allow-Origin': origin || '*',
+      'Access-Control-Allow-Headers': 'Content-Type, Accept, X-Warp-Gateway-Token',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Max-Age': '600',
+      'Access-Control-Expose-Headers': 'Content-Type, X-Upstream-Status, X-Proxy-Error-Code, X-Proxy-Cache, X-Proxy-Redirects, X-Proxy-Final-Url',
+      'Cache-Control': 'no-store'
+    };
+  }
+  async function handle(route) {
+    const req = route.request();
+    const url = new URL(req.url());
+    const origin = req.headers()['origin'] || '*';
+    if (url.pathname.startsWith('/api/web')) {
+      if (url.pathname.startsWith('/api/web/s/')) {
+        state.proxyRequests.push({ url: req.url(), method: req.method(), headers: req.headers() });
+      }
+      return handleWebRoute(route);
+    }
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors(origin) });
+    if (url.pathname === '/api/warp/health') {
+      state.healthChecks += 1;
+      if (state.expectedToken && req.headers()['x-warp-gateway-token'] !== state.expectedToken) {
+        return route.fulfill({ status: 401, contentType: 'application/json', headers: cors(origin), body: JSON.stringify({ ok: false, code: 'WARP_GATEWAY_UNAUTHORIZED', error: 'Gateway access token is required.' }) });
+      }
+      if (state.mode === 'error') {
+        return route.fulfill({ status: 500, contentType: 'application/json', headers: cors(origin), body: JSON.stringify({ ok: false, code: 'GATEWAY_ERROR', error: 'WARP gateway error.' }) });
+      }
+      const confirmed = state.mode === 'confirmed';
+      const available = state.mode !== 'unavailable';
+      const warpOff = state.mode === 'warp-off';
+      const warp = {
+        configured: true,
+        available,
+        connected: confirmed,
+        confirmed,
+        warpState: confirmed ? 'on' : (warpOff ? 'off' : ''),
+        colo: confirmed ? 'SJC' : '',
+        egressIp: confirmed ? '203.0.113.9' : '',
+        latencyMs: confirmed ? 52 : (available ? 35 : 8),
+        lastCheckedAt: new Date().toISOString(),
+        error: state.mode === 'unavailable'
+          ? 'WARP local proxy is not reachable at 127.0.0.1:40000.'
+          : (warpOff ? 'Cloudflare reports warp=off through the local proxy. WARP is not confirmed as connected.' : ''),
+        checks: {
+          proxy: { ok: available, latencyMs: available ? 2 : 8, error: available ? '' : 'WARP local proxy is not reachable at 127.0.0.1:40000.' },
+          trace: { ok: confirmed || warpOff, latencyMs: confirmed || warpOff ? 50 : null, error: state.mode === 'unavailable' ? 'WARP local proxy is not reachable.' : '' }
+        }
+      };
+      const payload = {
+        ok: true,
+        service: 'Code Maths WARP Gateway',
+        version: '1.0',
+        gateway: { ok: true, uptimeMs: 12345, authRequired: Boolean(state.expectedToken), allowedOriginsConfigured: true, proxyProtocol: 'http' },
+        warp,
+        auth: { required: Boolean(state.expectedToken), header: 'X-Warp-Gateway-Token', sessionPath: '/api/warp/session' },
+        proxyPath: state.expectedToken ? null : '/api/web',
+        features: { httpProxy: true, httpsProxy: true, tcpOnly: true, udp: false, webRtc: false, privateTargets: false, dnsPinning: true, warpConfirmed: confirmed }
+      };
+      return route.fulfill({ status: 200, contentType: 'application/json', headers: cors(origin), body: JSON.stringify(payload) });
+    }
+    if (url.pathname === '/api/warp/session') {
+      if (req.method() !== 'POST') {
+        return route.fulfill({ status: 405, contentType: 'application/json', headers: cors(origin), body: JSON.stringify({ ok: false, error: 'Method not allowed.', code: 'METHOD_NOT_ALLOWED' }) });
+      }
+      state.sessionRequests += 1;
+      if (state.expectedToken && req.headers()['x-warp-gateway-token'] !== state.expectedToken) {
+        return route.fulfill({ status: 401, contentType: 'application/json', headers: cors(origin), body: JSON.stringify({ ok: false, code: 'WARP_GATEWAY_UNAUTHORIZED', error: 'Gateway access token is required.' }) });
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: cors(origin),
+        body: JSON.stringify({
+          ok: true,
+          tokenRequired: Boolean(state.expectedToken),
+          proxyPath: state.expectedToken ? state.sessionPath : '/api/web',
+          expiresAt: Date.now() + 3600000
+        })
+      });
+    }
+    return route.fulfill({ status: 404, contentType: 'application/json', headers: cors(origin), body: JSON.stringify({ ok: false, code: 'NOT_FOUND' }) });
+  }
+  return { state, handle };
 }
 
 async function waitForServer() {
@@ -115,11 +271,19 @@ async function waitForServer() {
 }
 
 async function newPage(browser, options = {}) {
+  if (!options.keepMockState) {
+    MOCK_STATE.cacheSeen.clear();
+    MOCK_STATE.inspectSeen.clear();
+    MOCK_STATE.failOnce.clear();
+    MOCK_STATE.customPages = {};
+  }
   const context = await browser.newContext({ viewport: options.viewport || { width: 1440, height: 900 } });
   if (options.clipboard) await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await context.route('**/api/web**', handleWebRoute);
+  if (options.warpMock) await context.route(WARP_ORIGIN + '/**', (route) => options.warpMock.handle(route));
   const page = await context.newPage();
   const pageErrors = [];
+  if (options.onRequest) page.on('request', options.onRequest);
   page.on('pageerror', (error) => pageErrors.push(String((error && error.message) || error)));
   await page.goto(BASE + PAGE_PATH, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.getElementById('statusText').textContent === 'Proxy online', null, { timeout: 8000 });
@@ -250,18 +414,19 @@ async function scenarioControls(browser) {
 }
 
 async function scenarioDiagnostics(browser) {
-  const { context, page, pageErrors } = await newPage(browser);
+  const { context, page, pageErrors } = await newPage(browser, { clipboard: true });
   await page.click('#diagnosticsBtn');
   await page.waitForSelector('#diagnosticsPanel:not(.hidden)');
   assert.equal(await page.locator('#frame').evaluate((el) => el.classList.contains('show')), false);
   await page.click('#runDiagBtn');
   await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed '), null, { timeout: 15000 });
   const status = await page.locator('#diagStatus').textContent();
-  assert.match(status, /Completed 12 checks/);
-  assert.match(status, /live HTTP requests through the proxy/);
+  assert.match(status, /Completed 18 checks/);
+  assert.match(status, /live HTTP requests through the selected proxy route/);
   assert.match(status, /browser capability checks/);
+  assert.match(status, /WARP gateway health check/);
   const rows = await page.locator('#diagnosticsBody tr').evaluateAll((trs) => trs.map((tr) => [...tr.children].map((td) => td.textContent.trim())));
-  assert.ok(rows.length >= 12, 'diagnostics table has a row per check');
+  assert.ok(rows.length >= 18, 'diagnostics table has a row per check');
   const headerRow = await page.locator('#diagTable thead th').allTextContents();
   for (const expected of ['Requested website', 'Resolved destination', 'Status', 'Time', 'MIME type', 'Size', 'Cache', 'Redirects', 'Error details']) {
     assert.ok(headerRow.includes(expected), 'diagnostics header has ' + expected);
@@ -303,11 +468,58 @@ async function scenarioDiagnostics(browser) {
   assert.ok(webrtcRow, 'WebRTC capability row exists');
   assert.match(webrtcRow[9], /WebRTC|tunnels/i);
 
-  // Probe the current page from diagnostics.
+  const warpRow = findRow('WARP gateway');
+  assert.ok(warpRow, 'WARP gateway row exists');
+  assert.match(warpRow[0], /not configured/);
+  assert.match(warpRow[9], /WARP integration is disabled/);
+
+  const httpRow = findRow('HTTP request');
+  assert.ok(httpRow && httpRow[0].includes('✓'), 'HTTP request row passes');
+  assert.equal(httpRow[1], 'http://example.com/');
+  const backendRow = findRow('Backend health');
+  assert.ok(backendRow && backendRow[0].includes('✓'), 'backend health row passes');
+  assert.match(backendRow[2], /Code Maths Web Proxy v8\.0/);
+  const dnsRow = findRow('DNS resolution');
+  assert.ok(dnsRow && dnsRow[0].includes('✓'), 'DNS inspection row passes');
+  assert.match(dnsRow[2], /example\.com → 93\.184\.216\.34/);
+  const cacheRow = findRow('Cache reuse');
+  assert.ok(cacheRow && cacheRow[0].includes('✓'), 'cache reuse row passes');
+  assert.match(cacheRow[3], /first .* → second HIT/);
+  const wsRow = findRow('WebSocket capability');
+  assert.ok(wsRow, 'WebSocket capability row exists');
+  assert.match(wsRow[9], /WebSocket upgrades cannot pass/);
+  for (const id of ['inspectPageBtn', 'retestFailedBtn', 'copyDiagBtn', 'clearDiagBtn', 'exportDiagBtn']) {
+    assert.equal(await page.locator('#' + id).count(), 1, 'diagnostics control #' + id + ' exists');
+  }
+
+  // Copy logs, export diagnostics, then clear the log.
+  await page.click('#copyDiagBtn');
+  await page.waitForFunction(() => document.getElementById('toast').textContent === 'Diagnostics logs copied');
+  const logClipboard = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
+  assert.match(logClipboard, /Code Maths Web Proxy diagnostics/);
+  assert.match(logClipboard, /HTML/);
+  const downloadPromise = page.waitForEvent('download');
+  await page.click('#exportDiagBtn');
+  const download = await downloadPromise;
+  assert.match(download.suggestedFilename(), /^code-maths-proxy-diagnostics-.*\.json$/);
+  const exported = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
+  assert.equal(exported.health.version, '8.0');
+  assert.ok(exported.rows.length >= 18, 'exported diagnostics include every row');
+  assert.ok(exported.rows.some((row) => String(row.test).startsWith('HTML')));
+  await page.click('#clearDiagBtn');
+  await page.waitForFunction(() => document.getElementById('diagnosticsBody').textContent.includes('No requests recorded yet.'));
+  assert.equal(await page.locator('#diagStatus').textContent(), 'Diagnostics logs cleared.');
+
+  // Probe and inspect the current page from diagnostics.
   await page.click('#closeDiagBtn');
   await loadByOmnibox(page, 'https://example.com/probe-me');
   await page.waitForFunction(() => document.getElementById('frame').classList.contains('show'));
   await page.click('#diagnosticsBtn');
+  await page.click('#inspectPageBtn');
+  await page.waitForFunction(() => !document.getElementById('inspectBox').classList.contains('hidden') && document.getElementById('inspectOutput').textContent.includes('Final URL:'), null, { timeout: 8000 });
+  const inspectText = await page.locator('#inspectOutput').textContent();
+  assert.match(inspectText, /Compatibility: standard-html · supported/);
+  assert.match(inspectText, /Resources: 1 links/);
   await page.click('#probePageBtn');
   await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Probed '));
   const probeText = await page.locator('#diagnosticsBody').textContent();
@@ -315,6 +527,546 @@ async function scenarioDiagnostics(browser) {
   assert.match(probeText, /https:\/\/example\.com\/probe-me/);
   assert.deepEqual(pageErrors, [], 'no uncaught page errors in diagnostics scenario');
   await context.close();
+}
+
+async function scenarioWarp(browser) {
+  const warp = createWarpMock();
+  const requestLog = [];
+  const { context, page, pageErrors } = await newPage(browser, {
+    warpMock: warp,
+    onRequest: (req) => requestLog.push({ url: req.url(), method: req.method(), headers: req.headers() })
+  });
+
+  // Default state: WARP is off and normal proxy routing is active.
+  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Off');
+  assert.equal(await page.locator('#warpPill').getAttribute('data-route'), 'normal');
+  assert.equal(warp.state.healthChecks, 0, 'disabled WARP does not call a gateway');
+
+  // Transitions are lightweight CSS transitions and reduced-motion support is present.
+  const motion = await page.evaluate(() => {
+    const read = (selector) => {
+      const el = document.querySelector(selector);
+      if (!el) return null;
+      const style = getComputedStyle(el);
+      return { property: style.transitionProperty, duration: style.transitionDuration };
+    };
+    return {
+      warpBody: read('.warp-body'),
+      thumb: read('.segmented-thumb'),
+      notice: read('.warp-notice'),
+      diag: read('.diag-panel'),
+      dialog: read('.dialog-back'),
+      reducedMotion: [...document.querySelectorAll('style')].some((style) => style.textContent.includes('prefers-reduced-motion'))
+    };
+  });
+  assert.match(motion.warpBody.property, /grid-template-rows/);
+  assert.match(motion.thumb.property, /transform/);
+  assert.match(motion.notice.property, /grid-template-rows/);
+  assert.match(motion.diag.property, /opacity/);
+  assert.match(motion.dialog.property, /opacity|visibility/);
+  assert.equal(motion.reducedMotion, true);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const reducedDuration = await page.evaluate(() => {
+    const value = getComputedStyle(document.getElementById('warpBody')).transitionDuration.split(',')[0].trim();
+    const number = parseFloat(value);
+    return /ms$/.test(value) ? number / 1000 : number;
+  });
+  assert.ok(reducedDuration <= 0.01, 'reduced-motion preference shortens WARP transitions (got ' + reducedDuration + 's)');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+  // Open WARP settings inside the existing proxy settings dialog.
+  await page.click('#warpPill');
+  await page.waitForSelector('#settingsBack.show');
+  await page.waitForFunction(() => document.getElementById('warpSection').classList.contains('open'));
+  assert.equal(await page.getAttribute('#warpSectionToggle', 'aria-expanded'), 'true');
+  assert.equal(await page.locator('#warpAvailability').textContent(), 'Disabled — not configured');
+  assert.equal(await page.locator('#warpConnection').textContent(), 'Not connected');
+  assert.equal(await page.locator('#warpGatewayStatus').textContent(), 'Not configured');
+  assert.equal(await page.locator('#warpRoutingMode').textContent(), 'Normal proxy (WARP disabled)');
+  assert.equal(await page.locator('#warpLastCheck').textContent(), 'Never');
+  assert.equal(await page.locator('#warpLatency').textContent(), 'Not measured');
+  for (const id of ['warpCheckBtn', 'warpTestBtn', 'warpNormalBtn', 'warpSectionToggle', 'warpDetailsToggle', 'warpEnabledInput', 'warpGatewayInput', 'warpTokenInput']) {
+    assert.equal(await page.locator('#' + id).count(), 1, 'WARP control #' + id + ' exists');
+  }
+  assert.equal(await page.locator('#warpTokenInput').getAttribute('type'), 'password');
+
+  // Configure the gateway, enable it and choose WARP-only mode. A configured URL alone must not
+  // show WARP as connected before the gateway confirms it.
+  await page.fill('#warpGatewayInput', WARP_ORIGIN);
+  assert.equal(await page.locator('#warpConnection').textContent(), 'Not connected');
+  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Off');
+  assert.equal(warp.state.healthChecks, 0, 'typing a gateway URL alone does not mark WARP connected or call it');
+  await page.fill('#warpTokenInput', WARP_GATEWAY_TOKEN);
+  await page.check('#warpEnabledInput');
+  await page.click('#warpModeControl [data-warp-mode="warp"]');
+  await page.waitForFunction(() => document.getElementById('warpConnection').textContent.includes('Connected — confirmed by gateway'), null, { timeout: 10000 });
+  assert.ok(warp.state.healthChecks >= 1, 'gateway health was checked');
+  assert.ok(warp.state.sessionRequests >= 1, 'gateway session was requested');
+  assert.equal(await page.locator('#warpGatewayStatus').textContent(), 'Online — warp.test');
+  assert.match(await page.locator('#warpAvailability').textContent(), /^Available/);
+  assert.equal(await page.locator('#warpRoutingMode').textContent(), 'WARP gateway');
+  assert.match(await page.locator('#warpLatency').textContent(), /health \d+ ms/);
+  assert.match(await page.locator('#warpLatency').textContent(), /WARP probe 52 ms/);
+  assert.match(await page.locator('#warpLastCheck').textContent(), /\d/);
+  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Connected');
+  assert.equal(await page.locator('#warpPill').getAttribute('data-route'), 'warp');
+  assert.ok(await page.locator('#warpSectionDot').evaluate((el) => el.classList.contains('connected')));
+
+  // Explicit Check WARP connection button shows a success notice.
+  await page.click('#warpCheckBtn');
+  await page.waitForFunction(() => document.getElementById('warpNoticeText').textContent.includes('WARP connection confirmed by the gateway'), null, { timeout: 10000 });
+  await page.waitForFunction(() => document.getElementById('warpNotice').classList.contains('success'));
+  assert.match(await page.locator('#warpNoticeText').textContent(), /colo SJC/);
+  assert.match(await page.locator('#warpError').textContent(), /No connection errors/);
+
+  // Expand and collapse connection details with the animated disclosure.
+  assert.equal(await page.locator('#warpDetailsToggle').textContent(), 'Show connection details');
+  await page.click('#warpDetailsToggle');
+  await page.waitForFunction(() => document.getElementById('warpDetails').classList.contains('open'));
+  assert.equal(await page.getAttribute('#warpDetailsToggle', 'aria-expanded'), 'true');
+  assert.equal(await page.locator('#warpDetailsToggle').textContent(), 'Hide connection details');
+  const detailsText = await page.locator('#warpDetails').textContent();
+  assert.match(detailsText, /warp=on or warp=plus/);
+  assert.match(detailsText, /Xbox Cloud Gaming/);
+  assert.match(detailsText, /does not carry UDP or WebRTC/);
+  assert.match(detailsText, /HTTP proxy gateway/);
+  assert.equal(await page.locator('#warpError').textContent().then((text) => text.includes(WARP_GATEWAY_TOKEN)), false);
+
+  // Test connection uses the signed gateway route, never a URL token.
+  const beforeTest = warp.state.proxyRequests.length;
+  await page.click('#warpTestBtn');
+  await page.waitForFunction(() => document.getElementById('warpNoticeText').textContent.includes('Connection test passed'), null, { timeout: 10000 });
+  assert.ok(warp.state.proxyRequests.length > beforeTest, 'connection test requested the gateway proxy route');
+  assert.ok(warp.state.proxyRequests.some((entry) => entry.url.startsWith(WARP_ORIGIN + '/api/web/s/mock-session-token?url=') && entry.url.includes(encodeURIComponent('https://www.cloudflare.com/cdn-cgi/trace'))));
+  assert.match(await page.locator('#warpLatency').textContent(), /test \d+ ms/);
+  for (const entry of warp.state.proxyRequests) {
+    assert.equal(entry.headers['x-warp-gateway-token'], undefined, 'page/proxy route requests do not carry the gateway token header');
+    assert.equal(entry.url.includes(WARP_GATEWAY_TOKEN), false, 'gateway token is not in proxy route URLs');
+  }
+
+  // Gateway token stays in tab session storage only and is never displayed.
+  const tokenState = await page.evaluate((token) => ({
+    localStorageHasToken: Object.values(localStorage).some((value) => String(value).includes(token)),
+    sessionStorageValue: sessionStorage.getItem('cm.proxy.warp.token.v1'),
+    urlHasToken: location.href.includes(token),
+    settingsTextHasToken: document.querySelector('.dialog').innerText.includes(token),
+    gatewayInputIsPassword: document.getElementById('warpTokenInput').type === 'password'
+  }), WARP_GATEWAY_TOKEN);
+  assert.equal(tokenState.localStorageHasToken, false, 'gateway token is not persisted to localStorage');
+  assert.equal(tokenState.sessionStorageValue, WARP_GATEWAY_TOKEN, 'gateway token is stored in tab sessionStorage only');
+  assert.equal(tokenState.urlHasToken, false);
+  assert.equal(tokenState.settingsTextHasToken, false, 'gateway token is not visible in the settings UI');
+  assert.equal(tokenState.gatewayInputIsPassword, true);
+
+  // WARP-only mode routes a page through the signed gateway path.
+  await page.click('#closeSettingsBtn');
+  await page.waitForFunction(() => !document.getElementById('settingsBack').classList.contains('show'));
+  await loadByOmnibox(page, 'https://example.com/warp-mode-page');
+  await page.waitForFunction(() => document.getElementById('frame').classList.contains('show'));
+  const warpSrc = await page.locator('#frame').getAttribute('src');
+  assert.ok(warpSrc.startsWith(WARP_ORIGIN + '/api/web/s/mock-session-token?url='), 'WARP routing uses the signed gateway route, got ' + warpSrc);
+  assert.ok(warp.state.proxyRequests.some((entry) => entry.url.includes(encodeURIComponent('https://example.com/warp-mode-page'))), 'page was requested through the WARP gateway');
+  assert.equal(await page.inputValue('#addressInput'), 'https://example.com/warp-mode-page');
+  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Connected');
+
+  // Private/internal targets never use the WARP gateway even in WARP-only mode.
+  const beforePrivate = warp.state.proxyRequests.length;
+  await loadByOmnibox(page, 'http://127.0.0.1/secret-warp-test');
+  await page.waitForSelector('#proxyErrorCard');
+  assert.match(await page.locator('#proxyErrorCard h2').textContent(), /Blocked address/);
+  assert.match(await page.locator('#proxyErrorCard code').textContent(), /PRIVATE_IP/);
+  assert.match(await page.locator('#proxyErrorCard p').textContent(), /never routed through the WARP gateway/);
+  assert.equal(await page.locator('#frame').evaluate((el) => el.classList.contains('show')), false);
+  await page.waitForTimeout(150);
+  assert.equal(warp.state.proxyRequests.slice(beforePrivate).some((entry) => entry.url.includes(encodeURIComponent('http://127.0.0.1'))), false, 'private targets never go to the WARP gateway');
+  await page.click('#proxyHomeBtn');
+  await page.waitForFunction(() => !document.getElementById('proxyErrorCard') && !document.getElementById('stage').classList.contains('hidden'));
+
+  // Return to normal proxy routing button switches the routing mode immediately.
+  await page.click('#warpPill');
+  await page.waitForSelector('#settingsBack.show');
+  await page.waitForFunction(() => document.getElementById('warpSection').classList.contains('open'));
+  await page.click('#warpNormalBtn');
+  await page.waitForFunction(() => document.getElementById('warpModeControl').dataset.mode === 'normal');
+  assert.equal(await page.locator('#warpRoutingMode').textContent(), 'Normal proxy');
+  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Normal');
+  assert.equal(await page.locator('#warpPill').getAttribute('data-route'), 'normal');
+  assert.ok(await page.locator('#warpNotice').evaluate((el) => el.classList.contains('success')));
+  assert.equal(await page.getAttribute('#warpModeControl [data-warp-mode="normal"]', 'aria-pressed'), 'true');
+
+  // Automatic mode must use normal proxy when WARP is unavailable.
+  warp.state.mode = 'unavailable';
+  await page.click('#warpModeControl [data-warp-mode="auto"]');
+  await page.waitForFunction(() => document.getElementById('warpRoutingMode').textContent.includes('Automatic — using normal proxy'), null, { timeout: 10000 });
+  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Auto → Normal');
+  assert.equal(await page.locator('#warpPill').getAttribute('data-route'), 'normal');
+  assert.match(await page.locator('#warpConnection').textContent(), /Disconnected/);
+  assert.match(await page.locator('#warpError').textContent(), /Last error:.*not reachable/i);
+  assert.match(await page.locator('#warpAvailability').textContent(), /^Unavailable/);
+  await page.click('#closeSettingsBtn');
+  await page.waitForFunction(() => !document.getElementById('settingsBack').classList.contains('show'));
+  await loadByOmnibox(page, 'https://example.com/auto-fallback-page');
+  await page.waitForFunction(() => document.getElementById('frame').classList.contains('show'));
+  const fallbackSrc = await page.locator('#frame').getAttribute('src');
+  assert.ok(fallbackSrc.startsWith(BASE + '/api/web?url='), 'Automatic mode falls back to normal proxy when WARP is unavailable, got ' + fallbackSrc);
+  assert.equal(warp.state.proxyRequests.some((entry) => entry.url.includes(encodeURIComponent('https://example.com/auto-fallback-page'))), false);
+  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Auto → Normal');
+
+  // Automatic mode uses WARP only when the gateway confirms it is connected.
+  warp.state.mode = 'confirmed';
+  await page.click('#warpPill');
+  await page.waitForSelector('#settingsBack.show');
+  await page.click('#warpCheckBtn');
+  await page.waitForFunction(() => document.getElementById('warpNoticeText').textContent.includes('WARP connection confirmed'), null, { timeout: 10000 });
+  await page.waitForFunction(() => document.getElementById('warpRoutingMode').textContent.includes('Automatic — using WARP gateway'), null, { timeout: 10000 });
+  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Auto → WARP');
+  assert.equal(await page.locator('#warpPill').getAttribute('data-route'), 'auto');
+  await page.click('#closeSettingsBtn');
+  await page.waitForFunction(() => !document.getElementById('settingsBack').classList.contains('show'));
+  await loadByOmnibox(page, 'https://example.com/auto-warp-page');
+  await page.waitForFunction(() => document.getElementById('frame').classList.contains('show'));
+  const autoWarpSrc = await page.locator('#frame').getAttribute('src');
+  assert.ok(autoWarpSrc.startsWith(WARP_ORIGIN + '/api/web/s/mock-session-token?url='), 'Automatic mode routes through WARP when confirmed, got ' + autoWarpSrc);
+  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Auto → WARP');
+
+  // Explicit WARP-only mode must never silently fall back to the normal proxy.
+  warp.state.mode = 'unavailable';
+  await page.click('#warpPill');
+  await page.waitForSelector('#settingsBack.show');
+  await page.click('#warpModeControl [data-warp-mode="warp"]');
+  await page.click('#warpCheckBtn');
+  await page.waitForFunction(() => document.getElementById('warpNoticeText').textContent.includes('WARP is not connected'), null, { timeout: 10000 });
+  await page.waitForFunction(() => document.getElementById('warpRoutingMode').textContent.includes('not ready'), null, { timeout: 10000 });
+  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Unavailable');
+  assert.equal(await page.locator('#warpPill').getAttribute('data-route'), 'warp-error');
+  assert.equal((await page.locator('#warpPillText').textContent()).includes('Connected'), false);
+  assert.match(await page.locator('#warpConnection').textContent(), /Disconnected/);
+  assert.ok(await page.locator('#warpNotice').evaluate((el) => el.classList.contains('error') && el.classList.contains('show')));
+  await page.click('#closeSettingsBtn');
+  await page.waitForFunction(() => !document.getElementById('settingsBack').classList.contains('show'));
+  const beforeNoFallback = warp.state.proxyRequests.length;
+  await loadByOmnibox(page, 'https://example.com/no-fallback-page');
+  await page.waitForSelector('#proxyErrorCard');
+  assert.match(await page.locator('#proxyErrorCard h2').textContent(), /WARP gateway unavailable/);
+  assert.match(await page.locator('#proxyErrorCard p').textContent(), /No page was loaded through the normal proxy/);
+  assert.match(await page.locator('#proxyErrorCard code').textContent(), /WARP_UNAVAILABLE/);
+  assert.equal(await page.locator('#frame').evaluate((el) => el.classList.contains('show')), false);
+  assert.equal(await page.locator('#frame').getAttribute('src'), 'about:blank');
+  await page.waitForTimeout(150);
+  assert.equal(warp.state.proxyRequests.slice(beforeNoFallback).some((entry) => entry.url.includes(encodeURIComponent('https://example.com/no-fallback-page'))), false, 'no WARP page request is made when WARP is unconfirmed');
+
+  // Wrong gateway token fails closed and never shows WARP as connected.
+  await page.click('#proxyHomeBtn');
+  await page.waitForFunction(() => !document.getElementById('proxyErrorCard') && !document.getElementById('stage').classList.contains('hidden'));
+  await page.click('#warpPill');
+  await page.waitForSelector('#settingsBack.show');
+  await page.fill('#warpTokenInput', 'wrong-gateway-token');
+  await page.click('#warpCheckBtn');
+  await page.waitForFunction(() => document.getElementById('warpNoticeText').textContent.includes('access token'), null, { timeout: 10000 });
+  assert.match(await page.locator('#warpNoticeText').textContent(), /WARP is not connected/);
+  assert.match(await page.locator('#warpError').textContent(), /access token/i);
+  assert.match(await page.locator('#warpGatewayStatus').textContent(), /Offline/);
+  assert.equal(await page.locator('#warpPillText').textContent(), 'WARP: Unavailable');
+  assert.equal((await page.locator('#warpPillText').textContent()).includes('Connected'), false);
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('cm.proxy.warp.token.v1')), 'wrong-gateway-token');
+
+  // Restore the gateway and valid token; diagnostics include a WARP gateway health row and routing still works.
+  warp.state.mode = 'confirmed';
+  await page.fill('#warpTokenInput', WARP_GATEWAY_TOKEN);
+  await page.click('#warpCheckBtn');
+  await page.waitForFunction(() => document.getElementById('warpNoticeText').textContent.includes('WARP connection confirmed'), null, { timeout: 10000 });
+  await page.click('#closeSettingsBtn');
+  await page.waitForFunction(() => !document.getElementById('settingsBack').classList.contains('show'));
+  await page.click('#diagnosticsBtn');
+  await page.waitForSelector('#diagnosticsPanel:not(.hidden)');
+  await page.click('#runDiagBtn');
+  await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed '), null, { timeout: 15000 });
+  const status = await page.locator('#diagStatus').textContent();
+  assert.match(status, /Completed 18 checks/);
+  const rows = await page.locator('#diagnosticsBody tr').evaluateAll((trs) => trs.map((tr) => [...tr.children].map((td) => td.textContent.trim())));
+  const warpRow = rows.find((row) => row[0].startsWith('WARP gateway'));
+  assert.ok(warpRow, 'diagnostics includes a WARP row');
+  assert.match(warpRow[0], /✓/);
+  assert.match(warpRow[2], /WARP confirmed/);
+  assert.match(warpRow[2], /warp=on/);
+  assert.match(warpRow[2], /colo SJC/);
+  assert.match(warpRow[2], /egress 203\.0\.113\.9/);
+  assert.match(warpRow[3], /gateway online · WARP connected \(confirmed\)/);
+  assert.ok(rows.some((row) => row[1].includes('https://example.com')), 'live diagnostic requests still run through the selected route');
+
+  // No credential or token ever appeared in a URL, and the normal backend never received it.
+  const leakedUrls = requestLog.filter((entry) => entry.url.includes(WARP_GATEWAY_TOKEN));
+  assert.equal(leakedUrls.length, 0, 'gateway token never appears in any request URL: ' + leakedUrls.map((entry) => entry.url).join(', '));
+  for (const entry of requestLog) {
+    if (entry.url.startsWith(BASE + '/api/web')) {
+      assert.equal(entry.headers['x-warp-gateway-token'], undefined, 'gateway token is never sent to the normal proxy backend');
+    }
+    if (entry.url.startsWith(WARP_ORIGIN + '/api/web')) {
+      assert.equal(entry.headers['x-warp-gateway-token'], undefined, 'signed page route requests never carry the gateway token header');
+    }
+  }
+  const rawLeak = await page.evaluate((token) => ({
+    localStorageHasToken: Object.values(localStorage).some((value) => String(value).includes(token)),
+    sessionHasToken: Object.values(sessionStorage).some((value) => String(value).includes(token))
+  }), WARP_GATEWAY_TOKEN);
+  assert.equal(rawLeak.localStorageHasToken, false);
+  assert.equal(rawLeak.sessionHasToken, true);
+
+  assert.deepEqual(pageErrors, [], 'no uncaught page errors in WARP scenario');
+  await context.close();
+}
+
+async function scenarioCompatibility(browser) {
+  const { context, page, pageErrors } = await newPage(browser);
+  await loadByOmnibox(page, 'https://example.com/webrtc-app');
+  await page.waitForFunction(() => document.getElementById('frame').classList.contains('show'));
+  await page.waitForSelector('#compatBanner.show', { timeout: 8000 });
+  const bannerText = await page.locator('#compatBannerText').textContent();
+  assert.match(bannerText, /Not fully supported: WebRTC application/);
+  assert.match(bannerText, /WebRTC audio\/video and UDP traffic are not carried/);
+  assert.equal(await page.locator('#compatBanner').getAttribute('data-compat-primary'), 'webrtc');
+  assert.equal(await page.locator('#compatBanner').getAttribute('data-compat-status'), 'unsupported');
+  assert.ok(await page.locator('#compatBanner').evaluate((el) => el.classList.contains('unsupported')));
+  const transition = await page.locator('#compatBanner').evaluate((el) => getComputedStyle(el).transitionProperty);
+  assert.match(transition, /opacity/);
+  await page.click('#compatDismissBtn');
+  await page.waitForFunction(() => !document.getElementById('compatBanner').classList.contains('show'));
+
+  await loadByOmnibox(page, 'https://example.com/websocket-app');
+  await page.waitForFunction(() => document.getElementById('frame').classList.contains('show'));
+  await page.waitForSelector('#compatBanner.show', { timeout: 8000 });
+  assert.match(await page.locator('#compatBannerText').textContent(), /Limited compatibility: WebSocket application/);
+  assert.equal(await page.locator('#compatBanner').getAttribute('data-compat-primary'), 'websocket');
+  assert.equal(await page.locator('#compatBanner').getAttribute('data-compat-status'), 'limited');
+  const popupPromise = context.waitForEvent('page');
+  await page.click('#compatOpenBtn');
+  const popup = await popupPromise;
+  await popup.waitForLoadState('domcontentloaded').catch(() => {});
+  assert.ok(popup.url().startsWith('https://example.com/websocket-app'), 'compatibility banner Open original opens the upstream URL, got ' + popup.url());
+  await popup.close();
+  assert.deepEqual(pageErrors, [], 'no uncaught page errors in compatibility scenario');
+  await context.close();
+}
+
+async function scenarioRetest(browser) {
+  const { context, page, pageErrors } = await newPage(browser);
+  await page.click('#diagnosticsBtn');
+  await page.waitForSelector('#diagnosticsPanel:not(.hidden)');
+  MOCK_STATE.failOnce.add('https://httpbin.org/json');
+  await page.click('#runDiagBtn');
+  await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed '), null, { timeout: 15000 });
+  let rows = await page.locator('#diagnosticsBody tr').evaluateAll((trs) => trs.map((tr) => [...tr.children].map((td) => td.textContent.trim())));
+  const failedRow = rows.find((row) => row[0].startsWith('JSON'));
+  assert.ok(failedRow && failedRow[0].includes('✗'), 'temporary mock failure produces a failed JSON row');
+  await page.click('#retestFailedBtn');
+  await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Retested '), null, { timeout: 10000 });
+  const status = await page.locator('#diagStatus').textContent();
+  assert.match(status, /Retested 1 failed component \(1 now passed, 0 still failing\)/);
+  rows = await page.locator('#diagnosticsBody tr').evaluateAll((trs) => trs.map((tr) => [...tr.children].map((td) => td.textContent.trim())));
+  const jsonRows = rows.filter((row) => row[0].startsWith('JSON'));
+  assert.equal(jsonRows.length, 1, 'the retested row replaces the failed row instead of duplicating it');
+  assert.ok(jsonRows[0][0].includes('✓'), 'retested component now passes');
+  assert.equal(await page.locator('#retestFailedBtn').isDisabled(), false);
+  assert.equal(await page.locator('#runDiagBtn').isDisabled(), false);
+  assert.deepEqual(pageErrors, [], 'no uncaught page errors in retest scenario');
+  await context.close();
+}
+
+async function scenarioShim(browser) {
+  const shimSource = await fetch(BASE + '/api/web?__proxy_shim=1').then((res) => res.text());
+  assert.ok(shimSource.includes('setVirtualUrl'), 'shim source is served by the local proxy server');
+  const { context, page, pageErrors } = await newPage(browser);
+  const requests = [];
+  page.on('request', (req) => requests.push({ url: req.url(), method: req.method() }));
+  const fixture = `<!doctype html><html><head><base href="https://example.test/shim-page"><meta name="cm-proxy-final-url" content="https://example.test/shim-page"><script>${shimSource.replace(/<\/script/gi, '<\\/script')}</script></head><body><p>Shim fixture</p><script>
+(function(){
+  var a = document.createElement('a');
+  a.href = '/dynamic-link';
+  var anchorAttr = a.getAttribute('href');
+  var anchorProp = a.href;
+  var holder = document.createElement('div');
+  holder.innerHTML = '<a id="inner-link" href="/inner-page">Inner link</a>';
+  document.body.appendChild(holder);
+  history.pushState({ step: 1 }, '', '/shim-route/');
+  var afterPush = {
+    marker: true,
+    meta: document.querySelector('meta[name="cm-proxy-final-url"]').content,
+    base: document.querySelector('base').href,
+    location: location.href
+  };
+  var results = { anchorAttr: anchorAttr, anchorProp: anchorProp };
+  fetch('api/after-push').then(function(r){ results.fetchAfterPush = r.status; }).catch(function(e){ results.fetchAfterPush = 'ERR:' + e.message; });
+  fetch(new Request('https://example.test/api/request-object', { headers: { Accept: 'application/json' } })).then(function(r){ results.requestObject = r.status; }).catch(function(e){ results.requestObject = 'ERR:' + e.message; });
+  fetch(location.origin + '/location-origin-fetch').then(function(r){ results.fetchLocationOrigin = r.status; }).catch(function(e){ results.fetchLocationOrigin = 'ERR:' + e.message; });
+  setTimeout(function(){
+    results.marker = afterPush.marker;
+    results.meta = afterPush.meta;
+    results.base = afterPush.base;
+    results.location = afterPush.location;
+    try { window.top.postMessage({ source: 'test-shim', results: results }, '*'); } catch (e) {}
+  }, 900);
+})();
+</script></body></html>`;
+  MOCK_STATE.customPages['https://example.test/shim-page'] = { body: fixture };
+  await page.evaluate(() => {
+    window.__shimTest = null;
+    window.addEventListener('message', (event) => {
+      if (event.data && event.data.source === 'test-shim') window.__shimTest = event.data.results;
+    });
+  });
+  await loadByOmnibox(page, 'https://example.test/shim-page');
+  await page.waitForFunction(() => Boolean(window.__shimTest), null, { timeout: 8000 });
+  await page.waitForFunction(() => document.getElementById('addressInput').value === 'https://example.test/shim-route/', null, { timeout: 8000 });
+  const result = await page.evaluate(() => ({ shim: window.__shimTest, address: document.getElementById('addressInput').value }));
+  assert.match(result.shim.anchorAttr, /\/api\/web\?url=.*example\.test%2Fdynamic-link/, 'anchor href setter is proxied');
+  assert.equal(result.shim.anchorProp, 'https://example.test/dynamic-link', 'anchor href getter returns the upstream URL');
+  assert.equal(result.shim.meta, 'https://example.test/shim-route/', 'pushState updates the virtual URL without reloading');
+  assert.ok(result.shim.base.endsWith('/shim-route/'), 'base href follows the virtual SPA URL');
+  assert.ok(result.shim.location.includes(encodeURIComponent('https://example.test/shim-page')), 'iframe document URL stays on the proxy document');
+  assert.equal(result.shim.fetchAfterPush, 200, 'fetch after pushState succeeds');
+  assert.equal(result.shim.requestObject, 200, 'fetch with a Request object succeeds');
+  assert.equal(result.shim.fetchLocationOrigin, 200, 'fetch built from location.origin succeeds');
+  assert.equal(result.address, 'https://example.test/shim-route/', 'parent address bar follows SPA pushState');
+  await page.waitForTimeout(200);
+  const shimDocumentGets = requests.filter((r) => r.method === 'GET' && r.url.includes('/api/web?url=' + encodeURIComponent('https://example.test/shim-page')));
+  assert.equal(shimDocumentGets.length, 1, 'pushState must not reload the page through the proxy (saw ' + shimDocumentGets.length + ' document GETs)');
+  assert.ok(requests.some((r) => r.method === 'GET' && r.url.includes('/api/web?url=' + encodeURIComponent('https://example.test/shim-route/api/after-push'))), 'relative fetch resolves against the virtual SPA URL');
+  assert.ok(requests.some((r) => r.method === 'GET' && r.url.includes('/api/web?url=' + encodeURIComponent('https://example.test/api/request-object'))), 'Request objects are routed through the proxy');
+  assert.ok(requests.some((r) => r.method === 'GET' && r.url.includes('/api/web?url=' + encodeURIComponent('https://example.test/location-origin-fetch'))), 'URLs built from location.origin are remapped to the upstream origin');
+
+  const shimFrame = page.frames().find((frame) => frame.url().includes(encodeURIComponent('https://example.test/shim-page')));
+  assert.ok(shimFrame, 'shim iframe frame exists');
+  const navPromise = page.waitForRequest((req) => req.method() === 'GET' && req.url().includes('/api/web?url=' + encodeURIComponent('https://example.test/inner-page')), { timeout: 6000 });
+  await shimFrame.evaluate(() => { document.getElementById('inner-link').click(); });
+  await navPromise;
+  assert.deepEqual(pageErrors, [], 'no uncaught page errors in shim scenario');
+  await context.close();
+}
+
+async function scenarioCanvasFixture(browser) {
+  const shimSource = await fetch(BASE + '/api/web?__proxy_shim=1').then((res) => res.text());
+  const { context, page, pageErrors } = await newPage(browser);
+  const fixture = `<!doctype html><html><head><base href="https://example.test/canvas-game"><meta name="cm-proxy-final-url" content="https://example.test/canvas-game"><script>${shimSource.replace(/<\/script/gi, '<\\/script')}</script></head><body><canvas id="game" width="64" height="64"></canvas><script>
+(function(){
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d');
+  var ticks = 0;
+  function draw(){ ticks++; if (ctx) { ctx.fillStyle = '#00aa66'; ctx.fillRect(0, 0, 16, 16); } if (ticks < 6) window.requestAnimationFrame(draw); }
+  window.requestAnimationFrame(draw);
+  var glCanvas = document.createElement('canvas');
+  var gl = null;
+  try { gl = glCanvas.getContext('webgl') || glCanvas.getContext('experimental-webgl'); } catch (e) {}
+  setTimeout(function(){
+    try {
+      window.top.postMessage({ source: 'test-canvas', result: {
+        canvas2d: Boolean(ctx), ticks: ticks, webgl: Boolean(gl),
+        shim: Boolean(window.__cmProxyShim), pixel: ctx ? ctx.getImageData(4, 4, 1, 1).data[1] : 0
+      } }, '*');
+    } catch (e) {}
+  }, 500);
+})();
+</script></body></html>`;
+  MOCK_STATE.customPages['https://example.test/canvas-game'] = { body: fixture };
+  await page.evaluate(() => {
+    window.__canvasTest = null;
+    window.addEventListener('message', (event) => {
+      if (event.data && event.data.source === 'test-canvas') window.__canvasTest = event.data.result;
+    });
+  });
+  await loadByOmnibox(page, 'https://example.test/canvas-game');
+  await page.waitForFunction(() => Boolean(window.__canvasTest), null, { timeout: 8000 });
+  const result = await page.evaluate(() => window.__canvasTest);
+  assert.equal(result.shim, true, 'shim runs in the canvas fixture');
+  assert.equal(result.canvas2d, true, '2D canvas is available inside the proxied iframe');
+  assert.ok(result.ticks >= 2, 'the HTML5 game animation loop runs (' + result.ticks + ' ticks)');
+  assert.equal(result.pixel, 170, 'the canvas draw operation updated pixels');
+  assert.equal(result.webgl, true, 'WebGL context creation works inside the proxied iframe');
+  assert.deepEqual(pageErrors, [], 'no uncaught page errors in the canvas/WebGL fixture');
+  await context.close();
+}
+
+async function scenarioAppsPlayerAndSearch(browser) {
+  const requests = [];
+  const { context, page, pageErrors } = await newPage(browser, { onRequest: (req) => requests.push({ url: req.url(), method: req.method() }) });
+  await context.route('**/api/proxy**', (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': '*' }, body: JSON.stringify({ ok: true, configured: { tenraiServerKeys: 0, myAnimeListClientIds: 0, consumetServer: false, comickChapterAccessEnabled: false }, providers: [] }) }));
+  await context.route('**/api/anix**', (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': '*' }, body: JSON.stringify({ ok: true, service: 'Anix TMDB API', configured: true }) }));
+
+  // Built-in application tabs are always present, but app iframes are created lazily.
+  assert.equal(await page.locator('#appTabs [data-app-tab]').count(), 5, 'five built-in app tabs exist');
+  assert.equal(await page.locator('#appTabs [data-app-tab][aria-selected="true"]').getAttribute('data-app-tab'), 'browse');
+  assert.equal(await page.locator('#appPanel .app-frame').count(), 0, 'no app iframe is created before a tab is selected');
+
+  // DuckDuckGo suggestions + local search history + clear history.
+  await page.fill('#addressInput', 'matrix');
+  await page.waitForFunction(() => { const panel = document.getElementById('suggestPanel'); return panel && panel.textContent.includes('DuckDuckGo suggestions') && panel.textContent.includes('matrix movie'); }, null, { timeout: 6000 });
+  const suggestText = await page.locator('#suggestPanel').textContent();
+  assert.ok(suggestText.includes('DuckDuckGo suggestions') && suggestText.includes('matrix movie'), 'DuckDuckGo suggestions render in the omnibox panel');
+  assert.ok(requests.some((r) => r.url.includes('/api/web?suggest=1&q=matrix')), 'suggestion request uses the fixed suggest endpoint');
+  await page.press('#addressInput', 'Enter');
+  await page.waitForFunction(() => document.getElementById('frame').classList.contains('show'));
+  assert.ok((await page.locator('#frame').getAttribute('src')).includes('duckduckgo.com'), 'non-URL text searches through DuckDuckGo');
+  const storedHistory = await page.evaluate(() => localStorage.getItem('cm.proxy.searchHistory.v1'));
+  assert.ok(storedHistory && storedHistory.includes('matrix'), 'search query is saved in local search history');
+  await page.click('#homeBtn');
+  await page.waitForFunction(() => !document.getElementById('homeHistory').hidden);
+  assert.ok((await page.locator('#homeHistory').textContent()).includes('matrix'), 'home page shows search history chips');
+  await page.click('#clearHomeHistoryBtn');
+  await page.waitForFunction(() => document.getElementById('homeHistory').hidden);
+  assert.equal(await page.evaluate(() => localStorage.getItem('cm.proxy.searchHistory.v1')), null, 'clear history removes stored search history');
+
+  // Koma tab creates one lazy same-origin iframe; switching apps keeps a single active frame.
+  await page.click('#appTabs [data-app-tab="koma"]');
+  await page.waitForFunction(() => document.querySelectorAll('#appPanel .app-frame').length === 1 && document.getElementById('appPanel').classList.contains('show'));
+  assert.ok((await page.locator('#appPanel .app-frame').getAttribute('src')).endsWith('/games/koma/index.html'), 'Koma opens in a built-in proxy tab iframe');
+  assert.equal(await page.locator('#appTabs [data-app-tab="koma"]').getAttribute('aria-selected'), 'true');
+  await page.click('#appTabs [data-app-tab="anix"]');
+  await page.waitForFunction(() => { const f = document.querySelector('#appPanel .app-frame'); return f && f.getAttribute('src').endsWith('/games/anix/index.html'); });
+  assert.equal(await page.locator('#appPanel .app-frame').count(), 1, 'only the active app frame is attached');
+  await page.click('#appTabs [data-app-tab="games"]');
+  await page.waitForFunction(() => { const f = document.querySelector('#appPanel .app-frame'); return f && f.getAttribute('src').includes('../index.html?embedded=1'); });
+  assert.equal(await page.locator('#appPanel .app-frame').count(), 1, 'games hub opens as a built-in tab');
+
+  // Xbox tab: honest, non-embedded panel with local capability detection.
+  await page.click('#appTabs [data-app-tab="xbox"]');
+  await page.waitForFunction(() => document.querySelector('#appPanel .xbox-panel'));
+  const xboxText = await page.locator('#appPanel .xbox-panel').textContent();
+  assert.ok(xboxText.includes('https://www.xbox.com/play') && /not embedded/i.test(xboxText) && /WebRTC/.test(xboxText) && /not proof/i.test(xboxText), 'Xbox panel states the real embedding/streaming limitation');
+  const xboxLink = page.locator('#appPanel .xbox-panel a.cm-btn');
+  assert.equal(await xboxLink.getAttribute('href'), 'https://www.xbox.com/play');
+  assert.equal(await xboxLink.getAttribute('target'), '_blank');
+  assert.ok((await xboxLink.getAttribute('rel') || '').includes('noopener'));
+  await page.click('#xboxCheckBtn');
+  const capsText = await page.locator('#xboxCapsOut').textContent();
+  assert.ok(capsText.includes('WebRTC (RTCPeerConnection)') && capsText.includes('do not prove'), 'Xbox capability check reports real local detection and its limits');
+
+  // Back to browsing keeps the tab UI responsive.
+  await page.click('#appTabs [data-app-tab="browse"]');
+  await page.waitForFunction(() => !document.getElementById('appPanel').classList.contains('show'));
+  assert.equal(await page.locator('#appTabs [data-app-tab="browse"]').getAttribute('aria-selected'), 'true');
+  assert.deepEqual(pageErrors, [], 'no uncaught page errors in app tabs/search scenario');
+  await context.close();
+
+  // Proxy player mode: minimal full-viewport player chrome with honest route + controls.
+  const playerContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await playerContext.route('**/api/web**', handleWebRoute);
+  const playerPage = await playerContext.newPage();
+  const playerErrors = [];
+  playerPage.on('pageerror', (err) => playerErrors.push(String((err && err.message) || err)));
+  const gameUrl = 'https://example.com/page';
+  await playerPage.goto(BASE + PAGE_PATH + '?player=1&url=' + encodeURIComponent(gameUrl) + '&title=' + encodeURIComponent('Example External Game'), { waitUntil: 'domcontentloaded' });
+  await playerPage.waitForFunction(() => document.body.classList.contains('player-mode') && document.getElementById('frame').classList.contains('show'), null, { timeout: 10000 });
+  assert.equal(await playerPage.locator('#playerTitle').textContent(), 'Example External Game');
+  assert.ok((await playerPage.locator('#playerBar').textContent()).includes('Routed through Web Proxy'));
+  assert.equal(await playerPage.locator('#playerBar').isVisible(), true, 'player bar is visible');
+  assert.equal(await playerPage.locator('.topbar').isVisible(), false, 'normal toolbar is hidden in player mode');
+  assert.ok((await playerPage.locator('#frame').getAttribute('src')).includes('/api/web?url=' + encodeURIComponent(gameUrl)), 'external game loads through /api/web inside the player');
+  for (const id of ['playerBackBtn', 'playerReloadBtn', 'playerFullscreenBtn', 'playerExitBtn']) assert.equal(await playerPage.locator('#' + id).count(), 1, 'player control #' + id + ' exists');
+  const beforeReloadSrc = await playerPage.locator('#frame').getAttribute('src');
+  await playerPage.click('#playerReloadBtn');
+  await playerPage.waitForFunction(() => document.getElementById('frame').classList.contains('show'));
+  assert.equal(await playerPage.locator('#frame').getAttribute('src'), beforeReloadSrc, 'Reload keeps the same proxied game destination');
+  assert.deepEqual(playerErrors, [], 'no uncaught page errors in player mode');
+  await playerContext.close();
 }
 
 async function scenarioResponsive(browser) {
@@ -346,8 +1098,14 @@ async function main() {
     await waitForServer();
     await scenarioControls(browser);
     await scenarioDiagnostics(browser);
+    await scenarioCompatibility(browser);
+    await scenarioRetest(browser);
+    await scenarioShim(browser);
+    await scenarioCanvasFixture(browser);
+    await scenarioWarp(browser);
+    await scenarioAppsPlayerAndSearch(browser);
     await scenarioResponsive(browser);
-    console.log('Web proxy browser smoke tests passed: browser controls, security indicator, history, copy URL, open original, new/cloak tabs, error screens, upstream-vs-proxy errors, clear session, settings, diagnostics table, WebGL/WebRTC checks and responsive layouts (mocked backend; live edge checks are separate).');
+    console.log('Web proxy browser smoke tests passed: browser controls, security indicator, history, copy URL, open original, new/cloak tabs, error screens, upstream-vs-proxy errors, clear session, settings, diagnostics table and new component tools, compatibility banner, retest/export/copy/clear/inspect, shim SPA history/anchors/fetch, HTML5 canvas/WebGL fixture, WebGL/WebRTC/WebSocket capability checks, WARP settings/routing/health/credential isolation, built-in app tabs, proxy player mode, DuckDuckGo suggestions/history, Xbox capability panel and responsive layouts (mocked backend/gateway; live edge checks are separate).');
   } catch (error) {
     console.error('\nWeb proxy browser smoke test failed:', (error && error.stack) || error);
     if (serverLog) console.error('\n--- server log ---\n' + serverLog.slice(-3000));

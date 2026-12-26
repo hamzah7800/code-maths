@@ -2369,13 +2369,46 @@ function diagnosticState(error) {
   return { status: 'error', detail: message };
 }
 
+// Central diagnostic metadata for every provider Koma can call. All of these
+// requests run inside this fixed-route /api/proxy backend. Arbitrary URLs are
+// never accepted and /api/web is not used for Koma provider traffic.
+const KOMA_DIAGNOSTIC_ROUTES = Object.freeze({
+  'MangaDex': { id: 'mangadex', requestedUrl: 'https://api.mangadex.org', route: '/api/proxy?type=chapter + image (fixed MangaDex feed and upload hosts)', sources: ['api.mangadex.org', 'uploads.mangadex.org', 'api.mangadex.network'] },
+  'MangaFire': { id: 'mangafire', requestedUrl: 'https://mangafire.to/api/v2', route: '/api/proxy?type=source-search / source-chapters / source-chapter / source-page', sources: ['mangafire.to', 's.mfcdn.nl'] },
+  '1Manga': { id: 'onemanga', requestedUrl: 'https://1manga.co', route: '/api/proxy?type=source-search / source-chapters / source-chapter / source-page', sources: ['1manga.co'] },
+  'Asura Scans': { id: 'asura', requestedUrl: 'https://api.asurascans.com/api', route: '/api/proxy?type=source-search / source-chapters / source-chapter / source-page', sources: ['api.asurascans.com', 'asurascans.com', 'cdn.asurascans.com'] },
+  'MangaKatana': { id: 'mangakatana', requestedUrl: 'https://mangakatana.com', route: '/api/proxy?type=source-search / source-chapters / source-chapter / source-page', sources: ['mangakatana.com'] },
+  'MangaRead': { id: 'mangaread', requestedUrl: 'https://www.mangaread.org', route: '/api/proxy?type=source-search / source-chapters / source-chapter / source-page', sources: ['www.mangaread.org'] },
+  'MangaPill': { id: 'mangapill', requestedUrl: 'https://mangapill.com', route: '/api/proxy?type=source-search / source-chapters / source-chapter / source-page', sources: ['mangapill.com'] },
+  'AniList': { id: 'anilist', requestedUrl: 'https://graphql.anilist.co', route: '/api/proxy?type=anilist-search / catalogue', sources: ['graphql.anilist.co', 's4.anilist.co'] },
+  'Kitsu': { id: 'kitsu', requestedUrl: 'https://kitsu.io/api/edge', route: '/api/proxy?type=kitsu-search', sources: ['kitsu.io', 'media.kitsu.io', 'media.kitsu.app'] },
+  'Tenrai': { id: 'tenrai', requestedUrl: 'https://api.tenrai.org/v1', route: '/api/proxy?type=tenrai-search', sources: ['api.tenrai.org'] },
+  'MangaBaka': { id: 'mangabaka', requestedUrl: 'https://api.mangabaka.org/v2', route: '/api/proxy?type=mangabaka-search', sources: ['api.mangabaka.org', 'cdn.mangabaka.dev', 'cdn.mangabaka.org'] },
+  'MangaUpdates': { id: 'mangaupdates', requestedUrl: 'https://api.mangaupdates.com/v1', route: '/api/proxy?type=mangaupdates-search', sources: ['api.mangaupdates.com', 'cdn.mangaupdates.com'] },
+  'MyAnimeList': { id: 'mal', requestedUrl: 'https://api.myanimelist.net/v2', route: '/api/proxy?type=mal-search', sources: ['api.myanimelist.net', 'cdn.myanimelist.net'] },
+  'Comick': { id: 'comick', requestedUrl: 'https://api.comick.dev', route: '/api/proxy?type=comick-* (only for approved titles; disabled by default)', sources: ['api.comick.dev', 'meo.comick.pictures'] },
+  'Consumet': { id: 'consumet', requestedUrl: 'self-hosted CONSUMET_BASE_URL', route: '/api/proxy?type=consumet-* (self-hosted HTTPS service)', sources: ['self-hosted HTTPS service'] }
+});
+function diagnosticClassification(status) {
+  if (status === 'online') return 'Working';
+  if (status === 'partial') return 'Partially supported';
+  if (status === 'blocked' || status === 'forbidden') return 'Blocked by source';
+  if (status === 'disabled' || status === 'not-configured') return 'Disabled or not configured';
+  if (status === 'not-tested') return 'Not tested';
+  return 'Unavailable upstream';
+}
+
 async function runSourceDiagnostics() {
   if (diagnosticsCache && Date.now() - diagnosticsCacheAt < 120_000) return diagnosticsCache;
   const sampleMangaId = String(process.env.KOMA_DIAGNOSTIC_MANGA_ID || 'df5f8e3d-64a1-4287-8f08-4a732e9cb757');
   const sampleChapterId = String(process.env.KOMA_DIAGNOSTIC_CHAPTER_ID || '8155d766-6757-4be3-956d-92f66d8358c9');
   const check = async (name, run) => {
-    try { return { name, ...await run() }; }
-    catch (error) { return { name, ...diagnosticState(error) }; }
+    const started = Date.now();
+    try { return { name, ...await run(), responseTimeMs: Date.now() - started }; }
+    catch (error) {
+      const state = diagnosticState(error);
+      return { name, ...state, upstreamStatus: Number(error?.status) || null, failureReason: state.detail, responseTimeMs: Date.now() - started };
+    }
   };
   const providers = await Promise.all([
     check('MangaDex', async () => {
@@ -2516,10 +2549,40 @@ async function runSourceDiagnostics() {
       return { status: 'online', catalogue: `${rows.length} search results`, chapters: `${Array.isArray(info.chapters) ? info.chapters.length : 0} chapter rows`, pages: 'not tested', detail: 'Self-hosted provider information endpoint responded.' };
     }),
   ]);
+  const routedProviders = providers.map(provider => {
+    const meta = KOMA_DIAGNOSTIC_ROUTES[provider.name] || {};
+    const classification = diagnosticClassification(provider.status);
+    return {
+      ...provider,
+      id: meta.id || '',
+      requestedUrl: meta.requestedUrl || '',
+      route: meta.route || '/api/proxy (fixed-route server relay)',
+      transport: 'server-fixed-route',
+      proxyStatus: 200,
+      proxyStatusNote: 'This row came from /api/proxy?type=diagnostics returning HTTP 200; provider HTTP calls happen inside that server function, not through a browser /api/web request.',
+      upstreamStatus: provider.upstreamStatus != null ? provider.upstreamStatus : (provider.status === 'online' ? 200 : null),
+      mime: 'not separately captured by diagnostic probe',
+      cache: 'bounded server cache where supported; per-provider hit not measured',
+      cacheResult: 'not measured per provider',
+      failureReason: provider.status === 'online' ? '' : (provider.failureReason || provider.detail || ''),
+      compatibility: classification === 'Working' ? 'Working through the fixed-route /api/proxy server relay' : classification + '; see failure reason',
+      classification,
+      durationMs: provider.responseTimeMs,
+      sources: meta.sources || []
+    };
+  });
   const result = {
     ok: true,
     testedAt: new Date().toISOString(),
-    providers,
+    providers: routedProviders,
+    routingPolicy: {
+      app: 'Koma',
+      endpoint: '/api/proxy',
+      mode: 'server-fixed-route',
+      arbitraryUrlProxy: false,
+      apiWebUsedForProviders: false,
+      note: 'All Koma providers use the existing fixed-route server relay in /api/proxy. This preserves its image allowlists and avoids recursive proxy loops. No silent direct fallback is performed.'
+    },
     configured: {
       tenraiServerKeys: envKeyCount('TENRAI_SERVER_KEYS', 'TENRAI_SERVER_KEY'),
       myAnimeListClientIds: envKeyCount('MAL_CLIENT_IDS', 'MAL_CLIENT_ID'),

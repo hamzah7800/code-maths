@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Astray icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0e1736"/><stop offset="1" stop-color="#243684"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#93c5fd" stop-opacity="0.42"/><stop offset="0.6" stop-color="#93c5fd" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<polygon points="74,104 438,104 438,420 74,420" fill="#111827" stroke="#475569" stroke-width="8"/>
+    <polygon points="126,156 256,156 256,368 126,368" fill="#7f1d1d"/>
+    <polygon points="256,196 386,196 386,368 256,368" fill="#991b1b"/>
+    <polygon points="256,104 386,160 256,196" fill="#1e293b" opacity="0.7"/>
+    <g stroke="#450a0a" stroke-width="5" opacity="0.7">
+      <line x1="126" y1="210" x2="256" y2="210"/><line x1="126" y1="264" x2="256" y2="264"/><line x1="126" y1="318" x2="256" y2="318"/>
+      <line x1="256" y1="250" x2="386" y2="250"/><line x1="256" y1="304" x2="386" y2="304"/>
+    </g>
+    <circle cx="256" cy="240" r="32" fill="#93c5fd" stroke="#fef08a" stroke-width="6"/>
+    <circle cx="256" cy="240" r="11" fill="#1a190a" />
+    <circle cx="438" cy="104" r="11" fill="#fde047" /><circle cx="74" cy="420" r="8" fill="#fde047" />
+</svg>

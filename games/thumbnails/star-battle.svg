@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Star Battle icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a0a14"/><stop offset="1" stop-color="#7f1228"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#ff8a4c" stop-opacity="0.42"/><stop offset="0.6" stop-color="#ff8a4c" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<polygon points="256,92 298,190 404,200 324,270 348,372 256,318 164,372 188,270 108,200 214,190" fill="#ff8a4c"/>
+    <polygon points="256,188 286,272 256,258 226,272" fill="#08122c"/>
+    <circle cx="256" cy="300" r="10" fill="#ffffff" />
+    <circle cx="120" cy="360" r="6" fill="#ff8a4c" opacity="0.7"/>
+    <circle cx="400" cy="330" r="8" fill="#ff8a4c" opacity="0.55"/>
+</svg>

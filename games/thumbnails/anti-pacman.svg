@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Anti-PacMan icon">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#062033"/><stop offset="1" stop-color="#0c4a6e"/></linearGradient>
+<radialGradient id="hl" cx="0.2" cy="0.12" r="0.95"><stop offset="0" stop-color="#5eead4" stop-opacity="0.42"/><stop offset="0.6" stop-color="#5eead4" stop-opacity="0"/></radialGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect width="512" height="512" rx="112" fill="url(#hl)"/>
+<rect width="512" height="512" rx="112" fill="url(#shade)"/>
+<rect x="12" y="12" width="488" height="488" rx="100" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+<path d="M256 128 A124 124 0 1 0 380 256 L256 256 Z" fill="#facc15"/>
+    <circle cx="256" cy="214" r="16" fill="#08122c" />
+    <path d="M150 430 H210 V360 H262 V418 H330 V350 H374" fill="none" stroke="#5eead4" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="396" cy="128" r="28" fill="#ef4444" />
+    <circle cx="396" cy="128" r="11" fill="#111827" />
+</svg>

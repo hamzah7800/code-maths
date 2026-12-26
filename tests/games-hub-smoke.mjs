@@ -32,12 +32,19 @@ const entries = catalogue.entries;
 const ids = entries.map((e) => e.id);
 check('catalogue ids are unique and non-empty', ids.every(Boolean) && new Set(ids).size === ids.length);
 const kinds = entries.reduce((acc, e) => ((acc[e.kind] = (acc[e.kind] || 0) + 1), acc), {});
-check('catalogue has 59 playable games, 2 apps, 25 external entries', kinds.game === 59 && kinds.app === 2 && kinds.external === 25, JSON.stringify(kinds));
+check('catalogue has 74 playable games, 2 apps, 25 external entries', kinds.game === 74 && kinds.app === 2 && kinds.external === 25, JSON.stringify(kinds));
 const playable = entries.filter((e) => e.kind === 'game' && e.status === 'available');
-check('exactly 59 available in-site games', playable.length === 59, String(playable.length));
+check('exactly 74 available in-site games', playable.length === 74, String(playable.length));
 const originals = entries.filter((e) => e.kind === 'game' && /^Original/.test(e.source));
 const existing = entries.filter((e) => e.kind === 'game' && !/^Original/.test(e.source));
-check('41 original games + 18 existing games', originals.length === 41 && existing.length === 18, `${originals.length} / ${existing.length}`);
+check('41 original games + 33 existing/github games', originals.length === 41 && existing.length === 33, `${originals.length} / ${existing.length}`);
+const GITHUB_GAME_IDS = ['star-battle', 'classic-pool', 'chrome-dino', 'wordpluck', 'anti-pacman', 'bullet-hell', 'factorish', 'strider', 'gomoku', 'xonix', 'jezzball', 'pixel-leap', 'factors-game', 'javascript-racer', 'astray'];
+check('all 15 GitHub games are catalogued with source, commit, license and SOURCE.md', GITHUB_GAME_IDS.every((id) => {
+  const e = entries.find((x) => x.id === id);
+  return e && e.kind === 'game' && e.status === 'available' && /^GitHub/.test(e.source) && /^[a-f0-9]{40}$/.test(e.commit || '') && e.repository && e.licence && exists(`games/${id}/SOURCE.md`) && exists(`games/${id}/index.html`);
+}));
+check('new GitHub games are MIT or Unlicense', GITHUB_GAME_IDS.every((id) => /^(MIT|Unlicense)/.test(entries.find((x) => x.id === id)?.licence || '')));
+check('no duplicate URLs in catalogue', new Set(entries.map((e) => e.url)).size === entries.length);
 check('all originals are MIT licensed', originals.every((e) => e.licence === 'MIT'));
 check('all entries carry a source and licence', entries.every((e) => e.source && e.licence));
 
@@ -108,7 +115,35 @@ const HUB_STRINGS = [
 ];
 for (const needle of HUB_STRINGS) if (!hub.includes(needle)) check(`hub keeps "${needle}"`, false);
 check('hub keeps auth contract, shelves and lazy loading hooks', HUB_STRINGS.every((s) => hub.includes(s)));
-check('hub opens every game in a new tab without an iframe modal', /function launchGame\(/.test(hub) && /window\.open\(destination, '_blank', 'noopener,noreferrer'\)/.test(hub) && !/<iframe/i.test(hub) && !hub.includes('id="playerModal"'));
+check('hub loads the central routing policy and launches tabs without an iframe modal', hub.includes('games/_shared/routing.js') && exists('games/_shared/routing.js') && /function launchGame\(/.test(hub) && /window\.open\(destination, '_blank', 'noopener,noreferrer'\)/.test(hub) && /decideGameRoute/.test(hub) && !/<iframe/i.test(hub) && !hub.includes('id="playerModal"'));
+const routingCtx = { location: { href: 'https://example.test/' }, URL };
+vm.runInNewContext(read('games/_shared/routing.js'), routingCtx, { filename: 'games/_shared/routing.js' });
+const routing = routingCtx.CMRouting;
+check('central routing policy exports game and provider decisions', Boolean(routing && typeof routing.decideGameRoute === 'function' && typeof routing.providerRoute === 'function'));
+if (routing) {
+  const localRoute = routing.decideGameRoute(entries.find((e) => e.id === 'snake'), { baseUrl: 'https://example.test/' });
+  check('local game routing stays local and direct', localRoute.mode === 'local' && localRoute.destination === 'https://example.test/games/snake/index.html' && localRoute.usesProxy === false);
+  const sf = entries.find((e) => e.id === 'street-fighter');
+  const sfRoute = routing.decideGameRoute(sf, { baseUrl: 'https://example.test/' });
+  check('Street Fighter is the explicit direct exception with its preserved URL', sfRoute.mode === 'direct-exception' && sfRoute.directException === true && sfRoute.usesProxy === false && sfRoute.destination === 'https://gorgeous-brigadeiros-e5e250.netlify.app/' && sfRoute.playerUrl === '');
+  const externals = entries.filter((e) => e.kind === 'external' && e.status !== 'unavailable');
+  const nonSF = externals.filter((e) => e.id !== 'street-fighter');
+  check('every other external game routes through the proxy player', nonSF.every((e) => {
+    const r = routing.decideGameRoute(e, { baseUrl: 'https://example.test/' });
+    return r.mode === 'proxy-player' && r.usesProxy === true && r.destination.startsWith('https://example.test/proxy/index.html?player=1&url=') && r.playerUrl === r.destination;
+  }));
+  check('Street Fighter URL cannot be proxied even under another id', routing.decideGameRoute({ id: 'other', name: 'Other', url: 'https://gorgeous-brigadeiros-e5e250.netlify.app/', kind: 'external', status: 'external' }, { baseUrl: 'https://example.test/' }).mode === 'direct-exception');
+  check('routing policy rejects unavailable and non-http entries', routing.decideGameRoute({ id: 'x', name: 'X', url: 'https://example.test/', kind: 'external', status: 'unavailable' }).mode === 'unavailable' && routing.decideGameRoute({ id: 'y', name: 'Y', url: 'javascript:alert(1)', kind: 'external' }).mode !== 'proxy-player');
+  const komaPolicy = routing.providerPolicy('koma');
+  const anixPolicy = routing.providerPolicy('anix');
+  check('Koma routing policy uses fixed-route /api/proxy for every configured source', komaPolicy && komaPolicy.endpointPath === '/api/proxy' && komaPolicy.usesWebProxyForProviders === false && ['mangadex', 'mangafire', 'onemanga', 'asura', 'mangakatana', 'mangaread', 'mangapill', 'comick', 'consumet'].every((id) => komaPolicy.providers[id] && /api\/proxy/.test(komaPolicy.providers[id].route)));
+  check('Anix routing policy keeps metadata on /api/anix, availability on /api/web and playback direct', anixPolicy && anixPolicy.metadataPath === '/api/anix' && anixPolicy.availabilityProxyPath === '/api/web' && anixPolicy.playbackMode === 'direct-browser' && anixPolicy.usesWebProxyForPlayback === false && ['cinesrc', 'vidsrc-ir', 'vidsrc2-ru', 'vidsrc-sh'].every((id) => anixPolicy.providers[id] && anixPolicy.providers[id].playbackMode === 'direct-browser'));
+  const komaApi = read('api/proxy.js');
+  check('Koma frontend loads routing.js and shows route diagnostics', read('games/koma/index.html').includes('../_shared/routing.js') && read('games/koma/index.html').includes('CMRouting.providerRoute') && read('games/koma/index.html').includes('provider.requestedUrl') && read('games/koma/index.html').includes('provider.compatibility'));
+  check('Koma API diagnostics expose route, upstream status, timing, cache, failure reason, compatibility and fixed-route policy', komaApi.includes('KOMA_DIAGNOSTIC_ROUTES') && komaApi.includes('routingPolicy') && komaApi.includes('apiWebUsedForProviders: false') && komaApi.includes('arbitraryUrlProxy: false') && komaApi.includes('responseTimeMs') && komaApi.includes('failureReason') && komaApi.includes('cacheResult') && komaApi.includes('compatibility') && komaApi.includes('upstreamStatus'));
+  check('Anix provider diagnostics report route, proxy/upstream status, MIME, timing, cache and compatibility', read('games/anix/anix-backend.js').includes('requestedRoute') && read('games/anix/anix-backend.js').includes('mime:') && read('games/anix/anix-app.js').includes('compatibilityLabel') && read('games/anix/anix-app.js').includes('proxyStatus') && read('games/anix/anix-app.js').includes('failureReason'));
+  check('hub has a proxy player route only for non-Street-Fighter external entries', hub.includes('route.mode === \'proxy-player\'') && hub.includes('route.mode === \'direct-exception\''));
+}
 check('hub ignores duplicate clicks while a launch is in flight', /LAUNCH_GUARD_MS/.test(hub) && /lastLaunch\.id === game\.id/.test(hub));
 check('hub has no redundant Open in New Tab button', !/Open in New Tab/i.test(hub) && !hub.includes('id="playerOpenTab"') && !hub.includes('Open full page'));
 check('hub has no inline secrets or API keys', !/(sk-[A-Za-z0-9]{16,}|api[_-]?key\s*[:=]\s*["'][A-Za-z0-9]{16,})/i.test(hub));
@@ -144,7 +179,7 @@ check('Koma sends raw provider title IDs to direct-source chapter requests', kom
 check('Koma reader HUD toggle flips the setting once', /function toggleReaderHud\(\)\{\s*state\.settings\.readerHud=state\.settings\.readerHud===false;\s*applySettings\(\);\s*\}/.test(koma));
 check('Koma reveals a hidden reader HUD on any click or scroll', koma.includes("$('readerBody').addEventListener('click',()=>revealReaderHud())") && koma.includes("$('readerBody').addEventListener('scroll',()=>{if(state.settings.readerHud===false)revealReaderHud()},{passive:true})"));
 check('Koma imports only CBZ/ZIP/CBR chapters', koma.includes('.cbz,.cbr,.zip,application/zip') && !koma.includes('pdf|epub|txt') && !koma.includes('data-book-read'));
-check('Koma service worker keeps cache version koma-shell-v25 and caches config.js without EPUB assets', /koma-shell-v25/.test(read('games/koma/service-worker.js')) && /config\.js/.test(read('games/koma/service-worker.js')) && !/vendor\/epub\.min\.js/.test(read('games/koma/service-worker.js')));
+check('Koma service worker keeps cache version koma-shell-v26 and caches config.js + routing.js without EPUB assets', /koma-shell-v26/.test(read('games/koma/service-worker.js')) && /config\.js/.test(read('games/koma/service-worker.js')) && /routing\.js/.test(read('games/koma/service-worker.js')) && !/vendor\/epub\.min\.js/.test(read('games/koma/service-worker.js')));
 check('Koma never opens external websites from its reader or cards', !/window\.open|target="_blank"|data-book-open/.test(koma));
 check('Koma disables Comick and uses challenge-free fallbacks by default', /comick:false/.test(koma) && !/type:'comick-search'|type:'comick-chapters'|type:'comick-chapter'/.test(koma) && /mangabaka-search/.test(koma) && /mangaupdates-search/.test(koma));
 check('Koma does not load an EPUB reader', !/epub\.min\.js/.test(koma) && !/openAs:'epub'/.test(koma));
@@ -179,7 +214,7 @@ const ANIX_REQUIRED = [
 for (const needle of ANIX_REQUIRED) if (!anix.includes(needle)) check(`Anix contains "${needle}"`, false);
 check('Anix index provides the app shell, responsive navigation, search and player overlay', ANIX_REQUIRED.every((s) => anix.includes(s)));
 const anixScripts = [...anix.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
-check('Anix loads only local script files in module order', JSON.stringify(anixScripts) === JSON.stringify(['./providers-config.js', './anix-backend.js', './providers.js', './anix-store.js', './anix-metadata.js', './anix-player.js', './anix-app.js']), JSON.stringify(anixScripts));
+check('Anix loads the central routing policy then only local script files in module order', JSON.stringify(anixScripts) === JSON.stringify(['../_shared/routing.js', './providers-config.js', './anix-backend.js', './providers.js', './anix-store.js', './anix-metadata.js', './anix-player.js', './anix-app.js']), JSON.stringify(anixScripts));
 const anixInline = [...anix.matchAll(/<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).filter((src) => src.trim());
 check('Anix index has no inline script', anixInline.length === 0);
 check('Anix no longer loads TVMaze, Internet Archive, Google Drive or a native video element', !/tvmaze|archive\.org|drive\.js|playerVideo/i.test(anix) && !/<video\b/i.test(anix) && !anixScripts.some((src) => /drive\.js/.test(src)));

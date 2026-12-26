@@ -4,6 +4,7 @@
 
 import { createServer } from 'node:http';
 import { Readable } from 'node:stream';
+import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,6 +31,11 @@ const MIME = {
   '.txt': 'text/plain; charset=utf-8',
   '.webmanifest': 'application/manifest+json',
   '.map': 'application/json',
+  '.wasm': 'application/wasm',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
   '.epk': 'application/octet-stream'
 };
 
@@ -54,19 +60,27 @@ async function serveStatic(req, res, pathname) {
     return;
   }
   const ext = path.extname(filePath).toLowerCase();
-  try {
-    const data = await readFile(filePath);
-    res.writeHead(200, {
-      'Content-Type': MIME[ext] || 'application/octet-stream',
-      'Content-Length': data.length,
-      'Cache-Control': ext === '.epk' || ext === '.js' ? 'public, max-age=3600' : 'no-cache',
-      'X-Content-Type-Options': 'nosniff'
-    });
-    res.end(req.method === 'HEAD' ? undefined : data);
-  } catch {
-    res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Server error');
+  // Stream static files so large game/runtime assets are not loaded into memory per request.
+  const stream = createReadStream(filePath);
+  stream.on('error', () => {
+    try {
+      if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Server error');
+    } catch {}
+  });
+  res.writeHead(200, {
+    'Content-Type': MIME[ext] || 'application/octet-stream',
+    'Content-Length': info.size,
+    'Cache-Control': ext === '.epk' || ext === '.js' ? 'public, max-age=3600' : 'no-cache',
+    'X-Content-Type-Options': 'nosniff'
+  });
+  if (req.method === 'HEAD') {
+    stream.destroy();
+    res.end();
+    return;
   }
+  res.on('close', () => { if (!res.writableEnded) { try { stream.destroy(); } catch {} } });
+  stream.pipe(res);
 }
 
 const server = createServer(async (req, res) => {
@@ -77,7 +91,7 @@ const server = createServer(async (req, res) => {
       const abortController = new AbortController();
       res.on('close', () => { if (!res.writableEnded) abortController.abort(); });
       const headers = new Headers();
-      const blocked = new Set(['host', 'connection', 'cookie', 'authorization', 'proxy-authorization', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip']);
+      const blocked = new Set(['host', 'connection', 'cookie', 'authorization', 'proxy-authorization', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip', 'x-warp-gateway-token', 'x-nf-client-connection-ip']);
       for (const [key, value] of Object.entries(req.headers)) {
         if (value == null) continue;
         if (blocked.has(key.toLowerCase())) continue;

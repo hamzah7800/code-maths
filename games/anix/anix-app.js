@@ -1365,19 +1365,39 @@
 
   /* ---------------- provider availability + diagnostics ---------------- */
 
+  function providerMetaLine(provider) {
+    var health = providerHealthState(provider.id);
+    var routeInfo = (window.CMRouting && window.CMRouting.providerRoute) ? window.CMRouting.providerRoute('anix', provider.id) : null;
+    var probe = providerProbeUrl(provider);
+    var fallbackRoute = Backend.buildUrl(Backend.resolveWebProxyBase(), { url: probe, format: 'json' });
+    if (!health || !health.checkedAt) {
+      return { requestedUrl: probe, route: fallbackRoute, proxyStatus: null, upstreamStatus: null, mime: '', responseTimeMs: null, cache: '', compatibilityLabel: 'Not tested — availability checks use /api/web HEAD; embed playback stays direct.' };
+    }
+    return {
+      requestedUrl: health.requestedUrl || probe,
+      route: health.route || fallbackRoute,
+      proxyStatus: health.proxyStatus != null ? health.proxyStatus : (health.status === 'checking' ? null : 0),
+      upstreamStatus: health.httpStatus || health.upstreamStatus || null,
+      mime: health.mime || '',
+      responseTimeMs: health.responseTimeMs != null ? health.responseTimeMs : (health.latencyMs != null ? health.latencyMs : null),
+      cache: health.cache || '',
+      compatibilityLabel: health.compatibilityLabel || (health.status === 'unreachable' && health.message ? health.message : 'Availability check only; playback loads directly in the provider iframe.')
+    };
+  }
+
   function describeProviderHealth(provider) {
     var supports = provider.supports || {};
     var supportsAny = supports.movie !== false || supports.tv !== false;
     if (!supportsAny) return { status: 'unsupported', label: 'Unsupported', cls: 'warn', detail: 'This provider supports no media types.' };
     var health = providerHealthState(provider.id);
-    if (health.status === 'checking') return { status: 'checking', label: 'Checking…', cls: 'neutral', detail: 'Testing the endpoint through the backend web proxy.' };
+    if (health.status === 'checking') return { status: 'checking', label: 'Checking…', cls: 'neutral', detail: 'Testing the endpoint via /api/web HEAD.' };
     if (health.status === 'reachable') {
-      return { status: 'reachable', label: 'Working', cls: 'good', detail: 'Reachable' + (health.httpStatus ? ' · HTTP ' + health.httpStatus : '') + (health.checkedAt ? ' · ' + timeAgo(health.checkedAt) : '') };
+      return { status: 'reachable', label: 'Working', cls: 'good', detail: 'Endpoint reachable' + (health.httpStatus ? ' · HTTP ' + health.httpStatus : '') + (health.latencyMs != null ? ' · ' + health.latencyMs + ' ms' : '') + (health.checkedAt ? ' · ' + timeAgo(health.checkedAt) : '') + ' · embed playback stays direct' };
     }
     if (health.status === 'unreachable') {
       return { status: 'unreachable', label: 'Unavailable', cls: 'bad', detail: (health.httpStatus ? 'HTTP ' + health.httpStatus + ' · ' : '') + (health.message || 'The endpoint failed its last availability check.') };
     }
-    return { status: 'unknown', label: 'Not checked', cls: 'neutral', detail: 'Check reachability to test the embed endpoint through the backend proxy.' };
+    return { status: 'unknown', label: 'Not checked', cls: 'neutral', detail: 'Check reachability via /api/web HEAD. Playback stays on the provider embed in its own iframe.' };
   }
 
   function providerProbeUrl(provider) {
@@ -1410,20 +1430,50 @@
       return record;
     }
     return Backend.proxyHead(target, { timeoutMs: 10000 }).then(function (result) {
+      var baseRecord = {
+        provider: provider.name, providerId: provider.id,
+        requestedUrl: result.requestedUrl || target,
+        route: result.route || result.requestedRoute || '',
+        proxyStatus: result.proxyStatus != null ? result.proxyStatus : (result.status || 0),
+        upstreamStatus: result.hasUpstreamStatus ? (Number(result.upstreamStatus) || 0) : null,
+        mime: result.mime || '',
+        latencyMs: result.latencyMs || 0, responseTimeMs: result.latencyMs || 0,
+        cache: result.cache || '',
+        playbackMode: 'direct-browser'
+      };
       if (result.hasUpstreamStatus) {
         var status = Number(result.upstreamStatus) || 0;
         var reachable = status >= 200 && status < 400;
-        return finish({
+        var failMessage = reachable ? '' : ((result.data && result.data.error) || result.error || ('The provider endpoint responded with HTTP ' + status + '.'));
+        var classification = reachable ? 'Working — availability only' : (status === 403 || status === 451 || status === 401 ? 'Blocked by source' : 'Unavailable upstream');
+        return finish(Object.assign(baseRecord, {
           status: reachable ? 'reachable' : 'unreachable',
           httpStatus: status,
           checkedAt: Date.now(),
-          message: reachable ? '' : ((result.data && result.data.error) || result.error || ('The provider endpoint responded with HTTP ' + status + '.'))
-        });
+          message: failMessage,
+          failureReason: failMessage,
+          classification: classification,
+          compatibilityLabel: reachable ? 'Availability check works through /api/web HEAD; actual embed playback loads directly in the provider iframe because cookies, DRM/EME, postMessage origin checks and WebRTC media are not proxied.' : classification + '; actual playback was not tested and is not proxied.'
+        }));
       }
       var message = result.error || (result.data && result.data.error) || (result.code ? 'Web proxy error: ' + result.code : 'The web proxy could not reach the provider.');
-      return finish({ status: 'unreachable', httpStatus: null, checkedAt: Date.now(), message: message });
+      var proxyFailure = result.code && !result.hasUpstreamStatus;
+      return finish(Object.assign(baseRecord, {
+        status: 'unreachable', httpStatus: null, checkedAt: Date.now(), message: message,
+        failureReason: message,
+        classification: proxyFailure ? 'Proxy failure' : 'Unavailable upstream',
+        compatibilityLabel: (proxyFailure ? 'Proxy failure' : 'Unavailable upstream') + '; actual embed playback was not tested.'
+      }));
     }).catch(function (error) {
-      return finish({ status: 'unreachable', httpStatus: null, checkedAt: Date.now(), message: (error && error.message) || 'Availability check failed.' });
+      var message = (error && error.message) || 'Availability check failed.';
+      return finish({
+        status: 'unreachable', httpStatus: null, checkedAt: Date.now(), message: message,
+        provider: provider.name, providerId: provider.id, requestedUrl: target,
+        route: Backend.buildUrl(Backend.resolveWebProxyBase(), { url: target, format: 'json' }),
+        proxyStatus: 0, upstreamStatus: null, mime: '', latencyMs: 0, responseTimeMs: 0, cache: '',
+        failureReason: message, classification: 'Proxy failure', playbackMode: 'direct-browser',
+        compatibilityLabel: 'Proxy failure; actual embed playback was not tested.'
+      });
     });
   }
 
@@ -1552,7 +1602,10 @@
     var providers = P.embedProviders();
     return Promise.all(providers.map(function (provider) {
       return checkProviderHealth(provider, { silent: true, force: true }).then(function (record) {
-        return { id: provider.id, name: provider.name, status: record.status, httpStatus: record.httpStatus || null, message: record.message || '' };
+        return { id: provider.id, name: provider.name, status: record.status, httpStatus: record.httpStatus || null, message: record.message || '',
+          requestedUrl: record.requestedUrl || '', route: record.route || '', proxyStatus: record.proxyStatus != null ? record.proxyStatus : null,
+          upstreamStatus: record.upstreamStatus != null ? record.upstreamStatus : null, mime: record.mime || '', responseTimeMs: record.responseTimeMs != null ? record.responseTimeMs : null,
+          cache: record.cache || '', failureReason: record.failureReason || '', classification: record.classification || '', compatibilityLabel: record.compatibilityLabel || '' };
       });
     })).then(function (rows) {
       var working = rows.filter(function (row) { return row.status === 'reachable'; }).length;
@@ -1618,7 +1671,18 @@
         var rowCls = row.status === 'reachable' ? 'good' : row.status === 'unreachable' ? 'bad' : 'neutral';
         var rowLabel = row.status === 'reachable' ? 'Working' : row.status === 'checking' ? 'Checking…' : row.status === 'unreachable' ? 'Unavailable' : 'Not checked';
         var detail = (row.httpStatus ? ' HTTP ' + row.httpStatus : '') + (row.status === 'unreachable' && row.message ? ' · ' + row.message : '');
-        return '<div class="diag-sub-row"><span>' + esc(row.name || row.id || 'Provider') + '</span><span><span class="badge ' + rowCls + '">' + rowLabel + '</span>' + esc(detail) + '</span></div>';
+        if (row.status === 'reachable') detail += ' · availability only; playback direct';
+        var meta = '';
+        if (row.route) meta = '<div class="diag-sub-meta" style="font-size:10.5px;color:#9db2d0;line-height:1.45;margin:2px 0 4px">' +
+          'Requested: ' + esc(row.requestedUrl || '') + ' · Route: ' + esc(row.route) +
+          ' · Proxy HTTP ' + esc(row.proxyStatus != null ? row.proxyStatus : '—') +
+          ' · Upstream ' + esc(row.upstreamStatus != null ? 'HTTP ' + row.upstreamStatus : 'not captured') +
+          ' · MIME ' + esc(row.mime || 'not captured') +
+          ' · Time ' + esc(row.responseTimeMs != null ? row.responseTimeMs + ' ms' : 'not measured') +
+          ' · Cache ' + esc(row.cache || 'not reported') +
+          (row.failureReason ? ' · Failure: ' + esc(row.failureReason) : '') +
+          ' · Compatibility: ' + esc(row.compatibilityLabel || row.classification || rowLabel) + '</div>';
+        return '<div class="diag-sub-row"><span>' + esc(row.name || row.id || 'Provider') + '</span><span><span class="badge ' + rowCls + '">' + rowLabel + '</span>' + esc(detail) + '</span>' + meta + '</div>';
       }).join('') + '</div>';
     }
     return '<article class="diag-card ' + stateClass + '" data-diag="' + esc(id) + '"><div class="diag-head"><strong>' + esc(label) + '</strong>' + badge + '</div>' +
@@ -1672,6 +1736,7 @@
       var allowed = provider.hosts.every(function (host) { return allowedHosts.indexOf(host) !== -1; });
       var supports = provider.supports || {};
       var health = describeProviderHealth(provider);
+      var meta = providerMetaLine(provider);
       var checking = health.status === 'checking';
       return '<article class="provider-card" data-provider-card="' + esc(provider.id) + '"><div class="provider-top"><h3>' + esc(provider.name) + '</h3><span class="badge ' + (index === 0 ? 'good' : 'neutral') + '">' + esc(provider.role || (index === 0 ? 'Primary' : 'Fallback')) + '</span></div>' +
         '<p>' + esc(provider.note || 'Embed playback provider.') + '</p>' +
@@ -1679,6 +1744,8 @@
         '<span class="badge ' + (provider.configured ? 'good' : 'bad') + '">' + (provider.configured ? 'Configured' : 'Not configured') + '</span></div>' +
         '<div class="provider-health"><span class="badge ' + health.cls + '">' + esc(health.label) + '</span><span class="provider-health-text">' + esc(health.detail) + '</span>' +
         '<button class="btn btn-ghost tiny" type="button" data-action="check-provider" data-provider="' + esc(provider.id) + '"' + (checking ? ' disabled' : '') + '>' + (checking ? 'Checking…' : 'Check') + '</button></div>' +
+        '<div class="provider-route-meta" style="margin-top:6px;font-size:10.5px;line-height:1.5;color:#9db2d0;overflow-wrap:anywhere">' +
+        'Route: ' + esc(meta.route) + ' · Proxy HTTP ' + esc(meta.proxyStatus != null ? meta.proxyStatus : '—') + ' · Upstream ' + esc(meta.upstreamStatus != null ? 'HTTP ' + meta.upstreamStatus : 'not captured') + ' · MIME ' + esc(meta.mime || 'not captured') + ' · Time ' + esc(meta.responseTimeMs != null ? meta.responseTimeMs + ' ms' : 'not measured') + ' · Cache ' + esc(meta.cache || 'not reported') + '<br><strong>Compatibility:</strong> ' + esc(meta.compatibilityLabel) + '</div>' +
         '<div class="provider-foot">' + esc(provider.hosts.join(', ')) + ' · priority ' + esc(provider.priority) + ' · ' + (supports.movie ? 'movies' : '') + (supports.movie && supports.tv ? ' + ' : '') + (supports.tv ? 'TV' : '') + '</div></article>';
     }).join('') + '</div>';
     html += '<div class="settings-actions"><button class="btn btn-ghost btn-sm" type="button" data-action="check-providers">Check all provider endpoints</button><a class="btn btn-ghost btn-sm" href="#/diagnostics">Open diagnostics</a></div>';

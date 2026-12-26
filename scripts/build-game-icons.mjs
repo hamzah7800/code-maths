@@ -6,6 +6,7 @@ import { coreGlyphs } from './icons/glyphs-core.mjs';
 import { arcadeGlyphs } from './icons/glyphs-arcade.mjs';
 import { puzzleGlyphs } from './icons/glyphs-puzzle.mjs';
 import { externalGlyphs } from './icons/glyphs-external.mjs';
+import { githubGlyphs } from './icons/glyphs-github.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const catalogue = JSON.parse(readFileSync(path.join(ROOT, 'games/catalogue.json'), 'utf8'));
@@ -87,7 +88,7 @@ ${body.trim()}
 `;
 }
 
-const GLYPHS = { ...coreGlyphs, ...arcadeGlyphs, ...puzzleGlyphs, ...externalGlyphs };
+const GLYPHS = { ...coreGlyphs, ...arcadeGlyphs, ...puzzleGlyphs, ...externalGlyphs, ...githubGlyphs };
 
 const missing = [];
 let written = 0;
