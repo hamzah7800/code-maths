@@ -31,8 +31,8 @@
 //   WEB_PROXY_IDLE_TIMEOUT_MS               -> stalled response-body timeout in milliseconds
 //                                             (default: WEB_PROXY_TIMEOUT_MS)
 //   WEB_PROXY_MAX_MEDIA_BYTES               -> media response size cap in bytes (default 200 MB)
-//   WEB_PROXY_RATE_LIMIT_PER_MINUTE         -> per-client request budget (default 600)
-//   WEB_PROXY_RATE_LIMIT_BURST              -> per-client burst bucket size (default 180)
+//   WEB_PROXY_RATE_LIMIT_PER_MINUTE         -> per-client request budget (default 2400)
+//   WEB_PROXY_RATE_LIMIT_BURST              -> per-client burst bucket size (default 600)
 //
 // No API keys or secrets are needed.
 
@@ -61,9 +61,12 @@ import {
   SESSION_COOKIE
 } from '../../proxy-lib/sessions.mjs';
 
-const MAX_HTML_BYTES = 5 * 1024 * 1024;
-const MAX_TEXT_BYTES = 5 * 1024 * 1024;
-const MAX_JSON_BYTES = 10 * 1024 * 1024;
+const MAX_HTML_BYTES = 8 * 1024 * 1024;
+// Modern app bundles can be large (for example YouTube's base module set is ~8.8 MB
+// uncompressed). Text is compressed before it leaves the proxy, so keep a bounded but
+// realistic cap instead of rejecting legitimate first-party scripts.
+const MAX_TEXT_BYTES = 16 * 1024 * 1024;
+const MAX_JSON_BYTES = 16 * 1024 * 1024;
 const MAX_BINARY_BYTES = 20 * 1024 * 1024;
 const MAX_POST_BYTES = 1024 * 1024;
 const MAX_REDIRECTS = 5;
@@ -82,8 +85,8 @@ const SUGGEST_MAX_RESPONSE_BYTES = 200000;
 const SUGGEST_CACHE_MAX_ENTRIES = 64;
 const SUGGEST_CACHE_TTL_MS = 5 * 60 * 1000;
 const DEFAULT_MEDIA_MAX_BYTES = 200 * 1024 * 1024;
-const DEFAULT_RATE_LIMIT_PER_MINUTE = 600;
-const DEFAULT_RATE_LIMIT_BURST = 180;
+const DEFAULT_RATE_LIMIT_PER_MINUTE = 2400;
+const DEFAULT_RATE_LIMIT_BURST = 600;
 const RATE_LIMIT_MAX_CLIENTS = 2048;
 const MAX_INSPECT_CACHE_ENTRIES = 32;
 const MAX_INSPECT_CACHE_BYTES = 4 * 1024 * 1024;
@@ -285,6 +288,29 @@ function safeOrigin(value) {
   const origin = String(value || '').trim();
   if (!origin || origin === '*' || origin.length > 200 || /[\r\n]/.test(origin)) return '';
   return origin;
+}
+
+// Reconstruct the upstream page origin from a same-origin proxy Referer. Upstreams such as
+// CrazyGames' game host reject iframe navigations that arrive without a Referer. Only the
+// origin is sent, matching the browser's default strict-origin-when-cross-origin policy.
+function upstreamRefererForRequest(request, endpoint) {
+  try {
+    const requestUrl = new URL(request.url);
+    const explicit = new URL(requestUrl.searchParams.get('__ref') || '');
+    if (explicit.protocol === 'http:' || explicit.protocol === 'https:') return explicit.origin + '/';
+  } catch {}
+  const raw = safeHeaderValue(request && request.headers ? request.headers.get('referer') || '' : '');
+  if (!raw) return '';
+  try {
+    const ref = new URL(raw);
+    const ep = new URL(endpoint);
+    if (ref.origin !== ep.origin) return '';
+    const target = ref.searchParams.get('url');
+    if (!target) return '';
+    const parsed = new URL(target);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+    return parsed.origin + '/';
+  } catch { return ''; }
 }
 
 const TIMING_EXPOSE_HEADERS = 'X-Proxy-Time-Ms, X-Proxy-Dns-Ms, X-Proxy-Connect-Ms, X-Proxy-Tls-Ms, X-Proxy-Ttfb-Ms, X-Proxy-Download-Ms, X-Proxy-Decompress-Ms, X-Proxy-Parse-Ms, X-Proxy-Rewrite-Ms, X-Proxy-Js-Rewrite-Ms, X-Proxy-Css-Rewrite-Ms, X-Proxy-Compress-Ms, X-Proxy-Upstream-Requests, X-Proxy-Retries, X-Proxy-Upstream-Failed, X-Proxy-Rewritten-Resources, X-Proxy-Connection-Reused, Server-Timing';
@@ -986,8 +1012,32 @@ async function fetchWithRedirects(startTarget, options) {
 }
 
 // ---------- Rewriting helpers ----------
-function makeProxyUrl(endpoint, absoluteUrl, siteToken = '') {
-  return `${endpoint}?url=${encodeURIComponent(absoluteUrl)}${siteToken ? `&__ps=${encodeURIComponent(siteToken)}` : ''}`;
+// Keep the upstream query parameters visible through location.search on proxied pages.
+// Only short, non-reserved parameters are mirrored; the authoritative target stays in url=.
+function mirroredQuerySuffix(absoluteUrl) {
+  let parsed;
+  try { parsed = new URL(absoluteUrl); } catch { return ''; }
+  if (!parsed.search || parsed.search === '?') return '';
+  let suffix = '';
+  for (const [key, value] of parsed.searchParams) {
+    const lower = String(key).toLowerCase();
+    if (!key || lower === 'url' || lower === 'health' || lower === '__ps' || lower === '__ws' || lower === '__ref' || lower.startsWith('__proxy') || lower.startsWith('__pw_')) continue;
+    const piece = `&${encodeURIComponent(key)}${value === '' ? '' : `=${encodeURIComponent(value)}`}`;
+    if (suffix.length + piece.length > 4096) break;
+    suffix += piece;
+  }
+  return suffix;
+}
+function hostOfUrl(value) {
+  try { return new URL(value && value.href ? value.href : value).hostname.toLowerCase().replace(/\.$/, ''); } catch { return ''; }
+}
+function makeProxyUrl(endpoint, absoluteUrl, siteToken = '', tokenHost = '', mirrorQuery = false) {
+  let token = siteToken;
+  // A site token is signed for one upstream host. Never put it on URLs for another host:
+  // the server would ignore it there, which would give the same resource two different URLs
+  // (for example an ES module imported once with and once without __ps).
+  if (token && tokenHost && hostOfUrl(absoluteUrl) !== String(tokenHost).toLowerCase().replace(/\.$/, '')) token = '';
+  return `${endpoint}?url=${encodeURIComponent(absoluteUrl)}${token ? `&__ps=${encodeURIComponent(token)}` : ''}${mirrorQuery ? mirroredQuerySuffix(absoluteUrl) : ''}`;
 }
 
 function shouldSkipUrl(value) {
@@ -1012,7 +1062,7 @@ const CSS_URL_RE = /url\(/iy;
 // Scan CSS without corrupting comments, quoted strings or unrelated text. Only url(...)
 // functions, @import string targets and their URLs are changed. Comments and string literals
 // outside those positions stay byte-for-byte so content: "url(x)" and /* url(x) */ never change.
-function rewriteCss(css, baseUrl, endpoint, siteToken = '') {
+function rewriteCss(css, baseUrl, endpoint, siteToken = '', tokenHost = hostOfUrl(baseUrl)) {
   const text = String(css || '');
   // Safe fast path: stylesheets without url() or @import need no token scan at all.
   if (!/url\(|@import/i.test(text)) return text;
@@ -1036,7 +1086,7 @@ function rewriteCss(css, baseUrl, endpoint, siteToken = '') {
     if (shouldSkipUrl(value)) return null;
     const abs = absolutize(baseUrl, value);
     if (!abs) return null;
-    return makeProxyUrl(endpoint, abs, siteToken);
+    return makeProxyUrl(endpoint, abs, siteToken, tokenHost);
   };
   while (i < n) {
     const c = text[i];
@@ -1124,7 +1174,7 @@ function rewriteCss(css, baseUrl, endpoint, siteToken = '') {
 // Parse srcset candidates according to the HTML algorithm: the URL ends at whitespace, so a
 // comma inside a URL (for example https://cdn.test/a,b.png 1x) is preserved. A URL ending in a
 // comma is a descriptor-less candidate, which also keeps comma-separated lists without spaces working.
-function rewriteSrcset(value, baseUrl, endpoint, siteToken = '') {
+function rewriteSrcset(value, baseUrl, endpoint, siteToken = '', tokenHost = hostOfUrl(baseUrl)) {
   const text = String(value || '');
   const candidates = [];
   const len = text.length;
@@ -1156,14 +1206,14 @@ function rewriteSrcset(value, baseUrl, endpoint, siteToken = '') {
     let finalUrl = url;
     if (!shouldSkipUrl(url)) {
       const abs = absolutize(baseUrl, url);
-      if (abs) finalUrl = makeProxyUrl(endpoint, abs, siteToken);
+      if (abs) finalUrl = makeProxyUrl(endpoint, abs, siteToken, tokenHost);
     }
     candidates.push(finalUrl + (descriptor ? ' ' + descriptor : ''));
   }
   return candidates.join(', ');
 }
 
-function rewriteImportMap(map, finalUrl, endpoint, siteToken = '') {
+function rewriteImportMap(map, finalUrl, endpoint, siteToken = '', tokenHost = hostOfUrl(finalUrl)) {
   if (!map || typeof map !== 'object' || Array.isArray(map)) return map;
   const rewriteMapValue = (value) => {
     if (typeof value !== 'string') return value;
@@ -1171,7 +1221,7 @@ function rewriteImportMap(map, finalUrl, endpoint, siteToken = '') {
     const trimmed = value.trim();
     if (trimmed && /^(?:\.{1,2}\/|\/|https?:)/i.test(trimmed)) {
       const abs = absolutize(finalUrl.href, trimmed);
-      if (abs) return makeProxyUrl(endpoint, abs, siteToken);
+      if (abs) return makeProxyUrl(endpoint, abs, siteToken, tokenHost);
     }
     return value;
   };
@@ -1186,7 +1236,7 @@ function rewriteImportMap(map, finalUrl, endpoint, siteToken = '') {
         const abs = absolutize(finalUrl.href, key);
         if (abs) {
           delete entries[key];
-          entries[makeProxyUrl(endpoint, abs, siteToken)] = mapped;
+          entries[makeProxyUrl(endpoint, abs, siteToken, tokenHost)] = mapped;
           continue;
         }
       }
@@ -1201,7 +1251,7 @@ function rewriteImportMap(map, finalUrl, endpoint, siteToken = '') {
       let newKey = scopeKey;
       if (/^(?:\.{1,2}\/|\/|https?:)/i.test(scopeKey)) {
         const abs = absolutize(finalUrl.href, scopeKey);
-        if (abs) newKey = makeProxyUrl(endpoint, abs, siteToken);
+        if (abs) newKey = makeProxyUrl(endpoint, abs, siteToken, tokenHost);
       }
       rewriteSpecifierMap(scopeMap);
       if (newKey !== scopeKey) {
@@ -1213,10 +1263,10 @@ function rewriteImportMap(map, finalUrl, endpoint, siteToken = '') {
   return map;
 }
 
-function rewriteImportMapScript(content, finalUrl, endpoint, siteToken = '') {
+function rewriteImportMapScript(content, finalUrl, endpoint, siteToken = '', tokenHost = hostOfUrl(finalUrl)) {
   try {
     const parsed = JSON.parse(content);
-    const rewritten = rewriteImportMap(parsed, finalUrl, endpoint, siteToken);
+    const rewritten = rewriteImportMap(parsed, finalUrl, endpoint, siteToken, tokenHost);
     return JSON.stringify(rewritten);
   } catch {
     return content;
@@ -1244,7 +1294,7 @@ function proxySpecifier(specifier, baseUrl, endpoint, siteToken = '') {
   if (isAlreadyProxiedUrl(trimmed, endpoint)) return specifier;
   const abs = absolutize(baseUrl, trimmed);
   if (!abs) return specifier;
-  return makeProxyUrl(endpoint, abs, siteToken);
+  return makeProxyUrl(endpoint, abs, siteToken, hostOfUrl(baseUrl));
 }
 
 // Conservative JavaScript tokenizer. Only strings that directly follow `import`, `from` or
@@ -1469,6 +1519,41 @@ function rewriteJsImports(code, baseUrl, endpoint, state, siteToken = '') {
     }
     return null;
   }
+  function nextSignificantIndex(pos) {
+    let j = pos;
+    while (j < n) {
+      const c = code[j];
+      if (isJsWhitespaceChar(c)) { j += 1; continue; }
+      if (c === '/' && code[j + 1] === '/') { const nl = code.indexOf('\n', j + 2); j = nl === -1 ? n : nl + 1; continue; }
+      if (c === '/' && code[j + 1] === '*') { const close = code.indexOf('*/', j + 2); j = close === -1 ? n : close + 2; continue; }
+      break;
+    }
+    return j;
+  }
+  // import(...) can also be a class or object literal method definition, for example
+  // class Foo { import(e) { ... } static import(a, b) { ... } }. That is not a dynamic import
+  // call and must stay byte-for-byte. A method definition's closing parameter parenthesis is
+  // followed by the method body brace, while a dynamic import call is an expression.
+  function isMethodDefinitionAt(openIndex) {
+    let depth = 0;
+    let j = openIndex;
+    while (j < n) {
+      const c = code[j];
+      const d = code[j + 1];
+      if (c === "'" || c === '"') { j = skipString(j); continue; }
+      if (c === '`') { j = skipTemplateRaw(j); continue; }
+      if (c === '/' && d === '/') { const nl = code.indexOf('\n', j + 2); j = nl === -1 ? n : nl; continue; }
+      if (c === '/' && d === '*') { const close = code.indexOf('*/', j + 2); j = close === -1 ? n : close + 2; continue; }
+      if (c === '/' && regexAllowedAt(j)) { j = skipRegex(j); continue; }
+      if (c === '(') depth += 1;
+      else if (c === ')') {
+        depth -= 1;
+        if (depth === 0) return code[nextSignificantIndex(j + 1)] === '{';
+      }
+      j += 1;
+    }
+    return false;
+  }
   function rewriteDynamicImportExpression(expr) {
     importState.dynamicImport = true;
     return `${dynamicHelperName}((${rewriteJsImports(expr, baseUrl, endpoint, importState, siteToken)}), ${JSON.stringify(baseUrl)})`;
@@ -1609,7 +1694,7 @@ function rewriteJsImports(code, baseUrl, endpoint, state, siteToken = '') {
                 simpleLiteral = code[after] === ')' || code[after] === ',';
               }
             }
-            if (!simpleLiteral) {
+            if (!simpleLiteral && !isMethodDefinitionAt(p)) {
               const boundary = findDynamicImportArgEnd(argStart);
               if (boundary) {
                 const expr = code.slice(argStart, boundary.index);
@@ -1664,11 +1749,13 @@ function rewriteJsImports(code, baseUrl, endpoint, state, siteToken = '') {
   return out.join('');
 }
 
-function dynamicImportHelper(endpoint, siteToken = '') {
+function dynamicImportHelper(endpoint, siteToken = '', tokenHost = '') {
   // Prepended only to JavaScript that actually contains a computed dynamic import.
   // Bare specifiers are left for the page's import map; relative/absolute URLs are resolved
   // against the upstream module URL and sent back through the proxy.
-  const suffix = siteToken ? `+'&__ps='+${JSON.stringify(siteToken)}` : "''";
+  const suffix = !siteToken ? "''" : (tokenHost
+    ? `(String(u.hostname).replace(/[.]$/,'').toLowerCase()===${JSON.stringify(tokenHost)}?'&__ps='+${JSON.stringify(siteToken)}:'')`
+    : `'&__ps='+${JSON.stringify(siteToken)}`);
   return `var ${DYNAMIC_IMPORT_HELPER}=function(s,b){try{if(s==null)return s;var v=String(s);if(!v||/^(?:#|data:|blob:|javascript:|about:|mailto:|tel:)/i.test(v))return v;if(v===${JSON.stringify(endpoint)}||v.indexOf(${JSON.stringify(endpoint)}+'?')===0)return v;try{var q=new URL(v);if(q.searchParams.get('url')&&/\\/(?:api\\/web|api\\/proxy)(?:\\/|$)/.test(q.pathname))return v;}catch(e2){}if(!/^(?:\\.{1,2}\\/|\\/|https?:)/i.test(v))return v;var u=new URL(v,b||self.location.href).href;return ${JSON.stringify(endpoint)}+'?url='+encodeURIComponent(u)+${suffix};}catch(e){return s;}};\n`;
 }
 
@@ -1701,7 +1788,7 @@ function decodeBody(buffer, contentType, isHtml) {
   }
 }
 
-function rewriteMetaRefresh(tag, content, baseHref, endpoint, siteToken = '') {
+function rewriteMetaRefresh(tag, content, baseHref, endpoint, siteToken = '', tokenHost = hostOfUrl(baseHref)) {
   const match = /^(\s*\d+(?:\.\d+)?\s*;\s*url\s*=\s*)(['"]?)(.*?)\2\s*$/i.exec(content);
   if (!match) return tag;
   const rawTarget = match[3].trim();
@@ -1710,7 +1797,7 @@ function rewriteMetaRefresh(tag, content, baseHref, endpoint, siteToken = '') {
   if (!abs) return tag;
   // The proxied URL contains no quotes or spaces, so it is safe without inner quotes inside the
   // content attribute and cannot break out of the attribute.
-  const newContent = `${match[1].replace(/\s+$/, '')}${makeProxyUrl(endpoint, abs, siteToken)}`;
+  const newContent = `${match[1].replace(/\s+$/, '')}${makeProxyUrl(endpoint, abs, siteToken, tokenHost, true)}`;
   return tag.replace(content, newContent);
 }
 
@@ -1729,11 +1816,11 @@ function rawCloseRe(name) {
   return RAW_CLOSE_RE_CACHE[name] || (RAW_CLOSE_RE_CACHE[name] = new RegExp(`</${name}\\s*>`, 'i'));
 }
 
-function rewriteUrlValue(value, baseHref, endpoint, siteToken = '') {
+function rewriteUrlValue(value, baseHref, endpoint, siteToken = '', tokenHost = hostOfUrl(baseHref), mirrorQuery = false) {
   if (shouldSkipUrl(value)) return value;
   const abs = absolutize(baseHref, value.trim());
   if (!abs) return value;
-  return makeProxyUrl(endpoint, abs, siteToken);
+  return makeProxyUrl(endpoint, abs, siteToken, tokenHost, mirrorQuery);
 }
 
 function rewriteTag(tag, state, endpoint, finalUrl) {
@@ -1747,7 +1834,7 @@ function rewriteTag(tag, state, endpoint, finalUrl) {
     if (/\bhttp-equiv\s*=\s*["']?\s*content-security-policy/i.test(out)) return '';
     if (/\bhttp-equiv\s*=\s*["']?\s*refresh/i.test(out)) {
       const contentMatch = /\bcontent\s*=\s*(["'])(.*?)\1/i.exec(out);
-      if (contentMatch) out = rewriteMetaRefresh(out, decodeEntities(contentMatch[2]), state.baseHref, endpoint, state.siteToken);
+      if (contentMatch) out = rewriteMetaRefresh(out, decodeEntities(contentMatch[2]), state.baseHref, endpoint, state.siteToken, state.tokenHost);
       return out;
     }
   }
@@ -1775,20 +1862,23 @@ function rewriteTag(tag, state, endpoint, finalUrl) {
   // re-escape when putting the value back into HTML.
   if (/srcset/i.test(out)) {
     out = out.replace(SRC_SET_RE, (match, prefix, quote, value) => {
-      return `${prefix}${quote}${escapeAttr(rewriteSrcset(decodeEntities(value), state.baseHref, endpoint, state.siteToken))}${quote}`;
+      return `${prefix}${quote}${escapeAttr(rewriteSrcset(decodeEntities(value), state.baseHref, endpoint, state.siteToken, state.tokenHost))}${quote}`;
     });
   }
   if (/style\s*=/i.test(out)) {
     out = out.replace(STYLE_ATTR_RE, (match, prefix, quote, value) => {
       const decodedStyle = decodeEntities(value);
       if (!/url\(|@import/i.test(decodedStyle)) return match;
-      return `${prefix}${quote}${escapeAttr(rewriteCss(decodedStyle, state.baseHref, endpoint, state.siteToken))}${quote}`;
+      return `${prefix}${quote}${escapeAttr(rewriteCss(decodedStyle, state.baseHref, endpoint, state.siteToken, state.tokenHost))}${quote}`;
     });
   }
   const rewriteUrlAttr = (match, prefix, dq, sq, uq) => {
     const value = dq !== undefined ? dq : sq !== undefined ? sq : uq;
     const decoded = decodeEntities(value);
-    const rewritten = escapeAttr(rewriteUrlValue(decoded, state.baseHref, endpoint, state.siteToken));
+    const attrMatch = /([a-zA-Z0-9:_-]+)/.exec(prefix);
+    const attrName = attrMatch ? attrMatch[1].toLowerCase() : '';
+    const mirrorQuery = tagName === 'iframe' || tagName === 'frame' || tagName === 'form' || (attrName === 'href' && (tagName === 'a' || tagName === 'area'));
+    const rewritten = escapeAttr(rewriteUrlValue(decoded, state.baseHref, endpoint, state.siteToken, state.tokenHost, mirrorQuery));
     if (dq !== undefined) return `${prefix}"${rewritten}"`;
     if (sq !== undefined) return `${prefix}'${rewritten}'`;
     return `${prefix}${rewritten === value ? value : `"${rewritten}"`}`;
@@ -1817,7 +1907,7 @@ function rewriteTag(tag, state, endpoint, finalUrl) {
       return rewriteUrlAttr(match, prefix, dq, sq, uq);
     });
     if (method === 'post') {
-      const actionAttr = `action="${escapeAttr(makeProxyUrl(endpoint, target, state.siteToken))}"`;
+      const actionAttr = `action="${escapeAttr(makeProxyUrl(endpoint, target, state.siteToken, state.tokenHost, true))}"`;
       if (/\baction\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i.test(out)) out = out.replace(/\baction\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i, actionAttr);
       else out = out.replace(/^<form\b/i, `<form ${actionAttr}`);
       return out;
@@ -1860,13 +1950,14 @@ function rewriteHtml(html, finalUrl, endpoint, runtime = {}) {
   const timing = runtime.timing || null;
   const htmlStarted = performance.now();
   let nestedRewriteMs = 0;
-  const state = { baseHref: finalUrl.href, siteToken: runtime.siteToken || '' };
+  const state = { baseHref: finalUrl.href, siteToken: runtime.siteToken || '', tokenHost: hostOfUrl(finalUrl.href) };
   const baseTag = `<base href="${escapeAttr(finalUrl.href)}">`;
   const metaTags = [`<meta name="cm-proxy-final-url" content="${escapeAttr(finalUrl.href)}">`];
   if (state.siteToken) metaTags.push(`<meta name="cm-proxy-site" content="${escapeAttr(state.siteToken)}">`);
   if (runtime.sessions) metaTags.push('<meta name="cm-proxy-session" content="1">');
   if (Array.isArray(runtime.clientCookies) && runtime.clientCookies.length) metaTags.push(`<meta name="cm-proxy-cookies" content="${escapeAttr(JSON.stringify(runtime.clientCookies))}">`);
   if (runtime.realtimeEndpoint) metaTags.push(`<meta name="cm-proxy-realtime" content="${escapeAttr(runtime.realtimeEndpoint)}">`);
+  if (runtime.referrer) metaTags.push(`<meta name="cm-proxy-referrer" content="${escapeAttr(runtime.referrer)}">`);
   if (Array.isArray(runtime.iceServers) && runtime.iceServers.length) metaTags.push(`<meta name="cm-proxy-ice" content="${escapeAttr(JSON.stringify(runtime.iceServers))}">`);
   if (runtime.eme) metaTags.push('<meta name="cm-proxy-eme" content="1">');
   const shimTag = `<script src="${escapeAttr(endpoint)}?__proxy_shim=1" data-cm-proxy-shim="1"></script>`;
@@ -1923,7 +2014,7 @@ function rewriteHtml(html, finalUrl, endpoint, runtime = {}) {
       const isImportMap = name === 'script' && /^<script\b[^>]*\btype\s*=\s*["']?importmap\b/i.test(rawOpenTag);
       if (isImportMap) {
         const mapContent = closeMatch ? rest.slice(0, closeMatch.index) : rest;
-        out.push(openTag, rewriteImportMapScript(mapContent, { href: state.baseHref }, endpoint, state.siteToken));
+        out.push(openTag, rewriteImportMapScript(mapContent, { href: state.baseHref }, endpoint, state.siteToken, state.tokenHost));
         if (closeMatch) {
           out.push(rest.slice(closeMatch.index, closeMatch.index + closeMatch[0].length));
           i = openEnd + closeMatch.index + closeMatch[0].length;
@@ -1946,7 +2037,7 @@ function rewriteHtml(html, finalUrl, endpoint, runtime = {}) {
           const importState = { dynamicImport: false };
           const inlineJsStarted = performance.now();
           let rewritten = rewriteJsImports(content, state.baseHref, endpoint, importState, state.siteToken);
-          if (importState.dynamicImport) rewritten = prependHelper(rewritten, dynamicImportHelper(endpoint, state.siteToken));
+          if (importState.dynamicImport) rewritten = prependHelper(rewritten, dynamicImportHelper(endpoint, state.siteToken, state.tokenHost));
           if (timing) { const dur = performance.now() - inlineJsStarted; timing.jsRewriteMs += dur; nestedRewriteMs += dur; }
           out.push(openTag, rewritten);
           if (closeMatch) {
@@ -1972,11 +2063,11 @@ function rewriteHtml(html, finalUrl, endpoint, runtime = {}) {
         out.push(openTag);
         const inlineCssStarted = performance.now();
         if (closeMatch) {
-          out.push(rewriteCss(rest.slice(0, closeMatch.index), state.baseHref, endpoint, state.siteToken));
+          out.push(rewriteCss(rest.slice(0, closeMatch.index), state.baseHref, endpoint, state.siteToken, state.tokenHost));
           out.push(rest.slice(closeMatch.index, closeMatch.index + closeMatch[0].length));
           i = openEnd + closeMatch.index + closeMatch[0].length;
         } else {
-          out.push(rewriteCss(rest, state.baseHref, endpoint, state.siteToken));
+          out.push(rewriteCss(rest, state.baseHref, endpoint, state.siteToken, state.tokenHost));
           i = n;
         }
         if (timing) { const dur = performance.now() - inlineCssStarted; timing.cssRewriteMs += dur; nestedRewriteMs += dur; }
@@ -2026,12 +2117,63 @@ try {
   try { var rawCookies = metaContent('cm-proxy-cookies'); if (rawCookies) { var parsedCookies = JSON.parse(rawCookies); if (Array.isArray(parsedCookies)) parsedCookies.forEach(function(c){ if (c && c.name) clientCookieState[String(c.name)] = String(c.value == null ? '' : c.value); }); } } catch(e){}
   var proxyPerf = null;
   try { var rawPerf = metaContent('cm-proxy-perf'); if (rawPerf) { var parsedPerf = JSON.parse(rawPerf); if (parsedPerf && typeof parsedPerf === 'object') proxyPerf = parsedPerf; } } catch(e){}
+  try {
+    var proxyReferrer = metaContent('cm-proxy-referrer');
+    if (proxyReferrer) {
+      try {
+        Object.defineProperty(document, 'referrer', { configurable: true, get: function(){ return proxyReferrer; } });
+      } catch(e){}
+    }
+  } catch(e){}
   var firstRenderMs = null;
   var virtualUrl = finalUrlMeta || initialBase;
-  // Sandboxed pages have an opaque origin, so reading window.parent.history throws. Treat
-  // the page as its own parent for script compatibility; this grants no access to the real
-  // parent page (the proxy host page remains cross-origin and protected).
-  try { Object.defineProperty(window, 'parent', { configurable: true, get: function(){ return window; } }); } catch(e){}
+  // Sandboxed pages have an opaque origin, so reading window.parent.history throws. Expose
+  // a narrow parent facade that delegates to this page while its own .parent chain ends at
+  // the real top window. This keeps history access working and lets parent-walking scripts
+  // (consent-management locators, widgets) terminate. The real proxy host page stays
+  // cross-origin and protected.
+  function makeParentFacade(){
+    var target = {};
+    var realTop = null;
+    try { realTop = window.top; } catch(e){}
+    function getProp(prop){
+      if (prop === 'parent' || prop === 'top') return realTop || window;
+      if (prop === 'self' || prop === 'window' || prop === 'frames' || prop === 'globalThis') return window;
+      if (prop === 'history') return window.history;
+      if (prop === 'location') return window.location;
+      if (prop === 'document') return window.document;
+      if (prop === 'postMessage') return function(){
+        try {
+          var targetParent = (realParent && realParent !== window) ? realParent : window;
+          return targetParent.postMessage.apply(targetParent, arguments);
+        } catch(e){}
+      };
+      if (prop === Symbol.toStringTag) return 'Window';
+      var value;
+      try { value = window[prop]; } catch(e) { return undefined; }
+      if (typeof value === 'function') { try { return value.bind(window); } catch(e) { return value; } }
+      return value;
+    }
+    if (typeof Proxy !== 'undefined') {
+      return new Proxy(target, {
+        get: function(t, prop){ return getProp(prop); },
+        set: function(t, prop, value){ try { window[prop] = value; } catch(e){} return true; },
+        has: function(t, prop){ try { return prop in window; } catch(e){ return false; } },
+        ownKeys: function(){ try { return Reflect.ownKeys(window); } catch(e){ return []; } },
+        getOwnPropertyDescriptor: function(t, prop){
+          try {
+            var d = Object.getOwnPropertyDescriptor(window, prop);
+            if (d) { d.configurable = true; }
+            return d;
+          } catch(e){ return undefined; }
+        }
+      });
+    }
+    var fallback = { history: window.history, location: window.location, document: window.document, parent: realTop || window, top: realTop || window };
+    try { fallback.postMessage = function(){ return window.postMessage.apply(window, arguments); }; } catch(e){}
+    return fallback;
+  }
+  try { Object.defineProperty(window, 'parent', { configurable: true, get: function(){ return (window.__cmProxyParentFacade || (window.__cmProxyParentFacade = makeParentFacade())); } }); } catch(e){}
   function base(){ return document.baseURI || initialBase; }
   function abs(v){ try { return new URL(String(v), base()).href; } catch(e){ return null; } }
   function absPage(v){ try { return new URL(String(v), pageUrl() || base()).href; } catch(e){ return null; } }
@@ -2099,7 +2241,21 @@ try {
     } catch(e){}
     return s;
   }
-  function proxify(v){
+  function mirroredSearchParams(absUrl){
+    try {
+      var q = new URL(absUrl).searchParams;
+      if (!q || typeof q.forEach !== 'function') return '';
+      var out = '';
+      q.forEach(function(value, key){
+        var lk = String(key).toLowerCase();
+        if (!key || lk === 'url' || lk === 'health' || lk === '__ps' || lk === '__ws' || lk === '__ref' || lk.indexOf('__proxy') === 0 || lk.indexOf('__pw_') === 0) return;
+        var piece = '&' + encodeURIComponent(key) + (value === '' ? '' : '=' + encodeURIComponent(value));
+        if (out.length + piece.length <= 4096) out += piece;
+      });
+      return out;
+    } catch(e){ return ''; }
+  }
+  function proxify(v, withRef){
     if (v == null) return v;
     var s = String(v);
     if (!s || /^(#|data:|blob:|javascript:|mailto:|tel:|about:|vbscript:)/i.test(s)) return v;
@@ -2107,7 +2263,23 @@ try {
     var a = abs(s);
     if (!a || !/^https?:/i.test(a)) return v;
     if (isProxied(a)) return v;
-    return endpoint + '?url=' + encodeURIComponent(a) + (siteToken ? '&__ps=' + encodeURIComponent(siteToken) : '');
+    var tokenSuffix = '';
+    if (siteToken) {
+      try {
+        var targetHost = new URL(a).hostname.replace(/[.]$/, '').toLowerCase();
+        var pageHost = new URL(pageUrl() || location.href).hostname.replace(/[.]$/, '').toLowerCase();
+        if (targetHost && targetHost === pageHost) tokenSuffix = '&__ps=' + encodeURIComponent(siteToken);
+      } catch(e){}
+    }
+    var refSuffix = '';
+    if (withRef) {
+      try {
+        var pageOrigin = new URL(pageUrl() || location.href).origin;
+        var targetOrigin = new URL(a).origin;
+        if (pageOrigin && targetOrigin && pageOrigin !== targetOrigin) refSuffix = '&__ref=' + encodeURIComponent(pageOrigin + '/');
+      } catch(e){}
+    }
+    return endpoint + '?url=' + encodeURIComponent(a) + tokenSuffix + refSuffix + mirroredSearchParams(a);
   }
   function makeStore(){
     var m = Object.create(null);
@@ -2175,6 +2347,33 @@ try {
     if (!hasStorage) { try { Object.defineProperty(navigator, 'storage', { configurable: true, get: function(){ return storageMock; } }); } catch(e){} }
     else { try { navigator.storage.estimate = storageMock.estimate; } catch(e){} }
   } catch(e){}
+  // Web Locks are denied in opaque origins. A same-page queue keeps lock-based player code
+  // working while still serialising callbacks; it is not shared across tabs.
+  try {
+    if (String(window.origin) === 'null') {
+      var lockTails = Object.create(null);
+      var locksMock = {
+        request: function(name, options, callback){
+          if (typeof options === 'function') { callback = options; options = {}; }
+          var opts = options || {};
+          var key = String(name);
+          if (opts.ifAvailable && lockTails[key]) {
+            return Promise.resolve(callback ? callback(null) : undefined);
+          }
+          var prev = lockTails[key] || Promise.resolve();
+          var run = prev.catch(function(){}).then(function(){
+            if (opts.signal && opts.signal.aborted) throw new DOMException('The lock request was aborted.', 'AbortError');
+            var lock = { name: key, mode: opts.mode || 'exclusive' };
+            return callback ? callback(lock) : undefined;
+          });
+          lockTails[key] = run.catch(function(){});
+          return run;
+        },
+        query: function(){ return Promise.resolve({ held: [], pending: [] }); }
+      };
+      try { Object.defineProperty(navigator, 'locks', { configurable: true, get: function(){ return locksMock; } }); } catch(e){}
+    }
+  } catch(e){}
   function syncClientCookie(raw){
     if (!sessionEnabled || !siteToken) return;
     try {
@@ -2194,16 +2393,127 @@ try {
     try { void document.cookie; } catch(e){ try { Object.defineProperty(document, 'cookie', proxyCookie); } catch(e2){} }
   } catch(e){}
 
+  // Sandboxed opaque-origin documents cannot read a nested about:blank iframe's history
+  // (every nested frame gets its own opaque origin). Some real sites (for example YouTube)
+  // create a hidden about:blank iframe only to find a working history.pushState/replaceState
+  // object. For that narrow case return the page's own history; real navigations and iframes
+  // keep their native contentWindow.
+  try {
+    if (window.HTMLIFrameElement && HTMLIFrameElement.prototype) {
+      var iframeWinDesc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow');
+      if (iframeWinDesc && typeof iframeWinDesc.get === 'function') {
+        Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', {
+          configurable: true,
+          enumerable: iframeWinDesc.enumerable,
+          get: function(){
+            var nativeWin = iframeWinDesc.get.call(this);
+            if (!nativeWin) return nativeWin;
+            var blank = false;
+            try {
+              var src = this.getAttribute && (this.getAttribute('src') || '');
+              blank = !src || src === 'about:blank' || (this.hasAttribute && this.hasAttribute('srcdoc'));
+            } catch(e){}
+            if (!blank) return nativeWin;
+            try { void nativeWin.history; return nativeWin; } catch(e){}
+            try {
+              if (!this.__cmProxyBlankWindow) {
+                this.__cmProxyBlankWindow = {
+                  history: window.history, location: window.location, self: window, window: window,
+                  parent: window, top: window, opener: null, closed: false, name: '',
+                  postMessage: function(){ try { return window.postMessage.apply(window, arguments); } catch(e){} },
+                  addEventListener: function(){ try { return window.addEventListener.apply(window, arguments); } catch(e){} },
+                  removeEventListener: function(){ try { return window.removeEventListener.apply(window, arguments); } catch(e){} }
+                };
+              }
+              return this.__cmProxyBlankWindow;
+            } catch(e2){ return nativeWin; }
+          }
+        });
+      }
+    }
+  } catch(e){}
+
+  // Site code often reads its own query string through new URLSearchParams(location.search).
+  // The proxy URL also carries url= and __ps=, so give that constructor the upstream search.
+  try {
+    var NativeURLSearchParams = window.URLSearchParams;
+    if (typeof NativeURLSearchParams === 'function') {
+      var WrappedURLSearchParams = function URLSearchParams(init){
+        try {
+          if (typeof init === 'string' && init && init === location.search) {
+            var upstream = pageUrl();
+            if (upstream) {
+              var upstreamSearch = new URL(upstream).search;
+              if (upstreamSearch.charAt(0) === '?') upstreamSearch = upstreamSearch.slice(1);
+              init = upstreamSearch;
+            }
+          }
+        } catch(e){}
+        return new NativeURLSearchParams(init);
+      };
+      WrappedURLSearchParams.prototype = NativeURLSearchParams.prototype;
+      try { Object.defineProperty(WrappedURLSearchParams, 'name', { value: 'URLSearchParams' }); } catch(e){}
+      window.URLSearchParams = WrappedURLSearchParams;
+    }
+  } catch(e){}
+
   // Dynamic network requests: fetch, XMLHttpRequest, sendBeacon, Worker and EventSource.
+  // Workers load through a tiny same-origin wrapper worker that patches relative fetch,
+  // XMLHttpRequest, importScripts, nested Worker and WebSocket calls before importing the real
+  // worker script. This keeps worker-relative URLs working inside the opaque-origin sandbox.
+  function toUpstreamAbsolute(value){
+    try {
+      if (typeof URL !== 'undefined' && value instanceof URL) value = value.href;
+      var s = String(value == null ? '' : value);
+      if (!s || /^(#|data:|blob:|javascript:|about:|mailto:|tel:)/i.test(s)) return '';
+      if (isProxied(s)) { var p = new URL(s, location.href); var original = p.searchParams.get('url'); if (original) s = original; }
+      var u = new URL(s, pageUrl() || base());
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+      return u.href;
+    } catch(e){ return ''; }
+  }
+  function workerProxyUrl(url, options){
+    try {
+      var abs = toUpstreamAbsolute(url);
+      if (!abs) return url;
+      var extra = siteToken ? '&__ps=' + encodeURIComponent(siteToken) : '';
+      if (realtimeEndpoint) extra += '&__ws=' + encodeURIComponent(realtimeEndpoint);
+      if (options && options.type === 'module') extra += '&__pw_module=1';
+      return endpoint + '?__proxy_worker=1&url=' + encodeURIComponent(abs) + extra;
+    } catch(e){ return url; }
+  }
+  function workerBootstrapUrl(mappedUrl, options){
+    try {
+      if (typeof Blob === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) return mappedUrl;
+      var moduleMode = Boolean(options && options.type === 'module');
+      var bootstrap = moduleMode ? 'import ' + JSON.stringify(mappedUrl) + ';' : 'importScripts(' + JSON.stringify(mappedUrl) + ');';
+      return URL.createObjectURL(new Blob([bootstrap], { type: 'text/javascript' }));
+    } catch(e){ return mappedUrl; }
+  }
   if (window.Worker) {
     var NativeWorker = window.Worker;
     try {
       var ProxiedWorker = function Worker(url, options){
         var mappedWorkerUrl = url;
-        try { if (typeof url === 'string' || (typeof URL !== 'undefined' && url instanceof URL)) mappedWorkerUrl = proxify(url); } catch(e){}
-        return new NativeWorker(mappedWorkerUrl, options);
+        try { mappedWorkerUrl = workerProxyUrl(url, options); } catch(e){}
+        // A sandboxed page has an opaque origin, so it cannot load a Worker script directly
+        // from the proxy HTTP origin. A blob bootstrap keeps the worker same-origin and
+        // importScripts()/import() loads the wrapped script with the proxy CORS headers.
+        var targetUrl = mappedWorkerUrl;
+        var blobUrl = '';
+        if (mappedWorkerUrl !== url) {
+          try {
+            var candidate = workerBootstrapUrl(mappedWorkerUrl, options);
+            if (candidate !== mappedWorkerUrl) { targetUrl = candidate; blobUrl = candidate; }
+          } catch(e){}
+        }
+        var worker;
+        try { worker = new NativeWorker(targetUrl, options); }
+        finally { if (blobUrl) setTimeout(function(){ try { URL.revokeObjectURL(blobUrl); } catch(e){} }, 60000); }
+        return worker;
       };
       ProxiedWorker.prototype = NativeWorker.prototype;
+      try { ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED'].forEach(function(k){ if (k in NativeWorker) try { Object.defineProperty(ProxiedWorker, k, { value: NativeWorker[k] }); } catch(e){} }); } catch(e){}
       window.Worker = ProxiedWorker;
     } catch(e){}
   }
@@ -2212,7 +2522,7 @@ try {
     try {
       var ProxiedSharedWorker = function SharedWorker(url, options){
         var mappedSharedUrl = url;
-        try { if (typeof url === 'string' || (typeof URL !== 'undefined' && url instanceof URL)) mappedSharedUrl = proxify(url); } catch(e){}
+        try { mappedSharedUrl = workerProxyUrl(url, options); } catch(e){}
         return new NativeSharedWorker(mappedSharedUrl, options);
       };
       ProxiedSharedWorker.prototype = NativeSharedWorker.prototype;
@@ -2295,25 +2605,69 @@ try {
             }
             try { if (input.body !== null && input.body !== undefined) { opts.body = input.body; try { opts.duplex = 'half'; } catch(e){} } } catch(e){}
             if (init && typeof init === 'object') { for (var key in init) { if (Object.prototype.hasOwnProperty.call(init, key)) opts[key] = init[key]; } }
+            // In the sandboxed page the proxy URL is cross-origin, so a same-origin request
+            // mode would be rejected before it reaches the proxy.
+            if (opts.mode === 'same-origin') opts.mode = 'cors';
             try { return { input: new Request(mapped, opts), init: undefined }; } catch(e) { return { input: mapped, init: init }; }
           }
         }
       } catch(e){}
       return { input: input, init: init };
     }
+    function isStreamBody(body){
+      return Boolean(body && typeof ReadableStream !== 'undefined' && body instanceof ReadableStream);
+    }
+    function bufferedFetch(self, input, init){
+      var mappedUrl = typeof input === 'string' ? input : (input && input.url) || '';
+      var withCreds = sessionEnabled && isProxied(mappedUrl);
+      if (input && typeof input !== 'string' && typeof Request !== 'undefined') {
+        var needsBuffer = false;
+        try { needsBuffer = Boolean(input.body && !input.bodyUsed); } catch(e){}
+        var fixSameOriginMode = false;
+        try { fixSameOriginMode = input.mode === 'same-origin'; } catch(e){}
+        if (needsBuffer || fixSameOriginMode) {
+          var finishRequest = function(buf){
+            var reqInit = {};
+            if (needsBuffer) { try { if (input.body !== null && input.body !== undefined) reqInit.body = buf; } catch(e){} }
+            if (withCreds) reqInit.credentials = 'include';
+            if (fixSameOriginMode) reqInit.mode = 'cors';
+            return nativeFetch.call(self, new Request(input, reqInit));
+          };
+          // Streaming uploads from an opaque-origin page hit a Chromium HTTP/1.1 stream-upload
+          // quirk on the local proxy connection. Buffer the (usually small) request body first.
+          if (needsBuffer) return input.clone().arrayBuffer().then(finishRequest);
+          return finishRequest();
+        }
+        if (withCreds) {
+          try { return nativeFetch.call(self, new Request(input, { credentials: 'include' })); } catch(e){}
+        }
+      }
+      if (init && typeof init === 'object' && isStreamBody(init.body)) {
+        var copy = {};
+        for (var key in init) { if (Object.prototype.hasOwnProperty.call(init, key)) copy[key] = init[key]; }
+        delete copy.duplex;
+        var stream = init.body;
+        return new Response(stream).arrayBuffer().then(function(buffer){
+          copy.body = buffer;
+          if (withCreds) copy.credentials = 'include';
+          if (copy.mode === 'same-origin') copy.mode = 'cors';
+          return nativeFetch.call(self, input, copy);
+        });
+      }
+      var nextInit = init;
+      if (init && (withCreds || init.mode === 'same-origin')) {
+        nextInit = {};
+        for (var ik in init) { if (Object.prototype.hasOwnProperty.call(init, ik)) nextInit[ik] = init[ik]; }
+        if (withCreds) nextInit.credentials = 'include';
+        if (nextInit.mode === 'same-origin') nextInit.mode = 'cors';
+      } else if (withCreds) {
+        nextInit = { credentials: 'include' };
+      }
+      return nextInit === undefined ? nativeFetch.call(self, input) : nativeFetch.call(self, input, nextInit);
+    }
     window.fetch = function(input, init){
       var mapped = mapRequestInput(input, init);
-      var mappedUrl = typeof mapped.input === 'string' ? mapped.input : (mapped.input && mapped.input.url) || '';
-      if (sessionEnabled && isProxied(mappedUrl)) {
-        if (mapped.input && typeof mapped.input !== 'string' && typeof Request !== 'undefined') {
-          // Request credentials cannot be changed in place; pass Request directly and let the
-          // browser send the proxy session cookie for this proxied URL.
-          try { return nativeFetch.call(this, new Request(mapped.input, { credentials: 'include' })); } catch(e){}
-        }
-        var nextInit = Object.assign({}, mapped.init || {}, { credentials: 'include' });
-        return nativeFetch.call(this, mapped.input, nextInit);
-      }
-      return nativeFetch.call(this, mapped.input, mapped.init);
+      return bufferedFetch(this, mapped.input, mapped.init);
     };
   }
   if (window.XMLHttpRequest && XMLHttpRequest.prototype && XMLHttpRequest.prototype.open) {
@@ -2331,12 +2685,12 @@ try {
   }
   if (window.open) {
     var nativeWindowOpen = window.open;
-    window.open = function(url){ try { if (typeof url === 'string') url = proxify(url); } catch(e){} return nativeWindowOpen.apply(window, arguments.length ? [url].concat(Array.prototype.slice.call(arguments, 1)) : arguments); };
+    window.open = function(url){ try { if (typeof url === 'string') url = proxify(url, true); } catch(e){} return nativeWindowOpen.apply(window, arguments.length ? [url].concat(Array.prototype.slice.call(arguments, 1)) : arguments); };
   }
 
   // Dynamic DOM URLs (img.src = '/x.png' etc.) resolve against the upstream base, which would
   // bypass the proxy; route property/attribute assignments through it instead.
-  function hookProp(ctorName, prop){
+  function hookProp(ctorName, prop, withRef){
     try {
       var C = window[ctorName];
       if (!C || !C.prototype) return;
@@ -2346,14 +2700,14 @@ try {
         configurable: true,
         enumerable: d.enumerable,
         get: function(){ return unproxify(d.get.call(this)); },
-        set: function(v){ var mapped = v; try { mapped = proxify(v); } catch(e){} return d.set.call(this, mapped); }
+        set: function(v){ var mapped = v; try { mapped = proxify(v, withRef); } catch(e){} return d.set.call(this, mapped); }
       });
     } catch(e){}
   }
   hookProp('HTMLImageElement', 'src');
   hookProp('HTMLScriptElement', 'src');
   hookProp('HTMLLinkElement', 'href');
-  hookProp('HTMLIFrameElement', 'src');
+  hookProp('HTMLIFrameElement', 'src', true);
   hookProp('HTMLSourceElement', 'src');
   hookProp('HTMLMediaElement', 'src');
   hookProp('HTMLTrackElement', 'src');
@@ -2366,7 +2720,7 @@ try {
       var key = String(name).toLowerCase();
       var tagName = this && this.tagName ? String(this.tagName).toUpperCase() : '';
       if (tagName !== 'BASE' && (key === 'src' || key === 'href' || key === 'poster' || key === 'data-src' || key === 'data-href')) {
-        try { value = proxify(value); } catch(e){}
+        try { value = proxify(value, tagName === 'IFRAME' && key === 'src'); } catch(e){}
       }
       return nativeSetAttribute.call(this, name, value);
     };
@@ -2594,6 +2948,195 @@ function shimResponse(origin = '') {
   });
 }
 
+// Wrapper for classic and module workers. It runs before the real (rewritten) worker script and
+// keeps relative network calls, importScripts(), nested workers and WebSocket URLs pointed at
+// the proxy. Worker code itself is never simulated: the browser still executes the real script.
+function proxyWorkerSource({ endpoint, targetUrl, siteToken = '', realtimeEndpoint = '', moduleMode = false }) {
+  const cfg = JSON.stringify({ endpoint, target: targetUrl, token: siteToken, realtime: realtimeEndpoint, moduleMode: Boolean(moduleMode) });
+  const tail = moduleMode
+    ? "self.__cmProxyWorkerScript = proxyScript;\n})();\nawait import(self.__cmProxyWorkerScript);\n"
+    : "self.importScripts(proxyScript);\n})();";
+  return `(function(){
+'use strict';
+var __cmWorker = ${cfg};
+var endpoint = __cmWorker.endpoint;
+var loadedUrl = __cmWorker.target;
+var siteToken = __cmWorker.token;
+var realtimeEndpoint = __cmWorker.realtime;
+function unwrap(value){
+  try {
+    var s = String(value);
+    if (s.indexOf(endpoint + '?') === 0) {
+      var u = new URL(s, endpoint);
+      var original = u.searchParams.get('url');
+      if (original) return original;
+    }
+  } catch(e){}
+  return String(value);
+}
+function upstreamUrl(value){
+  try {
+    var s = String(value == null ? '' : value);
+    if (!s || /^(#|data:|blob:|javascript:|about:|mailto:|tel:)/i.test(s)) return '';
+    if (s.indexOf(endpoint + '?') === 0) s = unwrap(s);
+    var u = new URL(s, loadedUrl);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+    return u.href;
+  } catch(e){ return ''; }
+}
+function proxify(value){
+  var abs = upstreamUrl(value);
+  if (!abs) return value;
+  if (abs === endpoint || abs.indexOf(endpoint + '?') === 0) return abs;
+  return endpoint + '?url=' + encodeURIComponent(abs) + (siteToken ? '&__ps=' + encodeURIComponent(siteToken) : '');
+}
+var nativeFetch = typeof self.fetch === 'function' ? self.fetch.bind(self) : null;
+if (nativeFetch) {
+  self.fetch = function(input, init){
+    try {
+      if (typeof input === 'string' || (typeof URL !== 'undefined' && input instanceof URL)) {
+        input = proxify(input instanceof URL ? input.href : input);
+      } else if (input && typeof input.url === 'string' && typeof Request !== 'undefined') {
+        var mapped = proxify(input.url);
+        if (mapped !== input.url) {
+          var opts = {};
+          var keys = ['method','headers','mode','cache','redirect','referrer','referrerPolicy','integrity','keepalive','signal'];
+          for (var i = 0; i < keys.length; i++) { try { if (input[keys[i]] !== undefined) opts[keys[i]] = input[keys[i]]; } catch(e){} }
+          opts.credentials = 'include';
+          try { if (input.body !== null && input.body !== undefined) { opts.body = input.body; try { opts.duplex = 'half'; } catch(e){} } } catch(e){}
+          if (init && typeof init === 'object') { for (var k in init) { if (Object.prototype.hasOwnProperty.call(init, k)) opts[k] = init[k]; } }
+          try { input = new Request(mapped, opts); init = undefined; } catch(e) { input = mapped; }
+        }
+      } else if (input && typeof input.url === 'string') {
+        var directUrl = proxify(input.url);
+        if (directUrl !== input.url) input = directUrl;
+      }
+    } catch(e){}
+    return init === undefined ? nativeFetch(input) : nativeFetch(input, init);
+  };
+}
+if (typeof XMLHttpRequest !== 'undefined' && XMLHttpRequest.prototype && XMLHttpRequest.prototype.open) {
+  var nativeOpen = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function(method, url){
+    var args = Array.prototype.slice.call(arguments);
+    if (typeof url === 'string') args[1] = proxify(url);
+    return nativeOpen.apply(this, args);
+  };
+}
+if (typeof self.importScripts === 'function') {
+  var nativeImportScripts = self.importScripts.bind(self);
+  self.importScripts = function(){
+    var args = [];
+    for (var i = 0; i < arguments.length; i++) args.push(proxify(arguments[i]));
+    return nativeImportScripts.apply(self, args);
+  };
+}
+function workerProxyUrl(input, options){
+  var abs = upstreamUrl(input);
+  if (!abs) return input;
+  var type = options && options.type === 'module' ? '&__pw_module=1' : '';
+  var ws = realtimeEndpoint ? '&__ws=' + encodeURIComponent(realtimeEndpoint) : '';
+  return endpoint + '?__proxy_worker=1&url=' + encodeURIComponent(abs) + (siteToken ? '&__ps=' + encodeURIComponent(siteToken) : '') + ws + type;
+}
+if (typeof self.Worker === 'function') {
+  var NativeWorker = self.Worker;
+  var WrappedWorker = function Worker(url, options){
+    var mapped = workerProxyUrl(url, options);
+    var target = mapped;
+    var blobUrl = '';
+    try {
+      if (mapped !== url && typeof Blob !== 'undefined' && typeof URL !== 'undefined' && URL.createObjectURL) {
+        var moduleMode = Boolean(options && options.type === 'module');
+        var bootstrap = moduleMode ? 'import ' + JSON.stringify(mapped) + ';' : 'importScripts(' + JSON.stringify(mapped) + ');';
+        blobUrl = URL.createObjectURL(new Blob([bootstrap], { type: 'text/javascript' }));
+        target = blobUrl;
+      }
+    } catch(e){ target = mapped; blobUrl = ''; }
+    var worker;
+    try { worker = new NativeWorker(target, options); }
+    finally { if (blobUrl) setTimeout(function(){ try { URL.revokeObjectURL(blobUrl); } catch(e){} }, 60000); }
+    return worker;
+  };
+  WrappedWorker.prototype = NativeWorker.prototype;
+  self.Worker = WrappedWorker;
+}
+if (typeof self.WebSocket === 'function' && realtimeEndpoint) {
+  var NativeWS = self.WebSocket;
+  var WrappedWS = function WebSocket(url, protocols){
+    var target = url;
+    try {
+      var wsUrl = new URL(String(url), loadedUrl);
+      if (wsUrl.protocol === 'ws:' || wsUrl.protocol === 'wss:') {
+        var pageHost = '';
+        try { pageHost = new URL(loadedUrl).hostname; } catch(e){}
+        target = realtimeEndpoint + (realtimeEndpoint.indexOf('?') === -1 ? '?' : '&') + 'url=' + encodeURIComponent(wsUrl.href) + (siteToken ? '&__ps=' + encodeURIComponent(siteToken) + '&__ph=' + encodeURIComponent(pageHost) : '');
+      }
+    } catch(e){}
+    return protocols === undefined ? new NativeWS(target) : new NativeWS(target, protocols);
+  };
+  WrappedWS.prototype = NativeWS.prototype;
+  ['CONNECTING','OPEN','CLOSING','CLOSED'].forEach(function(k){ try { Object.defineProperty(WrappedWS, k, { value: NativeWS[k] }); } catch(e){} });
+  self.WebSocket = WrappedWS;
+}
+if (typeof self.EventSource === 'function') {
+  var NativeES = self.EventSource;
+  var WrappedES = function EventSource(url, config){ return new NativeES(proxify(url), config); };
+  WrappedES.prototype = NativeES.prototype;
+  self.EventSource = WrappedES;
+}
+try {
+  var realLocation = self.location;
+  var locUrl = new URL(loadedUrl);
+  var fakeLocation = {
+    href: locUrl.href, origin: locUrl.origin, protocol: locUrl.protocol, host: locUrl.host,
+    hostname: locUrl.hostname, port: locUrl.port, pathname: locUrl.pathname,
+    search: locUrl.search, hash: locUrl.hash, ancestorOrigins: realLocation.ancestorOrigins || [],
+    toString: function(){ return locUrl.href; }
+  };
+  Object.defineProperty(self, 'location', { configurable: true, enumerable: true, get: function(){ return fakeLocation; } });
+} catch(e){}
+var proxyScript = endpoint + '?url=' + encodeURIComponent(loadedUrl) + (siteToken ? '&__ps=' + encodeURIComponent(siteToken) : '');
+${tail}`;
+}
+
+async function proxyWorkerResponse(url, request, context, origin) {
+  const headers = {
+    'Content-Type': 'text/javascript; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Code-Maths-Proxy': '1',
+    'X-Proxy-Cache': 'BYPASS',
+    ...corsHeaders({}, origin)
+  };
+  const raw = String(url.searchParams.get('url') || '').trim();
+  if (!raw) return new Response('throw new Error("Missing worker URL.");', { status: 400, headers });
+  let target;
+  try {
+    target = await validateTarget(raw);
+  } catch (error) {
+    const message = JSON.stringify((error && error.message) || 'The worker target is blocked.');
+    return new Response(`throw new Error(${message});`, { status: Number(error && error.status) || 403, headers });
+  }
+  const requestUrl = new URL(request.url);
+  let realtime = '';
+  try { realtime = realtimeEndpointFor(request, context) || ''; } catch {}
+  const source = proxyWorkerSource({
+    endpoint: requestUrl.origin + requestUrl.pathname,
+    targetUrl: target.url.href,
+    siteToken: url.searchParams.get('__ps') || '',
+    realtimeEndpoint: realtime,
+    moduleMode: url.searchParams.get('__pw_module') === '1'
+  });
+  return new Response(source, { status: 200, headers });
+}
+
+function parseContentLength(value) {
+  if (value == null) return NaN;
+  const text = String(value).trim();
+  if (!text) return NaN;
+  const n = Number(text);
+  return Number.isFinite(n) && n >= 0 ? n : NaN;
+}
 function safeHeaderValue(value) {
   return String(value || '').replace(/[\r\n]+/g, ' ').trim();
 }
@@ -3156,7 +3699,7 @@ async function acquireUpstream(key, tryFetch, options, allowJoin = true) {
     // Text-like responses are buffered (bounded) so they can be rewritten and cached.
     if (types.isHtml || types.isCss || types.isJs || types.isJson) {
       const limit = types.isJson ? MAX_JSON_BYTES : (types.isHtml ? MAX_HTML_BYTES : MAX_TEXT_BYTES);
-      const length = Number(response.headers.get('content-length'));
+      const length = parseContentLength(response.headers.get('content-length'));
       if (Number.isFinite(length) && length > limit) {
         try { await response.body?.cancel(); } catch {}
         throw proxyError(502, 'TOO_LARGE', 'The response is larger than the proxy size limit for this content type.');
@@ -3224,7 +3767,7 @@ async function acquireUpstream(key, tryFetch, options, allowJoin = true) {
     // upstream-download delay before first byte and still caches complete responses only.
     if (!noCache && !types.isMedia && options.method === 'GET' && status === 200) {
       const binaryTtl = computeCacheTtl(response.headers, mime, false);
-      const declaredLength = Number(response.headers.get('content-length'));
+      const declaredLength = parseContentLength(response.headers.get('content-length'));
       if (binaryTtl > 0 && Number.isFinite(declaredLength) && declaredLength >= 0 && declaredLength <= RESPONSE_CACHE_MAX_OBJECT) {
         const cacheHeaders = new Headers(response.headers);
         cacheHeaders.delete('content-length');
@@ -3881,7 +4424,7 @@ async function inspectPublicTarget(targetUrl, clientSignal) {
     const mimeInfo = effectiveMime(contentType, fetched.finalUrl.pathname);
     const mime = mimeInfo.mime || contentType.split(';')[0].toLowerCase().trim() || 'application/octet-stream';
     const types = classifyMime(mime);
-    const declaredLength = Number(response.headers.get('content-length'));
+    const declaredLength = parseContentLength(response.headers.get('content-length'));
     const declaredSize = Number.isFinite(declaredLength) && declaredLength >= 0 ? declaredLength : null;
     const common = {
       finalUrl: fetched.finalUrl.href,
@@ -4111,6 +4654,8 @@ async function handleProxyFetch(request, targetUrl, context, initialTarget = nul
     if (ct) headers['Content-Type'] = safeHeaderValue(ct);
   }
   if (range) headers['Range'] = range;
+  const pageReferrer = upstreamRefererForRequest(request, endpoint);
+  if (pageReferrer) headers.Referer = pageReferrer;
   if (!range && (forwardMethod === 'GET' || forwardMethod === 'HEAD')) {
     const inm = safeHeaderValue(request.headers.get('if-none-match') || '');
     const ims = safeHeaderValue(request.headers.get('if-modified-since') || '');
@@ -4188,6 +4733,7 @@ async function handleProxyFetch(request, targetUrl, context, initialTarget = nul
     clientCookies: htmlClientCookies,
     realtimeEndpoint: htmlRealtimeEndpoint,
     iceServers: htmlIce.iceServers,
+    referrer: pageReferrer,
     eme: true
   } : null;
   const preferredEnc = preferredEncoding(request) || 'identity';
@@ -4307,12 +4853,12 @@ async function handleProxyFetch(request, targetUrl, context, initialTarget = nul
         if (types.isHtml) {
           rewritten = rewriteHtml(text, finalUrl, endpoint, { ...htmlRuntime, timing });
         } else if (types.isCss) {
-          rewritten = rewriteCss(text, finalUrl.href, endpoint, siteToken);
+          rewritten = rewriteCss(text, finalUrl.href, endpoint, siteToken, hostOfUrl(finalUrl.href));
           timing.cssRewriteMs += performance.now() - rewriteStarted;
         } else {
           const importState = { dynamicImport: false };
           rewritten = rewriteJsImports(text, finalUrl.href, endpoint, importState, siteToken);
-          if (importState.dynamicImport) rewritten = prependHelper(rewritten, dynamicImportHelper(endpoint, siteToken));
+          if (importState.dynamicImport) rewritten = prependHelper(rewritten, dynamicImportHelper(endpoint, siteToken, hostOfUrl(finalUrl.href)));
           timing.jsRewriteMs += performance.now() - rewriteStarted;
         }
         timing.rewriteMs += performance.now() - rewriteStarted;
@@ -4410,7 +4956,7 @@ async function handleProxyFetch(request, targetUrl, context, initialTarget = nul
 
   // Streaming pass-through for media, images, fonts, wasm and other binaries.
   const streamResponse = result.response;
-  const upstreamLength = Number(upstreamHeaders.get('content-length'));
+  const upstreamLength = parseContentLength(upstreamHeaders.get('content-length'));
   const hasLength = Number.isFinite(upstreamLength) && upstreamLength >= 0;
   const encoding = upstreamHeaders.get('content-encoding');
   const streamLimit = types.isMedia ? mediaMaxBytes() : (types.isJson ? MAX_JSON_BYTES : MAX_BINARY_BYTES);
@@ -4473,6 +5019,9 @@ export async function handleWebProxy(request, context = {}) {
   }
   if (url.searchParams.get('__proxy_shim') === '1') {
     return shimResponse(origin);
+  }
+  if (url.searchParams.get('__proxy_worker') === '1') {
+    return await proxyWorkerResponse(url, request, context, origin);
   }
   if (url.searchParams.get('suggest') === '1') {
     return await handleSuggest(request, url, origin, context);
@@ -4545,7 +5094,12 @@ export async function handleWebProxy(request, context = {}) {
         tlsErrorClassification: true,
         dynamicImportRewrite: true,
         workerRewrite: true,
+        workerWrapper: true,
         sharedWorkerRewrite: true,
+        nativeBrowserMode: true,
+        webAssemblySandbox: true,
+        webGlSandbox: true,
+        largeTextBundles: true,
         eventSourceRewrite: true,
         lazySrcsetRewrite: true,
         inlineScriptImportRewrite: true,
@@ -4612,8 +5166,12 @@ export async function handleWebProxy(request, context = {}) {
         { feature: 'webRtc', supported: true, note: ice.turnConfigured ? 'RTCPeerConnection receives STUN and TURN relay servers; media/UDP is relayed by the configured TURN gateway, never by the HTTP proxy.' : 'RTCPeerConnection receives STUN servers only. Configure WEB_PROXY_TURN_URLS and WEB_PROXY_TURN_SECRET for UDP relay through coturn.' },
         { feature: 'serviceWorkers', supported: Boolean(siteOrigins && siteOrigins.enabled), note: siteOrigins && siteOrigins.enabled ? 'Real service workers are available through the isolated per-site origin gateway.' : 'Service workers cannot register inside the sandboxed opaque-origin iframe. Use the isolated site-origin gateway where browser origin rules permit it.' },
         { feature: 'sandboxCookieAccess', supported: false, note: 'The proxied iframe stays sandboxed without allow-same-origin so upstream content stays isolated. A browser extension that reads document.cookie inside the sandbox can report a SecurityError; that is an extension error, not a proxy failure.' },
-        { feature: 'workerSubresources', supported: false, note: 'Worker and SharedWorker scripts load through the proxy, and literal importScripts() calls are rewritten. Relative URLs built at runtime inside a worker can still resolve against the proxy worker URL; use absolute URLs or Open original.' },
-        { feature: 'sharedWorkers', supported: true, note: 'SharedWorker constructor URLs are routed through the proxy by the compatibility shim; worker network requests have the same limitations as normal workers.' },
+        { feature: 'workerSubresources', supported: true, note: 'Workers start through a same-origin blob bootstrap and a proxy wrapper that patches fetch, XMLHttpRequest, importScripts, nested Worker, WebSocket, EventSource and a fake location. Tested in Chromium for classic workers, importScripts and worker fetch.' },
+        { feature: 'sharedWorkers', supported: false, note: 'SharedWorker constructor URLs are routed toward the wrapper, but sandboxed opaque-origin browsers can still reject SharedWorker. Use Worker, the isolated site-origin gateway, or Native Browser Mode for SharedWorker-dependent sites.' },
+        { feature: 'nativeBrowserMode', supported: true, note: 'Native Browser Mode opens the real upstream URL directly in a normal browser tab using its own origin, cookies, sign-in, WebRTC and DRM. It is clearly labelled not proxied and does not bypass network filters, MDM or administrator controls.' },
+        { feature: 'largeTextBundles', supported: true, note: 'HTML is accepted up to 8 MB and rewritten JavaScript/JSON up to 16 MB, which lets large application bundles such as YouTube load through the proxy.' },
+        { feature: 'geforceNow', supported: false, note: 'GeForce NOW cannot start a cloud gaming session inside the sandboxed opaque-origin proxy iframe: it needs its original secure origin, account login, IndexedDB, service workers, WebRTC/TURN media and native browser DRM. Use Native Browser Mode at the official site; the proxy does not claim this works.' },
+        { feature: 'serviceWorkerGateway', supported: Boolean(siteOrigins && siteOrigins.enabled), note: 'Service workers need the isolated per-site origin gateway (PROXY_SITE_DOMAIN); they do not register in the sandboxed proxy iframe.' },
         { feature: 'cookies', supported: sessionCfg.enabled, note: sessionCfg.enabled ? 'An encrypted, authenticated, host-isolated cookie jar stores upstream login cookies in one browser session cookie. Pages need a signed per-host token; cookies never cross upstream hosts.' : sessionCfg.reason },
         { feature: 'drm', supported: true, note: 'EME is allowed through the browser API and iframe permissions policy. The proxy never decrypts, removes or bypasses DRM; playback still needs a browser-supported CDM and the site license server.' },
         { feature: 'schoolNetworkBypass', supported: false, note: 'The proxy does not bypass MDM, Securly, LGfL, DNS filtering, DPI or other school network controls. Use the diagnostics allowlist report and ask the network administrator.' }

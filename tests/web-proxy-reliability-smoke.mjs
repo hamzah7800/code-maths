@@ -275,7 +275,10 @@ try {
   assert.equal(health.features.idleTimeout, true);
   assert.equal(health.features.duckDuckGoSuggestions, true);
   assert.ok(health.rateLimit.limitPerMinute > 0);
-  assert.ok(health.limitations.some((item) => item.feature === 'workerSubresources' && item.supported === false), 'worker subresource limitation is reported honestly');
+  assert.equal(health.features.workerWrapper, true, 'the worker wrapper is reported in health');
+  assert.ok(health.limitations.some((item) => item.feature === 'workerSubresources' && item.supported === true), 'tested worker wrapper support is reported honestly');
+  assert.ok(health.limitations.some((item) => item.feature === 'sharedWorkers' && item.supported === false), 'SharedWorker sandbox limitation is reported honestly');
+  assert.ok(health.limitations.some((item) => item.feature === 'geforceNow' && item.supported === false), 'GeForce NOW sandbox limitation is reported honestly');
   assert.ok(health.warp.states.includes('gateway-offline') && health.warp.states.includes('unsupported'), 'WARP states are listed in health');
 
   // ---------- Web Proxy 12.0 reliability regressions ----------

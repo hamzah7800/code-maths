@@ -9,3 +9,5 @@ AGENTS.md
 # Dependencies and local logs
 node_modules/
 *.log
+
+test-results/

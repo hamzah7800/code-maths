@@ -90,6 +90,7 @@
     diagFilter: 'all',
     suggest: { seq: 0, timer: 0, items: [], query: '', loading: false, controller: null, cache: {}, cacheOrder: [] },
     activeTab: 'browse',
+    browseMode: 'proxy',
     appFrames: {},
     playerMode: null,
     pageTabs: [],
@@ -161,6 +162,7 @@
       if (typeof saved.warpMode === 'string') state.warp.mode = validWarpMode(saved.warpMode);
       if (typeof saved.warpGatewayUrl === 'string') state.warp.gatewayUrl = normalizeGatewayUrl(saved.warpGatewayUrl) || saved.warpGatewayUrl.trim();
       if (['auto', 'light', 'dark'].indexOf(saved.theme) !== -1) state.theme = saved.theme;
+      if (saved.browseMode === 'native' || saved.browseMode === 'proxy') state.browseMode = saved.browseMode;
     }
     try { state.warp.token = sessionStorage.getItem(WARP_TOKEN_KEY) || ''; } catch (e) {}
     if (!SEARCH[state.engine]) state.engine = Object.keys(SEARCH)[0];
@@ -181,6 +183,7 @@
         backend: state.backend,
         engine: state.engine,
         theme: state.theme,
+        browseMode: state.browseMode,
         warpEnabled: state.warp.enabled,
         warpMode: validWarpMode(state.warp.mode),
         warpGatewayUrl: state.warp.gatewayUrl
@@ -1563,6 +1566,7 @@
   function closeAppPanel() {
     if (state.activeTab === 'browse') return;
     deactivateAppTab();
+    if (state.browseMode === 'native') { renderModeUi(); return; }
     if (state.current) {
       if (!state.diagnosticsOpen && !state.loading) { $('stage').classList.add('hidden'); $('frame').classList.add('show'); }
     } else {
@@ -1686,7 +1690,25 @@
     var pill = $('securePill');
     var icon = $('secureIcon');
     var text = $('secureText');
-    pill.classList.remove('secure', 'insecure', 'blocked');
+    pill.classList.remove('secure', 'insecure', 'blocked', 'direct');
+    if (state.browseMode === 'native') {
+      if (!url) {
+        pill.classList.add('direct');
+        icon.textContent = '🌐'; text.textContent = 'Direct';
+        pill.title = 'Native Browser Mode opens real websites directly in your browser. This is not proxied.';
+        return;
+      }
+      if (!isValidHttpUrl(url) || isObviouslyPrivate(url)) {
+        pill.classList.add('blocked');
+        icon.textContent = '⛔'; text.textContent = 'Blocked address';
+        pill.title = 'Private networks, localhost, metadata addresses and non-standard ports are blocked.';
+        return;
+      }
+      pill.classList.add('direct');
+      icon.textContent = '🌐'; text.textContent = 'Direct';
+      pill.title = 'Native Browser Mode: this website opens directly in a real browser tab. It is not proxied.';
+      return;
+    }
     if (!url) {
       icon.textContent = '🔒'; text.textContent = 'Proxy';
       pill.title = 'No website selected. The proxy blocks private networks and dangerous destinations.';
@@ -1719,6 +1741,78 @@
     if ($('newTabBtn')) $('newTabBtn').disabled = !state.current;
     if ($('copyUrlBtn')) $('copyUrlBtn').disabled = !state.current;
     updateBookmarkButton();
+  }
+
+  function updateConnectionStatus() {
+    if (state.browseMode === 'native') { setStatus('', 'Native browser · not proxied'); return; }
+    if (!state.backendOnline) setStatus('offline', 'Backend offline');
+    else setStatus('online', 'Proxy online');
+  }
+
+  function renderModeUi() {
+    var native = state.browseMode === 'native';
+    var pb = $('modeProxyBtn'), nb = $('modeNativeBtn'), panel = $('nativePanel');
+    if (pb) pb.setAttribute('aria-pressed', native ? 'false' : 'true');
+    if (nb) nb.setAttribute('aria-pressed', native ? 'true' : 'false');
+    if (panel) panel.classList.toggle('hidden', !native);
+    if (native) {
+      $('frame').classList.remove('show');
+      try { if (($('frame').getAttribute('src') || '') !== 'about:blank') $('frame').src = 'about:blank'; } catch (e) {}
+      $('loader').classList.add('hidden');
+      hideCompatBanner();
+      if (!state.diagnosticsOpen && !$('appPanel').classList.contains('show')) {
+        $('stage').classList.add('hidden');
+        panel.classList.remove('hidden');
+      }
+      var cur = currentUrl();
+      if ($('nativeTarget')) $('nativeTarget').textContent = cur || '';
+      if ($('nativeOpenBtn')) $('nativeOpenBtn').disabled = !(cur && isValidHttpUrl(cur) && !isObviouslyPrivate(cur));
+      setSecurity(cur || '');
+      updateConnectionStatus();
+      return;
+    }
+    if ($('nativeTarget')) $('nativeTarget').textContent = '';
+    updateConnectionStatus();
+    if (state.current) setSecurity(state.current.url); else setSecurity('');
+  }
+
+  function openDirectTab(url) {
+    var opened = null;
+    try { opened = window.open(url, '_blank'); } catch (e) { opened = null; }
+    if (!opened) { showToast('The browser blocked the new tab. Allow pop-ups for this site and try again.'); return false; }
+    try { opened.opener = null; } catch (e) {}
+    return true;
+  }
+
+  function setBrowseMode(mode) {
+    var next = mode === 'native' ? 'native' : 'proxy';
+    if (state.browseMode === next) return;
+    state.browseMode = next;
+    saveSettings();
+    state.loadSeq += 1;
+    state.loading = false;
+    clearTimeout(state.loadTimer);
+    setProgress(false);
+    $('frame').classList.remove('show');
+    $('frame').src = 'about:blank';
+    $('loader').classList.add('hidden');
+    hideError();
+    hideCompatBanner();
+    if (next === 'native') {
+      if (state.diagnosticsOpen) {
+        state.diagnosticsOpen = false;
+        $('diagnosticsPanel').classList.add('hidden');
+        $('diagnosticsBtn').classList.remove('active');
+      }
+      if (state.activeTab !== 'browse') deactivateAppTab();
+      renderModeUi();
+      showToast(state.current && state.current.url ? 'Native Browser Mode — not proxied. Use “Open site in browser tab”.' : 'Native Browser Mode — not proxied. Enter an address to open it in a real browser tab.');
+      return;
+    }
+    renderModeUi();
+    if (state.current && state.current.url && !state.diagnosticsOpen) loadTarget(state.current.url, false);
+    else if (!state.current && !state.diagnosticsOpen) showHome();
+    showToast('Proxy Mode — pages load through Web Proxy.');
   }
 
   function setProgress(active) {
@@ -1758,7 +1852,7 @@
     hideError();
     updateHistoryButtons();
     renderHomeRecent();
-    if (!state.backendOnline) setStatus('offline', 'Backend offline');
+    renderModeUi();
   }
 
   function showFrameError(title, message, detail, originalUrl) {
@@ -1824,7 +1918,7 @@
         state.backendOnline = true;
         state.health = data;
         state.offlineNote = '';
-        setStatus('online', 'Proxy online');
+        updateConnectionStatus();
         updateHomeNote();
         renderWarpUi();
         if (!silent) showToast('Proxy backend is online');
@@ -1844,7 +1938,7 @@
         }
         state.backendOnline = false;
         state.health = null;
-        setStatus('offline', 'Backend offline');
+        updateConnectionStatus();
         var msg = (err && err.name === 'AbortError') ? 'The proxy backend did not answer in time.' : 'The proxy backend could not be reached.';
         state.offlineNote = msg + ' Deploy this site on Netlify, run "node proxy-server.mjs" locally, or set a backend URL in Settings.';
         updateHomeNote();
@@ -2012,11 +2106,52 @@
       .catch(function () {});
   }
 
+  function openNativeTarget(target, pushHistory, skipOpen) {
+    if (!isValidHttpUrl(target)) { showToast('Blocked: only http:// and https:// links are allowed.'); return; }
+    if (isObviouslyPrivate(target)) { showToast('Blocked: private network addresses are not allowed.'); return; }
+    if (state.activeTab !== 'browse') deactivateAppTab();
+    hideSuggestPanel();
+    hideCompatBanner();
+    state.compatSeq += 1;
+    state.lastProbe = null;
+    hideError();
+    state.loadSeq += 1;
+    state.loading = false;
+    clearTimeout(state.loadTimer);
+    setProgress(false);
+    $('loader').classList.add('hidden');
+    $('frame').classList.remove('show');
+    $('frame').src = 'about:blank';
+    if (state.diagnosticsOpen) {
+      state.diagnosticsOpen = false;
+      $('diagnosticsPanel').classList.add('hidden');
+      $('diagnosticsBtn').classList.remove('active');
+    }
+    if (pushHistory !== false) {
+      state.history = state.history.slice(0, state.index + 1);
+      state.history.push({ url: target, display: target });
+      if (state.history.length > TABS_HISTORY_MAX) state.history = state.history.slice(-TABS_HISTORY_MAX);
+      state.index = state.history.length - 1;
+    }
+    state.current = { url: target, display: target, title: '' };
+    recordRecentSite(target);
+    updateHistoryButtons();
+    saveSession();
+    renderPageTabs();
+    $('addressInput').value = target;
+    $('homeInput').value = '';
+    renderModeUi();
+    if (!skipOpen) {
+      if (openDirectTab(target)) showToast('Opened in a real browser tab — not proxied.');
+    }
+  }
+
   function loadTarget(target, pushHistory) {
     if (!isValidHttpUrl(target)) {
       showToast('Blocked: only http:// and https:// links are allowed.');
       return;
     }
+    if (state.browseMode === 'native') { openNativeTarget(target, pushHistory); return; }
     if (state.activeTab !== 'browse') deactivateAppTab();
     hideSuggestPanel();
     hideCompatBanner();
@@ -2213,11 +2348,10 @@
   function openOriginal() {
     var current = currentUrl();
     if (!current || !isValidHttpUrl(current)) { showToast('Nothing to open yet.'); return; }
-    var opened = null;
-    try { opened = window.open(current, '_blank'); } catch (e) { opened = null; }
-    if (!opened) { showToast('The browser blocked the new tab. Allow pop-ups for this site and try again.'); return; }
-    try { opened.opener = null; } catch (e) {}
-    showToast('Opened the original website in a new tab. Sites that need WebRTC, DRM or sign-in still need their official browser.');
+    if (isObviouslyPrivate(current)) { showToast('Blocked: private network addresses are not allowed.'); return; }
+    if (!openDirectTab(current)) return;
+    if (state.browseMode === 'native') showToast('Opened directly in a new browser tab — not proxied.');
+    else showToast('Opened the original website in a new tab. This new tab is not proxied; sites that need WebRTC, DRM or sign-in can use the real browser there.');
   }
 
   function copyUrl() {
@@ -4307,6 +4441,7 @@
     hideCompatBanner();
     state.diagPrevFrame = $('frame').classList.contains('show');
     state.diagPrevStage = !$('stage').classList.contains('hidden');
+    if ($('nativePanel')) $('nativePanel').classList.add('hidden');
     $('frame').classList.remove('show');
     $('stage').classList.add('hidden');
     $('diagnosticsPanel').classList.remove('hidden');
@@ -4318,6 +4453,12 @@
     state.diagnosticsOpen = false;
     $('diagnosticsPanel').classList.add('hidden');
     $('diagnosticsBtn').classList.remove('active');
+    if (state.browseMode === 'native') {
+      $('stage').classList.add('hidden');
+      $('frame').classList.remove('show');
+      renderModeUi();
+      return;
+    }
     if (state.diagPrevFrame && state.current) {
       $('frame').classList.add('show');
       $('stage').classList.add('hidden');
@@ -4419,6 +4560,14 @@
   $('stopBtn').addEventListener('click', stopLoading);
   $('openOriginalBtn').addEventListener('click', openOriginal);
   $('newTabBtn').addEventListener('click', openNewTab);
+  if ($('modeProxyBtn')) $('modeProxyBtn').addEventListener('click', function () { setBrowseMode('proxy'); });
+  if ($('modeNativeBtn')) $('modeNativeBtn').addEventListener('click', function () { setBrowseMode('native'); });
+  if ($('nativeOpenBtn')) $('nativeOpenBtn').addEventListener('click', function () {
+    var target = currentUrl();
+    if (!target || !isValidHttpUrl(target) || isObviouslyPrivate(target)) { showToast('Open a public website address first.'); return; }
+    if (openDirectTab(target)) showToast('Opened in a real browser tab — not proxied.');
+  });
+  if ($('nativeSwitchProxyBtn')) $('nativeSwitchProxyBtn').addEventListener('click', function () { setBrowseMode('proxy'); });
   $('bookmarkBtn').addEventListener('click', toggleBookmark);
   $('cloakBtn').addEventListener('click', openCloak);
   $('clearSessionBtn').addEventListener('click', clearSession);
@@ -4667,7 +4816,9 @@
     if (state.current) {
       updateHistoryButtons();
       $('addressInput').value = state.current.url;
-      setSecurity(state.current.url);
+      renderModeUi();
+    } else if (state.browseMode === 'native') {
+      renderModeUi();
     } else {
       showHome();
     }
@@ -4685,22 +4836,31 @@
         showFrameError('Invalid game address', 'This proxy player link has no valid http(s) destination.', 'PLAYER_INVALID_URL', '');
         return;
       }
+      state.browseMode = 'proxy';
+      renderModeUi();
       loadTarget(ptarget, false);
       return;
     }
     if (!ok && !warpRouteUsable()) return;
     if (state.current) {
-      // Restore the last session page after a reload of the proxy UI.
-      loadTarget(state.current.url, false);
+      // Restore the last session page after a reload of the proxy UI. In Native mode
+      // keep the panel instead of auto-opening a tab without a user gesture.
+      if (state.browseMode !== 'native') loadTarget(state.current.url, false);
+      else renderModeUi();
       return;
     }
     var q = initParams.get('q');
     var u = initParams.get('url');
     if (u && !isBlockedScheme(u)) {
-      submitRaw(u);
+      if (state.browseMode === 'native' && isValidHttpUrl(u)) openNativeTarget(u, true, true);
+      else submitRaw(u);
     } else if (q) {
       $('addressInput').value = q;
-      submitRaw(q);
+      if (state.browseMode === 'native') {
+        var qResolved = resolveInput(q);
+        if (!qResolved.error) openNativeTarget(qResolved.url, true, true);
+        else showToast(qResolved.error);
+      } else submitRaw(q);
     }
   });
 })();

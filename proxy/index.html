@@ -807,6 +807,23 @@
     .page-tab-close{min-width:28px;min-height:28px}
     .omnibox-go{min-height:40px}
   }
+  /* Web Proxy 13.2: explicit browsing modes. */
+  .mode-switch{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--p-border);border-radius:9px;background:var(--p-surface);flex:0 0 auto}
+  .mode-switch button{padding:4px 8px;border:0;border-radius:7px;background:transparent;color:var(--p-muted);font:inherit;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+  .mode-switch button:hover{color:var(--p-text)}
+  .mode-switch button[aria-pressed="true"]{background:var(--p-accent-soft);color:var(--p-text)}
+  .mode-switch button:focus-visible{outline:2px solid var(--p-accent);outline-offset:1px}
+  .secure-pill.direct{color:var(--p-text);border-color:var(--p-border-strong);background:var(--p-surface-2)}
+  .secure-pill.direct::after{content:"· not proxied";opacity:.7;font-weight:600}
+  .native-panel{position:absolute;inset:0;z-index:7;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--p-bg);overflow:auto}
+  .native-panel.hidden{display:none}
+  .native-card{width:min(560px,100%);padding:22px 20px;border:1px solid var(--p-border);border-radius:12px;background:var(--p-surface);color:var(--p-text);text-align:center}
+  .native-card h2{margin:0 0 8px;font-size:17px}
+  .native-card p{margin:0 auto 10px;max-width:460px;color:var(--p-muted);font-size:12px;line-height:1.6}
+  .native-card code{display:block;margin:10px 0 14px;padding:8px 10px;border:1px solid var(--p-border);border-radius:7px;background:var(--p-surface-2);color:var(--p-text);font-size:11px;overflow-wrap:anywhere;text-align:left}
+  .native-card code:empty{display:none}
+  .native-card .cm-btn{padding:7px 12px;margin:0 3px 4px}
+  @media (max-width:700px){.mode-switch button{padding:4px 6px;font-size:10px}}
 </style>
 <script>
 (function () {
@@ -846,6 +863,10 @@
       <button id="stopBtn" class="omnibox-go" type="button" title="Stop loading" aria-label="Stop loading" hidden>Stop</button>
       <div id="suggestPanel" role="listbox" aria-label="DuckDuckGo suggestions and search history"></div>
     </form>
+    <div class="mode-switch" id="modeSwitch" role="group" aria-label="Browsing mode">
+      <button id="modeProxyBtn" type="button" aria-pressed="true" title="Proxy Mode — load pages through Web Proxy" aria-label="Proxy Mode">Proxy</button>
+      <button id="modeNativeBtn" type="button" aria-pressed="false" title="Native Browser Mode — open the real website directly, not proxied" aria-label="Native Browser Mode">Native</button>
+    </div>
     <span id="statusPill" class="status-pill" aria-live="polite"><span class="status-dot" aria-hidden="true"></span><span id="statusText">Checking proxy…</span></span>
     <button id="menuBtn" class="icon-btn menu-btn" type="button" title="More" aria-label="More controls" aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu"><span aria-hidden="true">⋯</span></button>
     <div id="moreMenu" class="more-menu" role="menu" aria-label="More controls" hidden>
@@ -891,7 +912,18 @@
       <button id="compatOpenBtn" class="cm-btn" type="button">Open original ↗</button>
       <button id="compatDismissBtn" class="cm-btn" type="button">Dismiss</button>
     </div>
-    <iframe id="frame" title="Web proxy viewport" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals allow-pointer-lock allow-presentation" allow="fullscreen; autoplay; clipboard-read; clipboard-write; encrypted-media; camera; microphone; display-capture" referrerpolicy="no-referrer"></iframe>
+    <iframe id="frame" title="Web proxy viewport" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals allow-pointer-lock allow-presentation" allow="fullscreen; autoplay; clipboard-read; clipboard-write; encrypted-media; camera; microphone; display-capture; gamepad" referrerpolicy="no-referrer"></iframe>
+
+    <section id="nativePanel" class="native-panel hidden" aria-label="Native Browser Mode">
+      <div class="native-card">
+        <span class="cm-pill">Native Browser Mode</span>
+        <h2>Opened directly in your browser — not proxied</h2>
+        <p>Native Browser Mode opens the real website in a normal browser tab. It uses the browser's own origin, cookies, sign-in, WebRTC and DRM. Web Proxy does not fetch, rewrite or route this traffic, and school or network controls still apply.</p>
+        <code id="nativeTarget"></code>
+        <button id="nativeOpenBtn" class="cm-btn cm-btn-primary" type="button">Open site in browser tab ↗</button>
+        <button id="nativeSwitchProxyBtn" class="cm-btn" type="button">Use Proxy Mode instead</button>
+      </div>
+    </section>
 
     <section class="app-panel" id="appPanel" aria-label="Built-in application tab">
       <div class="app-panel-bar" id="appPanelBar" hidden>
@@ -908,7 +940,7 @@
       <div class="home" id="home">
         <span class="cm-pill">Web Proxy 12.0</span>
         <h1>Browse the web</h1>
-        <p>Enter a web address or search words. Private networks and dangerous downloads are blocked.</p>
+        <p>Enter a web address or search words. Proxy loads pages through Web Proxy; Native opens the real site directly in your browser (not proxied). Private networks and dangerous downloads are blocked.</p>
         <form class="home-form" id="homeForm">
           <input id="homeInput" class="cm-input" type="text" enterkeyhint="go" placeholder="Enter a web address or search" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" aria-label="Search or enter a web address" />
           <button class="cm-btn cm-btn-primary" type="submit">Go</button>
@@ -1095,7 +1127,7 @@
       <strong>Netlify:</strong> deploy this repo. <code>/api/web</code> is served by <code>netlify/functions/web.mjs</code>.<br>
       <strong>Local / own server:</strong> run <code>node proxy-server.mjs</code> and open <code>http://localhost:8787/proxy/</code>.<br>
       <strong>GitHub Pages:</strong> GitHub Pages cannot run server code. Deploy the same repo to Netlify (or host the backend anywhere) and paste its full endpoint URL above.<br>
-      <strong>Web Proxy 12.0:</strong> encrypted host-isolated login sessions require <code>WEB_PROXY_SESSION_SECRET</code> on the backend (local gateway generates an ephemeral secret). WebSockets need a long-running gateway (local <code>proxy-server.mjs</code>, <code>warp-gateway.mjs</code> or <code>WEB_PROXY_WS_GATEWAY_URL</code>). WebRTC uses browser ICE with STUN and optional TURN/coturn UDP relay. DRM/EME is passthrough only and is never decrypted or bypassed. Service workers need the isolated site-origin gateway (<code>PROXY_SITE_DOMAIN</code>). Netlify Functions stay the normal fallback and cannot host persistent tunnels. External games use the proxy player, except Street Fighter which opens directly.
+      <strong>Web Proxy 12.0:</strong> encrypted host-isolated login sessions require <code>WEB_PROXY_SESSION_SECRET</code> on the backend (local gateway generates an ephemeral secret). WebSockets need a long-running gateway (local <code>proxy-server.mjs</code>, <code>warp-gateway.mjs</code> or <code>WEB_PROXY_WS_GATEWAY_URL</code>). WebRTC uses browser ICE with STUN and optional TURN/coturn UDP relay. DRM/EME is passthrough only and is never decrypted or bypassed. Service workers need the isolated site-origin gateway (<code>PROXY_SITE_DOMAIN</code>). Netlify Functions stay the normal fallback and cannot host persistent tunnels. External games use the proxy player, except Street Fighter which opens directly. <strong>Proxy Mode</strong> keeps the sandboxed opaque-origin iframe. <strong>Native Browser Mode</strong> opens the real upstream site in a normal browser tab using its own origin, cookies, sign-in, WebRTC and DRM; it is not proxied and does not bypass network filters. YouTube watch pages and CrazyGames games are supported in Proxy Mode where browser policy allows. GeForce NOW cloud gaming needs its original origin, IndexedDB, service workers, TURN/WebRTC media and device DRM, so use Native Browser Mode for that site.
     </div>
     <div class="dialog-actions">
       <button id="testBackendBtn" class="cm-btn" type="button">Test connection</button>

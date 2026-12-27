@@ -22,6 +22,7 @@
     "test:proxy-browser": "node tests/web-proxy-browser.cjs",
     "test:proxy:live": "node tests/web-proxy-live.mjs",
     "test:compat": "node scripts/web-proxy-compat-lab.mjs",
+    "test:compat-browser": "node tests/web-proxy-compat-browser.mjs",
     "test:all": "npm test && npm run test:browser"
   },
   "devDependencies": {

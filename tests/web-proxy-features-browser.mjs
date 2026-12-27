@@ -46,7 +46,11 @@ function serverFrame(text) {
   assert.ok(payload.length < 126);
   return Buffer.concat([Buffer.from([0x81, payload.length]), payload]);
 }
-function readClientFrames(buffer, onText) {
+function serverBinaryFrame(payload) {
+  assert.ok(payload.length < 126);
+  return Buffer.concat([Buffer.from([0x82, payload.length]), payload]);
+}
+function readClientFrames(buffer, onText, onBinary) {
   let offset = 0;
   while (offset + 2 <= buffer.length) {
     const first = buffer[offset];
@@ -65,6 +69,7 @@ function readClientFrames(buffer, onText) {
     const payload = Buffer.from(buffer.slice(maskEnd, maskEnd + length));
     if (mask) for (let i = 0; i < payload.length; i++) payload[i] ^= mask[i % 4];
     if (first === 0x81) onText(payload.toString('utf8'));
+    else if (first === 0x82 && onBinary) onBinary(payload);
     else if (first === 0x88) onText(null);
     offset = maskEnd + length;
   }
@@ -97,6 +102,8 @@ function startTlsWsUpstream(tlsOptions) {
       pending = pending.slice(readClientFrames(pending, (text) => {
         if (text === null) { try { socket.end(); } catch {} return; }
         socket.write(serverFrame('echo:' + text));
+      }, (payload) => {
+        socket.write(serverBinaryFrame(Buffer.concat([Buffer.from('echo-bin:'), payload])));
       }));
     };
     if (pending.length) process();
@@ -145,6 +152,48 @@ const APP_HTML = `<!doctype html><html><head><meta charset="utf-8"><title>Featur
       ws.onerror = function(){ done({ opened: opened, connected: false, failed: !opened, error: 'error-event' }); };
       ws.onclose = function(ev){ done({ opened: opened, connected: false, failed: !opened, error: 'closed:' + ev.code }); };
     }), 7000, 'websocket');
+  }
+  function wsBinaryTest(url){
+    return withTimeout(new Promise(function(resolve){
+      var ws, finished = false;
+      function done(x){ if (finished) return; finished = true; try { if (ws) ws.close(); } catch (e) {} resolve(x); }
+      try { ws = new WebSocket(url, 'chat'); } catch (e) { return done({ opened: false, connected: false, error: 'ctor:' + e.message }); }
+      var opened = false;
+      ws.binaryType = 'arraybuffer';
+      ws.onopen = function(){ opened = true; try { ws.send(new Uint8Array([1,2,3,4,5])); } catch (e) { done({ opened: true, connected: false, error: 'send:' + e.message }); } };
+      ws.onmessage = function(ev){ var arr = []; try { arr = Array.prototype.slice.call(new Uint8Array(ev.data)); } catch (e) { arr = []; } done({ opened: true, connected: true, binary: ev.data instanceof ArrayBuffer, bytes: arr }); };
+      ws.onerror = function(){ done({ opened: opened, connected: false, error: 'error-event' }); };
+      ws.onclose = function(ev){ done({ opened: opened, connected: false, error: 'closed:' + ev.code }); };
+    }), 7000, 'websocket-binary');
+  }
+  function workerTest(){
+    return withTimeout(new Promise(function(resolve){
+      var w;
+      try { w = new Worker('/feature-worker.js'); } catch (e) { return resolve({ worker: false, error: 'ctor:' + e.message }); }
+      var finished = false;
+      function done(x){ if (finished) return; finished = true; try { w.terminate(); } catch (e) {} resolve(x); }
+      w.onmessage = function(ev){ done(Object.assign({ worker: true }, ev.data || {})); };
+      w.onerror = function(ev){ done({ worker: false, error: String((ev && ev.message) || 'worker-error') }); };
+      w.postMessage('ping');
+      setTimeout(function(){ done({ worker: false, timeout: true }); }, 6000);
+    }), 8000, 'worker');
+  }
+  async function wasmTest(){
+    try {
+      var bytes = new Uint8Array([0,97,115,109,1,0,0,0,1,7,1,96,2,127,127,1,127,3,2,1,0,7,7,1,3,97,100,100,0,0,10,9,1,7,0,32,0,32,1,106,11]);
+      var instantiated = await WebAssembly.instantiate(bytes);
+      var instance = instantiated.instance || instantiated;
+      return { wasm: true, sum: instance.exports.add(2, 3), memory: typeof WebAssembly.Memory === 'function' };
+    } catch (e) { return { wasm: false, error: String((e && e.message) || e) }; }
+  }
+  function webglTest(){
+    try {
+      var c = document.createElement('canvas'); c.width = 64; c.height = 64;
+      var gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+      if (!gl) return { webgl: false };
+      var dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      return { webgl: true, version: String(gl.getParameter(gl.VERSION)), renderer: dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER)) };
+    } catch (e) { return { webgl: false, error: String((e && e.message) || e) }; }
   }
   function flatUrls(list){
     var out = [];
@@ -210,11 +259,15 @@ const APP_HTML = `<!doctype html><html><head><meta charset="utf-8"><title>Featur
   }
   (async function(){
     var name;
-    for (name of ['websocket', 'websocket-fail', 'webrtc', 'eme', 'serviceworker-sandbox']) {
+    for (name of ['websocket', 'websocket-binary', 'websocket-fail', 'worker', 'wasm', 'webgl', 'webrtc', 'eme', 'serviceworker-sandbox']) {
       try {
         var result;
         if (name === 'websocket') result = await wsConnect('wss://ws.test/echo?room=7', 'hello-browser');
+        else if (name === 'websocket-binary') result = await wsBinaryTest('wss://ws.test/echo-binary');
         else if (name === 'websocket-fail') result = await wsConnect('wss://ws.test/reject', null);
+        else if (name === 'worker') result = await workerTest();
+        else if (name === 'wasm') result = await wasmTest();
+        else if (name === 'webgl') result = await webglTest();
         else if (name === 'webrtc') result = await rtcTest();
         else if (name === 'eme') result = await emeTest();
         else result = await sandboxSwTest();
@@ -265,6 +318,16 @@ self.addEventListener('fetch', function(event){
   }
 });`;
 
+const WORKER_SOURCE = `self.onmessage = function(ev){
+  if (!ev || ev.data !== 'ping') return;
+  var out = { pong: true, origin: self.location.origin, pathname: self.location.pathname, imported: false, fetched: '' };
+  try { self.importScripts('/feature-worker-helper.js'); out.imported = self.__cmWorkerHelper === 'ok'; }
+  catch (e) { out.importError = String((e && e.message) || e); }
+  fetch('/feature-worker-data.json').then(function(r){ return r.text(); }).then(function(t){ out.fetched = t; self.postMessage(out); })
+    .catch(function(e){ out.fetchError = String((e && e.message) || e); self.postMessage(out); });
+};`;
+const WORKER_HELPER = `self.__cmWorkerHelper = 'ok';`;
+
 const BADSW_HTML = `<!doctype html><html><head><meta charset="utf-8"><title>Bad SW site</title></head><body><h1>Bad SW</h1>
 <script>
 (async function(){
@@ -304,6 +367,15 @@ __setTransportForTests(async (spec) => {
   const headers = new Headers(spec.headers || {});
   if (url.hostname === 'app.test' && url.pathname === '/') {
     return upstreamResponse(APP_HTML, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+  }
+  if (url.hostname === 'app.test' && url.pathname === '/feature-worker.js') {
+    return upstreamResponse(WORKER_SOURCE, { headers: { 'Content-Type': 'application/javascript; charset=utf-8' } });
+  }
+  if (url.hostname === 'app.test' && url.pathname === '/feature-worker-helper.js') {
+    return upstreamResponse(WORKER_HELPER, { headers: { 'Content-Type': 'application/javascript; charset=utf-8' } });
+  }
+  if (url.hostname === 'app.test' && url.pathname === '/feature-worker-data.json') {
+    return upstreamResponse('worker-data-ok', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   }
   if (url.hostname === 'site.test' && url.pathname === '/') {
     return upstreamResponse(swPageHtml(), {
@@ -454,7 +526,18 @@ try {
   assert.ok(parentMessages.some((item) => item.name === 'done'), 'the sandboxed iframe can post feature results to the parent page');
   assert.equal(results.websocket.connected, true, 'WebSocket connects through the proxy shim: ' + JSON.stringify(results.websocket));
   assert.equal(results.websocket.echo, 'echo:hello-browser', 'WebSocket frames round-trip through the real relay and TLS upstream');
+  assert.equal(results['websocket-binary'].connected, true, 'binary WebSocket connects: ' + JSON.stringify(results['websocket-binary']));
+  assert.equal(results['websocket-binary'].binary, true, 'binary WebSocket echo stays binary');
+  assert.deepEqual(results['websocket-binary'].bytes, [101, 99, 104, 111, 45, 98, 105, 110, 58, 1, 2, 3, 4, 5], 'binary WebSocket payload round-trips byte for byte');
   assert.equal(results['websocket-fail'].connected, false, 'a rejected upstream WebSocket does not open');
+  assert.equal(results.worker.worker, true, 'Worker wrapper starts: ' + JSON.stringify(results.worker));
+  assert.equal(results.worker.pong, true, 'worker message round-trips through the wrapper');
+  assert.equal(results.worker.origin, 'https://app.test', 'worker sees the upstream origin through the location facade');
+  assert.equal(results.worker.imported, true, 'importScripts inside a wrapped worker loads upstream JS: ' + JSON.stringify(results.worker));
+  assert.equal(results.worker.fetched, 'worker-data-ok', 'fetch inside a wrapped worker reaches the upstream');
+  assert.equal(results.wasm.wasm, true, 'WebAssembly instantiates in the sandboxed page: ' + JSON.stringify(results.wasm));
+  assert.equal(results.wasm.sum, 5, 'WebAssembly export runs correctly');
+  assert.equal(results.webgl.webgl, true, 'WebGL context is available: ' + JSON.stringify(results.webgl));
   assert.equal(results['websocket-fail'].failed, true);
   assert.ok(wsUpstream.state.names.includes('ws.test'), 'wss:// upstream TLS used SNI ws.test');
   assert.ok(wsUpstream.state.upgrades.some((u) => u.url === '/echo?room=7'), 'upstream received the mapped WebSocket path and query');
