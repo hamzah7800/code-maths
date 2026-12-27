@@ -84,6 +84,7 @@ const report = {
   geForceNow: null
 };
 
+const failures = [];
 let browser;
 try {
   if (!LIVE_BASE) {
@@ -231,11 +232,17 @@ try {
         assert.ok(!videoState.paused && videoState.currentTime > 0, 'YouTube video is actually playing: ' + JSON.stringify(videoState));
       }
     } catch (error) {
-      if (!report.youtube) report.youtube = { tested: true, works: false, url: page.url(), consentHandled, video: videoState, error: error.message, screenshots: [], ...logs };
+      let failInfo = {};
+      try {
+        const f = findProxyFrame(page, 'youtube.com');
+        if (f) failInfo = await f.evaluate(() => ({ title: document.title, bodySnippet: (document.body && document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 400) }));
+      } catch {}
+      report.youtube = { tested: true, works: false, url: page.url(), consentHandled, video: videoState, error: error.message, ...failInfo, ...logs };
+      failures.push('YouTube: ' + error.message);
+      console.error('FAIL YouTube — ' + error.message + (failInfo.title ? ' · page title: ' + failInfo.title : ''));
       await page.screenshot({ path: path.join(OUT_DIR, 'youtube-watch.png') }).catch(() => {});
-      throw error;
     }
-    console.log('PASS YouTube watch page loads and playback advances (t=' + (videoState && videoState.currentTime).toFixed(2) + 's, ' + (videoState && videoState.videoWidth) + 'x' + (videoState && videoState.videoHeight) + ')');
+    if (report.youtube && report.youtube.works) console.log('PASS YouTube watch page loads and playback advances (t=' + (videoState && videoState.currentTime).toFixed(2) + 's, ' + (videoState && videoState.videoWidth) + 'x' + (videoState && videoState.videoHeight) + ')');
     await context.close();
   }
 
@@ -290,12 +297,13 @@ try {
         screenChangedAfterClicks: changed, clicksSent: 4 + clicks.length, ...logs
       };
       assert.equal(changed, true, 'canvas game state changed after real mouse clicks (splash/tutorial and letter guesses)');
-      console.log('PASS CrazyGames Hangman loads and responds to playable mouse interaction (' + spriteInfo.canvases.length + ' canvas)');
     } catch (error) {
-      if (!report.crazyGames) report.crazyGames = { tested: true, works: false, gameFrame: game ? game.url() : '', error: error.message, ...logs };
+      report.crazyGames = { tested: true, works: false, gameFrame: game ? game.url() : '', error: error.message, ...logs };
+      failures.push('CrazyGames: ' + error.message);
+      console.error('FAIL CrazyGames — ' + error.message);
       await page.screenshot({ path: path.join(OUT_DIR, 'crazygames-playable.png') }).catch(() => {});
-      throw error;
     }
+    if (report.crazyGames && report.crazyGames.works) console.log('PASS CrazyGames Hangman loads and responds to playable mouse interaction (' + report.crazyGames.spriteInfo.canvases.length + ' canvas)');
     await context.close();
   }
 
@@ -380,6 +388,7 @@ try {
   }
 
   fs.writeFileSync(path.join(OUT_DIR, 'report.json'), JSON.stringify(report, null, 2));
+  if (failures.length) throw new Error('Compatibility checks failed: ' + failures.join(' | '));
   console.log('Web Proxy 13.2 real-browser compatibility tests passed. Report: ' + path.relative(ROOT, path.join(OUT_DIR, 'report.json')));
 } catch (error) {
   try { fs.writeFileSync(path.join(OUT_DIR, 'report.json'), JSON.stringify(report, null, 2)); } catch {}
