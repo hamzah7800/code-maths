@@ -76,60 +76,107 @@ export function parseWebSocketTarget(rawTarget, options = {}) {
   };
 }
 
-function connectPinned(options, targetMeta, validated) {
-  const addressEntry = validated.addresses && validated.addresses[0];
-  if (!addressEntry || !isIP(String(addressEntry.address))) {
-    return Promise.reject(Object.assign(new Error('No validated address for WebSocket target.'), { code: 'WS_DNS_FAILED' }));
-  }
-  const address = String(addressEntry.address);
+function wrapTls(socket, address, targetMeta, options) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timerMs = Math.max(500, Number(options.handshakeTimeoutMs) || DEFAULT_HANDSHAKE_TIMEOUT_MS);
+    const tlsSocket = tls.connect({
+      socket,
+      host: address,
+      port: targetMeta.port,
+      servername: isIP(targetMeta.host) ? undefined : targetMeta.host,
+      ALPNProtocols: ['http/1.1'],
+      rejectUnauthorized: true,
+      ...(options.tlsCa ? { ca: options.tlsCa } : {})
+    });
+    const done = (error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) { try { tlsSocket.destroy(); } catch {} reject(error); return; }
+      resolve(tlsSocket);
+    };
+    const timer = setTimeout(() => done(Object.assign(new Error('WebSocket upstream connect timed out.'), { code: 'WS_CONNECT_TIMEOUT' })), Math.max(500, Number(options.connectTimeoutMs) || timerMs));
+    tlsSocket.once('secureConnect', () => done(null));
+    tlsSocket.once('error', (error) => done(error));
+  });
+}
+
+function connectAddress(options, targetMeta, address) {
   const port = targetMeta.port;
   if (typeof options.openTunnel === 'function') {
-    return options.openTunnel(address, port).then((socket) => {
-      if (!targetMeta.isSecure) return socket;
-      return new Promise((resolve, reject) => {
-        const tlsSocket = tls.connect({
-          socket,
-          host: address,
-          port,
-          servername: isIP(targetMeta.host) ? undefined : targetMeta.host,
-          ALPNProtocols: ['http/1.1'],
-          rejectUnauthorized: true,
-          ...(options.tlsCa ? { ca: options.tlsCa } : {})
+    const timeoutMs = Math.max(500, Number(options.connectTimeoutMs) || DEFAULT_HANDSHAKE_TIMEOUT_MS);
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        reject(Object.assign(new Error('WebSocket upstream connect timed out.'), { code: 'WS_CONNECT_TIMEOUT' }));
+      }, timeoutMs);
+      Promise.resolve()
+        .then(() => options.openTunnel(address, port))
+        .then((socket) => {
+          if (settled) { try { socket && socket.destroy(); } catch {} return; }
+          settled = true;
+          clearTimeout(timer);
+          if (!targetMeta.isSecure) { resolve(socket); return; }
+          wrapTls(socket, address, targetMeta, options).then(resolve, reject);
+        }, (error) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          reject(error);
         });
-        const onSecure = () => { tlsSocket.removeListener('error', onError); resolve(tlsSocket); };
-        const onError = (error) => { try { tlsSocket.destroy(); } catch {} reject(error); };
-        tlsSocket.once('secureConnect', onSecure);
-        tlsSocket.once('error', onError);
-      });
     });
   }
   return new Promise((resolve, reject) => {
     let settled = false;
-    const done = (error, socket) => {
+    let socket;
+    const done = (error) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       if (error) { try { if (socket) socket.destroy(); } catch {} reject(error); return; }
       resolve(socket);
     };
-    let socket;
-    const timer = setTimeout(() => done(Object.assign(new Error('WebSocket upstream connect timed out.'), { code: 'WS_CONNECT_TIMEOUT' }), socket), options.connectTimeoutMs || DEFAULT_HANDSHAKE_TIMEOUT_MS);
-    if (targetMeta.isSecure) {
-      socket = tls.connect({
+    const timer = setTimeout(() => done(Object.assign(new Error('WebSocket upstream connect timed out.'), { code: 'WS_CONNECT_TIMEOUT' })), Math.max(500, Number(options.connectTimeoutMs) || DEFAULT_HANDSHAKE_TIMEOUT_MS));
+    socket = targetMeta.isSecure
+      ? tls.connect({
         host: address,
         port,
         servername: isIP(targetMeta.host) ? undefined : targetMeta.host,
         ALPNProtocols: ['http/1.1'],
         rejectUnauthorized: true,
         ...(options.tlsCa ? { ca: options.tlsCa } : {})
-      });
-      socket.once('secureConnect', () => done(null, socket));
-    } else {
-      socket = net.connect({ host: address, port });
-      socket.once('connect', () => done(null, socket));
-    }
-    socket.once('error', (error) => done(error, socket));
+      })
+      : net.connect({ host: address, port });
+    socket.once(targetMeta.isSecure ? 'secureConnect' : 'connect', () => done(null));
+    socket.once('error', (error) => done(error));
   });
+}
+
+async function connectPinned(options, targetMeta, validated) {
+  const entries = Array.isArray(validated && validated.addresses) ? validated.addresses : [];
+  const addresses = [];
+  for (const entry of entries) {
+    const address = entry && typeof entry === 'object' ? String(entry.address || '') : '';
+    const family = Number(entry && entry.family);
+    if (address && (family === 4 || family === 6) && isIP(address) === family && !addresses.includes(address)) addresses.push(address);
+  }
+  if (!addresses.length) {
+    throw Object.assign(new Error('No validated address for WebSocket target.'), { code: 'WS_DNS_FAILED' });
+  }
+  let lastError = null;
+  // Every validated address is tried in order. A failed first family (for example IPv6 on an
+  // IPv4-only host) falls back to the next pinned address without re-resolving DNS.
+  for (const address of addresses) {
+    try {
+      return await connectAddress(options, targetMeta, address);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError || Object.assign(new Error('The WebSocket upstream could not be reached.'), { code: 'WS_CONNECT_FAILED' });
 }
 
 function buildUpstreamHandshake(req, targetMeta, options, validated) {
@@ -270,7 +317,11 @@ export async function handleWebSocketUpgrade(req, clientSocket, head, options = 
     try {
       upstream = await connectPinned(options, targetMeta, validated);
     } catch (error) {
-      rejectUpgrade(socket, 502, (error && error.code && String(error.code).startsWith('WARP_')) ? 'WARP_UNAVAILABLE' : 'WS_CONNECT_FAILED', error && error.message ? error.message : 'The WebSocket upstream could not be reached.');
+      // Never echo raw socket/TLS errors (which can include resolved addresses and ports).
+      const timedOut = Boolean(error && error.code === 'WS_CONNECT_TIMEOUT');
+      const warpFailed = Boolean(error && error.code && String(error.code).startsWith('WARP_'));
+      rejectUpgrade(socket, 502, warpFailed ? 'WARP_UNAVAILABLE' : (timedOut ? 'WS_CONNECT_TIMEOUT' : 'WS_CONNECT_FAILED'),
+        warpFailed ? 'The WebSocket WARP gateway could not reach the target.' : (timedOut ? 'The WebSocket upstream connect timed out.' : 'The WebSocket upstream could not be reached.'));
       return false;
     }
     const requestText = buildUpstreamHandshake(req, targetMeta, options, validated);
@@ -287,12 +338,9 @@ export async function handleWebSocketUpgrade(req, clientSocket, head, options = 
     const statusCode = statusMatch ? Number(statusMatch[1]) : 502;
     if (statusCode !== 101) {
       try { upstream.destroy(); } catch {}
-      const headerText = handshake.header.replace(/\r?\n/g, '\r\n');
-      try {
-        socket.write(`${headerText}\r\nConnection: close\r\n\r\n`);
-        if (handshake.leftover && handshake.leftover.length) socket.write(handshake.leftover);
-      } catch {}
-      try { socket.end(); } catch {}
+      // Do not relay the upstream non-upgrade response headers: they may contain Set-Cookie or
+      // other host-scoped headers that must not be stored on the gateway origin.
+      rejectUpgrade(socket, 502, 'WS_UPSTREAM_REJECTED', 'The WebSocket upstream rejected the upgrade (HTTP ' + statusCode + ').');
       return false;
     }
     if (socket.destroyed) { try { upstream.destroy(); } catch {} return false; }

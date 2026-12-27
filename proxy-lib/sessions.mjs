@@ -17,8 +17,83 @@ export const SESSION_COOKIE = 'cm_proxy_session';
 const SESSION_AAD = Buffer.from('cm-proxy-session-v1');
 const MAX_COOKIE_VALUE_BYTES = 3800;
 const MAX_COOKIES = 120;
+const MAX_COOKIES_PER_HOST = 32;
 const MAX_COOKIE_VALUE_CHARS = 4096;
+const MAX_COOKIE_NAME_CHARS = 128;
+const MAX_COOKIE_PATH_CHARS = 512;
+const MAX_JAR_VALUE_BYTES = 96 * 1024;
+const MAX_COOKIE_AGE_MS = 400 * 24 * 60 * 60 * 1000;
 const DEFAULT_SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
+
+// Common multi-label public suffixes. This is intentionally a small, maintained guard rather
+// than a network-fetched Public Suffix List: the proxy must not let a site set a parent-domain
+// cookie for shared hosting or country-code registries.
+const PUBLIC_SUFFIXES = new Set([
+  'co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'me.uk', 'net.uk', 'ltd.uk', 'plc.uk',
+  'com.au', 'net.au', 'org.au', 'edu.au', 'gov.au', 'co.nz', 'org.nz', 'net.nz',
+  'co.jp', 'ne.jp', 'or.jp', 'ac.jp', 'go.jp', 'com.br', 'net.br', 'org.br',
+  'co.in', 'net.in', 'org.in', 'ac.in', 'gov.in', 'com.cn', 'net.cn', 'org.cn',
+  'com.mx', 'com.ar', 'co.za', 'co.kr', 'com.tr', 'com.sg', 'com.hk', 'com.tw',
+  'github.io', 'gitlab.io', 'netlify.app', 'netlify.com', 'pages.dev', 'workers.dev',
+  'vercel.app', 'appspot.com', 'blogspot.com', 'cloudfront.net', 'herokuapp.com',
+  'firebaseapp.com', 'web.app', 'azurewebsites.net', 'onrender.com'
+]);
+
+export const SESSION_LIMITS = Object.freeze({
+  maxCookies: MAX_COOKIES,
+  maxCookiesPerHost: MAX_COOKIES_PER_HOST,
+  maxCookieValueChars: MAX_COOKIE_VALUE_CHARS,
+  maxCookieNameChars: MAX_COOKIE_NAME_CHARS,
+  maxCookiePathChars: MAX_COOKIE_PATH_CHARS,
+  maxJarValueBytes: MAX_JAR_VALUE_BYTES,
+  maxCookieAgeMs: MAX_COOKIE_AGE_MS,
+  maxCookieBytes: MAX_COOKIE_VALUE_BYTES
+});
+
+function validateCookieText(name, value) {
+  if (!name || name.length > MAX_COOKIE_NAME_CHARS || !/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name)) return false;
+  if (typeof value !== 'string' || value.length > MAX_COOKIE_VALUE_CHARS) return false;
+  return !/[\x00-\x1f\x7f]/.test(value);
+}
+
+function isPublicSuffix(domain) {
+  return PUBLIC_SUFFIXES.has(domain) || !domain.includes('.');
+}
+
+function jarValueBytes(cookies) {
+  let total = 0;
+  for (const cookie of cookies || []) total += Buffer.byteLength(String(cookie.value || ''), 'utf8');
+  return total;
+}
+
+function pruneJarToLimits(jar) {
+  if (!jar || !Array.isArray(jar.cookies)) return;
+  // Per-host cap: drop the oldest cookies for each host beyond the bound.
+  const byHost = new Map();
+  for (const cookie of jar.cookies) {
+    const key = String(cookie.domain || '').toLowerCase();
+    if (!byHost.has(key)) byHost.set(key, []);
+    byHost.get(key).push(cookie);
+  }
+  const keep = new Set();
+  for (const list of byHost.values()) {
+    list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    for (const cookie of list.slice(0, MAX_COOKIES_PER_HOST)) keep.add(cookie);
+  }
+  jar.cookies = jar.cookies.filter((cookie) => keep.has(cookie));
+  // Total cookie count and plaintext value byte caps bound decompression/memory work.
+  if (jar.cookies.length > MAX_COOKIES) {
+    jar.cookies.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    jar.cookies = jar.cookies.slice(0, MAX_COOKIES);
+  }
+  while (jar.cookies.length > 1 && jarValueBytes(jar.cookies) > MAX_JAR_VALUE_BYTES) {
+    let oldest = 0;
+    for (let i = 1; i < jar.cookies.length; i++) {
+      if ((jar.cookies[i].createdAt || 0) < (jar.cookies[oldest].createdAt || 0)) oldest = i;
+    }
+    jar.cookies.splice(oldest, 1);
+  }
+}
 
 function envFlag(value, fallback) {
   if (value == null || String(value).trim() === '') return fallback;
@@ -35,6 +110,7 @@ export function sessionConfig(env = process.env) {
     secret: enabled ? secret : '',
     ttlSeconds,
     maxCookieBytes: MAX_COOKIE_VALUE_BYTES,
+    limits: SESSION_LIMITS,
     reason: enabled ? '' : (secret && secret.length < 16
       ? 'WEB_PROXY_SESSION_SECRET must be at least 16 characters.'
       : 'Login sessions are disabled until WEB_PROXY_SESSION_SECRET is configured on the server.')
@@ -64,23 +140,26 @@ function normalizeJar(value) {
     const val = String(raw.value == null ? '' : raw.value);
     const domain = String(raw.domain || '').toLowerCase();
     const cookiePath = String(raw.path || '/');
-    if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name) || val.length > MAX_COOKIE_VALUE_CHARS) continue;
-    if (!domain || !/^[a-z0-9.-]+$/.test(domain)) continue;
-    if (!cookiePath.startsWith('/')) continue;
+    if (!validateCookieText(name, val)) continue;
+    if (!domain || domain.length > 253 || !/^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/.test(domain) || domain.includes('..')) continue;
+    if (!cookiePath.startsWith('/') || /\.\./.test(cookiePath)) continue;
+    const expires = Number(raw.expires);
     cookies.push({
       name,
       value: val,
       domain,
       hostOnly: raw.hostOnly !== false,
-      path: cookiePath.slice(0, 512),
+      path: cookiePath.slice(0, MAX_COOKIE_PATH_CHARS),
       secure: raw.secure === true,
       httpOnly: raw.httpOnly === true,
       sameSite: ['Lax', 'Strict', 'None'].includes(raw.sameSite) ? raw.sameSite : 'Lax',
-      expires: Number.isFinite(Number(raw.expires)) && Number(raw.expires) > 0 ? Number(raw.expires) : 0,
+      expires: Number.isFinite(expires) && expires > 0 ? Math.min(expires, Date.now() + MAX_COOKIE_AGE_MS) : 0,
       createdAt: Number(raw.createdAt) || 0
     });
   }
-  return { v: 1, sid: value.sid, iat: Number(value.iat) || Date.now(), cookies };
+  const jar = { v: 1, sid: value.sid, iat: Number(value.iat) || Date.now(), cookies };
+  pruneJarToLimits(jar);
+  return jar;
 }
 
 export function encryptJar(jar, secret) {
@@ -229,7 +308,7 @@ function parseSetCookie(line) {
   if (index <= 0) return null;
   const name = first.slice(0, index).trim();
   const value = first.slice(index + 1).trim();
-  if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name) || value.length > MAX_COOKIE_VALUE_CHARS) return null;
+  if (!validateCookieText(name, value)) return null;
   const out = { name, value, path: '/', domain: '', hostOnly: true, secure: false, httpOnly: false, sameSite: 'Lax', expires: 0, maxAge: null };
   for (const part of parts) {
     const eq = part.indexOf('=');
@@ -269,19 +348,30 @@ export function applySetCookie(jar, setCookieLine, requestUrl, now = Date.now())
   const parsed = parseSetCookie(setCookieLine);
   if (!parsed) return false;
   const host = url.hostname.toLowerCase().replace(/\.$/, '');
+  const isSecureOrigin = url.protocol === 'https:';
+  // Cookie name prefixes have strict browser-enforced requirements; enforce the same here so
+  // a tampered or insecure response cannot downgrade a __Secure-/__Host- cookie.
+  if (parsed.name.startsWith('__Secure-') && (!parsed.secure || !isSecureOrigin)) return false;
+  if (parsed.name.startsWith('__Host-')) {
+    if (!parsed.secure || !isSecureOrigin || parsed.domain || parsed.path !== '/') return false;
+  }
+  if (parsed.sameSite === 'None' && !parsed.secure) parsed.sameSite = 'Lax';
   let domain = host;
   let hostOnly = true;
   if (parsed.domain) {
-    // A response can only set a cookie for its own host or a parent domain. Public-suffix
-    // protection is intentionally strict here: two-label domains cannot set a bare TLD cookie.
+    // A response can only set a cookie for its own host or a parent domain, and never for a
+    // bare TLD or a known shared/public suffix.
     if (!hostMatches(parsed.domain, host)) return false;
-    if (!parsed.domain.includes('.')) return false;
+    if (!parsed.domain.includes('.') || isPublicSuffix(parsed.domain)) return false;
     domain = parsed.domain;
     hostOnly = false;
   }
-  const cookiePath = parsed.path && parsed.path.startsWith('/') ? parsed.path : defaultCookiePath(url.pathname);
+  const cookiePath = parsed.path && parsed.path.startsWith('/') && !/\.\./.test(parsed.path)
+    ? parsed.path.slice(0, MAX_COOKIE_PATH_CHARS)
+    : defaultCookiePath(url.pathname);
   let expires = parsed.expires || 0;
   if (parsed.maxAge != null) expires = now + parsed.maxAge * 1000;
+  if (expires > now + MAX_COOKIE_AGE_MS) expires = now + MAX_COOKIE_AGE_MS;
   const remove = (parsed.maxAge != null && parsed.maxAge <= 0) || (expires > 0 && expires <= now);
   const existingIndex = jar.cookies.findIndex((cookie) => cookie.name === parsed.name && cookie.domain === domain && cookie.path === cookiePath);
   if (remove) {
@@ -302,10 +392,7 @@ export function applySetCookie(jar, setCookieLine, requestUrl, now = Date.now())
   };
   if (existingIndex >= 0) jar.cookies[existingIndex] = cookie;
   else jar.cookies.push(cookie);
-  if (jar.cookies.length > MAX_COOKIES) {
-    jar.cookies.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-    jar.cookies.splice(0, jar.cookies.length - MAX_COOKIES);
-  }
+  pruneJarToLimits(jar);
   return true;
 }
 
@@ -359,6 +446,8 @@ export function summaryForHealth(config) {
     encrypted: true,
     isolatedByHost: true,
     ttlSeconds: config.ttlSeconds,
+    maxCookieBytes: config.maxCookieBytes,
+    limits: config.limits || SESSION_LIMITS,
     reason: config.reason,
     note: 'The server stores an encrypted, authenticated, host-isolated upstream cookie jar inside one browser session cookie. Pages need a signed per-host token before jar cookies are attached. HTTPS or localhost is required because the session cookie is Secure and SameSite=None.'
   };

@@ -316,6 +316,49 @@ if (certResult.status === 0 && fs.existsSync(keyPath) && fs.existsSync(certPath)
   delete relayOptions.openTunnel;
 }
 
+// ---------- Alternating validated addresses, and generic connect errors ----------
+{
+  const previousValidate = relayOptions.validateTarget;
+  const previousOpenTunnel = relayOptions.openTunnel;
+  relayOptions.validateTarget = async (url) => ({
+    url: new URL(url), host: new URL(url).hostname,
+    addresses: [{ address: '198.51.100.10', family: 4 }, { address: '127.0.0.1', family: 4 }]
+  });
+  const attempts = [];
+  relayOptions.openTunnel = async (address) => {
+    attempts.push(address);
+    if (address === '198.51.100.10') throw new Error('connect ECONNREFUSED 198.51.100.10:80');
+    return await new Promise((resolve, reject) => {
+      const socket = net.connect(wsPort, '127.0.0.1', () => resolve(socket));
+      socket.once('error', reject);
+    });
+  };
+  const res = await connectWs(`ws://127.0.0.1:${relayPort}/api/web/ws?url=${encodeURIComponent('ws://198.51.100.10/fallback')}`, {
+    onOpen: (socket) => socket.send('fallback'),
+    onMessage: (event, socket, events, finish) => { socket.close(); finish({ ok: true, events }); }
+  });
+  assert.equal(res.ok, true, 'relay falls back to the next validated address when the first fails');
+  assert.deepEqual(attempts, ['198.51.100.10', '127.0.0.1'], 'each validated address is tried in order without re-resolving');
+
+  relayOptions.openTunnel = async () => { throw new Error('connect ECONNREFUSED 198.51.100.99:443'); };
+  const rawFailure = await new Promise((resolve) => {
+    const socket = net.connect(relayPort, '127.0.0.1', () => {
+      socket.write(`GET /api/web/ws?url=${encodeURIComponent('ws://198.51.100.99/secret')} HTTP/1.1\r\nHost: 127.0.0.1:${relayPort}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n`);
+    });
+    let text = '';
+    socket.on('data', (chunk) => { text += chunk.toString('utf8'); });
+    socket.on('close', () => resolve(text));
+    socket.on('error', () => resolve(text));
+    setTimeout(() => socket.destroy(), 2000);
+  });
+  assert.match(rawFailure, /^HTTP\/1\.1 502/);
+  assert.match(rawFailure, /WS_CONNECT_FAILED/);
+  assert.equal(rawFailure.includes('198.51.100.99'), false, 'connect errors never echo resolved IPs or ports');
+  relayOptions.validateTarget = previousValidate;
+  relayOptions.openTunnel = previousOpenTunnel;
+  delete relayOptions.openTunnel;
+}
+
 await close(relay);
 await close(wsUpstream.server);
 try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}

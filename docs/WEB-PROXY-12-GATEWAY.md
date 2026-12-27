@@ -1,6 +1,6 @@
-# Web Proxy 12.0 — external services, hosting and deployment
+# Web Proxy 13.2 — external services, hosting and deployment
 
-Web Proxy 12.0 keeps the normal Netlify `/api/web` HTTP proxy and adds six features:
+Web Proxy 13.2 keeps the normal Netlify `/api/web` HTTP proxy and adds six features:
 
 1. real WebSocket (`ws://` and `wss://`) relay
 2. WebRTC ICE/STUN/TURN support with external coturn UDP relay and browser data channels
@@ -48,7 +48,39 @@ Set these in Netlify → Site configuration → Environment variables (never com
 | `WEB_PROXY_ALLOWED_HOSTS` / `WEB_PROXY_CONTENT_POLICY` | general | Existing allowlist policy controls. |
 | `WEB_PROXY_RATE_LIMIT_PER_MINUTE`, `WEB_PROXY_RATE_LIMIT_BURST` | `600`, `180` | Existing rate limits. |
 
-Existing optional variables (`WEB_PROXY_USER_AGENT`, `WEB_PROXY_BLOCKED_HOSTS`, `WEB_PROXY_BLOCK_DANGEROUS_DOWNLOADS`, `WEB_PROXY_TIMEOUT_MS`, `WEB_PROXY_IDLE_TIMEOUT_MS`, `WEB_PROXY_MAX_MEDIA_BYTES`, `TMDB_API_KEY` / `TMDB_ACCESS_TOKEN`, Koma provider variables) are unchanged.
+Audit and reliability variables (all optional, defaults preserve previous behavior):
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `WEB_PROXY_MAX_HTML_BYTES` | `8388608` | Rewritten HTML size cap (1 KB–64 MB). |
+| `WEB_PROXY_MAX_TEXT_BYTES` | `16777216` | Rewritten JS/CSS text cap (1 KB–64 MB). |
+| `WEB_PROXY_MAX_JSON_BYTES` | `16777216` | JSON/API response cap (1 KB–64 MB). |
+| `WEB_PROXY_MAX_BINARY_BYTES` | `20971520` | Non-media binary/download stream cap (1 KB–256 MB). |
+| `WEB_PROXY_MAX_POST_BYTES` | `1048576` | Request body cap (1 KB–16 MB). |
+| `WEB_PROXY_MAX_REDIRECTS` | `5` | Redirect hop cap (0–20); redirect loops are always rejected. |
+| `WEB_PROXY_MAX_MEDIA_BYTES` | `209715200` | Media stream cap. |
+
+`WEB_PROXY_SESSION_SECRET` stays server-only. Without it, login sessions stay disabled with a clear health/diagnostics reason; cookie protections (host isolation, `__Secure-`/`__Host-` prefix checks, bounded per-host/total caps, public-suffix guard and AES-256-GCM authentication) remain active when sessions are enabled. On Netlify set it under Site configuration → Environment variables (16+ random characters) and redeploy; never put it in `proxy/config.js`, frontend code or commits.
+
+## WebSocket relay boundaries
+
+`/api/web/ws` is implemented only by long-running gateways: `proxy-server.mjs` (local/self-hosted) or `warp-gateway.mjs`. Netlify Functions are short-lived and cannot accept WebSocket upgrades; live health reports `webSockets: false` unless `WEB_PROXY_WS_GATEWAY_URL` points at a gateway you run.
+
+Optional relay requirements and safe defaults:
+
+- Use `wss://` in production; target URLs are restricted to `ws://`/`wss://` on standard ports (80/443) and go through the same SSRF/DNS-pinning policy as HTTP.
+- Put the relay behind TLS and your own authentication/origin checks; do not expose raw gateway tokens to page JavaScript or URLs. The relay only restores a signed page origin and host-scoped cookies through server hooks.
+- Enforce per-client/IP connection limits, message size limits, idle timeouts and cleanup on close/error; gateway configuration exposes these controls. Non-101 upstream handshakes are rejected without relaying upstream headers/cookies.
+- When no relay endpoint is configured, the client leaves WebSockets unsupported with an honest diagnostic and no retry loop; Native Browser Mode (unproxied) is available for sites that require WebSockets.
+
+## Security and streaming audit notes (13.2)
+
+- **SSRF / DNS pinning:** only `http:`/`https:`, no embedded credentials, standard ports only; IPv4/IPv6 private, reserved, documentation, multicast, NAT64, IPv4-mapped and Teredo/6to4 ranges are blocked; IPv6 zone IDs and unusual numeric IP encodings are rejected. DNS is resolved once, every answer is validated (family + address; invalid answers fail closed), and the validated addresses are pinned into the Node socket lookup while keeping the original `Host`, TLS SNI and certificate hostname verification.
+- **Redirects:** every hop is revalidated and re-pinned; loops and excess hops are rejected; `Authorization`, `Referer` and conditional headers are stripped once a redirect crosses to another host.
+- **Streaming:** images, fonts, audio, video, PDF, ZIP/CBZ, WASM and large downloads stream without text buffering; `206`, `Range`, `Content-Range`, `Accept-Ranges`, `Content-Type` and compressed bytes are preserved; hop-by-hop headers and headers nominated by `Connection` are stripped; missing `Content-Length` never produces an empty binary. Netlify Functions may buffer streamed responses up to platform limits; use `proxy-server.mjs` for unlimited local streaming. Rewritten HTML/JS/JSON is bounded and buffered by design.
+- **Rewriting/shims:** JS import rewriting stays token-aware and idempotent; the shim marker prevents duplicate injection/global wrapping; `postMessage` handlers validate origin, source and message schema; no global `toString` spoofing and descriptors remain configurable.
+- **Cookies/sessions:** encrypted authenticated jar with per-host 32 / total 120 cookie caps, 4096-char value cap, 96 KB total value cap, bounded paths/names, expiry cap (400 days), `__Secure-`/`__Host-` rules, common public-suffix guard, host/path/Secure matching and bounded eviction. `SameSite=None` without `Secure` is downgraded.
+- **Diagnostics:** UI, copied text and JSON export omit resolved IPs, DNS internals, cookies, tokens and secrets; new rows report Redirect validation, TLS verification, Binary streaming, Response size limit, Session isolation, Cookie limits, WebAuthn/Passkeys (Native fallback) and Native Browser Mode (clearly unproxied).
 
 After deploying Netlify, verify:
 
@@ -56,7 +88,7 @@ After deploying Netlify, verify:
 GET https://koma-reader-hz.netlify.app/api/web?health=1
 ```
 
-The JSON must report `"version": "12.0"`, login session state, ICE state, realtime endpoint state, service-worker site-origin state, DRM/EME passthrough state and `schoolNetworkBypass: false`.
+The JSON must report `"version": "13.2"`, login session state, ICE state, realtime endpoint state, service-worker site-origin state, DRM/EME passthrough state and `schoolNetworkBypass: false`.
 
 ## 2. Long-running WARP + WebSocket gateway
 
@@ -252,7 +284,7 @@ The panel also shows `Connected`, `Disconnected`, `Failed`, `Unsupported` for WA
 npm test                         # offline suites, including sessions, realtime, features and gateway
 npm run test:browser             # Playwright: UI smoke, Anix smoke and real feature browser test
 npm run build                    # Netlify build (runs test:netlify then writes dist/)
-npm run test:proxy:live          # optional live public-site checks after deploy
+LIVE_TESTS=1 npm run test:proxy:live  # opt-in live public-site checks after deploy
 npm run test:compat              # optional live compatibility lab after deploy
 ```
 

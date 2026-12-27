@@ -1979,9 +1979,9 @@
     var upstream = res.headers.get('x-upstream-status') || '';
     var code = res.headers.get('x-proxy-error-code') || '';
     var finalUrl = res.headers.get('x-proxy-final-url') || target;
-    var ip = res.headers.get('x-proxy-resolved-ip') || '';
+    // Resolved IPs and DNS internals stay out of the UI and redacted diagnostics export.
     var resolved = finalUrl;
-    try { resolved = new URL(finalUrl).hostname + (ip ? ' → ' + ip : ''); } catch (e) {}
+    try { resolved = new URL(finalUrl).hostname; } catch (e) {}
     var mime = res.headers.get('content-type') || '';
     var size = res.headers.get('x-proxy-response-size') || res.headers.get('content-length') || '';
     var cache = res.headers.get('x-proxy-cache') || (extra && extra.cache) || '';
@@ -2250,8 +2250,13 @@
   window.addEventListener('message', function (event) {
     var frame = $('frame');
     var data = event.data;
-    if (!data || data.source !== 'cm-proxy') return;
-    var fromMainFrame = Boolean(frame.contentWindow && event.source === frame.contentWindow);
+    // Validate origin, source and message schema. Proxy iframes are sandboxed with an opaque
+    // origin ("null" from the parent's point of view); only that opaque origin or our own
+    // origin is accepted, and only from the actual page or compatibility-lab frame.
+    if (!data || typeof data !== 'object' || data.source !== 'cm-proxy') return;
+    if (event.origin !== 'null' && event.origin !== location.origin) return;
+    if (typeof data.type !== 'string' || ['cm-proxy-error', 'cm-proxy-rendered', 'cm-proxy-nav-start', 'cm-proxy-url'].indexOf(data.type) === -1) return;
+    var fromMainFrame = Boolean(frame && frame.contentWindow && event.source === frame.contentWindow);
     var fromLabFrame = Boolean(state.compatLabFrame && state.compatLabFrame.contentWindow && event.source === state.compatLabFrame.contentWindow);
     if (!fromMainFrame && !fromLabFrame) return;
     if (data.type === 'cm-proxy-error') {
@@ -3274,10 +3279,10 @@
           var ms = data && data.timing && data.timing.totalMs != null ? data.timing.totalMs : Math.round(performance.now() - started);
           return {
             component: 'component:dns', retestable: true, tone: ok ? 'ok' : 'fail',
-            test: 'DNS resolution ' + (ok ? '✓' : '✗'),
+            test: 'DNS resolution & validation ' + (ok ? '✓' : '✗'),
             requested: target + ' (inspection)',
-            resolved: host + ' → ' + addresses.map(function (a) { return a.address; }).join(', '),
-            status: data && data.status ? 'inspected HTTP ' + data.status : 'HTTP ' + res.status,
+            resolved: host + ' → validated (' + addresses.length + ' record' + (addresses.length === 1 ? '' : 's') + ')',
+            status: data && data.status ? 'inspected HTTP ' + data.status + ' · every DNS record validated and pinned before connect' : 'HTTP ' + res.status,
             ms: ms, mime: data && data.mime ? data.mime : '', size: data && data.sizeBytes != null ? data.sizeBytes + ' B' : '',
             cache: res.headers.get('x-inspect-cache') || '',
             redirects: data && data.redirects ? String(data.redirects.length) : '',
@@ -3292,7 +3297,7 @@
       .catch(function (err) {
         return {
           component: 'component:dns', retestable: true, tone: 'fail',
-          test: 'DNS resolution ✗', requested: target + ' (inspection)', resolved: '', status: 'network error',
+          test: 'DNS resolution & validation ✗', requested: target + ' (inspection)', resolved: '', status: 'network error',
           ms: Math.round(performance.now() - started), mime: '', size: '', cache: '', redirects: '',
           error: 'DNS inspection request failed: ' + (err && err.message ? err.message : 'network error') + ' — Likely cause: ' + browserReachFailureMeta().cause, ok: false, tone: 'fail', group: 'network', proof: 'inferred', fix: browserReachFailureMeta().fix
         };
@@ -3326,12 +3331,11 @@
             var code = res2.headers.get('x-proxy-error-code') || '';
             var ok = res1.ok && res2.ok && !code && c2 === 'HIT';
             var host = 'cdn.jsdelivr.net';
-            var ip = res2.headers.get('x-proxy-resolved-ip') || '';
             return {
               component: 'component:cache', retestable: true, tone: ok ? 'ok' : 'fail',
               test: 'Cache reuse ' + (ok ? '✓' : '✗'),
               requested: target,
-              resolved: host + (ip ? ' → ' + ip : ''),
+              resolved: host,
               status: 'first ' + c1 + ' → second ' + c2,
               ms: Math.round(performance.now() - started),
               mime: res2.headers.get('content-type') || '', size: buf.byteLength + ' B',
@@ -3584,7 +3588,7 @@
     };
   }
 
-  /* ---------- Web Proxy 12.0 diagnostic groups: proxy, compatibility, storage, security ---------- */
+  /* ---------- Web Proxy 13.2 diagnostic groups: proxy, compatibility, storage, security ---------- */
   function routeBaseFor(target) {
     var route = resolvedProxyBase(target);
     var base = '';
@@ -3689,7 +3693,7 @@
         cache: res.headers.get('x-proxy-cache') || '', redirects: res.headers.get('x-proxy-redirects') || '',
         error: ok ? '' : (code ? 'Proxy error ' + code : 'Missing X-Code-Maths-Proxy or X-Proxy-Policy header; the backend may be outdated or a different service.'),
         ok: ok, group: 'proxy', proof: 'live',
-        fix: ok ? 'No action needed for this check.' : 'Check the backend URL in Settings and confirm the deployed backend reports Web Proxy 12.0.'
+        fix: ok ? 'No action needed for this check.' : 'Check the backend URL in Settings and confirm the deployed backend reports Web Proxy 13.2.'
       };
     }).catch(function (err) {
       return { component: 'component:proxy-policy', retestable: true, tone: 'fail', test: 'Proxy policy headers ✗', requested: target, resolved: '', status: 'network error', ms: Math.round(performance.now() - started), mime: '', size: '', cache: '', redirects: '', error: 'Policy header request failed: ' + (err && err.message ? err.message : 'network error') + ' — Likely cause: ' + browserReachFailureMeta().cause, ok: false, group: 'proxy', proof: 'inferred', fix: browserReachFailureMeta().fix };
@@ -3707,11 +3711,11 @@
         return {
           component: 'component:proxy-shim', retestable: true, tone: ok ? 'ok' : 'fail',
           test: 'Compatibility shim ' + (ok ? '✓ Supported' : '✗ Failed'), requested: url, resolved: state.health && state.health.service ? state.health.service : 'proxy backend',
-          status: 'HTTP ' + res.status + ' · ' + text.length + ' B · ' + (hasCore ? 'core shim' : 'missing shim') + (hasV12 ? ' · v12 hooks Supported' : ' · v12 hooks missing'),
+          status: 'HTTP ' + res.status + ' · ' + text.length + ' B · ' + (hasCore ? 'core shim' : 'missing shim') + (hasV12 ? ' · v13.2 hooks Supported' : ' · v13.2 hooks missing'),
           ms: Math.round(performance.now() - started), mime: res.headers.get('content-type') || '', size: text.length + ' B',
           cache: res.headers.get('x-proxy-cache') || '', redirects: '',
-          error: ok ? '' : 'The compatibility shim endpoint did not return the expected Web Proxy 12.0 shim.', ok: ok, group: 'proxy', proof: 'live',
-          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Code Maths Web Proxy 12.0 and the shim endpoint is not blocked by the network.'
+          error: ok ? '' : 'The compatibility shim endpoint did not return the expected Web Proxy 13.2 shim.', ok: ok, group: 'proxy', proof: 'live',
+          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Code Maths Web Proxy 13.2 and the shim endpoint is not blocked by the network.'
         };
       });
     }).catch(function (err) {
@@ -3735,7 +3739,7 @@
           ms: Math.round(performance.now() - started), mime: res.headers.get('content-type') || '', size: buf.byteLength + ' B',
           cache: res.headers.get('x-proxy-cache') || '', redirects: res.headers.get('x-proxy-redirects') || '',
           error: ok ? '' : 'The backend did not report an HTML rewrite (header: ' + (rewrite || 'none') + ').', ok: ok, group: 'proxy', proof: 'live',
-          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Web Proxy 12.0 and the requested page returns HTML.'
+          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Web Proxy 13.2 and the requested page returns HTML.'
         };
       });
     }).catch(function (err) {
@@ -3798,11 +3802,94 @@
   }
   function securityDiagSpecs() {
     return [
-      { component: 'component:security-private', label: 'Security: private address blocked', url: 'http://127.0.0.1/security-probe', expect: 'PRIVATE_IP' },
-      { component: 'component:security-metadata', label: 'Security: metadata address blocked', url: 'http://169.254.169.254/latest/meta-data/', expect: 'PRIVATE_IP' },
-      { component: 'component:security-port', label: 'Security: non-standard port blocked', url: 'https://example.com:8443/', expect: 'BAD_PORT' },
-      { component: 'component:security-credentials', label: 'Security: credentials rejected', url: 'https://user:pass@example.com/', expect: 'CREDENTIALS_IN_URL' }
+      { component: 'component:security-private', label: 'Destination validation: private address blocked', url: 'http://127.0.0.1/security-probe', expect: 'PRIVATE_IP' },
+      { component: 'component:security-metadata', label: 'Destination validation: metadata address blocked', url: 'http://169.254.169.254/latest/meta-data/', expect: 'PRIVATE_IP' },
+      { component: 'component:security-port', label: 'Destination validation: non-standard port blocked', url: 'https://example.com:8443/', expect: 'BAD_PORT' },
+      { component: 'component:security-credentials', label: 'Destination validation: credentials rejected', url: 'https://user:pass@example.com/', expect: 'CREDENTIALS_IN_URL' }
     ];
+  }
+  function auditDiagRow(kind) {
+    var health = state.health || null;
+    var features = (health && health.features) || {};
+    var limits = (health && health.limits) || {};
+    var login = (health && health.login) || {};
+    var row = {
+      component: 'component:audit-' + kind, retestable: false, tone: 'note', test: '',
+      requested: 'backend health / browser capability', resolved: 'redacted diagnostics',
+      status: 'Not checked — backend health metadata is unavailable.', ms: 0, mime: '', size: '', cache: '', redirects: '',
+      error: '', ok: false, group: 'proxy', proof: 'inferred', fix: 'Run health/backend check and retry.'
+    };
+    function configured(rowObj, ok, label, status, proof, group, fix) {
+      rowObj.ok = Boolean(ok);
+      rowObj.tone = ok ? 'ok' : 'note';
+      rowObj.test = label + (ok ? ' ✓' : ' — not verified');
+      rowObj.status = status;
+      rowObj.proof = proof || 'inferred';
+      rowObj.group = group || 'proxy';
+      rowObj.fix = ok ? 'No action needed for this check.' : (fix || 'Check the backend version, health metadata and configuration.');
+      return rowObj;
+    }
+    if (kind === 'redirect') {
+      var redirectOk = health && features.redirectValidation === true && features.redirectLoopDetection !== false;
+      return Promise.resolve(configured(row, redirectOk, 'Redirect validation',
+        'Supported — every redirect hop is revalidated and DNS re-pinned; loops and excess hops are blocked (hop cap ' + (limits.maxRedirects != null ? limits.maxRedirects : 5) + '); sensitive headers are stripped across host changes.',
+        'inferred', 'security', 'Confirm the deployed backend is Web Proxy 13.2 and health reports redirectValidation/redirectLoopDetection.'));
+    }
+    if (kind === 'tls') {
+      var tlsOk = health && features.tlsVerification === true;
+      return Promise.resolve(configured(row, tlsOk, 'TLS verification',
+        'Configured — upstream certificates are verified with SNI and hostname checks; certificate verification is never disabled; TLS failures are classified without bypass.',
+        'inferred', 'security', 'Confirm the deployed backend reports tlsVerification and do not disable certificate checks.'));
+    }
+    if (kind === 'binary-stream') {
+      var streamOk = health && (features.binaryStreaming === true || features.streamingBinary === true);
+      return Promise.resolve(configured(row, streamOk, 'Binary streaming',
+        'Supported — images, fonts, audio, video, PDF, ZIP/CBZ, WASM and large downloads stream through the proxy; 206/Range headers and missing Content-Length binaries are preserved.',
+        'inferred', 'proxy', 'Confirm the deployed backend reports binaryStreaming/streamingBinary.'));
+    }
+    if (kind === 'size-limit') {
+      var sizeOk = health && (features.responseSizeLimits === true || (Number(limits.maxBinaryBytes) > 0));
+      return Promise.resolve(configured(row, sizeOk, 'Response size limit',
+        'Enforced — rewritten HTML/JS/JSON and binary responses have bounded size caps with env overrides; oversized responses fail honestly (HTTP 502 TOO_LARGE). Binary cap ' + (limits.maxBinaryBytes || 'configured') + ' B · media cap ' + (limits.maxMediaBytes || 'configured') + ' B.',
+        'inferred', 'proxy', 'Confirm the deployed backend reports responseSizeLimits and size limits in health.'));
+    }
+    if (kind === 'session-isolation') {
+      var isolationOk = health && (features.sessionIsolation === true || login.isolatedByHost === true);
+      return Promise.resolve(configured(row, isolationOk, 'Session isolation',
+        'Supported — encrypted authenticated host-isolated cookie jar; per-host signed site tokens; cookies never cross upstream hosts; tampered jars are rejected.',
+        'inferred', 'security', 'Configure WEB_PROXY_SESSION_SECRET on the backend to enable isolated login sessions.'));
+    }
+    if (kind === 'cookie-limits') {
+      var cookieLimits = limits.cookieLimits || login.limits || null;
+      var cookieOk = health && features.cookieLimits === true && cookieLimits && cookieLimits.maxCookiesPerHost > 0;
+      var limitText = cookieLimits ? ('per-host ' + cookieLimits.maxCookiesPerHost + ' · total ' + cookieLimits.maxCookies + ' · value ' + cookieLimits.maxCookieValueChars + ' chars · jar ' + cookieLimits.maxCookieBytes + ' B') : 'not reported';
+      return Promise.resolve(configured(row, cookieOk, 'Cookie limits',
+        'Enforced — ' + limitText + '; __Secure-/__Host- prefix rules, public-suffix guard, expiry caps and bounded jar eviction are active.',
+        'inferred', 'security', 'Confirm the deployed backend reports cookieLimits and limits.cookieLimits.'));
+    }
+    if (kind === 'webauthn') {
+      var webauthnAvailable = false;
+      try { webauthnAvailable = Boolean(window.PublicKeyCredential || (navigator.credentials && typeof navigator.credentials.get === 'function')); } catch (e) { webauthnAvailable = false; }
+      row.component = 'component:audit-webauthn';
+      row.test = 'WebAuthn / Passkeys';
+      row.requested = 'window.PublicKeyCredential / navigator.credentials';
+      row.resolved = 'sandboxed opaque-origin iframe';
+      row.status = 'Unsupported in Proxy Mode — the sandboxed opaque-origin iframe cannot use WebAuthn/Passkeys, Credential Management or origin-bound prompts' + (webauthnAvailable ? ' (browser API exists, but origin rules block it).' : ' (API unavailable).') + ' Native Browser Mode (unproxied) applies.';
+      row.ok = false;
+      row.tone = 'note';
+      row.proof = 'capability';
+      row.group = 'browser';
+      row.fix = 'Use Native Browser Mode (unproxied, outside the proxy sandbox) for passkeys or credential-management sign-in. The proxy does not fake success.';
+      return Promise.resolve(row);
+    }
+    if (kind === 'native') {
+      var nativeOk = health && features.nativeBrowserMode === true;
+      row.component = 'component:audit-native';
+      return Promise.resolve(configured(row, nativeOk, 'Native Browser Mode',
+        nativeOk ? 'Supported — opens the official upstream URL directly in a normal browser tab using its real origin, cookies, sign-in, WebRTC and DRM. Clearly labelled not proxied (outside the proxy sandbox); it does not bypass network filters, MDM or DRM.' : 'Not supported by this backend version — update the backend or open the original site directly.',
+        'capability', 'browser', 'Update the backend to Web Proxy 13.2 to enable Native Browser Mode.'));
+    }
+    return Promise.resolve(row);
   }
   function renderCompatibilityProbe(target, base) {
     return new Promise(function (resolve) {
@@ -3994,12 +4081,45 @@
     compatibilityTargets().forEach(function (test) {
       list.push({ key: 'compat:' + test.id, group: 'compatibility', run: function () { return compatibilityDiagRow(test); } });
     });
+    ['redirect', 'tls', 'binary-stream', 'size-limit', 'session-isolation', 'cookie-limits', 'webauthn', 'native'].forEach(function (kind) {
+      list.push({ key: 'component:audit-' + kind, group: kind === 'webauthn' || kind === 'native' ? 'browser' : (kind === 'binary-stream' || kind === 'size-limit' ? 'proxy' : 'security'), run: function () { return auditDiagRow(kind); } });
+    });
     securityDiagSpecs().forEach(function (spec) {
       list.push({ key: spec.component, group: 'security', run: function () { return securityBlockDiagRow(spec); } });
     });
     return list;
   }
 
+  function redactDiagnosticText(value) {
+    var text = String(value == null ? '' : value);
+    // Credentials in URLs (proxy site tokens, OAuth/session query params) and well-known secrets.
+    text = text.replace(/([?&](?:__ps|__ref|token|access_token|refresh_token|id_token|auth|authorization|key|api_key|apikey|secret|password|passwd|sig|signature|session|sessionid|sid|cookie)=)[^&#\s]*/gi, '$1[redacted]');
+    text = text.replace(/(cm_proxy_session=)[^;\s,&]+/gi, '$1[redacted]');
+    text = text.replace(/((?:set-)?cookie\s*:\s*)[^\r\n]+/gi, '$1[redacted]');
+    text = text.replace(/(authorization\s*:\s*)[^\r\n]+/gi, '$1[redacted]');
+    text = text.replace(/\bBearer\s+[A-Za-z0-9._~+\/=-]{6,}/g, 'Bearer [redacted]');
+    text = text.replace(/(WEB_PROXY_SESSION_SECRET\s*[=:]\s*)\S+/g, '$1[redacted]');
+    text = text.replace(/(\b(?:https?|wss?|turn|turns):\/\/)[^\/\s@]+@/gi, '$1[redacted]@');
+    // Omit resolved IPv4/IPv6 addresses (private or public) from UI and exports.
+    text = text.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, '[ip]');
+    text = text.replace(/\[[0-9a-f:]+\]/gi, function (m) { return m.indexOf(':') >= 0 ? '[ipv6]' : m; });
+    text = text.replace(/\b(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{0,4}\b/gi, '[ipv6]');
+    return text;
+  }
+  function redactDiagnosticValue(value, depth) {
+    if (depth > 8) return '[omitted]';
+    if (typeof value === 'string') return redactDiagnosticText(value);
+    if (Array.isArray(value)) return value.map(function (item) { return redactDiagnosticValue(item, depth + 1); });
+    if (value && typeof value === 'object') {
+      var out = {};
+      Object.keys(value).forEach(function (key) {
+        if (/^(?:authorization|cookie|cookies|set-cookie|x-cm-proxy-site|token|access_token|refresh_token|secret|sessionSecret|clientSecret|password|credential|credentials|turnCredential|turnUsername)$/i.test(key)) return;
+        out[key] = redactDiagnosticValue(value[key], depth + 1);
+      });
+      return out;
+    }
+    return value;
+  }
   function diagnosticsLogText() {
     var lines = [];
     lines.push('Code Maths Web Proxy diagnostics');
@@ -4016,7 +4136,7 @@
     state.diagRows.forEach(function (row) {
       lines.push([row.test, row.requested, row.resolved, row.status, row.ms + ' ms', row.mime, row.size, row.cache, row.redirects, row.error || '', row.proof || 'inferred', row.group || 'network', row.fix || ''].join(' | '));
     });
-    return lines.join('\n');
+    return redactDiagnosticText(lines.join('\n'));
   }
   function allowlistReportText() {
     var lines = [];
@@ -4029,7 +4149,7 @@
     if (backendHost && !localHost(backendHost) && !services.some(function (s) { return (s.hosts || []).indexOf(backendHost) !== -1; })) {
       services.unshift({ service: 'Current proxy backend', hosts: [backendHost], reason: 'Backend endpoint: ' + endpoint(), required: true });
     }
-    lines.push('CODE MATHS — WEB PROXY 12.0 SCHOOL / MANAGED-NETWORK ALLOWLIST REPORT');
+    lines.push('CODE MATHS — WEB PROXY 13.2 SCHOOL / MANAGED-NETWORK ALLOWLIST REPORT');
     lines.push('Generated: ' + new Date().toISOString());
     lines.push('Page: ' + location.origin + location.pathname);
     lines.push('Proxy backend: ' + endpoint() + ' (' + (state.backendOnline ? 'online' : 'offline') + ')');
@@ -4174,7 +4294,8 @@
       rows: state.diagRows,
       groups: DIAG_GROUPS.slice()
     };
-    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    var safePayload = redactDiagnosticValue(payload, 0);
+    var blob = new Blob([JSON.stringify(safePayload, null, 2)], { type: 'application/json' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
@@ -4288,15 +4409,15 @@
       var fix = row.fix || (cls === 'ok' ? 'No action needed for this check.' : 'Review the error details and retry.');
       return '<tr data-group="' + escAttr(group) + '" data-proof="' + escAttr(proof) + '" data-compat-state="' + escAttr(row.compatibilityState || '') + '">' +
         '<td class="' + cls + '">' + esc(row.test) + '</td>' +
-        '<td>' + esc(row.requested) + '</td>' +
-        '<td>' + esc(row.resolved) + '</td>' +
-        '<td>' + esc(row.status) + '</td>' +
+        '<td>' + esc(redactDiagnosticText(row.requested)) + '</td>' +
+        '<td>' + esc(row.component === 'component:warp' ? String(row.resolved || '') : redactDiagnosticText(row.resolved)) + '</td>' +
+        '<td>' + esc(redactDiagnosticText(row.status)) + '</td>' +
         '<td>' + esc(row.ms + ' ms') + '</td>' +
         '<td>' + esc(row.mime) + '</td>' +
         '<td>' + esc(row.size) + '</td>' +
         '<td>' + esc(row.cache) + '</td>' +
         '<td>' + esc(row.redirects) + '</td>' +
-        '<td class="' + cls + '">' + esc(row.error) + '</td>' +
+        '<td class="' + cls + '">' + esc(redactDiagnosticText(row.error)) + '</td>' +
         '<td><span class="proof-badge" data-proof="' + escAttr(proof) + '">' + esc(proof) + '</span></td>' +
         '<td>' + esc(group) + '</td>' +
         '<td>' + esc(fix) + '</td>' +
@@ -4326,8 +4447,8 @@
           ok: Boolean(row.ok),
           group: row.group || 'network',
           proof: row.proof || 'inferred',
-          status: row.status || '',
-          error: String(row.error || '').slice(0, 240)
+          status: redactDiagnosticText(row.status || '').slice(0, 240),
+          error: redactDiagnosticText(String(row.error || '')).slice(0, 240)
         };
       })
     };

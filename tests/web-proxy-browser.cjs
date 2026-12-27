@@ -18,13 +18,14 @@ const PAGE_PATH = '/proxy/';
 const MOCK_HEALTH = {
   ok: true,
   service: 'Code Maths Web Proxy',
-  version: '12.0',
+  version: '13.2',
   enabled: true,
   policy: { mode: 'general', allowlistMode: false, blockAdult: true, blockMalicious: true, blockDangerousDownloads: true, note: 'heuristic' },
   allowlist: { custom: false, hosts: ['archive.org', 'cinesrc.st', 'vidsrc.ir', 'vidsrc2.ru', 'vidsrc.sh'] },
   rateLimit: { limitPerMinute: 600, burst: 180, scope: 'per-client-ip' },
-  features: { generalWebsites: true, streamingMedia: true, inspectionEngine: true, rateLimiting: true, cookieJar: true, loginSessions: true, webSockets: true, websocketRelay: true, webRtcIce: true, webRtcUdpRelay: true, drmEmePassthrough: true, serviceWorkers: false, webRtcProxy: false },
-  login: { enabled: true, cookieName: 'cm_proxy_session', cookieAttributes: 'HttpOnly; SameSite=None; Secure; Path=/', encrypted: true, isolatedByHost: true, ttlSeconds: 604800, maxCookieBytes: 3800, reason: '' },
+  features: { generalWebsites: true, streamingMedia: true, streamingBinary: true, binaryStreaming: true, inspectionEngine: true, rateLimiting: true, cookieJar: true, loginSessions: true, webSockets: true, websocketRelay: true, webRtcIce: true, webRtcUdpRelay: true, drmEmePassthrough: true, serviceWorkers: false, webRtcProxy: false, redirectValidation: true, redirectLoopDetection: true, crossHostHeaderStripping: true, dnsValidation: true, dnsRecordValidation: true, dnsPinning: true, tlsVerification: true, responseSizeLimits: true, sessionIsolation: true, cookieLimits: true, nativeBrowserMode: true, webAuthn: false },
+  limits: { maxHtmlBytes: 8388608, maxTextBytes: 16777216, maxJsonBytes: 16777216, maxBinaryBytes: 20971520, maxPostBytes: 1048576, maxRedirects: 5, maxMediaBytes: 209715200, cookieLimits: { maxCookies: 120, maxCookiesPerHost: 32, maxCookieValueChars: 4096, maxCookieNameChars: 128, maxCookiePathChars: 512, maxJarValueBytes: 98304, maxCookieAgeMs: 34560000000, maxCookieBytes: 3800 } },
+  login: { enabled: true, cookieName: 'cm_proxy_session', cookieAttributes: 'HttpOnly; SameSite=None; Secure; Path=/', encrypted: true, isolatedByHost: true, ttlSeconds: 604800, maxCookieBytes: 3800, limits: { maxCookies: 120, maxCookiesPerHost: 32, maxCookieValues: 4096, maxCookieValueChars: 4096, maxCookieBytes: 3800 }, reason: '' },
   realtime: { gatewayConfigured: true, endpoint: 'wss://proxy.test/api/web/ws', note: 'Mock WebSocket relay' },
   ice: { stunConfigured: true, turnConfigured: true, udpRelay: true, ttlSeconds: 21600, serverCount: 2, error: '', note: 'Mock STUN/TURN' },
   drm: { emePassthrough: true, decryptionOrBypass: false, note: 'EME passthrough only' },
@@ -575,12 +576,12 @@ async function scenarioDiagnostics(browser) {
   await page.click('#runDiagBtn');
   await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed '), null, { timeout: 15000 });
   const status = await page.locator('#diagStatus').textContent();
-  assert.match(status, /Completed 47 checks/);
+  assert.match(status, /Completed 55 checks/);
   assert.match(status, /live HTTP requests through the selected proxy route/);
   assert.match(status, /browser capability checks/);
   assert.match(status, /WARP gateway health check/);
   const rows = await page.locator('#diagnosticsBody tr').evaluateAll((trs) => trs.map((tr) => [...tr.children].map((td) => td.textContent.trim())));
-  assert.ok(rows.length >= 47, 'diagnostics table has a row per check');
+  assert.ok(rows.length >= 55, 'diagnostics table has a row per check');
   const headerRow = await page.locator('#diagTable thead th').allTextContents();
   for (const expected of ['Requested website', 'Resolved destination', 'Status', 'Time', 'MIME type', 'Size', 'Cache', 'Redirects', 'Error details', 'Proof', 'Group', 'Suggested fix']) {
     assert.ok(headerRow.includes(expected), 'diagnostics header has ' + expected);
@@ -610,7 +611,7 @@ async function scenarioDiagnostics(browser) {
   const shimRow = findRow('Compatibility shim');
   assert.ok(shimRow && shimRow[0].includes('✓'), 'Compatibility shim row passes');
   assert.equal(shimRow[10], 'live'); assert.equal(shimRow[11], 'proxy');
-  assert.match(shimRow[3], /v12 hooks Supported/);
+  assert.match(shimRow[3], /v13\.2 hooks Supported/);
   const rewriteRow = findRow('HTML rewrite header');
   assert.ok(rewriteRow && rewriteRow[0].includes('✓'), 'HTML rewrite header row passes');
   assert.equal(rewriteRow[10], 'live'); assert.equal(rewriteRow[11], 'proxy');
@@ -627,8 +628,8 @@ async function scenarioDiagnostics(browser) {
   assert.match(compatError[3], /compat blocked_upstream/);
   assert.equal(compatError[10], 'live');
   const securityRows = rows.filter((row) => row[11] === 'security');
-  assert.equal(securityRows.length, 4, 'four security policy checks are present');
-  for (const [label, expected] of [['Security: private address blocked', 'PRIVATE_IP'], ['Security: metadata address blocked', 'PRIVATE_IP'], ['Security: non-standard port blocked', 'BAD_PORT'], ['Security: credentials rejected', 'CREDENTIALS_IN_URL']]) {
+  assert.equal(securityRows.length, 8, 'destination, redirect, TLS, session and cookie security checks are present');
+  for (const [label, expected] of [['Destination validation: private address blocked', 'PRIVATE_IP'], ['Destination validation: metadata address blocked', 'PRIVATE_IP'], ['Destination validation: non-standard port blocked', 'BAD_PORT'], ['Destination validation: credentials rejected', 'CREDENTIALS_IN_URL']]) {
     const secRow = findRow(label);
     assert.ok(secRow && secRow[0].includes('✓'), label + ' passes');
     assert.equal(secRow[10], 'live');
@@ -641,7 +642,8 @@ async function scenarioDiagnostics(browser) {
   assert.ok(htmlRow[12].length > 0, 'HTML row has a suggested fix');
   assert.ok(htmlRow[0].includes('✓'), 'HTML test passes');
   assert.equal(htmlRow[1], 'https://en.wikipedia.org/wiki/Web_browser');
-  assert.match(htmlRow[2], /en\.wikipedia\.org → 93\.184\.216\.34/);
+  assert.match(htmlRow[2], /^en\.wikipedia\.org$/);
+  assert.equal(/\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}/.test(htmlRow[2]), false, 'diagnostics UI omits resolved IP addresses');
   assert.match(htmlRow[3], /proxy 200 · upstream 200/);
   assert.match(htmlRow[4], /ms/);
   assert.match(htmlRow[5], /text\/html/);
@@ -654,7 +656,7 @@ async function scenarioDiagnostics(browser) {
   assert.match(rangeRow[3], /proxy 206/);
   assert.match(rangeRow[5], /application\/pdf/);
 
-  const redirectRow = findRow('Redirect');
+  const redirectRow = rows.find((row) => row[0] === 'Redirect ✓');
   assert.ok(redirectRow && redirectRow[0].includes('✓'));
   assert.equal(redirectRow[8], '2', 'redirect count is displayed');
   assert.match(redirectRow[2], /httpbin\.org/);
@@ -666,7 +668,7 @@ async function scenarioDiagnostics(browser) {
 
   const fontRow = findRow('Font');
   assert.ok(fontRow && fontRow[0].includes('✓'));
-  assert.match(fontRow[2], /fonts\.gstatic\.com → 142\.250\.187\.131/);
+  assert.match(fontRow[2], /^fonts\.gstatic\.com$/);
 
   const webglRow = findRow('WebGL');
   assert.ok(webglRow, 'WebGL capability row exists');
@@ -697,10 +699,11 @@ async function scenarioDiagnostics(browser) {
   assert.equal(httpRow[1], 'http://example.com/');
   const backendRow = findRow('Backend health');
   assert.ok(backendRow && backendRow[0].includes('✓'), 'backend health row passes');
-  assert.match(backendRow[2], /Code Maths Web Proxy v12.0/);
+  assert.match(backendRow[2], /Code Maths Web Proxy v13.2/);
   const dnsRow = findRow('DNS resolution');
   assert.ok(dnsRow && dnsRow[0].includes('✓'), 'DNS inspection row passes');
-  assert.match(dnsRow[2], /example\.com → 93\.184\.216\.34/);
+  assert.match(dnsRow[2], /example\.com → validated \(\d+ records?\)/);
+  assert.equal(/\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}/.test(dnsRow[2]), false, 'DNS diagnostics omit addresses');
   const cacheRow = findRow('Cache reuse');
   assert.ok(cacheRow && cacheRow[0].includes('✓'), 'cache reuse row passes');
   assert.match(cacheRow[3], /first .* → second HIT/);
@@ -709,6 +712,17 @@ async function scenarioDiagnostics(browser) {
   assert.match(wsRow[0], /Supported/, 'WebSocket reports Supported when a relay endpoint is configured');
   assert.match(wsRow[3], /Supported — WebSocket relay configured/);
   assert.equal(wsRow[10], 'inferred');
+  for (const label of ['Redirect validation', 'TLS verification', 'Binary streaming', 'Response size limit', 'Session isolation', 'Cookie limits', 'Native Browser Mode']) {
+    const auditRow = findRow(label);
+    assert.ok(auditRow && auditRow[0].includes('✓'), label + ' audit row passes with mock health');
+  }
+  const webAuthnRow = findRow('WebAuthn / Passkeys');
+  assert.ok(webAuthnRow, 'WebAuthn row exists');
+  assert.equal(webAuthnRow[0].includes('✓'), false, 'WebAuthn is never green in Proxy Mode');
+  assert.match(webAuthnRow[3], /Unsupported in Proxy Mode/);
+  assert.match(webAuthnRow[12], /Native Browser Mode/);
+  assert.match(findRow('Binary streaming')[3], /206\/Range headers/);
+  assert.match(findRow('Cookie limits')[3], /per-host 32/);
   for (const id of ['inspectPageBtn', 'retestFailedBtn', 'copyDiagBtn', 'clearDiagBtn', 'exportDiagBtn', 'runGroupBtn', 'compatLabBtn', 'compareDiagBtn']) {
     assert.equal(await page.locator('#' + id).count(), 1, 'diagnostics control #' + id + ' exists');
   }
@@ -719,6 +733,8 @@ async function scenarioDiagnostics(browser) {
   const logClipboard = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
   assert.match(logClipboard, /Code Maths Web Proxy diagnostics/);
   assert.match(logClipboard, /HTML/);
+  assert.equal(/\b(?:\d{1,3}\.){3}\d{1,3}\b/.test(logClipboard), false, 'copied diagnostics redact resolved IP addresses');
+  assert.equal(/cm_proxy_session=[A-Za-z0-9._-]{10,}/.test(logClipboard), false, 'copied diagnostics never contain a session cookie value');
 
   // School allowlist report: copyable, downloadable, honest about MDM/LGfL/Securly limits.
   await page.click('#allowlistBtn');
@@ -730,7 +746,7 @@ async function scenarioDiagnostics(browser) {
   await page.click('#copyAllowlistReportBtn');
   await page.waitForFunction(() => document.getElementById('toast').textContent === 'Allowlist report copied');
   const allowClipboard = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
-  assert.match(allowClipboard, /CODE MATHS — WEB PROXY 12\.0 SCHOOL \/ MANAGED-NETWORK ALLOWLIST REPORT/);
+  assert.match(allowClipboard, /CODE MATHS — WEB PROXY 13\.2 SCHOOL \/ MANAGED-NETWORK ALLOWLIST REPORT/);
   const allowDownloadPromise = page.waitForEvent('download');
   await page.click('#downloadAllowlistBtn');
   const allowDownload = await allowDownloadPromise;
@@ -742,25 +758,25 @@ async function scenarioDiagnostics(browser) {
   assert.ok(browserOnly.length >= 1 && browserOnly.every((group) => group === 'browser'), 'Browser group filter only shows browser rows');
   await page.click('#diagGroups [data-diag-group="all"]');
   const allRowsAgain = await page.locator('#diagnosticsBody tr').count();
-  assert.ok(allRowsAgain >= 47, 'All group restores every diagnostics row');
+  assert.ok(allRowsAgain >= 55, 'All group restores every diagnostics row');
 
   // Run a single group, compare runs, then run all again and compare again.
   await page.click('#diagGroups [data-diag-group="security"]');
   assert.equal(await page.locator('#runGroupBtn').textContent(), 'Run security group');
   await page.click('#runGroupBtn');
-  await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed 4 checks in the security group'), null, { timeout: 15000 });
+  await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed 8 checks in the security group'), null, { timeout: 15000 });
   const securityOnly = await page.locator('#diagnosticsBody tr').evaluateAll((trs) => trs.map((tr) => tr.getAttribute('data-group')));
-  assert.ok(securityOnly.length >= 4 && securityOnly.every((group) => group === 'security'), 'security group run shows only security rows');
+  assert.ok(securityOnly.length >= 8 && securityOnly.every((group) => group === 'security'), 'security group run shows only security rows');
   await page.click('#compareDiagBtn');
   await page.waitForSelector('#diagCompareBox:not(.hidden)');
   let compareText = await page.locator('#diagCompareOutput').textContent();
   assert.match(compareText, /Comparing latest run/);
-  assert.match(compareText, /security, 4 checks/);
-  assert.match(compareText, /0 status changes, 0 new, 43 removed/);
+  assert.match(compareText, /security, 8 checks/);
+  assert.match(compareText, /0 status changes, 0 new, 47 removed/);
   await page.click('#diagGroups [data-diag-group="all"]');
   assert.equal(await page.locator('#runGroupBtn').textContent(), 'Run all tests');
   await page.click('#runDiagBtn');
-  await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed 47 checks'), null, { timeout: 15000 });
+  await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed 55 checks'), null, { timeout: 15000 });
   await page.click('#runDiagBtn');
   await page.waitForFunction(() => JSON.parse(sessionStorage.getItem('cm.proxy.diagSnapshots.v1') || '[]').length >= 4, null, { timeout: 15000 });
   await page.click('#compareDiagBtn');
@@ -772,9 +788,11 @@ async function scenarioDiagnostics(browser) {
   const download = await downloadPromise;
   assert.match(download.suggestedFilename(), /^code-maths-proxy-diagnostics-.*\.json$/);
   const exported = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
-  assert.equal(exported.health.version, '12.0');
-  assert.ok(exported.rows.length >= 47, 'exported diagnostics include every row');
+  assert.equal(exported.health.version, '13.2');
+  assert.ok(exported.rows.length >= 55, 'exported diagnostics include every row');
   assert.ok(exported.rows.some((row) => String(row.test).startsWith('HTML')));
+  assert.equal(/\b(?:\d{1,3}\.){3}\d{1,3}\b/.test(JSON.stringify(exported)), false, 'exported diagnostics redact resolved IP addresses');
+  assert.equal(/cm_proxy_session=[A-Za-z0-9._-]{10,}/.test(JSON.stringify(exported)), false, 'exported diagnostics never contain a session cookie value');
   await page.click('#clearDiagBtn');
   await page.waitForFunction(() => document.getElementById('diagnosticsBody').textContent.includes('No requests recorded yet.'));
   assert.equal(await page.locator('#diagStatus').textContent(), 'Diagnostics logs cleared.');
@@ -1080,7 +1098,7 @@ async function scenarioWarp(browser) {
   await page.click('#runDiagBtn');
   await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed '), null, { timeout: 20000 });
   const status = await page.locator('#diagStatus').textContent();
-  assert.match(status, /Completed 47 checks/);
+  assert.match(status, /Completed 55 checks/);
   const rows = await page.locator('#diagnosticsBody tr').evaluateAll((trs) => trs.map((tr) => [...tr.children].map((td) => td.textContent.trim())));
   const warpRow = rows.find((row) => row[0].startsWith('WARP gateway'));
   assert.ok(warpRow, 'diagnostics includes a WARP row');

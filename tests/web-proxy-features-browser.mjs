@@ -257,9 +257,25 @@ const APP_HTML = `<!doctype html><html><head><meta charset="utf-8"><title>Featur
     try { await navigator.serviceWorker.register('/sw.js'); return { registered: true }; }
     catch (e) { return { registered: false, error: e.name + ': ' + e.message }; }
   }
+  async function shimTest(){
+    var out = { shim: window.__cmProxyShim === true };
+    try {
+      out.parentDescriptorConfigurable = Boolean(Object.getOwnPropertyDescriptor(window, 'parent') && Object.getOwnPropertyDescriptor(window, 'parent').configurable);
+      out.noGlobalToStringOverride = String(Function.prototype.toString).indexOf('[native code]') !== -1;
+      var nativeFetchRef = window.fetch, nativeWS = window.WebSocket, nativeXHR = XMLHttpRequest.prototype.open, nativeParent = Object.getOwnPropertyDescriptor(window, 'parent');
+      var res = await fetch(location.origin + location.pathname + '?__proxy_shim=1');
+      var src = await res.text();
+      out.shimFetched = res.ok && src.indexOf('__cmProxyShim') !== -1;
+      (0, eval)(src);
+      var parentDesc = Object.getOwnPropertyDescriptor(window, 'parent');
+      out.idempotent = window.fetch === nativeFetchRef && window.WebSocket === nativeWS && XMLHttpRequest.prototype.open === nativeXHR && Boolean(parentDesc) && parentDesc.configurable === nativeParent.configurable;
+      out.shimCount = document.querySelectorAll('script[data-cm-proxy-shim]').length;
+    } catch (e) { out.error = String((e && e.message) || e); }
+    return out;
+  }
   (async function(){
     var name;
-    for (name of ['websocket', 'websocket-binary', 'websocket-fail', 'worker', 'wasm', 'webgl', 'webrtc', 'eme', 'serviceworker-sandbox']) {
+    for (name of ['websocket', 'websocket-binary', 'websocket-fail', 'worker', 'wasm', 'webgl', 'webrtc', 'eme', 'shim-idempotence', 'serviceworker-sandbox']) {
       try {
         var result;
         if (name === 'websocket') result = await wsConnect('wss://ws.test/echo?room=7', 'hello-browser');
@@ -270,6 +286,7 @@ const APP_HTML = `<!doctype html><html><head><meta charset="utf-8"><title>Featur
         else if (name === 'webgl') result = await webglTest();
         else if (name === 'webrtc') result = await rtcTest();
         else if (name === 'eme') result = await emeTest();
+        else if (name === 'shim-idempotence') result = await shimTest();
         else result = await sandboxSwTest();
         send(name, result);
       } catch (e) { send(name, { error: String((e && e.message) || e) }); }
@@ -554,6 +571,13 @@ try {
   assert.equal(results.eme.clearKey, true, 'EME ClearKey requestMediaKeySystemAccess succeeds in the sandboxed iframe with encrypted-media permission: ' + JSON.stringify(results.eme));
   assert.equal(results.eme.clearKeySystem, 'org.w3.clearkey');
   assert.equal(typeof results.eme.widevine, 'boolean', 'EME reports honestly whether Widevine is available in this browser');
+
+  assert.equal(results['shim-idempotence'].shim, true, 'shim marker is set');
+  assert.equal(results['shim-idempotence'].shimFetched, true, 'shim source is served through the proxy');
+  assert.equal(results['shim-idempotence'].idempotent, true, 'evaluating the shim twice does not double-wrap globals');
+  assert.equal(results['shim-idempotence'].noGlobalToStringOverride, true, 'Function.prototype.toString is not globally spoofed');
+  assert.equal(results['shim-idempotence'].parentDescriptorConfigurable, true, 'parent facade descriptor stays configurable and non-destructive');
+  assert.equal(results['shim-idempotence'].shimCount, 1, 'only one shim script tag is injected');
 
   assert.equal(results['serviceworker-sandbox'].registered, false, 'service workers cannot register inside the sandboxed opaque-origin iframe');
   assert.match(results['serviceworker-sandbox'].error || '', /SecurityError|NotSupportedError|not available|opaque|origin/i);

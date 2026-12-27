@@ -61,22 +61,28 @@ import {
   SESSION_COOKIE
 } from '../../proxy-lib/sessions.mjs';
 
-const MAX_HTML_BYTES = 8 * 1024 * 1024;
+function envLimit(name, fallback, min, max) {
+  const raw = Number(process.env[name]);
+  if (!Number.isFinite(raw) || raw < min) return fallback;
+  return Math.min(Math.floor(raw), max);
+}
+
+const MAX_HTML_BYTES = envLimit('WEB_PROXY_MAX_HTML_BYTES', 8 * 1024 * 1024, 1024, 64 * 1024 * 1024);
 // Modern app bundles can be large (for example YouTube's base module set is ~8.8 MB
 // uncompressed). Text is compressed before it leaves the proxy, so keep a bounded but
 // realistic cap instead of rejecting legitimate first-party scripts.
-const MAX_TEXT_BYTES = 16 * 1024 * 1024;
-const MAX_JSON_BYTES = 16 * 1024 * 1024;
-const MAX_BINARY_BYTES = 20 * 1024 * 1024;
-const MAX_POST_BYTES = 1024 * 1024;
-const MAX_REDIRECTS = 5;
+const MAX_TEXT_BYTES = envLimit('WEB_PROXY_MAX_TEXT_BYTES', 16 * 1024 * 1024, 1024, 64 * 1024 * 1024);
+const MAX_JSON_BYTES = envLimit('WEB_PROXY_MAX_JSON_BYTES', 16 * 1024 * 1024, 1024, 64 * 1024 * 1024);
+const MAX_BINARY_BYTES = envLimit('WEB_PROXY_MAX_BINARY_BYTES', 20 * 1024 * 1024, 1024, 256 * 1024 * 1024);
+const MAX_POST_BYTES = envLimit('WEB_PROXY_MAX_POST_BYTES', 1024 * 1024, 1024, 16 * 1024 * 1024);
+const MAX_REDIRECTS = envLimit('WEB_PROXY_MAX_REDIRECTS', 5, 0, 20);
 const FETCH_TIMEOUT_MS = Math.max(2000, Number(process.env.WEB_PROXY_TIMEOUT_MS) || 25000);
 const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 200;
 const RETRY_DELAY_MAX_MS = 1500;
 const ALLOWED_PORTS = new Set(['80', '443']);
-const PROXY_VERSION = '12.0';
-const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36 CodeMathsProxy/12.0';
+const PROXY_VERSION = '13.2';
+const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36 CodeMathsProxy/13.2';
 const DYNAMIC_IMPORT_HELPER = '__cmProxyResolveDynamicImport_12_0';
 const ICE_TTL_SECONDS = 6 * 60 * 60;
 const SUGGEST_ENDPOINT = 'https://duckduckgo.com/ac/';
@@ -482,8 +488,8 @@ function isPrivateIpv4(ip) {
   if (a === 172 && b >= 16 && b <= 31) return true;
   if (a === 192 && b === 168) return true;
   if (a === 192 && b === 0 && (p[2] === 0 || p[2] === 2)) return true;
+  if (a === 192 && b === 88 && p[2] === 99) return true;
   if (a === 198 && (b === 18 || b === 19)) return true;
-  if (a === 192 && b === 0 && p[2] === 0) return true;
   if (a === 198 && b === 51 && p[2] === 100) return true;
   if (a === 203 && b === 0 && p[2] === 113) return true;
   if (a >= 224) return true;
@@ -531,6 +537,12 @@ function isPrivateIpv6(ip) {
   if (nums[0] === 0x2001 && nums[1] === 0x0000) return true;
   // Documentation 2001:db8::/32, benchmarking 2001:2::/48, ORCHID 2001:10::/28 and 2001:20::/28.
   if (nums[0] === 0x2001 && (nums[1] === 0x0db8 || (nums[1] === 0x0002 && nums[2] === 0) || (nums[1] & 0xfff0) === 0x0010 || (nums[1] & 0xfff0) === 0x0020)) return true;
+  // Additional IANA special-purpose ranges: 2001:1::/32, 2001:3::/32 (AMT),
+  // 2001:4:112::/48 (AS112), 3fff::/20 (documentation) and 5f00::/16 (SRv6 SIDs).
+  if (nums[0] === 0x2001 && (nums[1] === 0x0001 || nums[1] === 0x0003)) return true;
+  if (nums[0] === 0x2001 && nums[1] === 0x0004 && nums[2] === 0x0112) return true;
+  if (nums[0] === 0x3fff && (nums[1] & 0xf000) === 0) return true;
+  if (nums[0] === 0x5f00) return true;
   return false;
 }
 
@@ -598,15 +610,22 @@ async function resolveSafe(host, timing = null) {
       dnsCache.set(host, { expires: now + DNS_NEGATIVE_TTL_MS, error: true });
       throw proxyError(502, 'DNS_FAILED', 'That domain could not be resolved.');
     }
+    const safeRecords = [];
     for (const record of records) {
-      if (Number(record.family) === 4 && isPrivateIpv4(record.address)) {
+      const address = record && typeof record === 'object' ? String(record.address || '') : '';
+      const family = Number(record && record.family);
+      const detected = isIP(address);
+      // Reject invalid or family-mismatched records instead of silently skipping them. Every
+      // answer the resolver returned must be independently valid before any address is pinned.
+      if (!address || (family !== 4 && family !== 6) || detected !== family) {
+        throw proxyError(502, 'DNS_FAILED', 'The DNS resolver returned an invalid or mismatched address record.');
+      }
+      if ((family === 4 && isPrivateIpv4(address)) || (family === 6 && isPrivateIpv6(address))) {
         throw proxyError(403, 'PRIVATE_IP', 'That domain points to a private or reserved network address.');
       }
-      if (Number(record.family) === 6 && isPrivateIpv6(record.address)) {
-        throw proxyError(403, 'PRIVATE_IP', 'That domain points to a private or reserved network address.');
-      }
+      safeRecords.push({ address, family });
     }
-    const safeRecords = records.map((r) => ({ address: r.address, family: Number(r.family) }));
+    if (!safeRecords.length) throw proxyError(502, 'DNS_FAILED', 'That domain could not be resolved.');
     if (dnsCache.size >= DNS_CACHE_MAX) dnsCache.delete(dnsCache.keys().next().value);
     dnsCache.set(host, { expires: now + DNS_TTL_MS, records: safeRecords });
     return safeRecords;
@@ -740,11 +759,23 @@ function pinnedLookup(addresses) {
   };
 }
 
+export function __rawHeadersToHeadersForTests(raw) { return rawHeadersToHeaders(raw); }
+
 function rawHeadersToHeaders(raw) {
   const headers = new Headers();
+  const nominated = new Set();
   for (const [name, value] of Object.entries(raw || {})) {
     const key = String(name).toLowerCase();
-    if (!value || HOP_BY_HOP.has(key) || key === 'set-cookie') continue;
+    if (key === 'connection' || key === 'proxy-connection') {
+      for (const token of String(Array.isArray(value) ? value.join(',') : (value || '')).split(',')) {
+        const trimmed = token.trim().toLowerCase();
+        if (trimmed) nominated.add(trimmed);
+      }
+    }
+  }
+  for (const [name, value] of Object.entries(raw || {})) {
+    const key = String(name).toLowerCase();
+    if (!value || HOP_BY_HOP.has(key) || nominated.has(key) || key === 'set-cookie') continue;
     try {
       if (Array.isArray(value)) for (const item of value) headers.append(key, String(item));
       else headers.set(key, String(value));
@@ -924,14 +955,29 @@ async function fetchWithRedirects(startTarget, options) {
   let method = options.method || 'GET';
   let body = options.body;
   const redirects = [];
+  const seenUrls = new Set([current.url.href]);
   const cookieHost = String(options.cookieHost || current.host || '').toLowerCase();
+  let previousHost = String(current.host || '').toLowerCase();
+  let sensitiveHeadersAllowed = true;
   let cookieUpdates = 0;
   let hadSetCookie = false;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     const retryable = method === 'GET' || method === 'HEAD';
     let response;
+    if (String(current.host || '').toLowerCase() !== previousHost) {
+      // Once a redirect crosses to another host, never forward page credentials, referrer or
+      // conditional validators to the new origin (even if a later hop returns to the first host).
+      sensitiveHeadersAllowed = false;
+      previousHost = String(current.host || '').toLowerCase();
+    }
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       const hopHeaders = { ...(options.headers || {}) };
+      if (!sensitiveHeadersAllowed) {
+        for (const key of Object.keys(hopHeaders)) {
+          const lower = key.toLowerCase();
+          if (lower === 'authorization' || lower === 'referer' || lower === 'if-none-match' || lower === 'if-modified-since') delete hopHeaders[key];
+        }
+      }
       delete hopHeaders.Cookie;
       delete hopHeaders.cookie;
       const host = String(current.host || '').toLowerCase();
@@ -998,6 +1044,10 @@ async function fetchWithRedirects(startTarget, options) {
       // Validate the redirect target with the full security policy (including DNS pinning)
       // before fetching it. A redirect can never escape the policy.
       const nextTarget = await validateTarget(nextUrl.href, timing);
+      if (seenUrls.has(nextTarget.url.href)) {
+        throw proxyError(502, 'REDIRECT_LOOP', 'The website entered a redirect loop, so the proxy stopped following it.');
+      }
+      seenUrls.add(nextTarget.url.href);
       redirects.push({ from: current.url.href, to: nextTarget.url.href, status: response.status });
       // 303 changes POST/PUT/PATCH/DELETE to GET, but a HEAD request must stay HEAD.
       if ((response.status === 303 && method !== 'GET' && method !== 'HEAD') || ((response.status === 301 || response.status === 302) && method === 'POST')) {
@@ -1961,7 +2011,11 @@ function rewriteHtml(html, finalUrl, endpoint, runtime = {}) {
   if (Array.isArray(runtime.iceServers) && runtime.iceServers.length) metaTags.push(`<meta name="cm-proxy-ice" content="${escapeAttr(JSON.stringify(runtime.iceServers))}">`);
   if (runtime.eme) metaTags.push('<meta name="cm-proxy-eme" content="1">');
   const shimTag = `<script src="${escapeAttr(endpoint)}?__proxy_shim=1" data-cm-proxy-shim="1"></script>`;
-  const injection = metaTags.join('') + baseTag + shimTag;
+  // Idempotence: if a document already carries the proxy marker meta tag and shim script
+  // (for example an already-proxied page fetched through the proxy again), do not inject a
+  // duplicate shim. Other upstream pages that merely mention the attribute still get one shim.
+  const alreadyShimmed = /<meta[^>]+name=["']cm-proxy-final-url["']/i.test(html) && /data-cm-proxy-shim/i.test(html);
+  const injection = metaTags.join('') + baseTag + (alreadyShimmed ? '' : shimTag);
   let injected = false;
   const out = [];
   let i = 0;
@@ -2476,7 +2530,14 @@ try {
     try {
       var abs = toUpstreamAbsolute(url);
       if (!abs) return url;
-      var extra = siteToken ? '&__ps=' + encodeURIComponent(siteToken) : '';
+      var extra = '';
+      if (siteToken) {
+        try {
+          var wTargetHost = new URL(abs).hostname.replace(/[.]$/, '').toLowerCase();
+          var wPageHost = new URL(pageUrl() || base()).hostname.replace(/[.]$/, '').toLowerCase();
+          if (wTargetHost && wTargetHost === wPageHost) extra = '&__ps=' + encodeURIComponent(siteToken);
+        } catch(e2){}
+      }
       if (realtimeEndpoint) extra += '&__ws=' + encodeURIComponent(realtimeEndpoint);
       if (options && options.type === 'module') extra += '&__pw_module=1';
       return endpoint + '?__proxy_worker=1&url=' + encodeURIComponent(abs) + extra;
@@ -2984,11 +3045,19 @@ function upstreamUrl(value){
     return u.href;
   } catch(e){ return ''; }
 }
+function workerTokenSuffix(abs){
+  if (!siteToken) return '';
+  try {
+    var targetHost = new URL(abs).hostname.replace(/[.]$/, '').toLowerCase();
+    var pageHost = new URL(loadedUrl).hostname.replace(/[.]$/, '').toLowerCase();
+    return targetHost && targetHost === pageHost ? '&__ps=' + encodeURIComponent(siteToken) : '';
+  } catch(e){ return ''; }
+}
 function proxify(value){
   var abs = upstreamUrl(value);
   if (!abs) return value;
   if (abs === endpoint || abs.indexOf(endpoint + '?') === 0) return abs;
-  return endpoint + '?url=' + encodeURIComponent(abs) + (siteToken ? '&__ps=' + encodeURIComponent(siteToken) : '');
+  return endpoint + '?url=' + encodeURIComponent(abs) + workerTokenSuffix(abs);
 }
 var nativeFetch = typeof self.fetch === 'function' ? self.fetch.bind(self) : null;
 if (nativeFetch) {
@@ -3036,7 +3105,7 @@ function workerProxyUrl(input, options){
   if (!abs) return input;
   var type = options && options.type === 'module' ? '&__pw_module=1' : '';
   var ws = realtimeEndpoint ? '&__ws=' + encodeURIComponent(realtimeEndpoint) : '';
-  return endpoint + '?__proxy_worker=1&url=' + encodeURIComponent(abs) + (siteToken ? '&__ps=' + encodeURIComponent(siteToken) : '') + ws + type;
+  return endpoint + '?__proxy_worker=1&url=' + encodeURIComponent(abs) + workerTokenSuffix(abs) + ws + type;
 }
 if (typeof self.Worker === 'function') {
   var NativeWorker = self.Worker;
@@ -3095,7 +3164,7 @@ try {
   };
   Object.defineProperty(self, 'location', { configurable: true, enumerable: true, get: function(){ return fakeLocation; } });
 } catch(e){}
-var proxyScript = endpoint + '?url=' + encodeURIComponent(loadedUrl) + (siteToken ? '&__ps=' + encodeURIComponent(siteToken) : '');
+var proxyScript = endpoint + '?url=' + encodeURIComponent(loadedUrl) + workerTokenSuffix(loadedUrl);
 ${tail}`;
 }
 
@@ -5066,6 +5135,10 @@ export async function handleWebProxy(request, context = {}) {
         responseCacheMaxBytes: RESPONSE_CACHE_MAX_BYTES,
         responseCacheMaxObject: RESPONSE_CACHE_MAX_OBJECT,
         dnsCacheTtlMs: DNS_TTL_MS,
+        dnsCacheEntries: DNS_CACHE_MAX,
+        streamedBinaryBuckets: ['image', 'font', 'audio', 'video', 'pdf', 'archive', 'wasm', 'download'],
+        streamingMode: 'streamed binary/media; rewritten text is bounded and buffered',
+        cookieLimits: sessionCfg.limits,
         suggestCacheEntries: SUGGEST_CACHE_MAX_ENTRIES,
         suggestCacheTtlMs: SUGGEST_CACHE_TTL_MS
       },
@@ -5076,7 +5149,18 @@ export async function handleWebProxy(request, context = {}) {
         retries: true,
         rangeRequests: true,
         redirectValidation: true,
+        redirectLoopDetection: true,
+        crossHostHeaderStripping: true,
         dnsPinning: true,
+        dnsValidation: true,
+        dnsRecordValidation: true,
+        tlsVerification: true,
+        hopByHopHeaderStripping: true,
+        binaryStreaming: true,
+        rangePassthrough: true,
+        responseSizeLimits: true,
+        sessionIsolation: sessionCfg.enabled,
+        cookieLimits: true,
         dnsCache: true,
         responseCache: true,
         requestDeduplication: true,
@@ -5115,6 +5199,10 @@ export async function handleWebProxy(request, context = {}) {
         webRtcIce: true,
         webRtcUdpRelay: ice.turnConfigured,
         webRtcProxy: false,
+        webAuthn: false,
+        credentialManagement: false,
+        permissions: false,
+        nativeBrowserFallback: true,
         drmEmePassthrough: true,
         serviceWorkers: Boolean(siteOrigins && siteOrigins.enabled),
         warpGateway: warpOnHost
@@ -5168,6 +5256,10 @@ export async function handleWebProxy(request, context = {}) {
         { feature: 'sandboxCookieAccess', supported: false, note: 'The proxied iframe stays sandboxed without allow-same-origin so upstream content stays isolated. A browser extension that reads document.cookie inside the sandbox can report a SecurityError; that is an extension error, not a proxy failure.' },
         { feature: 'workerSubresources', supported: true, note: 'Workers start through a same-origin blob bootstrap and a proxy wrapper that patches fetch, XMLHttpRequest, importScripts, nested Worker, WebSocket, EventSource and a fake location. Tested in Chromium for classic workers, importScripts and worker fetch.' },
         { feature: 'sharedWorkers', supported: false, note: 'SharedWorker constructor URLs are routed toward the wrapper, but sandboxed opaque-origin browsers can still reject SharedWorker. Use Worker, the isolated site-origin gateway, or Native Browser Mode for SharedWorker-dependent sites.' },
+        { feature: 'webAuthn', supported: false, note: 'WebAuthn/Passkeys and Credential Management need the site origin and a browser credential UI, so they are blocked inside the sandboxed opaque-origin iframe. Use Native Browser Mode (unproxied) at the official site.' },
+        { feature: 'oauthPopups', supported: false, note: 'OAuth popups that depend on window.opener, the original site origin or storage partitioning can fail inside the sandbox. Use Native Browser Mode (unproxied) for account sign-in.' },
+        { feature: 'permissions', supported: false, note: 'Permission-gated APIs (camera, microphone, geolocation, notifications, USB, Bluetooth) are not granted to the opaque-origin proxy frame. Use Native Browser Mode where the site needs them.' },
+        { feature: 'indexedDbSandboxStorage', supported: false, note: 'IndexedDB/Storage in the sandboxed opaque-origin iframe is unavailable or ephemeral; the shim provides in-memory fallbacks only. Use Native Browser Mode for persistent site storage.' },
         { feature: 'nativeBrowserMode', supported: true, note: 'Native Browser Mode opens the real upstream URL directly in a normal browser tab using its own origin, cookies, sign-in, WebRTC and DRM. It is clearly labelled not proxied and does not bypass network filters, MDM or administrator controls.' },
         { feature: 'largeTextBundles', supported: true, note: 'HTML is accepted up to 8 MB and rewritten JavaScript/JSON up to 16 MB, which lets large application bundles such as YouTube load through the proxy.' },
         { feature: 'geforceNow', supported: false, note: 'GeForce NOW cannot start a cloud gaming session inside the sandboxed opaque-origin proxy iframe: it needs its original secure origin, account login, IndexedDB, service workers, WebRTC/TURN media and native browser DRM. Use Native Browser Mode at the official site; the proxy does not claim this works.' },
