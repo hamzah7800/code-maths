@@ -13,7 +13,7 @@
     "test": "npm run test:netlify && npm run test:hub && npm run test:proxy && npm run test:warp && npm run test:providers && npm run test:tmdb && npm run test:store",
     "test:netlify": "node tests/netlify-function-smoke.mjs",
     "test:hub": "node tests/games-hub-smoke.mjs",
-    "test:proxy": "node tests/web-proxy-smoke.mjs && node tests/web-proxy-reliability-smoke.mjs && node tests/web-proxy-js-rewrite.mjs && node tests/web-proxy-sessions.mjs && node tests/web-proxy-realtime.mjs && node tests/web-proxy-features.mjs",
+    "test:proxy": "node tests/web-proxy-smoke.mjs && node tests/web-proxy-reliability-smoke.mjs && node tests/web-proxy-js-rewrite.mjs && node tests/web-proxy-sessions.mjs && node tests/web-proxy-realtime.mjs && node tests/web-proxy-features.mjs && node tests/web-proxy-performance.mjs",
     "test:warp": "node tests/warp-gateway-smoke.mjs",
     "test:providers": "node tests/anix-providers-smoke.mjs",
     "test:tmdb": "node tests/anix-tmdb-smoke.mjs",

@@ -43,7 +43,9 @@ import http from 'node:http';
 import https from 'node:https';
 import zlib from 'node:zlib';
 import { Readable } from 'node:stream';
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { performance } from 'node:perf_hooks';
+import { promisify } from 'node:util';
 import {
   sessionConfig,
   sessionFromRequest,
@@ -121,9 +123,9 @@ function rateLimitConfig() {
 const DNS_TTL_MS = 30000;
 const DNS_NEGATIVE_TTL_MS = 5000;
 const DNS_CACHE_MAX = 256;
-const RESPONSE_CACHE_MAX_ENTRIES = 64;
-const RESPONSE_CACHE_MAX_BYTES = 8 * 1024 * 1024;
-const RESPONSE_CACHE_MAX_OBJECT = 2 * 1024 * 1024;
+const RESPONSE_CACHE_MAX_ENTRIES = 256;
+const RESPONSE_CACHE_MAX_BYTES = 24 * 1024 * 1024;
+const RESPONSE_CACHE_MAX_OBJECT = 4 * 1024 * 1024;
 const RESPONSE_CACHE_MAX_TTL_MS = 300000;
 
 // Approved destinations previously used for the strict allowlist. Kept exported because the
@@ -285,6 +287,8 @@ function safeOrigin(value) {
   return origin;
 }
 
+const TIMING_EXPOSE_HEADERS = 'X-Proxy-Time-Ms, X-Proxy-Dns-Ms, X-Proxy-Connect-Ms, X-Proxy-Tls-Ms, X-Proxy-Ttfb-Ms, X-Proxy-Download-Ms, X-Proxy-Decompress-Ms, X-Proxy-Parse-Ms, X-Proxy-Rewrite-Ms, X-Proxy-Js-Rewrite-Ms, X-Proxy-Css-Rewrite-Ms, X-Proxy-Compress-Ms, X-Proxy-Upstream-Requests, X-Proxy-Retries, X-Proxy-Upstream-Failed, X-Proxy-Rewritten-Resources, X-Proxy-Connection-Reused, Server-Timing';
+
 function corsHeaders(extra = {}, origin = '') {
   const safe = safeOrigin(origin);
   return {
@@ -295,10 +299,82 @@ function corsHeaders(extra = {}, origin = '') {
     ...(safe ? { 'Access-Control-Allow-Credentials': 'true' } : {}),
     'Access-Control-Allow-Methods': 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Accept, Range, X-Requested-With, Authorization, X-CM-Proxy-Site',
-          'Access-Control-Expose-Headers': 'Content-Type, Content-Length, Content-Range, Accept-Ranges, Content-Disposition, ETag, Last-Modified, X-Code-Maths-Proxy, X-Upstream-Status, X-Proxy-Error-Code, X-Proxy-Cache, X-Proxy-Redirects, X-Proxy-Time-Ms, X-Proxy-Resolved-Ip, X-Proxy-Response-Size, X-Proxy-Policy, X-Proxy-Final-Url, X-Proxy-Rewrite, X-Proxy-Rewrite-Error, X-Proxy-Compatibility, X-Proxy-Mime-Source, X-Proxy-Session, X-Inspect-Cache',
+    'Access-Control-Expose-Headers': `Content-Type, Content-Length, Content-Range, Accept-Ranges, Content-Disposition, ETag, Last-Modified, X-Code-Maths-Proxy, X-Upstream-Status, X-Proxy-Error-Code, X-Proxy-Cache, X-Proxy-Redirects, X-Proxy-Resolved-Ip, X-Proxy-Response-Size, X-Proxy-Policy, X-Proxy-Final-Url, X-Proxy-Rewrite, X-Proxy-Rewrite-Error, X-Proxy-Compatibility, X-Proxy-Mime-Source, X-Proxy-Session, X-Inspect-Cache, ${TIMING_EXPOSE_HEADERS}`,
     'Vary': 'Origin',
     ...extra
   };
+}
+
+// Per-request timing collector. Only durations and counters are added to response headers;
+// no URLs, cookies, tokens or upstream credentials are ever exposed.
+function createTiming() {
+  return {
+    start: performance.now(),
+    dnsMs: 0,
+    dnsCacheHits: 0,
+    validateMs: 0,
+    connectMs: 0,
+    tlsMs: 0,
+    ttfbMs: 0,
+    downloadMs: 0,
+    decompressMs: 0,
+    htmlParseMs: 0,
+    rewriteMs: 0,
+    jsRewriteMs: 0,
+    cssRewriteMs: 0,
+    compressMs: 0,
+    upstreamRequests: 0,
+    upstreamRetries: 0,
+    upstreamFailed: 0,
+    upstreamConnectionReused: false,
+    rewrites: 0,
+    streaming: false
+  };
+}
+
+function timingMs(value) {
+  const n = Number(value) || 0;
+  if (n <= 0) return '0';
+  if (n < 10) return n.toFixed(1);
+  return String(Math.round(n));
+}
+
+function timingHeaders(timing, cacheLabel = '') {
+  const totalMs = Math.max(0, performance.now() - timing.start);
+  const headers = {
+    'X-Proxy-Time-Ms': String(Math.round(totalMs)),
+    'X-Proxy-Dns-Ms': timingMs(timing.dnsMs),
+    'X-Proxy-Connect-Ms': timingMs(timing.connectMs),
+    'X-Proxy-Tls-Ms': timingMs(timing.tlsMs),
+    'X-Proxy-Ttfb-Ms': timingMs(timing.ttfbMs),
+    'X-Proxy-Download-Ms': timingMs(timing.downloadMs),
+    'X-Proxy-Decompress-Ms': timingMs(timing.decompressMs),
+    'X-Proxy-Parse-Ms': timingMs(timing.htmlParseMs),
+    'X-Proxy-Rewrite-Ms': timingMs(timing.rewriteMs),
+    'X-Proxy-Js-Rewrite-Ms': timingMs(timing.jsRewriteMs),
+    'X-Proxy-Css-Rewrite-Ms': timingMs(timing.cssRewriteMs),
+    'X-Proxy-Compress-Ms': timingMs(timing.compressMs),
+    'X-Proxy-Upstream-Requests': String(timing.upstreamRequests || 0),
+    'X-Proxy-Retries': String(timing.upstreamRetries || 0),
+    'X-Proxy-Upstream-Failed': String(timing.upstreamFailed || 0),
+    'X-Proxy-Rewritten-Resources': String(timing.rewrites || 0),
+    'X-Proxy-Connection-Reused': timing.upstreamConnectionReused ? '1' : '0'
+  };
+  if (cacheLabel) headers['X-Proxy-Cache'] = cacheLabel;
+  const serverTiming = [
+    ['proxy', totalMs],
+    ['dns', timing.dnsMs],
+    ['connect', timing.connectMs],
+    ['tls', timing.tlsMs],
+    ['ttfb', timing.ttfbMs],
+    ['download', timing.downloadMs],
+    ['decompress', timing.decompressMs],
+    ['parse', timing.htmlParseMs],
+    ['rewrite', timing.rewriteMs],
+    ['compress', timing.compressMs]
+  ].map(([name, ms]) => `${name};dur=${timingMs(ms)}`).join(', ');
+  headers['Server-Timing'] = serverTiming;
+  return headers;
 }
 
 function json(status, data, extra = {}, origin = '') {
@@ -318,7 +394,9 @@ function escapeAttr(value) {
 }
 
 function decodeEntities(value) {
-  return String(value == null ? '' : value).replace(/&(#x[0-9a-f]+|#\d+|amp|quot|apos|lt|gt|nbsp);/gi, (match, name) => {
+  const text = String(value == null ? '' : value);
+  if (text.indexOf('&') === -1) return text;
+  return text.replace(/&(#x[0-9a-f]+|#\d+|amp|quot|apos|lt|gt|nbsp);/gi, (match, name) => {
     const key = name.toLowerCase();
     if (key === 'amp') return '&';
     if (key === 'quot') return '"';
@@ -453,42 +531,69 @@ function checkHostPolicy(host, policy) {
 
 // ---------- DNS cache with safe expiration (validated records only) ----------
 const dnsCache = new Map();
+// Parallel requests for the same new hostname share one DNS lookup. The lookup result is still
+// validated and cached exactly once, so every request receives the same pinned, checked records.
+const dnsInflight = new Map();
 
-async function resolveSafe(host) {
+async function resolveSafe(host, timing = null) {
   const now = Date.now();
   const cached = dnsCache.get(host);
   if (cached && cached.expires > now) {
+    if (timing) timing.dnsCacheHits += 1;
     if (cached.error) throw proxyError(502, 'DNS_FAILED', 'That domain could not be resolved.');
     return cached.records;
   }
-  let records;
+  const pending = dnsInflight.get(host);
+  if (pending) {
+    const waitStarted = performance.now();
+    try {
+      const records = await pending;
+      if (timing) timing.dnsMs += performance.now() - waitStarted;
+      return records;
+    } catch (error) {
+      if (timing) timing.dnsMs += performance.now() - waitStarted;
+      throw error;
+    }
+  }
+  const lookupStarted = performance.now();
+  const task = (async () => {
+    let records;
+    try {
+      records = dnsLookupOverride ? await dnsLookupOverride(host) : await lookup(host, { all: true, verbatim: true });
+    } catch {
+      if (timing) timing.dnsMs += performance.now() - lookupStarted;
+      if (dnsCache.size >= DNS_CACHE_MAX) dnsCache.delete(dnsCache.keys().next().value);
+      dnsCache.set(host, { expires: now + DNS_NEGATIVE_TTL_MS, error: true });
+      throw proxyError(502, 'DNS_FAILED', 'That domain could not be resolved.');
+    }
+    if (timing) timing.dnsMs += performance.now() - lookupStarted;
+    if (!records || !records.length) {
+      if (dnsCache.size >= DNS_CACHE_MAX) dnsCache.delete(dnsCache.keys().next().value);
+      dnsCache.set(host, { expires: now + DNS_NEGATIVE_TTL_MS, error: true });
+      throw proxyError(502, 'DNS_FAILED', 'That domain could not be resolved.');
+    }
+    for (const record of records) {
+      if (Number(record.family) === 4 && isPrivateIpv4(record.address)) {
+        throw proxyError(403, 'PRIVATE_IP', 'That domain points to a private or reserved network address.');
+      }
+      if (Number(record.family) === 6 && isPrivateIpv6(record.address)) {
+        throw proxyError(403, 'PRIVATE_IP', 'That domain points to a private or reserved network address.');
+      }
+    }
+    const safeRecords = records.map((r) => ({ address: r.address, family: Number(r.family) }));
+    if (dnsCache.size >= DNS_CACHE_MAX) dnsCache.delete(dnsCache.keys().next().value);
+    dnsCache.set(host, { expires: now + DNS_TTL_MS, records: safeRecords });
+    return safeRecords;
+  })();
+  dnsInflight.set(host, task);
   try {
-    records = dnsLookupOverride ? await dnsLookupOverride(host) : await lookup(host, { all: true, verbatim: true });
-  } catch {
-    if (dnsCache.size >= DNS_CACHE_MAX) dnsCache.delete(dnsCache.keys().next().value);
-    dnsCache.set(host, { expires: now + DNS_NEGATIVE_TTL_MS, error: true });
-    throw proxyError(502, 'DNS_FAILED', 'That domain could not be resolved.');
+    return await task;
+  } finally {
+    if (dnsInflight.get(host) === task) dnsInflight.delete(host);
   }
-  if (!records || !records.length) {
-    if (dnsCache.size >= DNS_CACHE_MAX) dnsCache.delete(dnsCache.keys().next().value);
-    dnsCache.set(host, { expires: now + DNS_NEGATIVE_TTL_MS, error: true });
-    throw proxyError(502, 'DNS_FAILED', 'That domain could not be resolved.');
-  }
-  for (const record of records) {
-    if (Number(record.family) === 4 && isPrivateIpv4(record.address)) {
-      throw proxyError(403, 'PRIVATE_IP', 'That domain points to a private or reserved network address.');
-    }
-    if (Number(record.family) === 6 && isPrivateIpv6(record.address)) {
-      throw proxyError(403, 'PRIVATE_IP', 'That domain points to a private or reserved network address.');
-    }
-  }
-  const safeRecords = records.map((r) => ({ address: r.address, family: Number(r.family) }));
-  if (dnsCache.size >= DNS_CACHE_MAX) dnsCache.delete(dnsCache.keys().next().value);
-  dnsCache.set(host, { expires: now + DNS_TTL_MS, records: safeRecords });
-  return safeRecords;
 }
 
-export async function validateTarget(rawUrl) {
+export async function validateTarget(rawUrl, timing = null) {
   let parsed;
   try {
     parsed = new URL(rawUrl);
@@ -546,7 +651,7 @@ export async function validateTarget(rawUrl) {
   if (ipVersion) {
     addresses = [{ address: host, family: ipVersion }];
   } else {
-    addresses = await resolveSafe(host);
+    addresses = await resolveSafe(host, timing);
   }
   // Pin the canonical hostname (strip a trailing dot) so the transport connects to the pinned IP.
   if (parsed.hostname !== host && !host.startsWith('[')) {
@@ -579,6 +684,7 @@ export function __setDnsLookupForTests(fn) {
 }
 export function __resetProxyInternalState() {
   dnsCache.clear();
+  dnsInflight.clear();
   responseCache.clear();
   suggestCache.clear();
   cacheBytes = 0;
@@ -634,6 +740,11 @@ function nodeTransport(spec) {
     }
     let settled = false;
     let req;
+    const requestStarted = performance.now();
+    let connectMs = 0;
+    let tlsMs = 0;
+    let connectAt = 0;
+    let connectionReused = true;
     const finish = (fn, value) => { if (settled) return; settled = true; if (spec.signal) spec.signal.removeEventListener('abort', onAbort); fn(value); };
     const onAbort = () => { try { req && req.destroy(); } catch {} };
     try {
@@ -652,11 +763,18 @@ function nodeTransport(spec) {
         // the same lookup and tunnels CONNECT to that pinned address, so DNS is not re-resolved.
         lookup: pinnedLookup(spec.addresses)
       }, (res) => {
+        const responseAt = performance.now();
         const status = Number(res.statusCode) || 502;
         const responseHeaders = rawHeadersToHeaders(res.headers);
         const rawSetCookies = Array.isArray(res.headers['set-cookie']) ? res.headers['set-cookie'].slice() : [];
         const withCookies = (response) => {
           if (rawSetCookies.length) { try { Object.defineProperty(response, '__cmSetCookies', { value: rawSetCookies, enumerable: false }); } catch {} }
+          try {
+            Object.defineProperty(response, '__cmTiming', {
+              value: { connectMs, tlsMs, ttfbMs: responseAt - requestStarted, connectionReused },
+              enumerable: false
+            });
+          } catch {}
           return response;
         };
         if (spec.method === 'HEAD' || status === 204 || status === 205 || status === 304 || status < 200) {
@@ -689,6 +807,26 @@ function nodeTransport(spec) {
       finish(reject, e);
       return;
     }
+    req.on('socket', (socket) => {
+      try {
+        if (socket.connecting) {
+          connectionReused = false;
+          const socketAt = performance.now();
+          socket.once('connect', () => {
+            connectAt = performance.now();
+            connectMs = connectAt - socketAt;
+          });
+          if (isHttps) {
+            socket.once('secureConnect', () => {
+              const doneAt = performance.now();
+              tlsMs = doneAt - (connectAt || socketAt);
+            });
+          }
+        } else {
+          connectionReused = true;
+        }
+      } catch {}
+    });
     req.on('error', (err) => finish(reject, err));
     if (spec.signal) {
       if (spec.signal.aborted) { onAbort(); finish(reject, Object.assign(new Error('Aborted'), { name: 'AbortError' })); return; }
@@ -755,12 +893,14 @@ function retryDelayMs(attempt, retryAfterHeader) {
 }
 
 async function fetchWithRedirects(startTarget, options) {
-  let current = startTarget && startTarget.addresses ? startTarget : await validateTarget(startTarget && startTarget.href ? startTarget.href : String(startTarget));
+  const timing = options.timing || null;
+  let current = startTarget && startTarget.addresses ? startTarget : await validateTarget(startTarget && startTarget.href ? startTarget.href : String(startTarget), timing);
   let method = options.method || 'GET';
   let body = options.body;
   const redirects = [];
   const cookieHost = String(options.cookieHost || current.host || '').toLowerCase();
   let cookieUpdates = 0;
+  let hadSetCookie = false;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     const retryable = method === 'GET' || method === 'HEAD';
     let response;
@@ -775,6 +915,7 @@ async function fetchWithRedirects(startTarget, options) {
         const cookieLine = cookieHeaderFor(options.cookieJar, current.url.href);
         if (cookieLine) hopHeaders.Cookie = cookieLine;
       }
+      if (timing) timing.upstreamRequests += 1;
       try {
         response = await fetchOnce({
           url: current.url.href,
@@ -785,21 +926,33 @@ async function fetchWithRedirects(startTarget, options) {
         }, options.signal);
       } catch (error) {
         if (attempt < MAX_ATTEMPTS && retryable && error && error.code === 'NETWORK' && !(options.signal && options.signal.aborted)) {
+          if (timing) { timing.upstreamRetries += 1; timing.upstreamFailed += 1; }
           await sleep(retryDelayMs(attempt));
           continue;
         }
         throw error;
       }
+      if (timing && response && response.__cmTiming) {
+        const probe = response.__cmTiming;
+        timing.connectMs = probe.connectionReused ? 0 : probe.connectMs;
+        timing.tlsMs = probe.connectionReused ? 0 : probe.tlsMs;
+        timing.ttfbMs = probe.ttfbMs;
+        timing.upstreamConnectionReused = Boolean(probe.connectionReused);
+      }
       const rawSetCookies = Array.isArray(response.__cmSetCookies) ? response.__cmSetCookies : [];
-      if (rawSetCookies.length && options.cookieJar && options.cookieConfig && options.credentialed
-        && (host === cookieHost || options.navigationRequest)) {
-        for (const line of rawSetCookies) {
-          try { if (applySetCookie(options.cookieJar, line, current.url.href)) cookieUpdates += 1; } catch {}
+      if (rawSetCookies.length) {
+        hadSetCookie = true;
+        if (options.cookieJar && options.cookieConfig && options.credentialed
+          && (host === cookieHost || options.navigationRequest)) {
+          for (const line of rawSetCookies) {
+            try { if (applySetCookie(options.cookieJar, line, current.url.href)) cookieUpdates += 1; } catch {}
+          }
         }
       }
       if (attempt < MAX_ATTEMPTS && retryable && [429, 502, 503, 504].includes(response.status)) {
         const retryAfter = response.headers.get('retry-after');
         try { await response.body?.cancel(); } catch {}
+        if (timing) { timing.upstreamRetries += 1; timing.upstreamFailed += 1; }
         await sleep(retryDelayMs(attempt, retryAfter));
         continue;
       }
@@ -807,7 +960,7 @@ async function fetchWithRedirects(startTarget, options) {
     }
     if ([301, 302, 303, 307, 308].includes(response.status)) {
       const location = response.headers.get('location');
-      if (!location) return { response, finalUrl: current.url, redirects, address: current.addresses[0], cookieUpdates };
+      if (!location) return { response, finalUrl: current.url, redirects, address: current.addresses[0], cookieUpdates, hadSetCookie };
       if (hop === MAX_REDIRECTS) throw proxyError(502, 'TOO_MANY_REDIRECTS', 'Too many redirects.');
       let nextUrl;
       try {
@@ -818,7 +971,7 @@ async function fetchWithRedirects(startTarget, options) {
       try { await response.body?.cancel(); } catch {}
       // Validate the redirect target with the full security policy (including DNS pinning)
       // before fetching it. A redirect can never escape the policy.
-      const nextTarget = await validateTarget(nextUrl.href);
+      const nextTarget = await validateTarget(nextUrl.href, timing);
       redirects.push({ from: current.url.href, to: nextTarget.url.href, status: response.status });
       // 303 changes POST/PUT/PATCH/DELETE to GET, but a HEAD request must stay HEAD.
       if ((response.status === 303 && method !== 'GET' && method !== 'HEAD') || ((response.status === 301 || response.status === 302) && method === 'POST')) {
@@ -827,7 +980,7 @@ async function fetchWithRedirects(startTarget, options) {
       current = nextTarget;
       continue;
     }
-    return { response, finalUrl: current.url, redirects, address: current.addresses[0], cookieUpdates };
+    return { response, finalUrl: current.url, redirects, address: current.addresses[0], cookieUpdates, hadSetCookie };
   }
   throw proxyError(502, 'TOO_MANY_REDIRECTS', 'Too many redirects.');
 }
@@ -853,11 +1006,16 @@ function absolutize(baseUrl, value) {
   }
 }
 
+const CSS_IMPORT_RE = /@import\b/iy;
+const CSS_URL_RE = /url\(/iy;
+
 // Scan CSS without corrupting comments, quoted strings or unrelated text. Only url(...)
 // functions, @import string targets and their URLs are changed. Comments and string literals
 // outside those positions stay byte-for-byte so content: "url(x)" and /* url(x) */ never change.
 function rewriteCss(css, baseUrl, endpoint, siteToken = '') {
   const text = String(css || '');
+  // Safe fast path: stylesheets without url() or @import need no token scan at all.
+  if (!/url\(|@import/i.test(text)) return text;
   const n = text.length;
   let out = '';
   let i = 0;
@@ -895,11 +1053,14 @@ function rewriteCss(css, baseUrl, endpoint, siteToken = '') {
       i = stop;
       continue;
     }
-    if (c === '@' && /^@import\b/i.test(text.slice(i, i + 8))) {
+    CSS_IMPORT_RE.lastIndex = i;
+    if (c === '@' && CSS_IMPORT_RE.test(text)) {
       const keywordEnd = i + 7;
       out += text.slice(i, keywordEnd);
       let j = keywordEnd;
-      while (j < n && /\s/.test(text[j])) { out += text[j]; j += 1; }
+      const wsStart = j;
+      while (j < n && /\s/.test(text[j])) j += 1;
+      if (j > wsStart) out += text.slice(wsStart, j);
       if (text[j] === '"' || text[j] === "'") {
         const stop = readString(j);
         const closed = stop > j + 1 && text[stop - 1] === text[j];
@@ -912,10 +1073,12 @@ function rewriteCss(css, baseUrl, endpoint, siteToken = '') {
       i = j;
       continue;
     }
-    if ((c === 'u' || c === 'U') && /^url\(/i.test(text.slice(i, i + 4)) && !/[A-Za-z0-9_-]/.test(text[i - 1] || '')) {
+    CSS_URL_RE.lastIndex = i;
+    if ((c === 'u' || c === 'U') && CSS_URL_RE.test(text) && !/[A-Za-z0-9_-]/.test(text[i - 1] || '')) {
       let j = i + 4;
-      let pre = '';
-      while (j < n && /\s/.test(text[j])) { pre += text[j]; j += 1; }
+      const preStart = j;
+      while (j < n && /\s/.test(text[j])) j += 1;
+      const pre = text.slice(preStart, j);
       let raw = '';
       let post = '';
       let stop;
@@ -925,13 +1088,17 @@ function rewriteCss(css, baseUrl, endpoint, siteToken = '') {
         const closed = strEnd > j + 1 && text[strEnd - 1] === quote;
         raw = closed ? text.slice(j + 1, strEnd - 1) : text.slice(j + 1, strEnd);
         j = strEnd;
-        while (j < n && /\s/.test(text[j])) { post += text[j]; j += 1; }
+        const postStart = j;
+        while (j < n && /\s/.test(text[j])) j += 1;
+        post = text.slice(postStart, j);
         stop = text[j] === ')' ? j + 1 : j;
       } else {
         const start = j;
         while (j < n && text[j] !== ')' && !/\s/.test(text[j])) j += 1;
         raw = text.slice(start, j);
-        while (j < n && /\s/.test(text[j])) { post += text[j]; j += 1; }
+        const postStart = j;
+        while (j < n && /\s/.test(text[j])) j += 1;
+        post = text.slice(postStart, j);
         stop = text[j] === ')' ? j + 1 : j;
       }
       const mapped = rewriteTarget(raw);
@@ -940,8 +1107,16 @@ function rewriteCss(css, baseUrl, endpoint, siteToken = '') {
       i = stop;
       continue;
     }
-    out += c;
-    i += 1;
+    // Copy the whole run of ordinary text up to the next character that could start a
+    // comment, string, @import or url() token. This avoids per-character concatenation.
+    let runEnd = i + 1;
+    while (runEnd < n) {
+      const ch = text.charCodeAt(runEnd);
+      if (ch === 47 || ch === 34 || ch === 39 || ch === 64 || ch === 117 || ch === 85) break;
+      runEnd += 1;
+    }
+    out += text.slice(i, runEnd);
+    i = runEnd;
   }
   return out;
 }
@@ -1077,9 +1252,70 @@ function proxySpecifier(specifier, baseUrl, endpoint, siteToken = '') {
 // and all other code stay byte-for-byte. Expressions inside template `${...}` are scanned
 // recursively. The scanner understands template nesting and regex-vs-division context so large
 // minified bundles cannot desynchronise it.
+const IMPORT_META_URL_RE = /import\s*\.\s*meta\s*\.\s*url\b/iy;
+const EXPORT_FROM_RE = /export\b[^;]*?\bfrom\s*["'`]/;
+// Cheap candidate test before the full tokenizer. It matches the syntax that can actually need
+// rewriting (static/dynamic import, import.meta, importScripts) and ignores occurrences such as
+// "@import" in a CSS string or "pkg.import.helper" in data tables, which are common in bundles.
+// False positives only cost time; false negatives would be a correctness bug, so every real
+// import form (including comments between tokens) is included.
+const IMPORT_CANDIDATE_RE = /(?:^|[^A-Za-z0-9_$.@'"`])import(?:\s*\(|\s*Scripts\b|\s*\.\s*meta\b|\s*(?:\{|\*|["'`])|\s+[A-Za-z0-9_$]|\s*\/)/;
+const JS_REGEX_PRECEDING_WORDS = new Set(['return', 'typeof', 'case', 'in', 'of', 'delete', 'void', 'instanceof', 'new', 'do', 'else', 'yield', 'await', 'throw', 'default']);
+const JS_TOKEN_STRING = Object.freeze({ type: 'string' });
+const JS_TOKEN_NUMBER = Object.freeze({ type: 'number' });
+const JS_TOKEN_TEMPLATE = Object.freeze({ type: 'template' });
+const JS_TOKEN_REGEX = Object.freeze({ type: 'regex' });
+const JS_TOKEN_OTHER_WORD = Object.freeze({ type: 'word', value: '' });
+const JS_WORD_TOKENS = Object.create(null);
+for (const word of ['from', 'import', 'importScripts', ...JS_REGEX_PRECEDING_WORDS]) {
+  JS_WORD_TOKENS[word] = Object.freeze({ type: 'word', value: word });
+}
+function jsWordToken(word, keepValue) {
+  if (keepValue) return { type: 'word', value: word };
+  return JS_WORD_TOKENS[word] || JS_TOKEN_OTHER_WORD;
+}
+const JS_PUNCT_TOKENS = Object.create(null);
+function jsPunctToken(value) {
+  let token = JS_PUNCT_TOKENS[value];
+  if (!token) {
+    token = Object.freeze({ type: 'punct', value });
+    JS_PUNCT_TOKENS[value] = token;
+  }
+  return token;
+}
+function isJsWhitespaceChar(ch) {
+  const c = ch.charCodeAt(0);
+  return c === 32 || (c >= 9 && c <= 13) || c === 0xa0 || c === 0xfeff || c === 0x1680 || (c >= 0x2000 && c <= 0x200a) || c === 0x2028 || c === 0x2029 || c === 0x202f || c === 0x205f || c === 0x3000;
+}
+function isJsIdentStartChar(ch) {
+  const c = ch.charCodeAt(0);
+  return (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c === 36;
+}
+function isJsIdentPartChar(ch) {
+  const c = ch.charCodeAt(0);
+  return (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c === 95 || c === 36;
+}
+function isJsDigitChar(ch) {
+  const c = ch.charCodeAt(0);
+  return c >= 48 && c <= 57;
+}
+
 function rewriteJsImports(code, baseUrl, endpoint, state, siteToken = '') {
+  code = String(code || '');
+  // Safe fast path: classic scripts with no import keyword and no export-from declaration
+  // cannot contain module specifiers, import.meta, dynamic imports or importScripts. Bundles
+  // that merely contain "exports"/"module.exports" (UMD) must not pay for a full token scan.
+  const hasImportWord = code.indexOf('import') !== -1 && IMPORT_CANDIDATE_RE.test(code);
+  const hasExportFrom = !hasImportWord && code.indexOf('export') !== -1 && EXPORT_FROM_RE.test(code);
+  if (!hasImportWord && !hasExportFrom) return code;
   const n = code.length;
-  const sig = [];
+  const hasImportScripts = code.indexOf('importScripts') !== -1;
+  // Without importScripts only the last three tokens are ever inspected, so keep a tiny
+  // fixed-size window instead of retaining a token object for every character in a bundle.
+  const sig = hasImportScripts ? [] : [undefined, undefined, undefined];
+  const pushSig = hasImportScripts
+    ? (token) => { sig.push(token); }
+    : (token) => { sig[0] = sig[1]; sig[1] = sig[2]; sig[2] = token; };
   const out = [];
   const importState = state || {};
   const dynamicHelperName = DYNAMIC_IMPORT_HELPER;
@@ -1097,14 +1333,14 @@ function rewriteJsImports(code, baseUrl, endpoint, state, siteToken = '') {
   }
   function regexAllowedAt(pos) {
     let k = pos - 1;
-    while (k >= 0 && /\s/.test(code[k])) k -= 1;
+    while (k >= 0 && isJsWhitespaceChar(code[k])) k -= 1;
     if (k < 0) return true;
     const ch = code[k];
-    if (/[A-Za-z0-9_$]/.test(ch)) {
+    if (isJsIdentPartChar(ch)) {
       let s = k;
-      while (s >= 0 && /[\w$]/.test(code[s])) s -= 1;
+      while (s >= 0 && isJsIdentPartChar(code[s])) s -= 1;
       const word = code.slice(s + 1, k + 1);
-      return /^(return|typeof|case|in|of|delete|void|instanceof|new|do|else|yield|await|throw|default)$/.test(word);
+      return JS_REGEX_PRECEDING_WORDS.has(word);
     }
     if (ch === ')' || ch === ']' || ch === '}') return false;
     return true;
@@ -1169,7 +1405,11 @@ function rewriteJsImports(code, baseUrl, endpoint, state, siteToken = '') {
       else if (c === ']') inClass = false;
       else if (c === '/' && !inClass) {
         j += 1;
-        while (j < n && /[a-z]/i.test(code[j])) j += 1;
+        while (j < n) {
+          const codePoint = code.charCodeAt(j);
+          if (!((codePoint >= 65 && codePoint <= 90) || (codePoint >= 97 && codePoint <= 122))) break;
+          j += 1;
+        }
         return j;
       }
       j += 1;
@@ -1179,8 +1419,8 @@ function rewriteJsImports(code, baseUrl, endpoint, state, siteToken = '') {
   function regexAllowed() {
     const prev = sig[sig.length - 1];
     if (!prev) return true;
-    if (prev.type === 'word') return /^(return|typeof|case|in|of|delete|void|instanceof|new|do|else|yield|await|throw|default)$/.test(prev.value);
-    if (prev.type === 'punct') return !/^(\)|\]|\}|\+\+|--)$/.test(prev.value);
+    if (prev.type === 'word') return JS_REGEX_PRECEDING_WORDS.has(prev.value);
+    if (prev.type === 'punct') return !(prev.value === ')' || prev.value === ']' || prev.value === '}' || prev.value === '++' || prev.value === '--');
     return false;
   }
   function escapeForQuote(value, quote) {
@@ -1248,43 +1488,47 @@ function rewriteJsImports(code, baseUrl, endpoint, state, siteToken = '') {
     return -1;
   }
 
+  const flush = (from, to) => { if (to > from) out.push(code.slice(from, to)); };
+  let copyFrom = 0;
   let i = 0;
   while (i < n) {
     const c = code[i];
     const next = code[i + 1];
-    if (/\s/.test(c)) { out.push(c); i += 1; continue; }
+    if (isJsWhitespaceChar(c)) {
+      let j = i + 1;
+      while (j < n && isJsWhitespaceChar(code[j])) j += 1;
+      i = j;
+      continue;
+    }
     if (c === '/' && next === '/') {
       let end = code.indexOf('\n', i + 2);
       if (end === -1) end = n;
-      out.push(code.slice(i, end));
       i = end;
       continue;
     }
     if (c === '/' && next === '*') {
       const close = code.indexOf('*/', i + 2);
-      const end = close === -1 ? n : close + 2;
-      out.push(code.slice(i, end));
-      i = end;
+      i = close === -1 ? n : close + 2;
       continue;
     }
     if (c === "'" || c === '"') {
       const end = skipString(i);
-      const raw = code.slice(i, end);
-      const closed = raw.length >= 2 && raw[raw.length - 1] === c;
-      const inner = closed ? raw.slice(1, -1) : raw.slice(1);
+      const closed = end > i + 1 && code[end - 1] === c;
       const prev = sig[sig.length - 1];
       const prev2 = sig[sig.length - 2];
       const prev3 = sig[sig.length - 3];
-      const staticImport = Boolean(prev && prev.type === 'word' && (prev.value === 'from' || prev.value === 'import')) || inImportScriptsCall();
+      const staticImport = Boolean(prev && prev.type === 'word' && (prev.value === 'from' || prev.value === 'import')) || (hasImportScripts && inImportScriptsCall());
       const dynamicImport = Boolean(prev && prev.type === 'punct' && prev.value === '(' && prev2 && prev2.type === 'word' && prev2.value === 'import' && !(prev3 && prev3.type === 'punct' && prev3.value === '.'));
       if (closed && (staticImport || dynamicImport)) {
+        const inner = code.slice(i + 1, end - 1);
         const rewritten = proxySpecifier(inner, baseUrl, endpoint, siteToken);
-        if (rewritten !== inner) out.push(c + escapeForQuote(rewritten, c) + c);
-        else out.push(raw);
-      } else {
-        out.push(raw);
+        if (rewritten !== inner) {
+          flush(copyFrom, i);
+          out.push(c + escapeForQuote(rewritten, c) + c);
+          copyFrom = end;
+        }
       }
-      sig.push({ type: 'string' });
+      pushSig(JS_TOKEN_STRING);
       i = end;
       continue;
     }
@@ -1295,43 +1539,49 @@ function rewriteJsImports(code, baseUrl, endpoint, state, siteToken = '') {
         const prev2 = sig[sig.length - 2];
         const prev3 = sig[sig.length - 3];
         const dynamicImport = Boolean(prev && prev.type === 'punct' && prev.value === '(' && prev2 && prev2.type === 'word' && prev2.value === 'import' && !(prev3 && prev3.type === 'punct' && prev3.value === '.'));
-        if (dynamicImport || inImportScriptsCall()) {
+        if (dynamicImport || (hasImportScripts && inImportScriptsCall())) {
           const inner = code.slice(i + 1, plainEnd - 1);
           const rewritten = proxySpecifier(inner, baseUrl, endpoint, siteToken);
           if (rewritten !== inner) {
+            flush(copyFrom, i);
             out.push(JSON.stringify(rewritten));
-            sig.push({ type: 'string' });
+            copyFrom = plainEnd;
+            pushSig(JS_TOKEN_STRING);
             i = plainEnd;
             continue;
           }
         }
       }
       const tpl = transformTemplate(i);
+      flush(copyFrom, i);
       out.push(tpl.text);
-      sig.push({ type: 'template' });
+      copyFrom = tpl.end;
+      pushSig(JS_TOKEN_TEMPLATE);
       i = tpl.end;
       continue;
     }
     if (c === '/' && regexAllowed()) {
       const end = skipRegex(i);
-      out.push(code.slice(i, end));
-      sig.push({ type: 'regex' });
+      pushSig(JS_TOKEN_REGEX);
       i = end;
       continue;
     }
-    if (/[A-Za-z_$]/.test(c)) {
+    if (isJsIdentStartChar(c)) {
       let j = i + 1;
-      while (j < n && /[\w$]/.test(code[j])) j += 1;
+      while (j < n && isJsIdentPartChar(code[j])) j += 1;
       const word = code.slice(i, j);
       if (word === 'import') {
         const prevTok = sig[sig.length - 1];
         const isMember = Boolean(prevTok && prevTok.type === 'punct' && prevTok.value === '.');
         if (!isMember) {
-          const metaMatch = /^import\s*\.\s*meta\s*\.\s*url\b/.exec(code.slice(i));
+          IMPORT_META_URL_RE.lastIndex = i;
+          const metaMatch = IMPORT_META_URL_RE.exec(code);
           if (metaMatch) {
+            flush(copyFrom, i);
             out.push(JSON.stringify(baseUrl));
-            sig.push({ type: 'string' });
-            i += metaMatch[0].length;
+            copyFrom = i + metaMatch[0].length;
+            pushSig(JS_TOKEN_STRING);
+            i = copyFrom;
             continue;
           }
         }
@@ -1339,23 +1589,23 @@ function rewriteJsImports(code, baseUrl, endpoint, state, siteToken = '') {
         // through a tiny runtime helper because the final URL is not known while rewriting.
         if (!isMember) {
           let p = j;
-          while (p < n && /\s/.test(code[p])) p += 1;
+          while (p < n && isJsWhitespaceChar(code[p])) p += 1;
           if (code[p] === '(') {
             let argStart = p + 1;
-            while (argStart < n && /\s/.test(code[argStart])) argStart += 1;
+            while (argStart < n && isJsWhitespaceChar(code[argStart])) argStart += 1;
             const first = code[argStart];
             let simpleLiteral = false;
             if (first === "'" || first === '"') {
               const strEnd = skipString(argStart);
               const closed = strEnd > argStart + 1 && code[strEnd - 1] === first;
               let after = strEnd;
-              while (after < n && /\s/.test(code[after])) after += 1;
+              while (after < n && isJsWhitespaceChar(code[after])) after += 1;
               simpleLiteral = closed && (code[after] === ')' || code[after] === ',');
             } else if (first === '`') {
               const tplEnd = scanPlainTemplate(argStart);
               if (tplEnd > 0) {
                 let after = tplEnd;
-                while (after < n && /\s/.test(code[after])) after += 1;
+                while (after < n && isJsWhitespaceChar(code[after])) after += 1;
                 simpleLiteral = code[after] === ')' || code[after] === ',';
               }
             }
@@ -1363,52 +1613,54 @@ function rewriteJsImports(code, baseUrl, endpoint, state, siteToken = '') {
               const boundary = findDynamicImportArgEnd(argStart);
               if (boundary) {
                 const expr = code.slice(argStart, boundary.index);
+                flush(copyFrom, i);
                 out.push('import(' + rewriteDynamicImportExpression(expr));
                 // close the helper call; the import( call still needs exactly one ')'.
-                sig.push({ type: 'punct', value: ')' });
+                pushSig(jsPunctToken(')'));
                 if (boundary.delimiter === ')') {
                   out.push(')');
-                  sig.push({ type: 'punct', value: ')' });
+                  pushSig(jsPunctToken(')'));
                   i = boundary.index + 1;
                 } else {
                   i = boundary.index;
                 }
+                copyFrom = i;
                 continue;
               }
             }
           }
         }
       }
-      out.push(word);
-      sig.push({ type: 'word', value: word });
+      pushSig(jsWordToken(word, hasImportScripts));
       i = j;
       continue;
     }
-    if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(next || ''))) {
+    if (isJsDigitChar(c) || (c === '.' && isJsDigitChar(next || ''))) {
       let j = i + 1;
-      while (j < n && /[\w.]/.test(code[j])) j += 1;
-      out.push(code.slice(i, j));
-      sig.push({ type: 'number' });
+      while (j < n) {
+        const ch = code.charCodeAt(j);
+        if (!((ch >= 65 && ch <= 90) || (ch >= 97 && ch <= 122) || (ch >= 48 && ch <= 57) || ch === 95 || ch === 46)) break;
+        j += 1;
+      }
+      pushSig(JS_TOKEN_NUMBER);
       i = j;
       continue;
     }
     // Multi-character operators that matter for the regex-vs-division decision.
     if ((c === '+' || c === '-') && next === c) {
-      out.push(c + next);
-      sig.push({ type: 'punct', value: c + next });
+      pushSig(jsPunctToken(c + next));
       i += 2;
       continue;
     }
     if (c === '=' && next === '>') {
-      out.push('=>');
-      sig.push({ type: 'punct', value: '=>' });
+      pushSig(jsPunctToken('=>'));
       i += 2;
       continue;
     }
-    out.push(c);
-    sig.push({ type: 'punct', value: c });
+    pushSig(jsPunctToken(c));
     i += 1;
   }
+  if (copyFrom < n) out.push(code.slice(copyFrom));
   return out.join('');
 }
 
@@ -1463,8 +1715,19 @@ function rewriteMetaRefresh(tag, content, baseHref, endpoint, siteToken = '') {
 }
 
 const URL_ATTRS = 'href|src|action|poster|formaction|data-src|data-href|data-original|data-lazy-src|data-bg|data|cite|xlink:href|background|longdesc';
-const URL_ATTR_RE = new RegExp(`(\\b(?:${URL_ATTRS})\\s*=\\s*)(["'])(.*?)\\2`, 'gi');
-const URL_ATTR_UNQUOTED_RE = new RegExp(`(\\b(?:${URL_ATTRS})\\s*=\\s*)([^\\s"'=<>\`]+)`, 'gi');
+// One attribute regex handles quoted and unquoted values in a single pass instead of scanning
+// every tag twice. Group 2/3 are quoted values (quote type preserved); group 4 is unquoted.
+const URL_ATTR_RE = new RegExp(`(\\b(?:${URL_ATTRS})\\s*=\\s*)(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>\`]+))`, 'gi');
+const SRC_SET_RE = /(\b(?:srcset|imagesrcset|data-srcset|data-lazy-srcset)\s*=\s*)(["'])(.*?)\2/gi;
+const STYLE_ATTR_RE = /(\bstyle\s*=\s*)(["'])(.*?)\2/gi;
+// Cheap single-pass guard used before running the individual attribute regexes. Most HTML
+// tags have no URL, srcset, style or integrity attributes at all.
+const TAG_REWRITE_CHECK = new RegExp(`\\b(?:integrity|srcset|imagesrcset|data-srcset|data-lazy-srcset|style|${URL_ATTRS})\\s*=`, 'i');
+const RAW_OPEN_TAG_RE = /<(script|style|textarea|title)\b/iy;
+const RAW_CLOSE_RE_CACHE = Object.create(null);
+function rawCloseRe(name) {
+  return RAW_CLOSE_RE_CACHE[name] || (RAW_CLOSE_RE_CACHE[name] = new RegExp(`</${name}\\s*>`, 'i'));
+}
 
 function rewriteUrlValue(value, baseHref, endpoint, siteToken = '') {
   if (shouldSkipUrl(value)) return value;
@@ -1478,10 +1741,8 @@ function rewriteTag(tag, state, endpoint, finalUrl) {
   const tagNameMatch = /^<\s*([a-zA-Z0-9:-]+)/.exec(tag);
   const tagName = tagNameMatch ? tagNameMatch[1].toLowerCase() : '';
 
-  // Remove subresource integrity (proxied content is modified) and upstream CSP meta tags
-  // (the proxy sets its own sandbox CSP; keeping an origin-locked upstream CSP would break
-  // every rewritten resource). Meta refresh is rewritten instead of removed.
-  out = out.replace(/\sintegrity\s*=\s*(?:"[^"]*"|'[^']*')/gi, '');
+  // Tags with no attributes need no work, except forms (which always get action/hidden fields).
+  if (tagName !== 'form' && tag.indexOf('=') === -1) return out;
   if (tagName === 'meta') {
     if (/\bhttp-equiv\s*=\s*["']?\s*content-security-policy/i.test(out)) return '';
     if (/\bhttp-equiv\s*=\s*["']?\s*refresh/i.test(out)) {
@@ -1490,7 +1751,6 @@ function rewriteTag(tag, state, endpoint, finalUrl) {
       return out;
     }
   }
-
   if (tagName === 'base') {
     const hrefMatch = /\bhref\s*=\s*(["'])(.*?)\1/i.exec(out);
     if (hrefMatch) {
@@ -1502,18 +1762,37 @@ function rewriteTag(tag, state, endpoint, finalUrl) {
     }
     return out;
   }
+  if (tagName !== 'form' && !TAG_REWRITE_CHECK.test(out)) return out;
+
+  // Remove subresource integrity (proxied content is modified). Upstream CSP meta tags were
+  // handled above; keeping an origin-locked CSP would break every rewritten resource.
+  if (out.indexOf('integrity') !== -1 || out.indexOf('INTEGRITY') !== -1) {
+    out = out.replace(/\sintegrity\s*=\s*(?:"[^"]*"|'[^']*')/gi, '');
+  }
 
   // srcset / imagesrcset parsing needs comma-aware rewriting. Attribute values may contain HTML
   // entities (for example &quot; in inline CSS or &amp; in query strings), so decode first and
   // re-escape when putting the value back into HTML.
-  out = out.replace(/(\b(?:srcset|imagesrcset|data-srcset|data-lazy-srcset)\s*=\s*)(["'])(.*?)\2/gi, (match, prefix, quote, value) => {
-    return `${prefix}${quote}${escapeAttr(rewriteSrcset(decodeEntities(value), state.baseHref, endpoint, state.siteToken))}${quote}`;
-  });
-  out = out.replace(/(\bstyle\s*=\s*)(["'])(.*?)\2/gi, (match, prefix, quote, value) => {
-    const decodedStyle = decodeEntities(value);
-    if (!/url\(|@import/i.test(decodedStyle)) return match;
-    return `${prefix}${quote}${escapeAttr(rewriteCss(decodedStyle, state.baseHref, endpoint, state.siteToken))}${quote}`;
-  });
+  if (/srcset/i.test(out)) {
+    out = out.replace(SRC_SET_RE, (match, prefix, quote, value) => {
+      return `${prefix}${quote}${escapeAttr(rewriteSrcset(decodeEntities(value), state.baseHref, endpoint, state.siteToken))}${quote}`;
+    });
+  }
+  if (/style\s*=/i.test(out)) {
+    out = out.replace(STYLE_ATTR_RE, (match, prefix, quote, value) => {
+      const decodedStyle = decodeEntities(value);
+      if (!/url\(|@import/i.test(decodedStyle)) return match;
+      return `${prefix}${quote}${escapeAttr(rewriteCss(decodedStyle, state.baseHref, endpoint, state.siteToken))}${quote}`;
+    });
+  }
+  const rewriteUrlAttr = (match, prefix, dq, sq, uq) => {
+    const value = dq !== undefined ? dq : sq !== undefined ? sq : uq;
+    const decoded = decodeEntities(value);
+    const rewritten = escapeAttr(rewriteUrlValue(decoded, state.baseHref, endpoint, state.siteToken));
+    if (dq !== undefined) return `${prefix}"${rewritten}"`;
+    if (sq !== undefined) return `${prefix}'${rewritten}'`;
+    return `${prefix}${rewritten === value ? value : `"${rewritten}"`}`;
+  };
 
   if (tagName === 'form') {
     const actionMatch = /\baction\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(out);
@@ -1533,14 +1812,9 @@ function rewriteTag(tag, state, endpoint, finalUrl) {
     const methodMatch = /\bmethod\s*=\s*["']?([a-z]+)/i.exec(out);
     const method = methodMatch ? methodMatch[1].toLowerCase() : 'get';
     // Rewrite the remaining attributes (excluding action, handled below).
-    out = out.replace(URL_ATTR_RE, (match, prefix, quote, value) => {
+    out = out.replace(URL_ATTR_RE, (match, prefix, dq, sq, uq) => {
       if (/^\s*action\s*=/i.test(prefix)) return match;
-      return `${prefix}${quote}${escapeAttr(rewriteUrlValue(value, state.baseHref, endpoint, state.siteToken))}${quote}`;
-    });
-    out = out.replace(URL_ATTR_UNQUOTED_RE, (match, prefix, value) => {
-      if (/^\s*action\s*=/i.test(prefix)) return match;
-      const rewritten = escapeAttr(rewriteUrlValue(value, state.baseHref, endpoint, state.siteToken));
-      return `${prefix}${/["']/.test(rewritten) ? `"${rewritten}"` : rewritten}`;
+      return rewriteUrlAttr(match, prefix, dq, sq, uq);
     });
     if (method === 'post') {
       const actionAttr = `action="${escapeAttr(makeProxyUrl(endpoint, target, state.siteToken))}"`;
@@ -1555,14 +1829,7 @@ function rewriteTag(tag, state, endpoint, finalUrl) {
     return out.replace(/>$/, `><input type="hidden" name="url" value="${escapeAttr(target)}"><input type="hidden" name="__proxy_form" value="1">${state.siteToken ? `<input type="hidden" name="__ps" value="${escapeAttr(state.siteToken)}">` : ''}`);
   }
 
-  out = out.replace(URL_ATTR_RE, (match, prefix, quote, value) => {
-    return `${prefix}${quote}${escapeAttr(rewriteUrlValue(decodeEntities(value), state.baseHref, endpoint, state.siteToken))}${quote}`;
-  });
-  out = out.replace(URL_ATTR_UNQUOTED_RE, (match, prefix, value) => {
-    const decoded = decodeEntities(value);
-    const rewritten = escapeAttr(rewriteUrlValue(decoded, state.baseHref, endpoint, state.siteToken));
-    return `${prefix}${rewritten === value ? value : `"${rewritten}"`}`;
-  });
+  out = out.replace(URL_ATTR_RE, rewriteUrlAttr);
   return out;
 }
 
@@ -1581,7 +1848,18 @@ function findTagEnd(html, start) {
   return -1;
 }
 
+function injectPerfMeta(html, metaTag) {
+  const head = /<head\b[^>]*>/i.exec(html);
+  if (head) return html.slice(0, head.index + head[0].length) + metaTag + html.slice(head.index + head[0].length);
+  const doctype = /^\s*<!doctype[^>]*>/i.exec(html);
+  if (doctype) return doctype[0] + metaTag + html.slice(doctype[0].length);
+  return metaTag + html;
+}
+
 function rewriteHtml(html, finalUrl, endpoint, runtime = {}) {
+  const timing = runtime.timing || null;
+  const htmlStarted = performance.now();
+  let nestedRewriteMs = 0;
   const state = { baseHref: finalUrl.href, siteToken: runtime.siteToken || '' };
   const baseTag = `<base href="${escapeAttr(finalUrl.href)}">`;
   const metaTags = [`<meta name="cm-proxy-final-url" content="${escapeAttr(finalUrl.href)}">`];
@@ -1631,14 +1909,15 @@ function rewriteHtml(html, finalUrl, endpoint, runtime = {}) {
       continue;
     }
     // Raw-text elements: never rewrite their content (this protects inline JavaScript and JSON).
-    const rawMatch = /^<(script|style|textarea|title)\b/i.exec(html.slice(lt, lt + 20));
+    RAW_OPEN_TAG_RE.lastIndex = lt;
+    const rawMatch = RAW_OPEN_TAG_RE.exec(html);
     if (rawMatch) {
       const name = rawMatch[1].toLowerCase();
       const openEnd = findTagEnd(html, lt);
       if (openEnd === -1) { out.push(html.slice(lt)); break; }
       const rawOpenTag = html.slice(lt, openEnd);
       const openTag = rewriteTag(rawOpenTag, state, endpoint, finalUrl);
-      const closeRe = new RegExp(`</${name}\\s*>`, 'i');
+      const closeRe = rawCloseRe(name);
       const rest = html.slice(openEnd);
       const closeMatch = closeRe.exec(rest);
       const isImportMap = name === 'script' && /^<script\b[^>]*\btype\s*=\s*["']?importmap\b/i.test(rawOpenTag);
@@ -1665,8 +1944,10 @@ function rewriteHtml(html, finalUrl, endpoint, runtime = {}) {
         if (isJs) {
           const content = closeMatch ? rest.slice(0, closeMatch.index) : rest;
           const importState = { dynamicImport: false };
+          const inlineJsStarted = performance.now();
           let rewritten = rewriteJsImports(content, state.baseHref, endpoint, importState, state.siteToken);
           if (importState.dynamicImport) rewritten = prependHelper(rewritten, dynamicImportHelper(endpoint, state.siteToken));
+          if (timing) { const dur = performance.now() - inlineJsStarted; timing.jsRewriteMs += dur; nestedRewriteMs += dur; }
           out.push(openTag, rewritten);
           if (closeMatch) {
             out.push(rest.slice(closeMatch.index, closeMatch.index + closeMatch[0].length));
@@ -1689,6 +1970,7 @@ function rewriteHtml(html, finalUrl, endpoint, runtime = {}) {
       } else {
         // <style>: rewrite CSS references inside the element only.
         out.push(openTag);
+        const inlineCssStarted = performance.now();
         if (closeMatch) {
           out.push(rewriteCss(rest.slice(0, closeMatch.index), state.baseHref, endpoint, state.siteToken));
           out.push(rest.slice(closeMatch.index, closeMatch.index + closeMatch[0].length));
@@ -1697,20 +1979,24 @@ function rewriteHtml(html, finalUrl, endpoint, runtime = {}) {
           out.push(rewriteCss(rest, state.baseHref, endpoint, state.siteToken));
           i = n;
         }
+        if (timing) { const dur = performance.now() - inlineCssStarted; timing.cssRewriteMs += dur; nestedRewriteMs += dur; }
       }
       continue;
     }
     const tagEnd = findTagEnd(html, lt);
     if (tagEnd === -1) { out.push(html.slice(lt)); break; }
     let tag = rewriteTag(html.slice(lt, tagEnd), state, endpoint, finalUrl);
-    const lowerTag = /^<\s*([a-z0-9:-]+)/i.exec(tag);
-    const tagName = lowerTag ? lowerTag[1].toLowerCase() : '';
-    if (!injected && tagName === 'head') tag = tag + injection, injected = true;
-    else if (!injected && tagName && tagName !== 'html') tag = injection + tag, injected = true;
+    if (!injected) {
+      const lowerTag = /^<\s*([a-z0-9:-]+)/i.exec(tag);
+      const tagName = lowerTag ? lowerTag[1].toLowerCase() : '';
+      if (tagName === 'head') tag = tag + injection, injected = true;
+      else if (tagName && tagName !== 'html') tag = injection + tag, injected = true;
+    }
     out.push(tag);
     i = tagEnd;
   }
   if (!injected) out.push(injection);
+  if (timing) timing.htmlParseMs += Math.max(0, performance.now() - htmlStarted - nestedRewriteMs);
   return out.join('');
 }
 
@@ -1738,6 +2024,9 @@ try {
   try { var rawIce = metaContent('cm-proxy-ice'); if (rawIce) { var parsedIce = JSON.parse(rawIce); if (Array.isArray(parsedIce)) iceServers = parsedIce; } } catch(e){}
   var clientCookieState = Object.create(null);
   try { var rawCookies = metaContent('cm-proxy-cookies'); if (rawCookies) { var parsedCookies = JSON.parse(rawCookies); if (Array.isArray(parsedCookies)) parsedCookies.forEach(function(c){ if (c && c.name) clientCookieState[String(c.name)] = String(c.value == null ? '' : c.value); }); } } catch(e){}
+  var proxyPerf = null;
+  try { var rawPerf = metaContent('cm-proxy-perf'); if (rawPerf) { var parsedPerf = JSON.parse(rawPerf); if (parsedPerf && typeof parsedPerf === 'object') proxyPerf = parsedPerf; } } catch(e){}
+  var firstRenderMs = null;
   var virtualUrl = finalUrlMeta || initialBase;
   // Sandboxed pages have an opaque origin, so reading window.parent.history throws. Treat
   // the page as its own parent for script compatibility; this grants no access to the real
@@ -2218,7 +2507,8 @@ try {
       var bodyEl = document.body;
       var textLength = 0;
       if (bodyEl) textLength = String(bodyEl.innerText || bodyEl.textContent || '').length;
-      notify({ source: 'cm-proxy', type: 'cm-proxy-rendered', url: pageUrl(), title: String(document.title || '').slice(0, 200), readyState: String(document.readyState || ''), bodyTextLength: textLength, elementCount: document.getElementsByTagName('*').length, scripts: document.scripts ? document.scripts.length : 0, images: document.images ? document.images.length : 0 });
+      if (firstRenderMs == null) { try { firstRenderMs = Math.round(performance.now()); } catch(e){ firstRenderMs = 0; } }
+      notify({ source: 'cm-proxy', type: 'cm-proxy-rendered', url: pageUrl(), title: String(document.title || '').slice(0, 200), readyState: String(document.readyState || ''), bodyTextLength: textLength, elementCount: document.getElementsByTagName('*').length, scripts: document.scripts ? document.scripts.length : 0, images: document.images ? document.images.length : 0, renderMs: firstRenderMs, perf: proxyPerf || null });
     } catch(e){}
   }
   try {
@@ -2416,20 +2706,124 @@ function cacheSet(key, entry) {
   cacheBytes += entry.body.byteLength;
 }
 
-function computeCacheTtl(headers, mime, isTextAsset) {
-  const vary = safeHeaderValue(headers.get('vary') || '');
-  if (/(^|,)\s*\*\s*($|,)/.test(vary)) return 0;
+function varyAllowsStorage(headers) {
+  const vary = safeHeaderValue(headers.get('vary') || '').toLowerCase();
+  if (!vary) return true;
+  for (const token of vary.split(',').map((part) => part.trim()).filter(Boolean)) {
+    if (token === '*') return false;
+    // Accept and Accept-Language are part of cacheVariantKey; Origin, Cookie and Authorization
+    // are fixed empty for anonymous cacheable requests (credentialed requests bypass cache).
+    // User-Agent is the fixed outbound UA of this proxy instance, so it is constant per process.
+    if (!['accept', 'accept-language', 'accept-encoding', 'origin', 'cookie', 'authorization', 'user-agent'].includes(token)) return false;
+  }
+  return true;
+}
+
+function hasCacheRestriction(headers) {
+  const cc = safeHeaderValue(headers.get('cache-control') || '').toLowerCase();
+  return Boolean(cc && (/no-store/.test(cc) || /private/.test(cc) || /no-cache/.test(cc) || /max-age\s*=\s*0\b/.test(cc)));
+}
+
+// Explicit permission from the upstream for shared caching. Used to decide whether a response
+// that carries Set-Cookie may still be stored (the cookie itself is never cached or replayed).
+function explicitSharedCache(headers) {
+  const cc = safeHeaderValue(headers.get('cache-control') || '').toLowerCase();
+  if (!cc || hasCacheRestriction(headers)) return false;
+  const sMaxAge = /(?:^|[,\s])s-maxage\s*=\s*(\d+)/.exec(cc);
+  const isPublic = /(?:^|[,\s])public(?:[,\s]|$)/.test(cc);
+  if (!isPublic && !(sMaxAge && Number(sMaxAge[1]) > 0)) return false;
+  if (!varyAllowsStorage(headers)) return false;
+  const vary = safeHeaderValue(headers.get('vary') || '').toLowerCase();
+  if (/(?:^|[,\s])(?:cookie|authorization)(?:[,\s]|$)/.test(vary)) return false;
+  return true;
+}
+
+function upstreamMaxAgeSeconds(headers) {
+  const cc = safeHeaderValue(headers.get('cache-control') || '').toLowerCase();
+  if (!cc) return null;
+  if (hasCacheRestriction(headers)) return 0;
+  if (/(?:^|[,\s])(?:s-maxage|max-age)\s*=\s*(\d+)/.test(cc)) {
+    const smax = /s-maxage\s*=\s*(\d+)/.exec(cc);
+    const max = /(?:^|[,\s])max-age\s*=\s*(\d+)/.exec(cc);
+    const seconds = Number(smax ? smax[1] : max ? max[1] : NaN);
+    if (Number.isFinite(seconds)) return Math.min(Math.max(0, seconds), RESPONSE_CACHE_MAX_TTL_MS / 1000);
+  }
+  return null;
+}
+
+function responseCacheControl(upstreamHeaders, kind, loginPrivate) {
+  if (loginPrivate) return 'private, no-store';
+  if (!varyAllowsStorage(upstreamHeaders)) return 'no-store';
+  const explicit = upstreamMaxAgeSeconds(upstreamHeaders);
+  if (explicit === 0) return 'no-store';
+  if (explicit != null) return `public, max-age=${explicit}`;
+  if (kind === 'html') return 'public, max-age=10';
+  if (kind === 'css' || kind === 'js') return 'public, max-age=30';
+  return 'no-store';
+}
+
+function binaryResponseCacheControl(upstreamHeaders, types, loginPrivate) {
+  if (loginPrivate) return 'private, no-store';
+  if (!varyAllowsStorage(upstreamHeaders) || hasCacheRestriction(upstreamHeaders)) return 'no-store';
+  if (types.isMedia) return 'public, max-age=300, no-transform';
+  if (types.isImage || types.isFont) return 'public, max-age=600';
+  return 'private, max-age=60';
+}
+
+function mergedVary(upstreamHeaders, includeAcceptEncoding) {
+  const upstreamVary = safeHeaderValue(upstreamHeaders.get('vary') || '');
+  if (/^\s*\*\s*$/.test(upstreamVary) || /(^|,)\s*\*\s*($|,)/.test(upstreamVary)) return '*';
+  const tokens = new Set(['Origin']);
+  for (const part of upstreamVary.split(',')) {
+    const token = part.trim();
+    if (token) tokens.add(token);
+  }
+  if (includeAcceptEncoding) tokens.add('Accept-Encoding');
+  return [...tokens].join(', ');
+}
+
+function shortCacheHash(value) {
+  return value ? createHash('sha256').update(String(value)).digest('base64url').slice(0, 16) : '';
+}
+
+function etagMatches(header, etag) {
+  if (!header || !etag) return false;
+  const normalized = String(etag).trim().replace(/^W\//i, '');
+  for (const part of String(header).split(',')) {
+    const candidate = part.trim();
+    if (candidate === '*') return true;
+    if (candidate.replace(/^W\//i, '') === normalized) return true;
+  }
+  return false;
+}
+
+function computeCacheTtl(headers, mime, isTextAsset, allowHeuristic = true) {
+  if (!varyAllowsStorage(headers)) return 0;
   const cc = safeHeaderValue(headers.get('cache-control') || '').toLowerCase();
   if (cc && (/no-store/.test(cc) || /private/.test(cc) || /no-cache/.test(cc) || /max-age\s*=\s*0\b/.test(cc))) return 0;
   const smax = /s-maxage\s*=\s*(\d+)/.exec(cc);
   const max = /(?:^|[,\s])max-age\s*=\s*(\d+)/.exec(cc);
   const seconds = Number(smax ? smax[1] : max ? max[1] : NaN);
   if (Number.isFinite(seconds)) return Math.min(Math.max(0, seconds), RESPONSE_CACHE_MAX_TTL_MS / 1000) * 1000;
-  if (isTextAsset && !/text\/html|application\/json/.test(mime)) return 30000;
+  if (isTextAsset && allowHeuristic) {
+    // Short heuristic caching for anonymous 200 HTML/asset responses without explicit headers.
+    // JSON and explicitly restricted responses are never cached by heuristic.
+    if (/text\/html|application\/xhtml/.test(mime)) return 10000;
+    if (/application\/json/.test(mime)) return 0;
+    return 30000;
+  }
   return 0;
 }
 
-function decompressBody(buffer, encoding, maxOutputLength) {
+const gunzipAsync = promisify(zlib.gunzip);
+const inflateAsync = promisify(zlib.inflate);
+const inflateRawAsync = promisify(zlib.inflateRaw);
+const brotliDecompressAsync = promisify(zlib.brotliDecompress);
+const gzipAsync = promisify(zlib.gzip);
+const deflateAsync = promisify(zlib.deflate);
+const brotliCompressAsync = promisify(zlib.brotliCompress);
+
+async function decompressBody(buffer, encoding, maxOutputLength) {
   const encodings = String(encoding || '').toLowerCase().split(',').map((part) => part.trim()).filter(Boolean);
   if (!encodings.length) return buffer;
   const opts = Number.isFinite(maxOutputLength) && maxOutputLength > 0 ? { maxOutputLength } : undefined;
@@ -2437,11 +2831,11 @@ function decompressBody(buffer, encoding, maxOutputLength) {
   for (const enc of encodings.reverse()) {
     if (enc === 'identity') continue;
     try {
-      if (enc === 'gzip' || enc === 'x-gzip') out = zlib.gunzipSync(out, opts);
+      if (enc === 'gzip' || enc === 'x-gzip') out = await gunzipAsync(out, opts);
       else if (enc === 'deflate') {
         // Some servers send zlib-wrapped deflate and some send a raw deflate stream.
-        try { out = zlib.inflateSync(out, opts); } catch { out = zlib.inflateRawSync(out, opts); }
-      } else if (enc === 'br') out = zlib.brotliDecompressSync(out, opts);
+        try { out = await inflateAsync(out, opts); } catch { out = await inflateRawAsync(out, opts); }
+      } else if (enc === 'br') out = await brotliDecompressAsync(out, opts);
       else throw new Error('Unsupported encoding');
     } catch (error) {
       if (error && (error.code === 'ERR_BUFFER_TOO_LARGE' || error instanceof RangeError)) {
@@ -2453,10 +2847,12 @@ function decompressBody(buffer, encoding, maxOutputLength) {
   return out;
 }
 
-function encodingAllowed(request, name) {
+// Parse Accept-Encoding once into an ordered list of supported encodings (highest q first,
+// preferring brotli then gzip then deflate on ties). Honour q=0 and wildcards exactly.
+function acceptedEncodings(request) {
   const header = String(request.headers.get('accept-encoding') || '').toLowerCase();
-  if (!header.trim()) return false;
-  let explicit = null;
+  if (!header.trim()) return [];
+  const explicit = new Map();
   let wildcard = null;
   for (const part of header.split(',')) {
     const pieces = part.trim().split(';');
@@ -2470,20 +2866,42 @@ function encodingAllowed(request, name) {
         if (!Number.isFinite(q)) q = 0;
       }
     }
-    if (token === name) explicit = q;
-    else if (token === '*') wildcard = q;
+    if (token === '*') wildcard = q;
+    else explicit.set(token, q);
   }
-  if (explicit !== null) return explicit > 0;
-  if (wildcard !== null) return wildcard > 0;
-  return false;
+  const priority = ['br', 'gzip', 'deflate'];
+  const list = [];
+  for (const name of priority) {
+    let q;
+    if (explicit.has(name)) q = explicit.get(name);
+    else if (explicit.has('x-gzip') && name === 'gzip') q = explicit.get('x-gzip');
+    else if (wildcard !== null) q = wildcard;
+    else q = 0;
+    if (q > 0) list.push({ name, q: Math.min(1, q) });
+  }
+  list.sort((a, b) => (b.q - a.q) || (priority.indexOf(a.name) - priority.indexOf(b.name)));
+  return list.map((item) => item.name);
 }
 
-function maybeCompress(buffer, request) {
+function preferredEncoding(request) {
+  return acceptedEncodings(request)[0] || null;
+}
+
+async function maybeCompress(buffer, request) {
   if (buffer.byteLength < 1024) return { body: buffer, encoding: null };
-  try {
-    if (encodingAllowed(request, 'gzip')) return { body: zlib.gzipSync(buffer), encoding: 'gzip' };
-    if (encodingAllowed(request, 'deflate')) return { body: zlib.deflateSync(buffer), encoding: 'deflate' };
-  } catch {}
+  const candidates = acceptedEncodings(request);
+  for (const name of candidates) {
+    try {
+      if (name === 'br') {
+        const body = await brotliCompressAsync(buffer, {
+          params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: buffer.byteLength }
+        });
+        return { body, encoding: 'br' };
+      }
+      if (name === 'gzip') return { body: await gzipAsync(buffer, { level: 6 }), encoding: 'gzip' };
+      if (name === 'deflate') return { body: await deflateAsync(buffer, { level: 6 }), encoding: 'deflate' };
+    } catch {}
+  }
   return { body: buffer, encoding: null };
 }
 
@@ -2584,6 +3002,51 @@ function limitedStream(body, maxBytes, label) {
   }));
 }
 
+// Stream a pass-through response immediately with backpressure, while collecting a bounded copy
+// for the cache. The cache is written only after the upstream body completes cleanly; cancelled,
+// failed or oversized responses are never cached.
+function streamWithCache(body, maxBytes, label, cacheMeta) {
+  const reader = body.getReader();
+  const chunks = [];
+  let total = 0;
+  let collect = Boolean(cacheMeta && cacheMeta.maxBytes > 0);
+  return new ReadableStream({
+    async pull(controller) {
+      let step;
+      try {
+        step = await reader.read();
+      } catch (error) {
+        controller.error(error);
+        return;
+      }
+      if (step.done) {
+        if (collect && total > 0 && total <= cacheMeta.maxBytes && cacheMeta.expires > Date.now()) {
+          try { cacheMeta.store(Buffer.concat(chunks, total)); } catch {}
+        }
+        controller.close();
+        return;
+      }
+      const chunk = step.value;
+      const size = chunk && chunk.byteLength ? chunk.byteLength : 0;
+      total += size;
+      if (total > maxBytes) {
+        try { await reader.cancel(); } catch {}
+        controller.error(proxyError(502, 'TOO_LARGE', `${label} is larger than the proxy size limit.`));
+        return;
+      }
+      if (collect) {
+        if (total <= cacheMeta.maxBytes) chunks.push(Buffer.from(chunk));
+        else { collect = false; chunks.length = 0; }
+      }
+      controller.enqueue(chunk);
+    },
+    cancel(reason) {
+      chunks.length = 0;
+      try { return reader.cancel(reason); } catch {}
+    }
+  });
+}
+
 const MIME_BY_EXT = Object.freeze({
   html: 'text/html', htm: 'text/html', xhtml: 'application/xhtml+xml',
   css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', cjs: 'text/javascript',
@@ -2638,8 +3101,11 @@ function isDangerousDownload(mime, pathname) {
 // streaming pass-through response (media, images, fonts, wasm, other binaries, HEAD, ranges).
 async function acquireUpstream(key, tryFetch, options, allowJoin = true) {
   const noCache = options.noCache === true;
+  const timing = options.timing || null;
   if (!noCache && options.method === 'GET' && !options.range) {
+    const cacheLookupStarted = performance.now();
     const cached = cacheGet(key);
+    if (timing) timing.cacheLookupMs = (timing.cacheLookupMs || 0) + (performance.now() - cacheLookupStarted);
     if (cached) {
       return {
         buffered: true,
@@ -2649,6 +3115,7 @@ async function acquireUpstream(key, tryFetch, options, allowJoin = true) {
         finalUrl: new URL(cached.finalUrl),
         redirects: cached.redirects,
         address: cached.address,
+        hadSetCookie: false,
         cache: 'HIT'
       };
     }
@@ -2662,8 +3129,9 @@ async function acquireUpstream(key, tryFetch, options, allowJoin = true) {
     return acquireUpstream(key, tryFetch, options, false);
   }
   const task = (async () => {
-    const { response, finalUrl, redirects, address, cookieUpdates } = await tryFetch();
+    const { response, finalUrl, redirects, address, cookieUpdates, hadSetCookie } = await tryFetch();
     const status = response.status;
+    const responseSetCookie = Boolean(hadSetCookie || Number(cookieUpdates) > 0);
     const mimeInfo = effectiveMime(response.headers.get('content-type') || 'application/octet-stream', finalUrl.pathname);
     const mime = mimeInfo.mime;
     const mimeSource = mimeInfo.source;
@@ -2681,6 +3149,7 @@ async function acquireUpstream(key, tryFetch, options, allowJoin = true) {
         redirects,
         address,
         cookieUpdates: Number(cookieUpdates) || 0,
+        hadSetCookie: responseSetCookie,
         cache: 'BYPASS'
       };
     }
@@ -2692,16 +3161,24 @@ async function acquireUpstream(key, tryFetch, options, allowJoin = true) {
         try { await response.body?.cancel(); } catch {}
         throw proxyError(502, 'TOO_LARGE', 'The response is larger than the proxy size limit for this content type.');
       }
+      const downloadStarted = performance.now();
       const read = await readUpTo(response, limit);
+      if (timing) timing.downloadMs = performance.now() - downloadStarted;
       if (read.overflow) {
         try { await read.reader.cancel(); } catch {}
         throw proxyError(502, 'TOO_LARGE', 'The response is larger than the proxy size limit for this content type.');
       }
       const headers = new Headers(response.headers);
       const encoding = headers.get('content-encoding');
-      let body = read.buffer;
+      const rawBody = read.buffer;
+      let body = rawBody;
+      let rawEncoding = '';
       if (encoding) {
-        body = decompressBody(body, encoding, limit);
+        const decompressStarted = performance.now();
+        body = await decompressBody(body, encoding, limit);
+        if (timing) timing.decompressMs += performance.now() - decompressStarted;
+        const encodings = String(encoding).toLowerCase().split(',').map((part) => part.trim()).filter(Boolean);
+        if (encodings.length === 1) rawEncoding = encodings[0] === 'x-gzip' ? 'gzip' : encodings[0];
         headers.delete('content-encoding');
       }
       headers.delete('content-length');
@@ -2711,16 +3188,22 @@ async function acquireUpstream(key, tryFetch, options, allowJoin = true) {
         status,
         headers,
         body,
+        rawBody: rawEncoding ? rawBody : null,
+        rawEncoding,
         mime,
         mimeSource,
         finalUrl,
         redirects,
         address,
         cookieUpdates: Number(cookieUpdates) || 0,
+        hadSetCookie: responseSetCookie,
         cache: noCache ? 'BYPASS' : 'MISS'
       };
-      if (!noCache && options.method === 'GET' && status === 200) {
-        const ttl = computeCacheTtl(headers, mime, true);
+      // A public asset that also sets an analytics/geolocation cookie can still be cached when
+      // the upstream explicitly allows shared caching; the Set-Cookie is never stored or replayed.
+      const setCookieBlocksCache = responseSetCookie && !explicitSharedCache(headers);
+      if (!noCache && !setCookieBlocksCache && options.method === 'GET' && status === 200) {
+        const ttl = computeCacheTtl(headers, mime, true, !options.noHeuristicCache);
         if (ttl > 0 && body.byteLength <= RESPONSE_CACHE_MAX_OBJECT) {
           const plain = headersToPlain(headers);
           cacheSet(key, {
@@ -2736,6 +3219,53 @@ async function acquireUpstream(key, tryFetch, options, allowJoin = true) {
       }
       return entry;
     }
+    // Small, explicitly cacheable binaries (images, fonts, documents) stream to the browser
+    // immediately while a copy is collected for the bounded cache. This removes the full
+    // upstream-download delay before first byte and still caches complete responses only.
+    if (!noCache && !types.isMedia && options.method === 'GET' && status === 200) {
+      const binaryTtl = computeCacheTtl(response.headers, mime, false);
+      const declaredLength = Number(response.headers.get('content-length'));
+      if (binaryTtl > 0 && Number.isFinite(declaredLength) && declaredLength >= 0 && declaredLength <= RESPONSE_CACHE_MAX_OBJECT) {
+        const cacheHeaders = new Headers(response.headers);
+        cacheHeaders.delete('content-length');
+        try { cacheHeaders.delete('set-cookie'); } catch {}
+        try { cacheHeaders.delete('transfer-encoding'); } catch {}
+        // Anonymous public images/fonts may legitimately carry Set-Cookie (for example CDN
+        // geolocation). The cached body is public and the upstream Set-Cookie is not replayed.
+        const expires = Date.now() + binaryTtl;
+        return {
+          buffered: false,
+          stream: true,
+          response,
+          status,
+          headers: new Headers(response.headers),
+          mime,
+          mimeSource,
+          finalUrl,
+          redirects,
+          address,
+          cookieUpdates: Number(cookieUpdates) || 0,
+          hadSetCookie: responseSetCookie,
+          cache: 'MISS',
+          streamCache: {
+            maxBytes: RESPONSE_CACHE_MAX_OBJECT,
+            expires,
+            store: (buffer) => {
+              if (!buffer || buffer.byteLength > RESPONSE_CACHE_MAX_OBJECT || expires <= Date.now()) return;
+              cacheSet(key, {
+                status,
+                headers: headersToPlain(cacheHeaders),
+                body: buffer,
+                finalUrl: finalUrl.href,
+                redirects,
+                address,
+                expires
+              });
+            }
+          }
+        };
+      }
+    }
     // Everything else streams through without buffering.
     return {
       buffered: false,
@@ -2749,6 +3279,7 @@ async function acquireUpstream(key, tryFetch, options, allowJoin = true) {
       redirects,
       address,
       cookieUpdates: Number(cookieUpdates) || 0,
+      hadSetCookie: responseSetCookie,
       cache: 'BYPASS'
     };
   })();
@@ -3372,7 +3903,7 @@ async function inspectPublicTarget(targetUrl, clientSignal) {
       }
       let buffer = read.buffer;
       const encoding = response.headers.get('content-encoding');
-      if (encoding) buffer = decompressBody(buffer, encoding, limit);
+      if (encoding) buffer = await decompressBody(buffer, encoding, limit);
       if (buffer.byteLength > limit) throw proxyError(502, 'TOO_LARGE', 'The page is larger than the inspection size limit.');
       if (types.isJson) {
         let parsed;
@@ -3526,8 +4057,9 @@ function handleLogout(request, origin) {
   return json(200, { ok: true, cleared: true }, { 'Set-Cookie': sessionCookieHeader('', config, { clear: true }) }, origin);
 }
 
-async function handleProxyFetch(request, targetUrl, context, initialTarget = null) {
+async function handleProxyFetch(request, targetUrl, context, initialTarget = null, timing = null) {
   const startedAt = Date.now();
+  if (!timing) timing = createTiming();
   const reqUrl = new URL(request.url);
   const endpoint = `${reqUrl.origin}${reqUrl.pathname}`;
   const origin = requestOrigin(request);
@@ -3536,6 +4068,10 @@ async function handleProxyFetch(request, targetUrl, context, initialTarget = nul
     return json(405, { ok: false, error: 'Method not allowed by the proxy.', code: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS' }, origin);
   }
   const forwardMethod = method;
+  // Local benchmark-only switches, active only when the server process explicitly opts in with
+  // WEB_PROXY_BENCHMARK / WEB_PROXY_BENCHMARK_DISABLE_CACHE. Production leaves both unset.
+  const benchmarkRaw = process.env.WEB_PROXY_BENCHMARK === '1' && safeHeaderValue(request.headers.get('x-cm-proxy-benchmark-mode') || '').toLowerCase() === 'raw';
+  const benchmarkNoCache = process.env.WEB_PROXY_BENCHMARK_DISABLE_CACHE === '1';
   const wantsJson = (request.headers.get('accept') || '').includes('application/json') || reqUrl.searchParams.get('format') === 'json' || reqUrl.searchParams.get('format') === 'json';
   const policy = contentPolicy();
   const sessionCfg = sessionConfig();
@@ -3546,6 +4082,13 @@ async function handleProxyFetch(request, targetUrl, context, initialTarget = nul
   const firstHost = String(initialTarget && initialTarget.host ? initialTarget.host : (() => { try { return new URL(targetUrl).hostname.replace(/^\.+|\.+$/g, ''); } catch { return ''; } })()).toLowerCase();
   const tokenMatchesFirstHost = Boolean(sessionCfg.enabled && incomingSiteToken && firstHost && verifySiteToken(sessionCfg, cookieJar, firstHost, incomingSiteToken));
   const credentialed = Boolean(sessionCfg.enabled && (navigationRequest || tokenMatchesFirstHost));
+  const authHeaderValue = credentialed ? sanitizeAuthHeader(request.headers.get('authorization') || '') : '';
+  let targetCookies = '';
+  try { targetCookies = sessionCfg.enabled && credentialed ? cookieHeaderFor(cookieJar, targetUrl) : ''; } catch { targetCookies = ''; }
+  const hasClientAuth = Boolean(authHeaderValue);
+  // Credentials that can reach an upstream (directly or on a navigation redirect) must bypass
+  // every shared cache. Anonymous public assets can still use it while login sessions are on.
+  const credentialsUpstream = Boolean(hasClientAuth || targetCookies || (sessionCfg.enabled && navigationRequest && cookieJar.cookies.length > 0));
 
   let body;
   if (!['GET', 'HEAD'].includes(forwardMethod)) {
@@ -3568,9 +4111,14 @@ async function handleProxyFetch(request, targetUrl, context, initialTarget = nul
     if (ct) headers['Content-Type'] = safeHeaderValue(ct);
   }
   if (range) headers['Range'] = range;
+  if (!range && (forwardMethod === 'GET' || forwardMethod === 'HEAD')) {
+    const inm = safeHeaderValue(request.headers.get('if-none-match') || '');
+    const ims = safeHeaderValue(request.headers.get('if-modified-since') || '');
+    if (inm) headers['If-None-Match'] = inm.slice(0, 512);
+    if (ims) headers['If-Modified-Since'] = ims.slice(0, 128);
+  }
   if (credentialed) {
-    const authHeader = sanitizeAuthHeader(request.headers.get('authorization') || '');
-    if (authHeader) headers.Authorization = authHeader;
+    if (authHeaderValue) headers.Authorization = authHeaderValue;
   }
   const clientSignal = request.signal || (context && context.signal) || undefined;
   const fetchOptions = {
@@ -3582,10 +4130,14 @@ async function handleProxyFetch(request, targetUrl, context, initialTarget = nul
     cookieConfig: sessionCfg,
     credentialed,
     navigationRequest,
-    cookieHost: firstHost
+    cookieHost: firstHost,
+    timing
   };
   const tryFetch = () => fetchWithRedirects(initialTarget || new URL(targetUrl), fetchOptions);
-  const keyBase = sessionCfg.enabled ? `${cacheVariantKey(request, targetUrl, forwardMethod)} session=${sessionState.jar.sid}` : cacheVariantKey(request, targetUrl, forwardMethod);
+  const cacheScope = credentialsUpstream ? `credentialed=${sessionState.jar.sid}` : 'anonymous';
+  // Include the session runtime mode so a process that changes configuration never serves a
+  // raw entry captured under the other mode (also keeps tests and config reloads deterministic).
+  const keyBase = `${cacheVariantKey(request, targetUrl, forwardMethod)} scope=${cacheScope} sess=${sessionCfg.enabled ? 1 : 0}`;
   const rangeMode = Boolean(range);
 
   let result;
@@ -3603,10 +4155,11 @@ async function handleProxyFetch(request, targetUrl, context, initialTarget = nul
       redirects: fetched.redirects,
       address: fetched.address,
       cookieUpdates: fetched.cookieUpdates || 0,
+      hadSetCookie: Boolean(fetched.hadSetCookie || fetched.cookieUpdates),
       cache: 'BYPASS'
     };
   } else {
-    result = await acquireUpstream(keyBase, tryFetch, { method: forwardMethod, signal: clientSignal, range: '', noCache: sessionCfg.enabled });
+    result = await acquireUpstream(keyBase, tryFetch, { method: forwardMethod, signal: clientSignal, range: '', noCache: credentialsUpstream || benchmarkNoCache, timing, noHeuristicCache: Boolean(context && context.warpGateway) });
   }
 
   const upstreamStatus = result.status;
@@ -3625,7 +4178,21 @@ async function handleProxyFetch(request, targetUrl, context, initialTarget = nul
     else if (navigationRequest) siteToken = createSiteToken(sessionCfg, cookieJar, finalHost);
     else if (tokenMatchesFirstHost && finalHost === firstHost) siteToken = incomingSiteToken;
   }
-  const loginPrivate = sessionCfg.enabled;
+  const loginPrivate = Boolean(sessionCfg.enabled && (targetCookies || hasClientAuth || types.isHtml));
+  const htmlClientCookies = types.isHtml && sessionCfg.enabled ? cookiesForClient(cookieJar, finalUrl.href) : [];
+  const htmlRealtimeEndpoint = types.isHtml ? realtimeEndpointFor(request, context) : '';
+  const htmlIce = types.isHtml ? buildIceConfig() : null;
+  const htmlRuntime = types.isHtml ? {
+    siteToken,
+    sessions: sessionCfg.enabled,
+    clientCookies: htmlClientCookies,
+    realtimeEndpoint: htmlRealtimeEndpoint,
+    iceServers: htmlIce.iceServers,
+    eme: true
+  } : null;
+  const preferredEnc = preferredEncoding(request) || 'identity';
+  const finalKey = `final|${cacheVariantKey(request, targetUrl, forwardMethod)}|mime=${mime}|enc=${preferredEnc}|endpoint=${endpoint}|site=${shortCacheHash(siteToken)}|sessions=${sessionCfg.enabled ? 1 : 0}|runtime=${shortCacheHash(htmlRuntime ? JSON.stringify(htmlRuntime) : '')}`;
+  const finalCacheAllowed = Boolean(!credentialsUpstream && !benchmarkNoCache && !benchmarkRaw && forwardMethod === 'GET' && !rangeMode && upstreamStatus === 200 && !loginPrivate && (!result.hadSetCookie || explicitSharedCache(upstreamHeaders)) && result.buffered && (types.isCss || types.isJs || types.isJson));
   const version = context && context.version;
   const elapsed = Date.now() - startedAt;
   const baseDiag = {
@@ -3640,6 +4207,7 @@ async function handleProxyFetch(request, targetUrl, context, initialTarget = nul
     'X-Proxy-Mime-Source': mimeSource,
     'X-Proxy-Session': sessionCfg.enabled ? (credentialed ? 'authenticated' : 'enabled') : 'disabled'
   };
+  Object.assign(baseDiag, timingHeaders(timing, baseDiag['X-Proxy-Cache']));
   if (sessionCfg.enabled && (sessionState.valid === false || Number(result.cookieUpdates) > 0 || types.isHtml)) {
     const sealed = sealJar(cookieJar, sessionCfg);
     if (sealed) baseDiag['Set-Cookie'] = sessionCookieHeader(sealed, sessionCfg);
@@ -3673,17 +4241,45 @@ async function handleProxyFetch(request, targetUrl, context, initialTarget = nul
     if (value) outHeaders[header] = safeHeaderValue(value);
   }
 
-  const setBodyHeaders = (bodyBuffer, contentType, compressible) => {
+  // Bounded rewritten-response cache. Only anonymous, complete, cacheable responses are stored;
+  // the key includes the rewrite context (endpoint, site-token hash, HTML runtime hash, encoding)
+  // so per-session tokens or TURN credentials can never be reused for another request context.
+  if (finalCacheAllowed) {
+    const finalLookupStarted = performance.now();
+    const cachedFinal = cacheGet(finalKey);
+    timing.cacheLookupMs = (timing.cacheLookupMs || 0) + (performance.now() - finalLookupStarted);
+    if (cachedFinal) {
+      result.cache = 'HIT';
+      timing.rewrites = cachedFinal.rewrites || 0;
+      for (const [key, value] of Object.entries(cachedFinal.headers || {})) outHeaders[key] = value;
+      outHeaders['X-Proxy-Cache'] = 'HIT';
+      const requestEtag = safeHeaderValue(request.headers.get('if-none-match') || '');
+      const requestModified = safeHeaderValue(request.headers.get('if-modified-since') || '');
+      const cachedEtag = cachedFinal.etag || outHeaders.ETag || '';
+      const cachedModified = cachedFinal.lastModified || outHeaders['Last-Modified'] || '';
+      if (etagMatches(requestEtag, cachedEtag) || (!requestEtag && requestModified && cachedModified && requestModified === cachedModified)) {
+        delete outHeaders['Content-Length'];
+        delete outHeaders['Content-Encoding'];
+        delete outHeaders['X-Proxy-Response-Size'];
+        Object.assign(outHeaders, timingHeaders(timing, 'HIT'));
+        return new Response(null, { status: 304, headers: outHeaders });
+      }
+      Object.assign(outHeaders, timingHeaders(timing, 'HIT'));
+      return new Response(cachedFinal.body, { status: cachedFinal.status, headers: outHeaders });
+    }
+  }
+
+  const setBodyHeaders = async (bodyBuffer, contentType, compressible) => {
     outHeaders['Content-Type'] = contentType;
     let finalBody = bodyBuffer;
     if (compressible) {
-      const compressed = maybeCompress(bodyBuffer, request);
+      const compressStarted = performance.now();
+      const compressed = await maybeCompress(bodyBuffer, request);
+      timing.compressMs += performance.now() - compressStarted;
       finalBody = compressed.body;
-      if (compressed.encoding) {
-        outHeaders['Content-Encoding'] = compressed.encoding;
-        outHeaders['Vary'] = 'Origin, Accept-Encoding';
-      }
+      if (compressed.encoding) outHeaders['Content-Encoding'] = compressed.encoding;
     }
+    outHeaders['Vary'] = mergedVary(upstreamHeaders, Boolean(outHeaders['Content-Encoding']));
     outHeaders['Content-Length'] = String(finalBody.byteLength);
     outHeaders['X-Proxy-Response-Size'] = String(finalBody.byteLength);
     return finalBody;
@@ -3694,33 +4290,33 @@ async function handleProxyFetch(request, targetUrl, context, initialTarget = nul
     const upstreamLength = upstreamHeaders.get('content-length');
     if (upstreamLength && !upstreamHeaders.get('content-encoding')) outHeaders['Content-Length'] = safeHeaderValue(upstreamLength);
     outHeaders['Content-Type'] = effectiveUpstreamType;
+    Object.assign(outHeaders, timingHeaders(timing, result.cache || 'BYPASS'));
     return new Response(null, { status: upstreamStatus, headers: outHeaders });
   }
 
   if (result.buffered) {
     let outputBuffer = result.body;
     let contentType = effectiveUpstreamType;
-    if (types.isHtml || types.isCss || types.isJs) {
+    let unchanged = false;
+    if (!benchmarkRaw && (types.isHtml || types.isCss || types.isJs)) {
       const kind = types.isHtml ? 'html' : types.isCss ? 'css' : 'js';
       let rewritten;
       try {
         const text = decodeBody(outputBuffer, upstreamType, types.isHtml);
-        const ice = buildIceConfig();
+        const rewriteStarted = performance.now();
         if (types.isHtml) {
-          rewritten = rewriteHtml(text, finalUrl, endpoint, {
-            siteToken,
-            sessions: sessionCfg.enabled,
-            clientCookies: sessionCfg.enabled ? cookiesForClient(cookieJar, finalUrl.href) : [],
-            realtimeEndpoint: realtimeEndpointFor(request, context),
-            iceServers: ice.iceServers,
-            eme: true
-          });
-        } else if (types.isCss) rewritten = rewriteCss(text, finalUrl.href, endpoint, siteToken);
-        else {
+          rewritten = rewriteHtml(text, finalUrl, endpoint, { ...htmlRuntime, timing });
+        } else if (types.isCss) {
+          rewritten = rewriteCss(text, finalUrl.href, endpoint, siteToken);
+          timing.cssRewriteMs += performance.now() - rewriteStarted;
+        } else {
           const importState = { dynamicImport: false };
           rewritten = rewriteJsImports(text, finalUrl.href, endpoint, importState, siteToken);
           if (importState.dynamicImport) rewritten = prependHelper(rewritten, dynamicImportHelper(endpoint, siteToken));
+          timing.jsRewriteMs += performance.now() - rewriteStarted;
         }
+        timing.rewriteMs += performance.now() - rewriteStarted;
+        if (!types.isHtml) unchanged = rewritten === text;
       } catch (error) {
         // Never return half-rewritten or broken code as a successful response.
         const detail = error && error.message ? String(error.message).slice(0, 200) : 'unknown error';
@@ -3730,20 +4326,85 @@ async function handleProxyFetch(request, targetUrl, context, initialTarget = nul
         page.headers.set('X-Proxy-Rewrite-Error', `${kind}:${detail}`);
         return page;
       }
-      outputBuffer = Buffer.from(rewritten, 'utf8');
       contentType = `${mime}; charset=utf-8`;
       let rewrites = 0;
       const marker = endpoint + '?url=';
       let pos = 0;
       while ((pos = rewritten.indexOf(marker, pos)) !== -1) { rewrites += 1; pos += marker.length; }
+      timing.rewrites = rewrites;
+      if (types.isHtml && upstreamStatus === 200) {
+        // Compact server timing snapshot for the minimal diagnostics panel. It is injected per
+        // response (never exposed as a shared cached body) and contains only numbers/labels.
+        const perfSnapshot = {
+          dnsMs: Math.round(timing.dnsMs * 10) / 10,
+          ttfbMs: Math.round(timing.ttfbMs * 10) / 10,
+          downloadMs: Math.round(timing.downloadMs * 10) / 10,
+          rewriteMs: Math.round(timing.rewriteMs * 10) / 10,
+          parseMs: Math.round(timing.htmlParseMs * 10) / 10,
+          jsRewriteMs: Math.round(timing.jsRewriteMs * 10) / 10,
+          cssRewriteMs: Math.round(timing.cssRewriteMs * 10) / 10,
+          size: Buffer.byteLength(rewritten, 'utf8'),
+          cache: result.cache || 'BYPASS',
+          rewrites,
+          upstreamRequests: timing.upstreamRequests || 0,
+          retries: timing.upstreamRetries || 0,
+          failed: timing.upstreamFailed || 0,
+          serverMs: Math.round(performance.now() - timing.start)
+        };
+        rewritten = injectPerfMeta(rewritten, `<meta name="cm-proxy-perf" content="${escapeAttr(JSON.stringify(perfSnapshot))}">`);
+      }
+      outputBuffer = Buffer.from(rewritten, 'utf8');
       outHeaders['X-Proxy-Rewrite'] = `${kind};rewrites=${rewrites}`;
-      outHeaders['Cache-Control'] = loginPrivate ? 'private, no-store' : (types.isHtml ? 'no-store' : (upstreamHeaders.get('cache-control') && !/no-store|private/i.test(upstreamHeaders.get('cache-control')) ? 'public, max-age=300' : 'no-store'));
-    } else if (types.isJson) {
-      outHeaders['Cache-Control'] = loginPrivate ? 'private, no-store' : (upstreamHeaders.get('cache-control') && !/no-store|private/i.test(upstreamHeaders.get('cache-control')) ? 'public, max-age=60' : 'no-store');
+      outHeaders['Cache-Control'] = responseCacheControl(upstreamHeaders, kind, loginPrivate);
+    } else if (types.isHtml || types.isCss || types.isJs || types.isJson) {
+      const kind = types.isHtml ? 'html' : types.isCss ? 'css' : types.isJs ? 'js' : 'json';
+      if (types.isJson && !benchmarkRaw) unchanged = true;
+      outHeaders['Cache-Control'] = responseCacheControl(upstreamHeaders, kind, loginPrivate);
     } else {
-      outHeaders['Cache-Control'] = loginPrivate ? 'private, no-store' : (types.isImage || types.isFont ? 'public, max-age=600' : 'private, max-age=60');
+      const binaryEncoding = upstreamHeaders.get('content-encoding');
+      if (binaryEncoding) outHeaders['Content-Encoding'] = safeHeaderValue(binaryEncoding);
+      outHeaders['Cache-Control'] = binaryResponseCacheControl(upstreamHeaders, types, loginPrivate);
     }
-    const finalBody = setBodyHeaders(outputBuffer, contentType, types.isHtml || types.isCss || types.isJs || types.isJson);
+    // When a text resource needed no rewriting at all, return the upstream bytes exactly as
+    // they arrived (still compressed) and skip a second compression pass. The client must accept
+    // the upstream encoding; otherwise the normal re-encode path runs.
+    const rawEncoding = result.rawEncoding || '';
+    const passRawBody = Boolean(unchanged && result.rawBody && rawEncoding
+      && acceptedEncodings(request).includes(rawEncoding));
+    let finalBody;
+    if (passRawBody) {
+      outHeaders['Content-Type'] = effectiveUpstreamType;
+      outHeaders['Content-Encoding'] = rawEncoding;
+      outHeaders['Vary'] = mergedVary(upstreamHeaders, true);
+      outHeaders['Content-Length'] = String(result.rawBody.byteLength);
+      outHeaders['X-Proxy-Response-Size'] = String(result.rawBody.byteLength);
+      finalBody = result.rawBody;
+    } else {
+      finalBody = await setBodyHeaders(outputBuffer, contentType, types.isHtml || types.isCss || types.isJs || types.isJson);
+    }
+    const actualEncoding = outHeaders['Content-Encoding'] || null;
+    if (finalCacheAllowed && (actualEncoding === null || actualEncoding === (preferredEncoding(request) || null))) {
+      const ttl = computeCacheTtl(upstreamHeaders, mime, true);
+      if (ttl > 0 && finalBody.byteLength <= RESPONSE_CACHE_MAX_OBJECT) {
+        const storedHeaders = {};
+        for (const name of ['Content-Type', 'Content-Encoding', 'Vary', 'Cache-Control', 'ETag', 'Last-Modified', 'Content-Disposition', 'X-Proxy-Rewrite', 'Content-Length', 'X-Proxy-Response-Size']) {
+          if (outHeaders[name] != null) storedHeaders[name] = outHeaders[name];
+        }
+        cacheSet(finalKey, {
+          status: upstreamStatus,
+          headers: storedHeaders,
+          body: finalBody,
+          finalUrl: finalUrl.href,
+          redirects: result.redirects,
+          address: result.address,
+          expires: Date.now() + ttl,
+          rewrites: timing.rewrites,
+          etag: storedHeaders.ETag || '',
+          lastModified: storedHeaders['Last-Modified'] || ''
+        });
+      }
+    }
+    Object.assign(outHeaders, timingHeaders(timing, result.cache || 'BYPASS'));
     return new Response(finalBody, { status: upstreamStatus, headers: outHeaders });
   }
 
@@ -3762,17 +4423,20 @@ async function handleProxyFetch(request, targetUrl, context, initialTarget = nul
     return errorPage(502, 'Response too large', message, finalUrl.href, 'TOO_LARGE', origin);
   }
   outHeaders['Content-Type'] = effectiveUpstreamType;
-  if (loginPrivate) outHeaders['Cache-Control'] = 'private, no-store';
-  else if (types.isMedia) outHeaders['Cache-Control'] = 'public, max-age=300, no-transform';
-  else if (types.isImage || types.isFont) outHeaders['Cache-Control'] = 'public, max-age=600';
-  else outHeaders['Cache-Control'] = 'private, max-age=60';
+  outHeaders['Cache-Control'] = binaryResponseCacheControl(upstreamHeaders, types, loginPrivate);
+  outHeaders['Vary'] = mergedVary(upstreamHeaders, Boolean(encoding));
   if (encoding) outHeaders['Content-Encoding'] = safeHeaderValue(encoding);
   if (hasLength) {
     outHeaders['Content-Length'] = String(upstreamLength);
     outHeaders['X-Proxy-Response-Size'] = String(upstreamLength);
   }
+  timing.streaming = true;
+  Object.assign(outHeaders, timingHeaders(timing, result.cache || 'BYPASS'));
   if (!streamResponse.body) return new Response(Buffer.alloc(0), { status: upstreamStatus, headers: outHeaders });
-  const bodyStream = limitedStream(streamResponse.body, streamLimit, types.isMedia ? 'This media file' : 'This response');
+  const streamLabel = types.isMedia ? 'This media file' : 'This response';
+  const bodyStream = result.streamCache
+    ? streamWithCache(streamResponse.body, streamLimit, streamLabel, result.streamCache)
+    : limitedStream(streamResponse.body, streamLimit, streamLabel);
   return new Response(bodyStream, { status: upstreamStatus, headers: outHeaders });
 }
 
@@ -3801,6 +4465,11 @@ export async function handleWebProxy(request, context = {}) {
   }
   if (!proxyEnabled()) {
     return json(503, { ok: false, error: 'The web proxy is disabled on this deployment (WEB_PROXY_ENABLED=false).', code: 'DISABLED' }, {}, origin);
+  }
+  if (process.env.WEB_PROXY_BENCHMARK === '1' && url.searchParams.get('__benchmark_reset') === '1') {
+    if (method !== 'POST') return json(405, { ok: false, error: 'Benchmark reset requires POST.', code: 'METHOD_NOT_ALLOWED' }, { Allow: 'POST' }, origin);
+    __resetProxyInternalState();
+    return json(200, { ok: true }, {}, origin);
   }
   if (url.searchParams.get('__proxy_shim') === '1') {
     return shimResponse(origin);
@@ -4012,8 +4681,11 @@ export async function handleWebProxy(request, context = {}) {
     // Validate the first hop before doing any work so blocked destinations never open sockets.
     // The validated target (including pinned DNS answers) is handed to the fetch path so it is
     // not resolved and checked a second time.
-    const target = await validateTarget(targetUrl);
-    return await handleProxyFetch(request, targetUrl, context, target);
+    const timing = createTiming();
+    const validateStarted = performance.now();
+    const target = await validateTarget(targetUrl, timing);
+    timing.validateMs = performance.now() - validateStarted;
+    return await handleProxyFetch(request, targetUrl, context, target, timing);
   } catch (error) {
     const status = Number(error && error.status) || 502;
     const code = (error && error.code) || 'PROXY_ERROR';

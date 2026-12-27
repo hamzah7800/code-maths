@@ -227,6 +227,16 @@ export { s, t, re, tpl };`;
     assert.ok(code.includes("text import('./template-text.js')"), 'template text untouched');
   }
 
+  // ---------- Minified side-effect imports and standalone "import" strings ----------
+  {
+    const source = `const actions=['import','export'];import"./side-effect.js";import/*c*/'./commented.js';export{actions};`;
+    const { code } = await transform('https://example.com', '/minified-side-effect.js', source);
+    assertParses(code, 'minified side effect import');
+    assert.ok(code.includes(px('https://example.com/side-effect.js')), 'unspaced side-effect import is proxied');
+    assert.ok(code.includes(px('https://example.com/commented.js')), 'side-effect import with comment is proxied');
+    assert.ok(code.includes("const actions=['import','export'];"), 'standalone import string array is preserved');
+  }
+
   // ---------- Malformed JavaScript never crashes the rewriter ----------
   {
     const { code, res } = await transform('https://example.com', '/malformed.js', "const broken = import('./x.js'\nconst unterminated = 'abc");

@@ -6,6 +6,8 @@ import { createServer } from 'node:http';
 import { Readable } from 'node:stream';
 import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
+import { promisify } from 'node:util';
+import { brotliCompress, constants as zlibConstants, gzip } from 'node:zlib';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -72,6 +74,50 @@ const MIME = {
   '.epk': 'application/octet-stream'
 };
 
+const gzipAsync = promisify(gzip);
+const brotliAsync = promisify(brotliCompress);
+const staticCompressedCache = new Map();
+const STATIC_COMPRESS_LIMIT = 2 * 1024 * 1024;
+const COMPRESSIBLE_EXT = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.txt', '.webmanifest', '.map']);
+const TINY_ICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#0b5fb3"/><text x="16" y="22" font-size="13" font-family="Arial" font-weight="700" fill="white" text-anchor="middle">CM</text></svg>';
+
+function preferredStaticEncoding(req) {
+  const header = String(req.headers['accept-encoding'] || '').toLowerCase();
+  if (!header) return '';
+  const qualities = new Map();
+  for (const part of header.split(',')) {
+    const pieces = part.trim().split(';');
+    const name = (pieces.shift() || '').trim();
+    if (!name) continue;
+    let q = 1;
+    for (const piece of pieces) {
+      const match = /^\s*q\s*=\s*([0-9.]+)\s*$/.exec(piece);
+      if (match) q = Number(match[1]);
+    }
+    qualities.set(name, Number.isFinite(q) ? q : 0);
+  }
+  const quality = (name) => (qualities.has(name) ? qualities.get(name) : (qualities.has('*') ? qualities.get('*') : 0));
+  const br = quality('br');
+  const gz = quality('gzip');
+  if (br > 0 && br >= gz) return 'br';
+  if (gz > 0) return 'gzip';
+  return '';
+}
+
+async function compressedStatic(filePath, info, encoding) {
+  if (encoding === 'br' && info.size > 512 * 1024) encoding = 'gzip';
+  const key = `${filePath}:${info.size}:${Math.floor(info.mtimeMs)}:${encoding}`;
+  const cached = staticCompressedCache.get(key);
+  if (cached) return cached;
+  const raw = await readFile(filePath);
+  const body = encoding === 'br'
+    ? await brotliAsync(raw, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 5 } })
+    : await gzipAsync(raw, { level: 6 });
+  if (staticCompressedCache.size >= 40) staticCompressedCache.delete(staticCompressedCache.keys().next().value);
+  staticCompressedCache.set(key, body);
+  return body;
+}
+
 async function serveStatic(req, res, pathname) {
   let rel = decodeURIComponent(pathname);
   if (rel.endsWith('/')) rel += 'index.html';
@@ -93,6 +139,22 @@ async function serveStatic(req, res, pathname) {
     return;
   }
   const ext = path.extname(filePath).toLowerCase();
+  const encoding = COMPRESSIBLE_EXT.has(ext) && info.size >= 1024 && info.size <= STATIC_COMPRESS_LIMIT && req.method !== 'HEAD' ? preferredStaticEncoding(req) : '';
+  if (encoding) {
+    try {
+      const compressed = await compressedStatic(filePath, info, encoding);
+      res.writeHead(200, {
+        'Content-Type': MIME[ext] || 'application/octet-stream',
+        'Content-Length': compressed.byteLength,
+        'Content-Encoding': encoding,
+        'Vary': 'Accept-Encoding',
+        'Cache-Control': ext === '.epk' || ext === '.js' ? 'public, max-age=3600' : 'no-cache',
+        'X-Content-Type-Options': 'nosniff'
+      });
+      res.end(compressed);
+      return;
+    } catch {}
+  }
   // Stream static files so large game/runtime assets are not loaded into memory per request.
   const stream = createReadStream(filePath);
   stream.on('error', () => {
@@ -180,12 +242,10 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (url.pathname === '/favicon.ico') {
-      try {
-        const icon = await readFile(path.join(ROOT, 'favicon.png'));
-        res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': icon.length });
-        res.end(icon);
-        return;
-      } catch {}
+      // Do not send the 1.4 MB site logo for a browser's automatic favicon probe.
+      res.writeHead(200, { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Content-Length': Buffer.byteLength(TINY_ICON_SVG), 'Cache-Control': 'public, max-age=86400' });
+      res.end(req.method === 'HEAD' ? undefined : TINY_ICON_SVG);
+      return;
     }
     await serveStatic(req, res, url.pathname);
   } catch (error) {
