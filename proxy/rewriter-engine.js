@@ -1,5 +1,5 @@
 /*
- * Web Proxy 13.4 experimental WebAssembly rewriter engine.
+ * Web Proxy 13.5 experimental WebAssembly rewriter engine.
  *
  * This module is lazy-loaded by diagnostics only. It is NOT the production server rewriter:
  * the stable 13.3 JavaScript rewriter in netlify/functions/web.mjs remains the production

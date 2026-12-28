@@ -1,5 +1,5 @@
 'use strict';
-// Real-browser smoke test for the Web Proxy 13.4 UI using Playwright.
+// Real-browser smoke test for the Web Proxy 13.5 UI using Playwright.
 // - Serves the real site with proxy-server.mjs on a test port.
 // - Mocks ONLY /api/web responses (health, page navigations and diagnostics) so the UI can be
 //   tested deterministically. Live website tests are run separately and are not mocked.
@@ -18,7 +18,7 @@ const PAGE_PATH = '/proxy/';
 const MOCK_HEALTH = {
   ok: true,
   service: 'Code Maths Web Proxy',
-  version: '13.4',
+  version: '13.5',
   enabled: true,
   policy: { mode: 'general', allowlistMode: false, blockAdult: true, blockMalicious: true, blockDangerousDownloads: true, note: 'heuristic' },
   allowlist: { custom: false, hosts: ['archive.org', 'cinesrc.st', 'vidsrc.ir', 'vidsrc2.ru', 'vidsrc.sh'] },
@@ -76,7 +76,7 @@ function handleWebRoute(route) {
     return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': '*' }, body: JSON.stringify(MOCK_HEALTH) });
   }
   if (url.searchParams.get('__proxy_shim') === '1') {
-    return route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', headers: { 'Access-Control-Allow-Origin': '*', 'X-Proxy-Cache': 'BYPASS' }, body: "(function(){window.__cmProxyShim=true;XMLHttpRequest;SharedWorker;NativeWebSocket;NativeRTCPeerConnection;var u='?__proxy_cookie=1';window.addEventListener('error',function(){parent.postMessage({source:'cm-proxy',type:'cm-proxy-error',message:'mock'},'*');});window.parent.postMessage({source:'cm-proxy',type:'cm-proxy-rendered',url:location.href,title:'Mock shim',readyState:'complete',bodyTextLength:12,elementCount:3,scripts:1,images:0},'*');})();" });
+    return route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', headers: { 'Access-Control-Allow-Origin': '*', 'X-Proxy-Cache': 'BYPASS' }, body: "(function(){window.__cmProxyShim=true;XMLHttpRequest;SharedWorker;NativeWebSocket;NativeRTCPeerConnection;unwrapCurrentProxyUrl;rewriteSrcsetValue;rewriteCssValueText;var u='?__proxy_cookie=1';window.addEventListener('error',function(){parent.postMessage({source:'cm-proxy',type:'cm-proxy-error',message:'mock'},'*');});window.parent.postMessage({source:'cm-proxy',type:'cm-proxy-rendered',url:location.href,title:'Mock shim',readyState:'complete',bodyTextLength:12,elementCount:3,scripts:1,images:0},'*');})();" });
   }
   if (url.searchParams.get('suggest') === '1') {
     const q = url.searchParams.get('q') || '';
@@ -589,7 +589,7 @@ async function scenarioDiagnostics(browser) {
   await page.click('#runDiagBtn');
   await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed '), null, { timeout: 15000 });
   const status = await page.locator('#diagStatus').textContent();
-  assert.match(status, /Completed 63 checks/);
+  assert.match(status, /Completed 64 checks/);
   assert.match(status, /live HTTP requests through the selected proxy route/);
   assert.match(status, /browser capability checks/);
   assert.match(status, /WARP gateway health check/);
@@ -624,7 +624,7 @@ async function scenarioDiagnostics(browser) {
   const shimRow = findRow('Compatibility shim');
   assert.ok(shimRow && shimRow[0].includes('✓'), 'Compatibility shim row passes');
   assert.equal(shimRow[10], 'live'); assert.equal(shimRow[11], 'proxy');
-  assert.match(shimRow[3], /v13\.4 hooks Supported/);
+  assert.match(shimRow[3], /v13.5 hooks Supported/);
   const rewriteRow = findRow('HTML rewrite header');
   assert.ok(rewriteRow && rewriteRow[0].includes('✓'), 'HTML rewrite header row passes');
   assert.equal(rewriteRow[10], 'live'); assert.equal(rewriteRow[11], 'proxy');
@@ -712,7 +712,7 @@ async function scenarioDiagnostics(browser) {
   assert.equal(httpRow[1], 'http://example.com/');
   const backendRow = findRow('Backend health');
   assert.ok(backendRow && backendRow[0].includes('✓'), 'backend health row passes');
-  assert.match(backendRow[2], /Code Maths Web Proxy v13.4/);
+  assert.match(backendRow[2], /Code Maths Web Proxy v13.5/);
   const dnsRow = findRow('DNS resolution');
   assert.ok(dnsRow && dnsRow[0].includes('✓'), 'DNS inspection row passes');
   assert.match(dnsRow[2], /example\.com → validated \(\d+ records?\)/);
@@ -766,13 +766,13 @@ async function scenarioDiagnostics(browser) {
   await page.click('#copyAllowlistReportBtn');
   await page.waitForFunction(() => document.getElementById('toast').textContent === 'Allowlist report copied');
   const allowClipboard = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
-  assert.match(allowClipboard, /CODE MATHS — WEB PROXY 13\.4 SCHOOL \/ MANAGED-NETWORK ALLOWLIST REPORT/);
+  assert.match(allowClipboard, /CODE MATHS — WEB PROXY 13\.5 SCHOOL \/ MANAGED-NETWORK ALLOWLIST REPORT/);
   const allowDownloadPromise = page.waitForEvent('download');
   await page.click('#downloadAllowlistBtn');
   const allowDownload = await allowDownloadPromise;
   assert.match(allowDownload.suggestedFilename(), /^code-maths-school-allowlist-.*\.txt$/);
 
-  // Web Proxy 13.4: transport status, lazy WASM rewriter self-test, lazy graphics diagnostics.
+  // Web Proxy 13.5: transport status, lazy WASM rewriter self-test, lazy graphics diagnostics.
   await page.click('#transportDiagBtn');
   await page.waitForSelector('#techDiagBox:not(.hidden)');
   const transportText = await page.locator('#techDiagOutput').textContent();
@@ -823,11 +823,11 @@ async function scenarioDiagnostics(browser) {
   let compareText = await page.locator('#diagCompareOutput').textContent();
   assert.match(compareText, /Comparing latest run/);
   assert.match(compareText, /security, 8 checks/);
-  assert.match(compareText, /0 status changes, 0 new, 55 removed/);
+  assert.match(compareText, /0 status changes, 0 new, 56 removed/);
   await page.click('#diagGroups [data-diag-group="all"]');
   assert.equal(await page.locator('#runGroupBtn').textContent(), 'Run all tests');
   await page.click('#runDiagBtn');
-  await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed 63 checks'), null, { timeout: 15000 });
+  await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed 64 checks'), null, { timeout: 15000 });
   await page.click('#runDiagBtn');
   await page.waitForFunction(() => JSON.parse(sessionStorage.getItem('cm.proxy.diagSnapshots.v1') || '[]').length >= 4, null, { timeout: 15000 });
   await page.click('#compareDiagBtn');
@@ -839,7 +839,7 @@ async function scenarioDiagnostics(browser) {
   const download = await downloadPromise;
   assert.match(download.suggestedFilename(), /^code-maths-proxy-diagnostics-.*\.json$/);
   const exported = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
-  assert.equal(exported.health.version, '13.4');
+  assert.equal(exported.health.version, '13.5');
   assert.ok(exported.rows.length >= 63, 'exported diagnostics include every row');
   assert.ok(exported.rows.some((row) => String(row.test).startsWith('HTML')));
   assert.equal(/\b(?:\d{1,3}\.){3}\d{1,3}\b/.test(JSON.stringify(exported)), false, 'exported diagnostics redact resolved IP addresses');
@@ -1150,7 +1150,7 @@ async function scenarioWarp(browser) {
   await page.click('#runDiagBtn');
   await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed '), null, { timeout: 20000 });
   const status = await page.locator('#diagStatus').textContent();
-  assert.match(status, /Completed 63 checks/);
+  assert.match(status, /Completed 64 checks/);
   const rows = await page.locator('#diagnosticsBody tr').evaluateAll((trs) => trs.map((tr) => [...tr.children].map((td) => td.textContent.trim())));
   const warpRow = rows.find((row) => row[0].startsWith('WARP gateway'));
   assert.ok(warpRow, 'diagnostics includes a WARP row');
@@ -1289,7 +1289,7 @@ async function scenarioShim(browser) {
   await page.waitForFunction(() => document.getElementById('addressInput').value === 'https://example.test/shim-route/', null, { timeout: 8000 });
   const result = await page.evaluate(() => ({ shim: window.__shimTest, address: document.getElementById('addressInput').value }));
   assert.match(result.shim.anchorAttr, /\/api\/web\?url=.*example\.test%2Fdynamic-link/, 'anchor href setter is proxied');
-  assert.equal(result.shim.anchorProp, 'https://example.test/dynamic-link', 'anchor href getter returns the upstream URL');
+  assert.match(result.shim.anchorProp, /\/api\/web\?url=.*example\.test%2Fdynamic-link/, 'anchor href getter keeps the proxied URL so site routers cannot navigate to the upstream origin');
   assert.equal(result.shim.meta, 'https://example.test/shim-route/', 'pushState updates the virtual URL without reloading');
   assert.ok(result.shim.base.endsWith('/shim-route/'), 'base href follows the virtual SPA URL');
   assert.ok(result.shim.location.includes(encodeURIComponent('https://example.test/shim-page')), 'iframe document URL stays on the proxy document');

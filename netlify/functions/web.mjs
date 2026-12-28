@@ -82,8 +82,8 @@ const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 200;
 const RETRY_DELAY_MAX_MS = 1500;
 const ALLOWED_PORTS = new Set(['80', '443']);
-const PROXY_VERSION = '13.4';
-const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36 CodeMathsProxy/13.4';
+const PROXY_VERSION = '13.5';
+const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36 CodeMathsProxy/13.5';
 // Netlify Functions publish a 20 MB streamed-response limit. Keep a small safety margin so a
 // large response is rejected by the proxy before Netlify can cut it off mid-stream.
 const SERVERLESS_STREAM_LIMIT_BYTES = 19 * 1024 * 1024;
@@ -1278,6 +1278,19 @@ function rewriteSrcset(value, baseUrl, endpoint, siteToken = '', tokenHost = hos
   return candidates.join(', ');
 }
 
+// ES import maps require a prefix mapping value (key ending in "/") to be a URL that ends
+// in "/". A normal ?url=... proxy URL cannot satisfy that, so prefix mappings use this
+// path-based form: <endpoint>/p/<token>/<base64url(upstream prefix)>/ and the suffix is
+// appended by the browser. The backend decodes the validated prefix and remaining path back
+// into one upstream URL, so the resulting request keeps the normal SSRF/token checks.
+function proxyPrefixUrl(endpoint, absolutePrefixUrl, siteToken = '') {
+  const ep = String(endpoint || '').split('?')[0].replace(/\/+$/, '');
+  if (!ep || !absolutePrefixUrl) return '';
+  const tokenPart = siteToken ? encodeURIComponent(siteToken) : '~';
+  let encoded = '';
+  try { encoded = Buffer.from(String(absolutePrefixUrl), 'utf8').toString('base64url'); } catch { return ''; }
+  return `${ep}/p/${tokenPart}/${encoded}/`;
+}
 function rewriteImportMap(map, finalUrl, endpoint, siteToken = '', tokenHost = hostOfUrl(finalUrl)) {
   if (!map || typeof map !== 'object' || Array.isArray(map)) return map;
   const rewriteMapValue = (value) => {
@@ -1286,7 +1299,10 @@ function rewriteImportMap(map, finalUrl, endpoint, siteToken = '', tokenHost = h
     const trimmed = value.trim();
     if (trimmed && /^(?:\.{1,2}\/|\/|https?:)/i.test(trimmed)) {
       const abs = absolutize(finalUrl.href, trimmed);
-      if (abs) return makeProxyUrl(endpoint, abs, siteToken, tokenHost);
+      if (abs) {
+        const hostToken = siteToken && hostOfUrl(abs) === String(tokenHost || '').toLowerCase().replace(/\.$/, '') ? siteToken : '';
+        return makeProxyUrl(endpoint, abs, hostToken, tokenHost);
+      }
     }
     return value;
   };
@@ -1294,7 +1310,27 @@ function rewriteImportMap(map, finalUrl, endpoint, siteToken = '', tokenHost = h
     if (!entries || typeof entries !== 'object') return;
     const keys = Object.keys(entries);
     for (const key of keys) {
-      const mapped = rewriteMapValue(entries[key]);
+      const rawValue = entries[key];
+      if (key.endsWith('/') && typeof rawValue === 'string') {
+        const trimmed = rawValue.trim();
+        if (trimmed && /^(?:\.{1,2}\/|\/|https?:)/i.test(trimmed)) {
+          const abs = absolutize(finalUrl.href, trimmed);
+          if (abs) {
+            const withSlash = abs.endsWith('/') ? abs : abs + '/';
+            const hostToken = siteToken && hostOfUrl(withSlash) === String(tokenHost || '').toLowerCase().replace(/\.$/, '') ? siteToken : '';
+            const prefixUrl = proxyPrefixUrl(endpoint, withSlash, hostToken);
+            if (prefixUrl) {
+              const newKey = /^(?:\.{1,2}\/|\/|https?:)/i.test(key) ? (proxyPrefixUrl(endpoint, absolutize(finalUrl.href, key) || withSlash, hostToken) || key) : key;
+              if (newKey !== key) delete entries[key];
+              entries[newKey] = prefixUrl;
+              continue;
+            }
+          }
+        }
+        entries[key] = rawValue;
+        continue;
+      }
+      const mapped = rewriteMapValue(rawValue);
       // URL-like keys resolve against the document URL too. Rewriting them keeps direct URL
       // imports matching after rewriteJsImports changes those imports to proxy URLs.
       if (/^(?:\.{1,2}\/|\/|https?:)/i.test(key)) {
@@ -1949,6 +1985,11 @@ function rewriteTag(tag, state, endpoint, finalUrl) {
     return `${prefix}${rewritten === value ? value : `"${rewritten}"`}`;
   };
 
+  if (tagName === 'img' && !/\bcrossorigin\s*=/i.test(out)) {
+    // Load proxied images in CORS mode so canvas/WebGL texture uploads are not tainted in the
+    // sandboxed opaque-origin iframe. The proxy answers image requests with ACAO: *.
+    out = out.replace(/^<\s*img/i, (m) => `${m} crossorigin="anonymous"`);
+  }
   if (tagName === 'form') {
     const actionMatch = /\baction\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(out);
     let target = state.baseHref;
@@ -2281,10 +2322,42 @@ try {
     if (u && /^https?:/i.test(u)) notify({ source: 'cm-proxy', type: 'cm-proxy-url', url: u });
   }
   function isProxied(u){ return u === endpoint || u.indexOf(endpoint + '?') === 0 || u.indexOf(endpoint + '&') === 0; }
+  // Some scripts build URLs from location.pathname + location.search or pass location.href back
+  // into history/fetch. In the opaque sandbox those read the proxy endpoint (/api/web?url=...),
+  // so recognize proxy-shaped values and recover the real upstream URL before rewriting again.
+  function unwrapCurrentProxyUrl(v){
+    try {
+      if (v == null) return '';
+      var s = String(v);
+      if (!s) return '';
+      var locPath = '';
+      try { locPath = location.pathname || ''; } catch(e){}
+      if (!locPath) return '';
+      var locOrigin = '';
+      try { locOrigin = location.origin || ''; } catch(e){}
+      var locHref = '';
+      try { locHref = location.href || ''; } catch(e){}
+      var candidate = null;
+      if (s === locHref || s.indexOf(locPath + '?') === 0 || s.indexOf(locPath + '&') === 0) {
+        candidate = new URL(s, locOrigin || location.href);
+      } else if (s.slice(0, 7) === 'http://' || s.slice(0, 8) === 'https://' || s.slice(0, 2) === '//') {
+        candidate = new URL(s.slice(0, 2) === '//' ? 'http:' + s : s);
+      }
+      if (!candidate || candidate.pathname !== locPath) return '';
+      var original = candidate.searchParams ? candidate.searchParams.get('url') : '';
+      if (!original || (original.slice(0, 7) !== 'http://' && original.slice(0, 8) !== 'https://')) return '';
+      var upOrigin = '';
+      try { upOrigin = new URL(pageUrl() || base()).origin; } catch(e){}
+      if (candidate.origin !== location.origin && candidate.origin !== upOrigin) return '';
+      return original;
+    } catch(e){ return ''; }
+  }
   function unproxify(v){
     try {
       var s = String(v);
       if (isProxied(s)) { var parsed = new URL(s, location.href); var original = parsed.searchParams.get('url'); if (original) return original; }
+      var unwrapped = unwrapCurrentProxyUrl(s);
+      if (unwrapped) return unwrapped;
     } catch(e){}
     return v;
   }
@@ -2328,6 +2401,14 @@ try {
     if (v == null) return v;
     var s = String(v);
     if (!s || /^(#|data:|blob:|javascript:|mailto:|tel:|about:|vbscript:)/i.test(s)) return v;
+    var proxyShaped = unwrapCurrentProxyUrl(s);
+    if (proxyShaped) {
+      var locPath0 = '';
+      try { locPath0 = location.pathname || ''; } catch(e){}
+      if (s === location.href || isProxied(s)) return s;
+      if (locPath0 && s.indexOf(locPath0 + '?') === 0) return (location.origin || '') + s;
+      return endpoint + '?url=' + encodeURIComponent(proxyShaped);
+    }
     s = remapProxyOrigin(s);
     var a = abs(s);
     if (!a || !/^https?:/i.test(a)) return v;
@@ -2349,6 +2430,42 @@ try {
       } catch(e){}
     }
     return endpoint + '?url=' + encodeURIComponent(a) + tokenSuffix + refSuffix + mirroredSearchParams(a);
+  }
+  function rewriteSrcsetValue(value, withRef){
+    var text = String(value == null ? '' : value);
+    var candidates = [];
+    var len = text.length;
+    var i = 0;
+    function isSpaceChar(ch){ var c = ch.charCodeAt(0); return c === 32 || c === 9 || c === 13 || c === 10 || c === 12; }
+    while (i < len) {
+      while (i < len && (isSpaceChar(text.charAt(i)) || text.charAt(i) === ',')) i++;
+      if (i >= len) break;
+      var start = i;
+      while (i < len && !isSpaceChar(text.charAt(i))) i++;
+      var url = text.slice(start, i);
+      var descriptor = '';
+      if (url.charAt(url.length - 1) === ',') {
+        while (url.charAt(url.length - 1) === ',') url = url.slice(0, -1);
+      } else {
+        while (i < len && isSpaceChar(text.charAt(i))) i++;
+        var descStart = i;
+        var depth = 0;
+        while (i < len) {
+          var ch = text.charAt(i);
+          if (ch === '(') depth++;
+          else if (ch === ')' && depth > 0) depth--;
+          else if (ch === ',' && depth === 0) break;
+          i++;
+        }
+        descriptor = text.slice(descStart, i).replace(/ +/g, ' ').trim();
+        if (i < len && text.charAt(i) === ',') i++;
+      }
+      if (!url) continue;
+      var finalUrl = url;
+      try { if (!/^(#|data:|blob:|javascript:|mailto:|tel:|about:|vbscript:)/i.test(url)) finalUrl = proxify(url, withRef); } catch(e){}
+      candidates.push(finalUrl + (descriptor ? ' ' + descriptor : ''));
+    }
+    return candidates.join(', ');
   }
   function makeStore(){
     var m = Object.create(null);
@@ -2766,7 +2883,7 @@ try {
 
   // Dynamic DOM URLs (img.src = '/x.png' etc.) resolve against the upstream base, which would
   // bypass the proxy; route property/attribute assignments through it instead.
-  function hookProp(ctorName, prop, withRef){
+  function hookProp(ctorName, prop, withRef, transform, keepProxiedGetter){
     try {
       var C = window[ctorName];
       if (!C || !C.prototype) return;
@@ -2775,36 +2892,264 @@ try {
       Object.defineProperty(C.prototype, prop, {
         configurable: true,
         enumerable: d.enumerable,
-        get: function(){ return unproxify(d.get.call(this)); },
-        set: function(v){ var mapped = v; try { mapped = proxify(v, withRef); } catch(e){} return d.set.call(this, mapped); }
+        get: function(){ var v = d.get.call(this); try { return keepProxiedGetter ? v : unproxify(v); } catch(e){ return v; } },
+        set: function(v){ var mapped = v; try { mapped = transform ? transform.call(this, v) : proxify(v, withRef); } catch(e){} return d.set.call(this, mapped); }
       });
     } catch(e){}
   }
-  hookProp('HTMLImageElement', 'src');
+  // Proxied images are served with Access-Control-Allow-Origin: *, so load them in CORS mode.
+  // An opaque-origin sandbox frame otherwise marks canvas/WebGL textures as cross-origin tainted
+  // (texSubImage2D SecurityError in Three.js games).
+  function prepareCorsImage(el){
+    try {
+      if (el && el.crossOrigin !== 'anonymous') { el.crossOrigin = 'anonymous'; }
+    } catch(e){}
+  }
+  hookProp('HTMLImageElement', 'src', false, function(v){ prepareCorsImage(this); return proxify(v, false); });
+  hookProp('HTMLImageElement', 'srcset', false, function(v){ prepareCorsImage(this); return rewriteSrcsetValue(v); });
   hookProp('HTMLScriptElement', 'src');
   hookProp('HTMLLinkElement', 'href');
+  hookProp('HTMLLinkElement', 'imageSrcset', false, function(v){ return rewriteSrcsetValue(v); });
   hookProp('HTMLIFrameElement', 'src', true);
   hookProp('HTMLSourceElement', 'src');
+  hookProp('HTMLSourceElement', 'srcset', false, function(v){ return rewriteSrcsetValue(v); });
   hookProp('HTMLMediaElement', 'src');
   hookProp('HTMLTrackElement', 'src');
   hookProp('HTMLVideoElement', 'poster');
-  hookProp('HTMLAnchorElement', 'href');
-  hookProp('HTMLAreaElement', 'href');
+  // Anchor/area .href getters keep the proxied URL. Site routers often read a link's .href
+  // and assign it to location; an unproxified getter would send the sandbox frame straight to
+  // the upstream origin (which then refuses to connect because of X-Frame-Options/CSP).
+  hookProp('HTMLAnchorElement', 'href', false, null, true);
+  hookProp('HTMLAreaElement', 'href', false, null, true);
+  function rewriteCssValueText(css, withRef){
+    try {
+      return String(css == null ? '' : css).replace(/url\\(([^)]*)\\)/gi, function(m, inner){
+        var raw = String(inner).trim();
+        var quote = '';
+        if (raw.length > 1 && (raw.charAt(0) === '"' || raw.charAt(0) === "'") && raw.charAt(raw.length - 1) === raw.charAt(0)) { quote = raw.charAt(0); raw = raw.slice(1, -1); }
+        if (!raw || raw.charAt(0) === '#' || /^(data:|blob:|about:|javascript:|vbscript:)/i.test(raw)) return m;
+        var mapped = proxify(raw, withRef);
+        if (mapped === raw) return m;
+        return 'url(' + quote + mapped + quote + ')';
+      });
+    } catch(e){ return css; }
+  }
+  function rewriteElementAttrValue(tagName, key, value){
+    try {
+      if (key === 'srcset' || key === 'imagesrcset' || key === 'data-srcset' || key === 'data-lazy-srcset') return rewriteSrcsetValue(value, tagName === 'IFRAME');
+      if (tagName === 'BASE') return value;
+      if (key === 'style') return rewriteCssValueText(value, false);
+      if (key === 'data') return (tagName === 'OBJECT' || tagName === 'EMBED') ? proxify(value) : value;
+      if (key === 'xlink:href' || key === 'xlink:src' || key === 'src' || key === 'href' || key === 'poster' || key === 'data-src' || key === 'data-href' || key === 'data-original' || key === 'data-lazy-src' || key === 'formaction' || key === 'background') {
+        return proxify(value, tagName === 'IFRAME' && key === 'src');
+      }
+    } catch(e){}
+    return value;
+  }
   try {
-    var nativeSetAttribute = Element.prototype.setAttribute;
+    if (window.CSSStyleDeclaration && CSSStyleDeclaration.prototype) {
+      var nativeSetProperty = CSSStyleDeclaration.prototype.setProperty;
+      if (typeof nativeSetProperty === 'function') {
+        CSSStyleDeclaration.prototype.setProperty = function(prop, value, priority){
+          try { if (typeof value === 'string' && value.indexOf('url(') !== -1) value = rewriteCssValueText(value, false); } catch(e){}
+          return nativeSetProperty.call(this, prop, value, priority);
+        };
+      }
+      var cssProps = ['background','backgroundImage','borderImage','borderImageSource','borderImageSource','listStyleImage','mask','maskImage','webkitMaskImage','WebkitMask','WebkitMaskImage','WebkitMaskBoxImageSource','content','cursor'];
+      for (var ci = 0; ci < cssProps.length; ci++) {
+        (function(prop){
+          try {
+            var desc = Object.getOwnPropertyDescriptor(CSSStyleDeclaration.prototype, prop);
+            if (desc && desc.set) {
+              Object.defineProperty(CSSStyleDeclaration.prototype, prop, {
+                configurable: true,
+                enumerable: desc.enumerable,
+                get: function(){ return desc.get.call(this); },
+                set: function(v){ try { if (typeof v === 'string' && v.indexOf('url(') !== -1) v = rewriteCssValueText(v, false); } catch(e){} return desc.set.call(this, v); }
+              });
+              return;
+            }
+            if (desc) return;
+            var cssName = prop.replace(/([A-Z])/g, '-$1').toLowerCase();
+            if (cssName.indexOf('webkit-') === 0) cssName = '-' + cssName;
+            Object.defineProperty(CSSStyleDeclaration.prototype, prop, {
+              configurable: true,
+              enumerable: true,
+              get: function(){ try { return this.getPropertyValue(cssName); } catch(e){ return ''; } },
+              set: function(v){ try { if (typeof v === 'string' && v.indexOf('url(') !== -1) v = rewriteCssValueText(v, false); this.setProperty(cssName, v); } catch(e){} }
+            });
+          } catch(e){}
+        })(cssProps[ci]);
+      }
+      try {
+        var cssTextDesc = Object.getOwnPropertyDescriptor(CSSStyleDeclaration.prototype, 'cssText');
+        if (cssTextDesc && cssTextDesc.set) {
+          Object.defineProperty(CSSStyleDeclaration.prototype, 'cssText', {
+            configurable: true,
+            enumerable: cssTextDesc.enumerable,
+            get: function(){ return cssTextDesc.get.call(this); },
+            set: function(v){ try { if (typeof v === 'string' && v.indexOf('url(') !== -1) v = rewriteCssValueText(v, false); } catch(e){} return cssTextDesc.set.call(this, v); }
+          });
+        }
+      } catch(e){}
+    }
+  } catch(e){}
+  var nativeSetAttribute = Element.prototype.setAttribute;
+  try {
     Element.prototype.setAttribute = function(name, value){
       var key = String(name).toLowerCase();
       var tagName = this && this.tagName ? String(this.tagName).toUpperCase() : '';
-      if (tagName !== 'BASE' && (key === 'src' || key === 'href' || key === 'poster' || key === 'data-src' || key === 'data-href')) {
-        try { value = proxify(value, tagName === 'IFRAME' && key === 'src'); } catch(e){}
-      }
+      value = rewriteElementAttrValue(tagName, key, value);
       return nativeSetAttribute.call(this, name, value);
     };
   } catch(e){}
   try {
-    var nativeInsertBefore = Node.prototype.insertBefore;
-    // Keep native DOM methods untouched; scripts still create elements with proxied attributes above.
-    void nativeInsertBefore;
+    var nativeSetAttributeNS = Element.prototype.setAttributeNS;
+    if (typeof nativeSetAttributeNS === 'function') {
+      Element.prototype.setAttributeNS = function(ns, name, value){
+        var key = String(name).toLowerCase();
+        var tagName = this && this.tagName ? String(this.tagName).toUpperCase() : '';
+        if (key === 'xlink:href' || key === 'xlink:src' || key.slice(-5) === ':href') { try { value = proxify(value); } catch(e){} }
+        else value = rewriteElementAttrValue(tagName, key, value);
+        return nativeSetAttributeNS.call(this, ns, name, value);
+      };
+    }
+  } catch(e){}
+  function rewriteTreeUrls(root){
+    try {
+      if (!root || (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11)) return;
+      var attrNames = ['src','href','xlink:href','xlink:src','poster','srcset','imagesrcset','data-srcset','data-lazy-srcset','data-src','data-href','data-original','data-lazy-src','formaction','background','style','data'];
+      var nodes = [];
+      if (root.nodeType === 1) nodes.push(root);
+      if (root.querySelectorAll) {
+        var list = root.querySelectorAll('[src],[href],[xlink\\:href],[poster],[srcset],[imagesrcset],[data-srcset],[data-src],[data-href],[data-original],[formaction],[background],[style],[data]');
+        for (var qi = 0; qi < list.length && qi < 1500; qi++) nodes.push(list[qi]);
+      }
+      for (var ni = 0; ni < nodes.length; ni++) {
+        var el = nodes[ni];
+        if (!el || el.nodeType !== 1) continue;
+        var tag = String(el.tagName || '').toUpperCase();
+        if (tag === 'BASE') continue;
+        if (tag === 'TEMPLATE' && el.content) { rewriteTreeUrls(el.content); continue; }
+        if (tag === 'IMG') {
+          try { if (!el.hasAttribute('crossorigin')) nativeSetAttribute.call(el, 'crossorigin', 'anonymous'); } catch(e){}
+        }
+        if (tag === 'STYLE') {
+          var cssTextNow = el.textContent || '';
+          if (cssTextNow.indexOf('url(') !== -1) {
+            var cssTextNew = rewriteCssValueText(cssTextNow, false);
+            if (cssTextNew !== cssTextNow) el.textContent = cssTextNew;
+          }
+          continue;
+        }
+        for (var ai = 0; ai < attrNames.length; ai++) {
+          var key = attrNames[ai];
+          if (!el.hasAttribute || !el.hasAttribute(key)) continue;
+          var old = el.getAttribute(key);
+          var nv = rewriteElementAttrValue(tag, key, old);
+          if (nv !== old) { try { nativeSetAttribute.call(el, key, nv); } catch(e){} }
+        }
+      }
+    } catch(e){}
+  }
+  // Rewrite HTML strings before the browser parses them. Setting innerHTML with raw upstream
+  // URLs lets the parser start image/SVG requests (and apply CSS urls) before a
+  // MutationObserver callback could rewrite the inserted nodes, leaking direct requests.
+  var nativeInnerHtmlDesc = null;
+  try { nativeInnerHtmlDesc = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML'); } catch(e){}
+  function rewriteHtmlFragmentString(html){
+    try {
+      if (!nativeInnerHtmlDesc || !nativeInnerHtmlDesc.set || !nativeInnerHtmlDesc.get) return html;
+      if (!window.HTMLTemplateElement) return html;
+      var source = String(html);
+      if (source.length > 500000 || source.indexOf('<') === -1) return html;
+      var tpl = document.createElement('template');
+      nativeInnerHtmlDesc.set.call(tpl, source);
+      rewriteTreeUrls(tpl.content);
+      return nativeInnerHtmlDesc.get.call(tpl);
+    } catch(e){ return html; }
+  }
+  try {
+    if (nativeInnerHtmlDesc && nativeInnerHtmlDesc.set && nativeInnerHtmlDesc.get) {
+      Object.defineProperty(Element.prototype, 'innerHTML', {
+        configurable: true,
+        enumerable: nativeInnerHtmlDesc.enumerable,
+        get: nativeInnerHtmlDesc.get,
+        set: function(v){
+          var next = v;
+          try { next = rewriteHtmlFragmentString(v); } catch(e){}
+          return nativeInnerHtmlDesc.set.call(this, next);
+        }
+      });
+    }
+  } catch(e){}
+  try {
+    var outerHtmlDesc = Object.getOwnPropertyDescriptor(Element.prototype, 'outerHTML');
+    if (outerHtmlDesc && outerHtmlDesc.set) {
+      Object.defineProperty(Element.prototype, 'outerHTML', {
+        configurable: true,
+        enumerable: outerHtmlDesc.enumerable,
+        get: outerHtmlDesc.get,
+        set: function(v){ try { v = rewriteHtmlFragmentString(v); } catch(e){} return outerHtmlDesc.set.call(this, v); }
+      });
+    }
+  } catch(e){}
+  try {
+    var nativeInsertAdjacentHTML = Element.prototype.insertAdjacentHTML;
+    if (typeof nativeInsertAdjacentHTML === 'function') {
+      Element.prototype.insertAdjacentHTML = function(position, html){
+        try { html = rewriteHtmlFragmentString(html); } catch(e){}
+        return nativeInsertAdjacentHTML.call(this, position, html);
+      };
+    }
+  } catch(e){}
+  try {
+    if (window.HTMLTemplateElement && HTMLTemplateElement.prototype) {
+      var templateInner = Object.getOwnPropertyDescriptor(HTMLTemplateElement.prototype, 'innerHTML');
+      if (templateInner && templateInner.set && templateInner.get) {
+        Object.defineProperty(HTMLTemplateElement.prototype, 'innerHTML', {
+          configurable: true,
+          enumerable: templateInner.enumerable,
+          get: templateInner.get,
+          set: function(v){ try { v = rewriteHtmlFragmentString(v); } catch(e){} return templateInner.set.call(this, v); }
+        });
+      }
+    }
+  } catch(e){}
+  try {
+    if (window.Range && Range.prototype && typeof Range.prototype.createContextualFragment === 'function') {
+      var nativeCreateContextualFragment = Range.prototype.createContextualFragment;
+      Range.prototype.createContextualFragment = function(html){
+        try { html = rewriteHtmlFragmentString(html); } catch(e){}
+        return nativeCreateContextualFragment.call(this, html);
+      };
+    }
+  } catch(e){}
+  try {
+    if (window.MutationObserver && document.documentElement) {
+      var pendingRoots = [];
+      var pendingScheduled = false;
+      var observer = new MutationObserver(function(mutations){
+        try {
+          for (var mi = 0; mi < mutations.length; mi++) {
+            var m = mutations[mi];
+            if (m.type === 'childList') {
+              for (var ai = 0; ai < m.addedNodes.length; ai++) { var an = m.addedNodes[ai]; if (an && an.nodeType === 1) pendingRoots.push(an); }
+            } else if (m.type === 'attributes' && m.target && m.target.nodeType === 1) {
+              pendingRoots.push(m.target);
+            }
+          }
+          if (!pendingRoots.length || pendingScheduled) return;
+          pendingScheduled = true;
+          var flush = function(){
+            var roots = pendingRoots; pendingRoots = []; pendingScheduled = false;
+            for (var ri = 0; ri < roots.length && ri < 250; ri++) rewriteTreeUrls(roots[ri]);
+          };
+          if (typeof queueMicrotask === 'function') queueMicrotask(flush); else Promise.resolve().then(flush);
+        } catch(e){}
+      });
+      observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src','href','srcset','imagesrcset','poster','data-src','data-href','data-original','data-srcset','formaction','background','style'] });
+    }
   } catch(e){}
 
   // History: maintain a virtual upstream URL inside the sandboxed iframe. Push/replace never
@@ -2824,8 +3169,12 @@ try {
       var wrapper = function(state, title, url){
         var target = null;
         if (url != null && url !== '') {
-          var a = absPage(url);
-          if (a && /^https?:/i.test(a) && !isProxied(a)) target = a;
+          var logical = unwrapCurrentProxyUrl(url);
+          if (logical) target = logical;
+          else {
+            var a = absPage(url);
+            if (a && /^https?:/i.test(a) && !isProxied(a) && !unwrapCurrentProxyUrl(a)) target = a;
+          }
         }
         if (target) {
           if (name === 'pushState') {
@@ -2877,6 +3226,13 @@ try {
         setVirtualUrl(hmEntries[idx].url || pageUrl(), true);
       }
     });
+    window.addEventListener('hashchange', function(){
+      try {
+        var h = String(location.hash || '');
+        var u = String(pageUrl() || '').replace(/#.*$/, '') + h;
+        if (u && u !== pageUrl()) setVirtualUrl(u, true);
+      } catch(e){}
+    });
   } catch(e){}
   try { if (typeof DocumentFragment === 'undefined') {} } catch(e){}
 
@@ -2904,33 +3260,62 @@ try {
     }
   } catch(e){}
 
-  // Route clicks on anchors whose href came from script/DOM (and may not be rewritten) through
-  // the proxy. Use the bubble phase so page click handlers can still preventDefault for SPA
-  // routing. Only report navigation after the page had its chance to handle the click.
+  // Find the anchor even when it lives inside an open shadow root (for example YouTube's
+  // web components). Retargeted event.target stops at the shadow host, composedPath() does not.
+  function anchorFromEvent(e){
+    try {
+      if (e && typeof e.composedPath === 'function') {
+        var path = e.composedPath();
+        for (var i = 0; i < path.length; i++) {
+          var n = path[i];
+          if (n && n.nodeType === 1 && (n.tagName === 'A' || n.tagName === 'AREA')) return n;
+        }
+      }
+    } catch(err){}
+    var el = e && e.target;
+    while (el && el.nodeType === 1 && el.tagName !== 'A' && el.tagName !== 'AREA') el = el.parentNode;
+    return el && el.nodeType === 1 ? el : null;
+  }
+  function normalizeAnchorInEvent(e){
+    try {
+      if (!e) return;
+      var el = anchorFromEvent(e);
+      if (!el) return;
+      var raw = el.getAttribute('href');
+      if (raw == null || raw === '' || raw.charAt(0) === '#' || /^(javascript:|mailto:|tel:|data:|blob:|about:)/i.test(raw)) return;
+      if (isProxied(raw)) return;
+      var mapped = proxify(raw);
+      if (mapped !== raw) nativeSetAttribute.call(el, 'href', mapped);
+    } catch(err){}
+  }
+  // Capture-phase navigation for anchors. Page routers (for example Next.js on CrazyGames)
+  // often call preventDefault and then assign an upstream URL to location, which cannot be
+  // intercepted in an opaque sandbox and ends in a refused-to-connect error. Navigating the
+  // proxied href ourselves keeps every link click inside the proxy. Programmatic history/SPA
+  // navigation is still handled by hookHistory; only plain anchor activation uses this path.
+  document.addEventListener('auxclick', normalizeAnchorInEvent, true);
+  document.addEventListener('pointerdown', normalizeAnchorInEvent, true);
   document.addEventListener('click', function(e){
     try {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      var el = e.target;
-      while (el && el.nodeType === 1 && el.tagName !== 'A' && el.tagName !== 'AREA') el = el.parentNode;
+      var el = anchorFromEvent(e);
       if (!el || el.nodeType !== 1) return;
       var raw = el.getAttribute('href');
       if (raw == null || raw === '' || /^(#|javascript:|mailto:|tel:|data:|blob:|about:)/i.test(raw)) return;
-      var a = abs(raw);
-      if (!a || !/^https?:/i.test(a)) return;
-      if (isProxied(a)) {
-        if (!el.hasAttribute('download') && (!el.target || el.target === '_self')) notify({ source: 'cm-proxy', type: 'cm-proxy-nav-start' });
-        return;
-      }
+      var mapped = isProxied(raw) ? raw : proxify(raw);
+      if (!mapped || !/^https?:/i.test(mapped)) return;
+      if (el.hasAttribute('download')) { if (mapped !== raw) { try { nativeSetAttribute.call(el, 'href', mapped); } catch(err){} } return; }
       e.preventDefault();
-      var mappedUrl = endpoint + '?url=' + encodeURIComponent(a);
+      e.stopPropagation();
+      if (e.stopImmediatePropagation) e.stopImmediatePropagation();
       if (el.target && el.target !== '_self') {
-        try { window.open(mappedUrl, el.target || '_blank', 'noopener'); } catch(err) { location.assign(mappedUrl); }
+        try { window.open(mapped, el.target || '_blank', 'noopener'); } catch(err) { location.assign(mapped); }
       } else {
         notify({ source: 'cm-proxy', type: 'cm-proxy-nav-start' });
-        location.assign(mappedUrl);
+        location.assign(mapped);
       }
     } catch(err){}
-  }, false);
+  }, true);
   try { if (typeof DOMContentLoaded !== 'undefined') {} } catch(e){}
   function notifyRendered(){
     try {
@@ -2959,8 +3344,9 @@ try {
       var method = String(form.getAttribute('method') || 'get').toLowerCase();
       var rawAction = form.getAttribute('action') || base();
       var existingUrl = form.querySelector('input[name="url"]');
-      var a = abs(rawAction);
-      if (isProxied(rawAction)) {
+      var logicalAction = unwrapCurrentProxyUrl(rawAction);
+      var a = logicalAction || abs(rawAction);
+      if (!logicalAction && isProxied(rawAction)) {
         var unwrapped = unproxify(rawAction);
         if (unwrapped !== rawAction) a = unwrapped;
         else if (existingUrl && existingUrl.value) a = existingUrl.value;
@@ -4746,6 +5132,11 @@ async function handleProxyFetch(request, targetUrl, context, initialTarget = nul
   if (!['GET', 'HEAD'].includes(forwardMethod)) {
     const ct = request.headers.get('content-type');
     if (ct) headers['Content-Type'] = safeHeaderValue(ct);
+    // Browsers may send a compressed request body (for example YouTube's gzip JSON API POSTs).
+    // Pass the matching Content-Encoding so the upstream decodes the body instead of treating
+    // compressed bytes as plain JSON/text. Only known encodings are forwarded.
+    const reqEncoding = safeHeaderValue(request.headers.get('content-encoding') || '').toLowerCase();
+    if (/^(gzip|deflate|br|zstd)$/.test(reqEncoding)) headers['Content-Encoding'] = reqEncoding;
   }
   if (range) headers['Range'] = range;
   const pageReferrer = upstreamRefererForRequest(request, endpoint);
@@ -5137,6 +5528,38 @@ export async function handleWebProxy(request, context = {}) {
   if (!proxyEnabled()) {
     return json(503, { ok: false, error: 'The web proxy is disabled on this deployment (WEB_PROXY_ENABLED=false).', code: 'DISABLED' }, {}, origin);
   }
+  // Path-based prefix proxy for ES import-map prefix values (see proxyPrefixUrl).
+  if (url.pathname.startsWith('/api/web/p/') || url.pathname.startsWith('/.netlify/functions/web/p/')) {
+    if (method !== 'GET' && method !== 'HEAD') {
+      return json(405, { ok: false, error: 'Prefix module requests only support GET and HEAD.', code: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' }, origin);
+    }
+    try {
+      const marker = '/p/';
+      const markerIndex = url.pathname.indexOf(marker);
+      const endpointPath = url.pathname.slice(0, markerIndex);
+      const rest = url.pathname.slice(markerIndex + marker.length);
+      const first = rest.indexOf('/');
+      const second = first === -1 ? -1 : rest.indexOf('/', first + 1);
+      if (first === -1 || second === -1) throw new Error('bad prefix');
+      const tokenPart = rest.slice(0, first);
+      const encodedBase = rest.slice(first + 1, second);
+      const relPath = rest.slice(second + 1);
+      const siteToken = tokenPart === '~' ? '' : decodeURIComponent(tokenPart);
+      const baseUrl = Buffer.from(encodedBase, 'base64url').toString('utf8');
+      const parsedBase = new URL(baseUrl);
+      if ((parsedBase.protocol !== 'http:' && parsedBase.protocol !== 'https:') || !parsedBase.pathname.endsWith('/') || baseUrl.length > 4096) throw new Error('bad base');
+      const joined = new URL(relPath, parsedBase.href);
+      if (joined.origin !== parsedBase.origin) throw new Error('prefix escape');
+      joined.search = url.search || '';
+      const next = new URL(`${url.origin}${endpointPath}`);
+      next.searchParams.set('url', joined.href);
+      if (siteToken) next.searchParams.set('__ps', siteToken);
+      const init = { method, headers: request.headers, signal: request.signal };
+      return await handleWebProxy(new Request(next.href, init), context);
+    } catch {
+      return json(400, { ok: false, error: 'Invalid prefix module request.', code: 'INVALID_URL' }, {}, origin);
+    }
+  }
   if (process.env.WEB_PROXY_BENCHMARK === '1' && url.searchParams.get('__benchmark_reset') === '1') {
     if (method !== 'POST') return json(405, { ok: false, error: 'Benchmark reset requires POST.', code: 'METHOD_NOT_ALLOWED' }, { Allow: 'POST' }, origin);
     __resetProxyInternalState();
@@ -5378,7 +5801,8 @@ export async function handleWebProxy(request, context = {}) {
     try {
       const merged = new URL(targetUrl);
       for (const [key, value] of url.searchParams) {
-        if (key === 'url' || key === '__proxy_form') continue;
+        const lowerKey = key.toLowerCase();
+        if (key === 'url' || key === '__proxy_form' || lowerKey === '__ps' || lowerKey === '__ws' || lowerKey === '__ref' || lowerKey.startsWith('__proxy') || lowerKey.startsWith('__pw_')) continue;
         merged.searchParams.append(key, value);
       }
       targetUrl = merged.href;

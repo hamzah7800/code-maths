@@ -29,7 +29,7 @@ const healthRes = await handler(
 assert.equal(healthRes.status, 200);
 const health = await healthRes.json();
 assert.equal(health.ok, true);
-assert.equal(health.version, '13.4', 'health reports Web Proxy 13.4');
+assert.equal(health.version, '13.5', 'health reports Web Proxy 13.5');
 assert.equal(health.features.experimentalWasmRewriter, true);
 assert.equal(health.features.webglDiagnostics, true);
 assert.equal(health.features.wispV2, false);
@@ -164,4 +164,4 @@ assert.equal(nodeGpu.summary.canvas2d, 'unavailable');
 assert.match(nodeGpu.notes.join(' '), /no driver strings are spoofed/);
 assert.match(nodeGpu.notes.join(' '), /not a network transport/);
 
-console.log('Web Proxy 13.4 WASM/graphics/transport tests passed: real scalar+SIMD Rust/WASM kernels match JS fallback on edge fixtures, lazy load + JS fallback work, health reports honest HTTP-only transport status with no Wisp/Epoxy/Libcurl/Scramjet claims, and GPU diagnostics reports honest unavailable states without a browser.');
+console.log('Web Proxy 13.5 WASM/graphics/transport tests passed: real scalar+SIMD Rust/WASM kernels match JS fallback on edge fixtures, lazy load + JS fallback work, health reports honest HTTP-only transport status with no Wisp/Epoxy/Libcurl/Scramjet claims, and GPU diagnostics reports honest unavailable states without a browser.');

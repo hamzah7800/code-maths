@@ -1,6 +1,6 @@
-# Web Proxy 13.4 — external services, hosting and deployment
+# Web Proxy 13.5 — external services, hosting and deployment
 
-Web Proxy 13.4 keeps the normal Netlify `/api/web` HTTP proxy and adds six features:
+Web Proxy 13.5 keeps the normal Netlify `/api/web` HTTP proxy and adds six features:
 
 1. real WebSocket (`ws://` and `wss://`) relay
 2. WebRTC ICE/STUN/TURN support with external coturn UDP relay and browser data channels
@@ -12,9 +12,9 @@ Web Proxy 13.4 keeps the normal Netlify `/api/web` HTTP proxy and adds six featu
 **Netlify Functions are short-lived and cannot host WebSockets, a persistent WARP tunnel, wildcard service-worker origins or a TURN relay.** Netlify remains the normal HTTP proxy and fallback. The features below need services on a long-lived host that you control. No MDM, school network filter, DNS filter, administrator policy or DRM protection is bypassed.
 
 
-## Web Proxy 13.4 — WASM, transports and graphics compatibility
+## Web Proxy 13.5 — WASM, transports and graphics compatibility
 
-Web Proxy 13.4 keeps the validated 13.4 HTTP server architecture, SSRF/DNS-pinning/TLS/redirect/cookie/streaming protections and the stable server-side rewriter as the production path. It adds measured compatibility work without adding hosting requirements, environment variables, secrets, VPS dependencies or fake protocol support:
+Web Proxy 13.5 keeps the validated existing HTTP server architecture, SSRF/DNS-pinning/TLS/redirect/cookie/streaming protections and the stable server-side rewriter as the production path. It adds measured compatibility work without adding hosting requirements, environment variables, secrets, VPS dependencies or fake protocol support:
 
 - **Transport abstraction and status:** `proxy-lib/transport-status.mjs` reports HTTP as the only operational transport. Wisp v2, Epoxy and Libcurl require a persistent Wisp WebSocket backend; Netlify Functions cannot accept persistent upgrades and no Wisp backend is configured, so health/UI report them as `unsupported by deployment` / `unavailable`. No fake Wisp URL or UDP relay is created. Netlify Server with persistent WebSockets is documented only as a possible future route and was not migrated or enabled.
 - **Library audit (not production dependencies):** Scramjet `@mercuryworkshop/scramjet` 2.1.0 (AGPL-3.0-only, evaluated, not adopted), proxy-transports 1.0.2 (MIT, abstraction implemented locally), epoxy-transport 3.0.2 (AGPL-3.0-only, requires Wisp; not bundled), libcurl-transport 2.0.6 (AGPL-3.0-only, requires Wisp; not bundled), wisp-protocol v2 (documented, not deployed), Ultraviolet (deprecated/archived; not adopted), lol-html 3.0.3 (BSD-3-Clause; not adopted in the browser), Oxc (MIT; JS AST rewriting not adopted), InvisiProxyLTS v8.5.2.1 (AGPL-3.0; reference only). Full reasons are in the health `transportResearch` field.
@@ -94,7 +94,7 @@ Optional relay requirements and safe defaults:
 - Enforce per-client/IP connection limits, message size limits, idle timeouts and cleanup on close/error; gateway configuration exposes these controls. Non-101 upstream handshakes are rejected without relaying upstream headers/cookies.
 - When no relay endpoint is configured, the client leaves WebSockets unsupported with an honest diagnostic and no retry loop; Native Browser Mode (unproxied) is available for sites that require WebSockets.
 
-## Security, streaming and reliability notes (13.4)
+## Security, streaming and reliability notes (13.5)
 
 - **SSRF / DNS pinning:** only `http:`/`https:`, no embedded credentials, standard ports only; IPv4/IPv6 private, reserved, documentation, multicast, NAT64, IPv4-mapped and Teredo/6to4 ranges are blocked; IPv6 zone IDs and unusual numeric IP encodings are rejected. DNS is resolved once, every answer is validated (family + address; invalid answers fail closed), and the validated addresses are pinned into the Node socket lookup while keeping the original `Host`, TLS SNI and certificate hostname verification.
 - **Redirects:** every hop is revalidated and re-pinned; loops and excess hops are rejected; `Authorization`, `Referer` and conditional headers are stripped once a redirect crosses to another host.
@@ -111,7 +111,7 @@ After deploying Netlify, verify:
 GET https://koma-reader-hz.netlify.app/api/web?health=1
 ```
 
-The JSON must report `"version": "13.4"`, login session state, ICE state, realtime endpoint state, service-worker site-origin state, DRM/EME passthrough state, `deployment.serverless`, `limits.effectiveBinaryLimitBytes` / `limits.effectiveMediaLimitBytes` and `schoolNetworkBypass: false`.
+The JSON must report `"version": "13.5"`, login session state, ICE state, realtime endpoint state, service-worker site-origin state, DRM/EME passthrough state, `deployment.serverless`, `limits.effectiveBinaryLimitBytes` / `limits.effectiveMediaLimitBytes` and `schoolNetworkBypass: false`.
 
 ## 2. Long-running WARP + WebSocket gateway
 
@@ -315,7 +315,7 @@ npm run test:compat              # optional live compatibility lab after deploy
 
 Before claiming the external features work on a deployment, verify each one in the real deployed browser:
 
-1. UI health reports version 13.4 and login sessions supported; health reports transports/rewriteEngine and `experimentalWasmRewriter: true`, with Wisp/Epoxy/Libcurl/Scramjet operational flags false.
+1. UI health reports version 13.5 and login sessions supported; health reports transports/rewriteEngine and `experimentalWasmRewriter: true`, with Wisp/Epoxy/Libcurl/Scramjet operational flags false.
 2. Diagnostics WebSocket row reports the gateway endpoint; a real WebSocket page connects and receives frames.
 3. Browser WebRTC page creates an `RTCPeerConnection`, reports the injected STUN/TURN servers and completes a data-channel/ICE test on your network.
 4. A supported login site keeps its session across navigation and reload; clearing logins removes it.

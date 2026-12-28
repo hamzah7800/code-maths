@@ -78,6 +78,8 @@
     recentSites: [],
     loading: false,
     loadTimer: 0,
+    fallbackTimer: 0,
+    embedFallback: '',
     pendingOriginal: '',
     diagRows: [],
     diagDescriptors: {},
@@ -2182,6 +2184,10 @@
     state.compatSeq += 1;
     state.lastProbe = null;
     hideError();
+    clearTimeout(state.fallbackTimer);
+    state.fallbackTimer = 0;
+    state.embedFallback = '';
+    state.lastRenderReport = null;
     if (pushHistory !== false) {
       state.history = state.history.slice(0, state.index + 1);
       state.history.push({ url: target, display: target });
@@ -2268,6 +2274,7 @@
     if (state.current) {
       probeNavigation(state.current.url);
       detectPageCompatibility(state.current.url);
+      scheduleEmbedFallbackCheck(state.current.url);
     }
   });
 
@@ -2303,6 +2310,12 @@
         lab: fromLabFrame
       };
       if (!fromLabFrame) {
+        if (state.fallbackTimer) { clearTimeout(state.fallbackTimer); state.fallbackTimer = 0; }
+        if (state.embedFallback) {
+          state.embedFallback = '';
+          hideCompatBanner();
+          if (state.current && state.current.url) detectPageCompatibility(state.current.url);
+        }
         var perf = sanitizePerf(data.perf);
         if (perf) {
           var renderMs = Number(data.renderMs);
@@ -2808,10 +2821,42 @@
     banner.setAttribute('aria-hidden', 'true');
     banner.setAttribute('inert', '');
   }
+  function showEmbedFallback(target) {
+    var banner = $('compatBanner');
+    var text = $('compatBannerText');
+    if (!banner || !text) return;
+    state.embedFallback = target || '';
+    text.textContent = 'If this page is blank or shows “refused to connect”, the site may block embedding or use a script navigation the sandbox cannot rewrite. Open the original website in a browser tab. Direct location.href assignments remain a sandbox limitation; Diagnostics reports it.';
+    banner.classList.remove('limited', 'unsupported', 'show');
+    banner.classList.add('unsupported', 'show');
+    banner.setAttribute('aria-hidden', 'false');
+    banner.removeAttribute('inert');
+    banner.setAttribute('data-compat-primary', 'embed-fallback');
+    banner.setAttribute('data-compat-status', 'limited');
+  }
+  function scheduleEmbedFallbackCheck(target) {
+    clearTimeout(state.fallbackTimer);
+    state.fallbackTimer = setTimeout(function () {
+      state.fallbackTimer = 0;
+      if (state.loading || state.diagnosticsOpen) return;
+      if (!state.current || state.current.url !== target) return;
+      if (state.compatDismissed[target]) return;
+      var report = state.lastRenderReport;
+      if (report && !report.lab && report.url) {
+        var baseTarget = String(target).split('#')[0];
+        if (report.url === target || report.url.split('#')[0] === baseTarget) return;
+      }
+      showEmbedFallback(target);
+    }, 3800);
+  }
   function setCompatBanner(info, target) {
     var banner = $('compatBanner');
     var text = $('compatBannerText');
     if (!banner || !text) return;
+    if (state.embedFallback && state.embedFallback === target && !state.compatDismissed[target]) {
+      showEmbedFallback(target);
+      return;
+    }
     var compat = info && info.compatibility;
     if (!compat || compat.status === 'supported' || state.compatDismissed[target]) {
       hideCompatBanner();
@@ -3451,6 +3496,22 @@
       fix: ok ? 'No action needed for this check.' : 'Use a normal (non-private) browser tab and allow site storage. Managed iPad policies can restrict history or storage.'
     };
   }
+  function navigationCompatDiagRow() {
+    var target = currentUrl();
+    var report = state.lastRenderReport && !state.lastRenderReport.lab ? state.lastRenderReport : null;
+    var errors = state.frameErrors.filter(function (e) { return !e.lab; });
+    var matched = Boolean(target && report && report.url && (report.url === target || report.url.split('#')[0] === String(target).split('#')[0]));
+    var status = !target ? 'No proxied page open' : matched ? ('Rendered via proxy shim · ' + report.scripts + ' scripts · ' + report.images + ' images · ' + errors.length + ' page errors') : 'No render report yet · embedding or a direct script navigation may be blocked';
+    return {
+      component: 'component:navigation-compat', retestable: true,
+      test: 'Navigation & embed fallback ' + (target ? (matched ? '✓' : '…') : '—'),
+      requested: target || 'no page', resolved: matched ? (report.url || '') : 'browser sandbox',
+      status: status, ms: 0, mime: '', size: '', cache: '', redirects: '',
+      error: target && !matched ? 'No proxy render message was received. The page may still be loading, or the site blocked embedding or navigated directly to its original origin.' : '',
+      ok: matched || !target, tone: matched ? (errors.length ? 'warn' : 'ok') : 'note', group: 'browser', proof: 'live',
+      fix: matched ? (errors.length ? 'Review page script errors in Diagnostics; many are upstream script or sandbox issues.' : 'No action needed. Direct location.href assignments by site scripts remain a sandbox limitation; use Open original if a link fails.') : 'If the page is blank or refused to connect, click Open original. Confirm the backend is Web Proxy 13.5 and the compatibility shim is reachable.'
+    };
+  }
   function suggestDiagRow() {
     var ep = endpoint();
     var suggestUrl = ep + (ep.indexOf('?') === -1 ? '?' : '&') + 'suggest=1&q=code%20maths';
@@ -3613,7 +3674,7 @@
     };
   }
 
-  /* ---------- Web Proxy 13.4 diagnostic groups: proxy, compatibility, storage, security ---------- */
+  /* ---------- Web Proxy 13.5 diagnostic groups: proxy, compatibility, storage, security ---------- */
   function routeBaseFor(target) {
     var route = resolvedProxyBase(target);
     var base = '';
@@ -3724,7 +3785,7 @@
         cache: res.headers.get('x-proxy-cache') || '', redirects: res.headers.get('x-proxy-redirects') || '',
         error: ok ? '' : (code ? 'Proxy error ' + code : 'Missing X-Code-Maths-Proxy or X-Proxy-Policy header; the backend may be outdated or a different service.'),
         ok: ok, group: 'proxy', proof: 'live',
-        fix: ok ? 'No action needed for this check.' : 'Check the backend URL in Settings and confirm the deployed backend reports Web Proxy 13.4.'
+        fix: ok ? 'No action needed for this check.' : 'Check the backend URL in Settings and confirm the deployed backend reports Web Proxy 13.5.'
       };
     }).catch(function (err) {
       return { component: 'component:proxy-policy', retestable: true, tone: 'fail', test: 'Proxy policy headers ✗', requested: target, resolved: '', status: 'network error', ms: Math.round(performance.now() - started), mime: '', size: '', cache: '', redirects: '', error: 'Policy header request failed: ' + (err && err.message ? err.message : 'network error') + ' — Likely cause: ' + browserReachFailureMeta().cause, ok: false, group: 'proxy', proof: 'inferred', fix: browserReachFailureMeta().fix };
@@ -3737,16 +3798,16 @@
     return fetch(url, { cache: 'no-store', mode: 'cors', credentials: 'omit' }).then(function (res) {
       return res.text().then(function (text) {
         var hasCore = text.indexOf('__cmProxyShim') !== -1 && text.indexOf('XMLHttpRequest') !== -1;
-        var hasV12 = text.indexOf('SharedWorker') !== -1 && text.indexOf('cm-proxy-rendered') !== -1 && text.indexOf('cm-proxy-error') !== -1 && text.indexOf('NativeWebSocket') !== -1 && text.indexOf('NativeRTCPeerConnection') !== -1 && text.indexOf('__proxy_cookie=1') !== -1;
+        var hasV12 = text.indexOf('SharedWorker') !== -1 && text.indexOf('cm-proxy-rendered') !== -1 && text.indexOf('cm-proxy-error') !== -1 && text.indexOf('NativeWebSocket') !== -1 && text.indexOf('NativeRTCPeerConnection') !== -1 && text.indexOf('__proxy_cookie=1') !== -1 && text.indexOf('unwrapCurrentProxyUrl') !== -1 && text.indexOf('rewriteSrcsetValue') !== -1 && text.indexOf('rewriteCssValueText') !== -1;
         var ok = res.ok && hasCore && hasV12;
         return {
           component: 'component:proxy-shim', retestable: true, tone: ok ? 'ok' : 'fail',
           test: 'Compatibility shim ' + (ok ? '✓ Supported' : '✗ Failed'), requested: url, resolved: state.health && state.health.service ? state.health.service : 'proxy backend',
-          status: 'HTTP ' + res.status + ' · ' + text.length + ' B · ' + (hasCore ? 'core shim' : 'missing shim') + (hasV12 ? ' · v13.4 hooks Supported' : ' · v13.4 hooks missing'),
+          status: 'HTTP ' + res.status + ' · ' + text.length + ' B · ' + (hasCore ? 'core shim' : 'missing shim') + (hasV12 ? ' · v13.5 hooks Supported' : ' · v13.5 hooks missing'),
           ms: Math.round(performance.now() - started), mime: res.headers.get('content-type') || '', size: text.length + ' B',
           cache: res.headers.get('x-proxy-cache') || '', redirects: '',
-          error: ok ? '' : 'The compatibility shim endpoint did not return the expected Web Proxy 13.4 shim.', ok: ok, group: 'proxy', proof: 'live',
-          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Code Maths Web Proxy 13.4 and the shim endpoint is not blocked by the network.'
+          error: ok ? '' : 'The compatibility shim endpoint did not return the expected Web Proxy 13.5 shim.', ok: ok, group: 'proxy', proof: 'live',
+          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Code Maths Web Proxy 13.5 and the shim endpoint is not blocked by the network.'
         };
       });
     }).catch(function (err) {
@@ -3770,7 +3831,7 @@
           ms: Math.round(performance.now() - started), mime: res.headers.get('content-type') || '', size: buf.byteLength + ' B',
           cache: res.headers.get('x-proxy-cache') || '', redirects: res.headers.get('x-proxy-redirects') || '',
           error: ok ? '' : 'The backend did not report an HTML rewrite (header: ' + (rewrite || 'none') + ').', ok: ok, group: 'proxy', proof: 'live',
-          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Web Proxy 13.4 and the requested page returns HTML.'
+          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Web Proxy 13.5 and the requested page returns HTML.'
         };
       });
     }).catch(function (err) {
@@ -3839,7 +3900,7 @@
       { component: 'component:security-credentials', label: 'Destination validation: credentials rejected', url: 'https://user:pass@example.com/', expect: 'CREDENTIALS_IN_URL' }
     ];
   }
-  /* ---------- Web Proxy 13.4 technology status, transport/WASM/GPU diagnostics ---------- */
+  /* ---------- Web Proxy 13.5 technology status, transport/WASM/GPU diagnostics ---------- */
   function transportStateLabel(value) {
     var text = String(value || 'unavailable');
     return text.charAt(0).toUpperCase() + text.slice(1);
@@ -4084,9 +4145,9 @@
       try {
         url = URL.createObjectURL(new Blob(['self.onmessage=function(e){self.postMessage("pong:"+e.data);};'], { type: 'text/javascript' }));
         worker = new Worker(url);
-        worker.onmessage = function (e) { finish(e.data === 'pong:hz13.4', e.data === 'pong:hz13.4' ? 'Connected \u2014 Blob Worker replied' : 'Failed \u2014 unexpected worker reply', e.data === 'pong:hz13.4' ? '' : 'Unexpected worker reply: ' + e.data); };
+        worker.onmessage = function (e) { finish(e.data === 'pong:hz13.5', e.data === 'pong:hz13.5' ? 'Connected \u2014 Blob Worker replied' : 'Failed \u2014 unexpected worker reply', e.data === 'pong:hz13.5' ? '' : 'Unexpected worker reply: ' + e.data); };
         worker.onerror = function (e) { finish(false, 'Blocked by browser', (e && e.message) || 'Worker error'); };
-        worker.postMessage('hz13.4');
+        worker.postMessage('hz13.5');
         timer = setTimeout(function () { finish(false, 'Failed \u2014 timeout', 'Worker did not reply within 1500 ms'); }, 1500);
       } catch (err) {
         finish(false, 'Blocked by browser', err && err.message ? err.message : String(err));
@@ -4120,7 +4181,7 @@
       var redirectOk = health && features.redirectValidation === true && features.redirectLoopDetection !== false;
       return Promise.resolve(configured(row, redirectOk, 'Redirect validation',
         'Supported — every redirect hop is revalidated and DNS re-pinned; loops and excess hops are blocked (hop cap ' + (limits.maxRedirects != null ? limits.maxRedirects : 5) + '); sensitive headers are stripped across host changes.',
-        'inferred', 'security', 'Confirm the deployed backend is Web Proxy 13.4 and health reports redirectValidation/redirectLoopDetection.'));
+        'inferred', 'security', 'Confirm the deployed backend is Web Proxy 13.5 and health reports redirectValidation/redirectLoopDetection.'));
     }
     if (kind === 'tls') {
       var tlsOk = health && features.tlsVerification === true;
@@ -4177,7 +4238,7 @@
       row.component = 'component:audit-native';
       return Promise.resolve(configured(row, nativeOk, 'Native Browser Mode',
         nativeOk ? 'Supported — opens the official upstream URL directly in a normal browser tab using its real origin, cookies, sign-in, WebRTC and DRM. Clearly labelled not proxied (outside the proxy sandbox); it does not bypass network filters, MDM or DRM.' : 'Not supported by this backend version — update the backend or open the original site directly.',
-        'capability', 'browser', 'Update the backend to Web Proxy 13.4 to enable Native Browser Mode.'));
+        'capability', 'browser', 'Update the backend to Web Proxy 13.5 to enable Native Browser Mode.'));
     }
     if (kind === 'transport-http' || kind === 'transport-wisp' || kind === 'transport-epoxy' || kind === 'transport-libcurl') {
       var transportKey = kind.slice('transport-'.length);
@@ -4405,6 +4466,7 @@
     list.push({ key: 'component:storage', group: 'storage', run: function () { return Promise.resolve(storageDiagRow()); } });
     list.push({ key: 'component:storage-quota', group: 'storage', run: function () { return storageQuotaDiagRow(); } });
     list.push({ key: 'component:navigation', group: 'application', run: function () { return Promise.resolve(navigationDiagRow()); } });
+    list.push({ key: 'component:navigation-compat', group: 'browser', run: function () { return Promise.resolve(navigationCompatDiagRow()); } });
     list.push({ key: 'component:backend', group: 'backend', run: function () { return backendDiagRow(); } });
     list.push({ key: 'component:suggest', group: 'backend', run: function () { return suggestDiagRow(); } });
     list.push({ key: 'component:dns', group: 'network', run: function () { return dnsDiagRow(); } });
@@ -4506,7 +4568,7 @@
     if (backendHost && !localHost(backendHost) && !services.some(function (s) { return (s.hosts || []).indexOf(backendHost) !== -1; })) {
       services.unshift({ service: 'Current proxy backend', hosts: [backendHost], reason: 'Backend endpoint: ' + endpoint(), required: true });
     }
-    lines.push('CODE MATHS — WEB PROXY 13.4 SCHOOL / MANAGED-NETWORK ALLOWLIST REPORT');
+    lines.push('CODE MATHS — WEB PROXY 13.5 SCHOOL / MANAGED-NETWORK ALLOWLIST REPORT');
     lines.push('Generated: ' + new Date().toISOString());
     lines.push('Page: ' + location.origin + location.pathname);
     lines.push('Proxy backend: ' + endpoint() + ' (' + (state.backendOnline ? 'online' : 'offline') + ')');

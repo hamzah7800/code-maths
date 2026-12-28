@@ -181,7 +181,7 @@ async function serveStatic(req, res, pathname) {
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', `http://${req.headers.host || `${HOST}:${PORT}`}`);
-    if (url.pathname === '/api/web') {
+    if (url.pathname === '/api/web' || url.pathname.startsWith('/api/web/p/')) {
       // Cancel the upstream request when the browser abandons the response.
       const abortController = new AbortController();
       res.on('close', () => { if (!res.writableEnded) abortController.abort(); });

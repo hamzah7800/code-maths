@@ -247,7 +247,7 @@ try {
   assert.equal(health.status, 200);
   const healthBody = await health.json();
   assert.equal(healthBody.ok, true);
-  assert.equal(healthBody.version, '13.4');
+  assert.equal(healthBody.version, '13.5');
   assert.equal(healthBody.policy.mode, 'general');
   assert.equal(healthBody.policy.blockAdult, true);
   assert.equal(healthBody.policy.blockMalicious, true);

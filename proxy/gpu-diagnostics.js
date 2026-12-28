@@ -1,5 +1,5 @@
 /*
- * Web Proxy 13.4 graphics diagnostics module.
+ * Web Proxy 13.5 graphics diagnostics module.
  *
  * WebGL is a browser graphics API, not a network transport. This module probes the real
  * browser/GPU capabilities available to this page: Canvas 2D, WebGL 1, WebGL 2, shader

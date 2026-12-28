@@ -1,4 +1,4 @@
-// Web Proxy 13.4 real-browser compatibility tests.
+// Web Proxy 13.5 real-browser compatibility tests.
 // Runs Chromium against a local proxy server (default) or a deployed base URL (--base):
 // - Native Browser Mode UI: clearly labelled "not proxied" and opens the real URL in a new tab.
 // - YouTube watch page: consent handling, player metadata, real video playback.
@@ -389,7 +389,7 @@ try {
 
   fs.writeFileSync(path.join(OUT_DIR, 'report.json'), JSON.stringify(report, null, 2));
   if (failures.length) throw new Error('Compatibility checks failed: ' + failures.join(' | '));
-  console.log('Web Proxy 13.4 real-browser compatibility tests passed. Report: ' + path.relative(ROOT, path.join(OUT_DIR, 'report.json')));
+  console.log('Web Proxy 13.5 real-browser compatibility tests passed. Report: ' + path.relative(ROOT, path.join(OUT_DIR, 'report.json')));
 } catch (error) {
   try { fs.writeFileSync(path.join(OUT_DIR, 'report.json'), JSON.stringify(report, null, 2)); } catch {}
   console.error('Compatibility browser test failed:', (error && error.stack) || error);

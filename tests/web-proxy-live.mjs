@@ -80,7 +80,7 @@ async function main() {
   }
   if (!online) throw new Error('Local proxy server did not start: ' + serverLog.slice(-500));
   const health = await (await fetch(BASE + '/api/web?health=1')).json();
-  assert.equal(health.version, '13.4', 'live backend reports Web Proxy 13.4');
+  assert.equal(health.version, '13.5', 'live backend reports Web Proxy 13.5');
   assert.equal(health.features.tlsErrorClassification, true);
   assert.equal(health.features.dynamicImportRewrite, true);
   assert.equal(health.features.inlineScriptImportRewrite, true);
