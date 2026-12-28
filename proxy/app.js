@@ -1813,6 +1813,18 @@
     try { opened.opener = null; } catch (e) {}
     return true;
   }
+  function openProxiedTab(target) {
+    var route = resolvedProxyBase(target);
+    if (!route.base) {
+      showToast(state.warp.enabled && state.warp.mode === 'warp' ? 'WARP gateway is not ready. Open WARP settings.' : 'No proxy route is available.');
+      return false;
+    }
+    var opened = null;
+    try { opened = window.open(buildProxyUrl(route.base, target), '_blank', 'noopener'); } catch (e) { opened = null; }
+    if (!opened) { showToast('The browser blocked the new tab. Allow pop-ups for this site and try again.'); return false; }
+    try { opened.opener = null; } catch (e) {}
+    return true;
+  }
 
   function setBrowseMode(mode) {
     var next = mode === 'native' ? 'native' : 'proxy';
@@ -2228,12 +2240,10 @@
       $('loader').classList.add('hidden');
       $('frame').classList.remove('show');
       clearFrameNavigation();
-      state.embedFallback = target;
-      showEmbedFallback(target);
-      if (!state.compatDismissed[target]) {
-        openDirectTab(target);
-        showToast('YouTube blocks embedding in this proxy. Opened the original website in a new browser tab.');
-      }
+      var opened = openProxiedTab(target);
+      state.embedFallback = '';
+      hideCompatBanner();
+      showToast(opened ? 'Opened YouTube through the proxy in a new browser tab.' : 'YouTube could not be opened through the proxy.');
       if (state.diagnosticsOpen) closeDiagnostics();
       return;
     }
@@ -2291,10 +2301,8 @@
       $('loader').classList.add('hidden');
       $('frame').classList.remove('show');
       clearFrameNavigation();
-      state.embedFallback = target;
-      showEmbedFallback(target);
-      openDirectTab(target);
-      showToast('YouTube blocks embedding in this proxy. Opened the original website in a new browser tab.');
+      openProxiedTab(target);
+      showToast('Opened YouTube through the proxy in a new browser tab.');
       return;
     }
     var frame = $('frame');
@@ -2397,10 +2405,8 @@
       updateHistoryButtons();
       saveSession();
       renderPageTabs();
-      state.embedFallback = newUrl;
-      showEmbedFallback(newUrl);
-      openDirectTab(newUrl);
-      showToast('YouTube blocks embedding in this proxy. Opened the original website in a new browser tab.');
+      openProxiedTab(newUrl);
+      showToast('Opened YouTube through the proxy in a new browser tab.');
       return;
     }
     var currentUrl = state.current && state.current.url;
@@ -2494,8 +2500,8 @@
   function openCloak() {
     var current = currentUrl();
     if (isYouTubeUrl(current)) {
-      openDirectTab(current);
-      showToast('YouTube blocks embedding in this proxy. Opened the original website in a new browser tab.');
+      openProxiedTab(current);
+      showToast('Opened YouTube through the proxy in a new browser tab.');
       return;
     }
     var route = current ? resolvedProxyBase(current) : null;
