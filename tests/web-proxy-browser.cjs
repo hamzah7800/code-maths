@@ -1,5 +1,5 @@
 'use strict';
-// Real-browser smoke test for the Web Proxy 12.0 UI using Playwright.
+// Real-browser smoke test for the Web Proxy 13.3 UI using Playwright.
 // - Serves the real site with proxy-server.mjs on a test port.
 // - Mocks ONLY /api/web responses (health, page navigations and diagnostics) so the UI can be
 //   tested deterministically. Live website tests are run separately and are not mocked.
@@ -18,13 +18,14 @@ const PAGE_PATH = '/proxy/';
 const MOCK_HEALTH = {
   ok: true,
   service: 'Code Maths Web Proxy',
-  version: '13.2',
+  version: '13.3',
   enabled: true,
   policy: { mode: 'general', allowlistMode: false, blockAdult: true, blockMalicious: true, blockDangerousDownloads: true, note: 'heuristic' },
   allowlist: { custom: false, hosts: ['archive.org', 'cinesrc.st', 'vidsrc.ir', 'vidsrc2.ru', 'vidsrc.sh'] },
   rateLimit: { limitPerMinute: 600, burst: 180, scope: 'per-client-ip' },
   features: { generalWebsites: true, streamingMedia: true, streamingBinary: true, binaryStreaming: true, inspectionEngine: true, rateLimiting: true, cookieJar: true, loginSessions: true, webSockets: true, websocketRelay: true, webRtcIce: true, webRtcUdpRelay: true, drmEmePassthrough: true, serviceWorkers: false, webRtcProxy: false, redirectValidation: true, redirectLoopDetection: true, crossHostHeaderStripping: true, dnsValidation: true, dnsRecordValidation: true, dnsPinning: true, tlsVerification: true, responseSizeLimits: true, sessionIsolation: true, cookieLimits: true, nativeBrowserMode: true, webAuthn: false },
-  limits: { maxHtmlBytes: 8388608, maxTextBytes: 16777216, maxJsonBytes: 16777216, maxBinaryBytes: 20971520, maxPostBytes: 1048576, maxRedirects: 5, maxMediaBytes: 209715200, cookieLimits: { maxCookies: 120, maxCookiesPerHost: 32, maxCookieValueChars: 4096, maxCookieNameChars: 128, maxCookiePathChars: 512, maxJarValueBytes: 98304, maxCookieAgeMs: 34560000000, maxCookieBytes: 3800 } },
+  limits: { maxHtmlBytes: 8388608, maxTextBytes: 16777216, maxJsonBytes: 16777216, maxBinaryBytes: 20971520, maxPostBytes: 1048576, maxRedirects: 5, maxMediaBytes: 209715200, effectiveBinaryLimitBytes: 19922944, effectiveMediaLimitBytes: 19922944, platformStreamLimitBytes: 19922944, streamLimitScope: 'serverless-19MiB-safety-cap-below-netlify-20MB', cookieLimits: { maxCookies: 120, maxCookiesPerHost: 32, maxCookieValueChars: 4096, maxCookieNameChars: 128, maxCookiePathChars: 512, maxJarValueBytes: 98304, maxCookieAgeMs: 34560000000, maxCookieBytes: 3800 } },
+  deployment: { serverless: true, platform: 'netlify-functions', streamedResponseLimitBytes: 19922944, publishedPlatformStreamLimitBytes: 20971520, executionLimitSeconds: 60, note: 'Mock serverless deployment' },
   login: { enabled: true, cookieName: 'cm_proxy_session', cookieAttributes: 'HttpOnly; SameSite=None; Secure; Path=/', encrypted: true, isolatedByHost: true, ttlSeconds: 604800, maxCookieBytes: 3800, limits: { maxCookies: 120, maxCookiesPerHost: 32, maxCookieValues: 4096, maxCookieValueChars: 4096, maxCookieBytes: 3800 }, reason: '' },
   realtime: { gatewayConfigured: true, endpoint: 'wss://proxy.test/api/web/ws', note: 'Mock WebSocket relay' },
   ice: { stunConfigured: true, turnConfigured: true, udpRelay: true, ttlSeconds: 21600, serverCount: 2, error: '', note: 'Mock STUN/TURN' },
@@ -611,7 +612,7 @@ async function scenarioDiagnostics(browser) {
   const shimRow = findRow('Compatibility shim');
   assert.ok(shimRow && shimRow[0].includes('✓'), 'Compatibility shim row passes');
   assert.equal(shimRow[10], 'live'); assert.equal(shimRow[11], 'proxy');
-  assert.match(shimRow[3], /v13\.2 hooks Supported/);
+  assert.match(shimRow[3], /v13\.3 hooks Supported/);
   const rewriteRow = findRow('HTML rewrite header');
   assert.ok(rewriteRow && rewriteRow[0].includes('✓'), 'HTML rewrite header row passes');
   assert.equal(rewriteRow[10], 'live'); assert.equal(rewriteRow[11], 'proxy');
@@ -699,7 +700,7 @@ async function scenarioDiagnostics(browser) {
   assert.equal(httpRow[1], 'http://example.com/');
   const backendRow = findRow('Backend health');
   assert.ok(backendRow && backendRow[0].includes('✓'), 'backend health row passes');
-  assert.match(backendRow[2], /Code Maths Web Proxy v13.2/);
+  assert.match(backendRow[2], /Code Maths Web Proxy v13.3/);
   const dnsRow = findRow('DNS resolution');
   assert.ok(dnsRow && dnsRow[0].includes('✓'), 'DNS inspection row passes');
   assert.match(dnsRow[2], /example\.com → validated \(\d+ records?\)/);
@@ -712,10 +713,17 @@ async function scenarioDiagnostics(browser) {
   assert.match(wsRow[0], /Supported/, 'WebSocket reports Supported when a relay endpoint is configured');
   assert.match(wsRow[3], /Supported — WebSocket relay configured/);
   assert.equal(wsRow[10], 'inferred');
-  for (const label of ['Redirect validation', 'TLS verification', 'Binary streaming', 'Response size limit', 'Session isolation', 'Cookie limits', 'Native Browser Mode']) {
+  for (const label of ['Redirect validation', 'TLS verification', 'Binary streaming', 'Response size limit', 'Session isolation', 'Cookie limits']) {
     const auditRow = findRow(label);
-    assert.ok(auditRow && auditRow[0].includes('✓'), label + ' audit row passes with mock health');
+    assert.ok(auditRow && auditRow[0].includes('configured (not live-verified)'), label + ' audit row reports configuration as a non-green note with mock health');
+    assert.equal(auditRow[0].includes('✓'), false, label + ' audit row is not shown as a green pass without a live check');
   }
+  assert.match(findRow('Response size limit')[3], /Netlify stream cap/, 'serverless response-size row reports the Netlify stream cap');
+  const nativeAuditRow = findRow('Native Browser Mode');
+  assert.ok(nativeAuditRow && nativeAuditRow[0].includes('configured (not live-verified)'), 'Native Browser Mode is reported honestly as configured, not live-verified');
+  assert.equal(nativeAuditRow[0].includes('✓'), false, 'Native Browser Mode is not claimed as a live pass');
+  const inferredTone = await page.locator('#diagnosticsBody tr', { hasText: 'TLS verification' }).first().locator('td').first().getAttribute('class');
+  assert.equal(inferredTone, 'note', 'inferred configuration rows use note styling, never green');
   const webAuthnRow = findRow('WebAuthn / Passkeys');
   assert.ok(webAuthnRow, 'WebAuthn row exists');
   assert.equal(webAuthnRow[0].includes('✓'), false, 'WebAuthn is never green in Proxy Mode');
@@ -746,7 +754,7 @@ async function scenarioDiagnostics(browser) {
   await page.click('#copyAllowlistReportBtn');
   await page.waitForFunction(() => document.getElementById('toast').textContent === 'Allowlist report copied');
   const allowClipboard = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
-  assert.match(allowClipboard, /CODE MATHS — WEB PROXY 13\.2 SCHOOL \/ MANAGED-NETWORK ALLOWLIST REPORT/);
+  assert.match(allowClipboard, /CODE MATHS — WEB PROXY 13\.3 SCHOOL \/ MANAGED-NETWORK ALLOWLIST REPORT/);
   const allowDownloadPromise = page.waitForEvent('download');
   await page.click('#downloadAllowlistBtn');
   const allowDownload = await allowDownloadPromise;
@@ -788,7 +796,7 @@ async function scenarioDiagnostics(browser) {
   const download = await downloadPromise;
   assert.match(download.suggestedFilename(), /^code-maths-proxy-diagnostics-.*\.json$/);
   const exported = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
-  assert.equal(exported.health.version, '13.2');
+  assert.equal(exported.health.version, '13.3');
   assert.ok(exported.rows.length >= 55, 'exported diagnostics include every row');
   assert.ok(exported.rows.some((row) => String(row.test).startsWith('HTML')));
   assert.equal(/\b(?:\d{1,3}\.){3}\d{1,3}\b/.test(JSON.stringify(exported)), false, 'exported diagnostics redact resolved IP addresses');
@@ -825,6 +833,7 @@ async function scenarioDiagnostics(browser) {
   const inspectText = await page.locator('#inspectOutput').textContent();
   assert.match(inspectText, /Compatibility: standard-html · supported/);
   assert.match(inspectText, /Resources: 1 links/);
+  assert.equal(/\b(?:\d{1,3}\.){3}\d{1,3}\b/.test(inspectText), false, 'inspection output omits resolved IP addresses');
   await page.click('#probePageBtn');
   await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Probed '));
   const probeText = await page.locator('#diagnosticsBody').textContent();

@@ -1,6 +1,6 @@
-# Web Proxy 13.2 — external services, hosting and deployment
+# Web Proxy 13.3 — external services, hosting and deployment
 
-Web Proxy 13.2 keeps the normal Netlify `/api/web` HTTP proxy and adds six features:
+Web Proxy 13.3 keeps the normal Netlify `/api/web` HTTP proxy and adds six features:
 
 1. real WebSocket (`ws://` and `wss://`) relay
 2. WebRTC ICE/STUN/TURN support with external coturn UDP relay and browser data channels
@@ -73,14 +73,16 @@ Optional relay requirements and safe defaults:
 - Enforce per-client/IP connection limits, message size limits, idle timeouts and cleanup on close/error; gateway configuration exposes these controls. Non-101 upstream handshakes are rejected without relaying upstream headers/cookies.
 - When no relay endpoint is configured, the client leaves WebSockets unsupported with an honest diagnostic and no retry loop; Native Browser Mode (unproxied) is available for sites that require WebSockets.
 
-## Security and streaming audit notes (13.2)
+## Security, streaming and reliability notes (13.3)
 
 - **SSRF / DNS pinning:** only `http:`/`https:`, no embedded credentials, standard ports only; IPv4/IPv6 private, reserved, documentation, multicast, NAT64, IPv4-mapped and Teredo/6to4 ranges are blocked; IPv6 zone IDs and unusual numeric IP encodings are rejected. DNS is resolved once, every answer is validated (family + address; invalid answers fail closed), and the validated addresses are pinned into the Node socket lookup while keeping the original `Host`, TLS SNI and certificate hostname verification.
 - **Redirects:** every hop is revalidated and re-pinned; loops and excess hops are rejected; `Authorization`, `Referer` and conditional headers are stripped once a redirect crosses to another host.
-- **Streaming:** images, fonts, audio, video, PDF, ZIP/CBZ, WASM and large downloads stream without text buffering; `206`, `Range`, `Content-Range`, `Accept-Ranges`, `Content-Type` and compressed bytes are preserved; hop-by-hop headers and headers nominated by `Connection` are stripped; missing `Content-Length` never produces an empty binary. Netlify Functions may buffer streamed responses up to platform limits; use `proxy-server.mjs` for unlimited local streaming. Rewritten HTML/JS/JSON is bounded and buffered by design.
+- **Streaming and platform limits:** images, fonts, audio, video, PDF, ZIP/CBZ, WASM and large downloads stream without text buffering; `206`, `Range`, `Content-Range`, `Accept-Ranges`, `Content-Type` and compressed bytes are preserved; hop-by-hop headers and headers nominated by `Connection` are stripped; missing `Content-Length` never produces an empty binary. Netlify Functions publish a 20 MB streamed-response limit and a 60-second synchronous execution limit. On a serverless runtime the proxy caps streamed responses at 19 MiB and rejects larger declared responses with an explicit HTTP 502 `TOO_LARGE` (`X-Proxy-Limit-Scope: platform`, `X-Proxy-Stream-Limit`) before sending the 200 status. Chunked non-media responses are buffered up to the cap so an oversized download also returns an explicit `TOO_LARGE` error instead of a truncated file. Media streams keep immediate streaming for low time-to-first-byte and rely on Range requests; a chunked media response that exceeds the cap is stopped by the stream guard. Use `proxy-server.mjs` for larger downloads on a long-lived host. Rewritten HTML/JS/JSON is bounded and buffered by design.
 - **Rewriting/shims:** JS import rewriting stays token-aware and idempotent; the shim marker prevents duplicate injection/global wrapping; `postMessage` handlers validate origin, source and message schema; no global `toString` spoofing and descriptors remain configurable.
 - **Cookies/sessions:** encrypted authenticated jar with per-host 32 / total 120 cookie caps, 4096-char value cap, 96 KB total value cap, bounded paths/names, expiry cap (400 days), `__Secure-`/`__Host-` rules, common public-suffix guard, host/path/Secure matching and bounded eviction. `SameSite=None` without `Secure` is downgraded.
-- **Diagnostics:** UI, copied text and JSON export omit resolved IPs, DNS internals, cookies, tokens and secrets; new rows report Redirect validation, TLS verification, Binary streaming, Response size limit, Session isolation, Cookie limits, WebAuthn/Passkeys (Native fallback) and Native Browser Mode (clearly unproxied).
+- **Diagnostics:** UI, copied text and JSON export omit resolved IPs, DNS internals, cookies, tokens, secrets and long opaque query values; health-derived audit rows (Redirect validation, TLS verification, Binary streaming, Response size limit, Session isolation, Cookie limits and Native Browser Mode) are shown as non-green configured notes unless a live check verifies them. WebAuthn/Passkeys stays Unsupported in Proxy Mode with Native Browser Mode as the honest fallback.
+- **Error classification:** proxy failures carry an explicit category in diagnostics (DNS validation, upstream connectivity, TLS, redirect validation, response size, timeout, destination/content policy, proxy rewriting, rate limit, optional gateway, upstream anti-bot/access restriction, Netlify platform limitation, proxy failure or browser sandbox/network). Unexpected internal errors return a generic message instead of raw server error text.
+- **Netlify HUD injection (`/.netlify/scripts/hud`):** Netlify's edge injects the free-plan badge/HUD script (`?variant=public`) after `</html>` on HTML responses, including `/api/web` responses. The proxy does not add it. Inside the sandboxed proxy iframe the proxy's `<base href="https://upstream/">` makes the injected relative script URL resolve to `https://upstream/.netlify/scripts/hud?variant=public`; that upstream 404 HTML is blocked by Chromium ORB and appears as one console/subresource error per proxied HTML page. The badge/HUD script is Netlify platform injection; the proxy cannot remove it after the function response is returned, and suppressing it would hide the platform's free-plan badge. The error does not change the proxied page content or break interactive pages, but it does add one failed request and a console message. It is documented as a harmless platform-injection limitation; check the browser console if the badge request needs to be verified on a deployment.
 
 After deploying Netlify, verify:
 
@@ -88,7 +90,7 @@ After deploying Netlify, verify:
 GET https://koma-reader-hz.netlify.app/api/web?health=1
 ```
 
-The JSON must report `"version": "13.2"`, login session state, ICE state, realtime endpoint state, service-worker site-origin state, DRM/EME passthrough state and `schoolNetworkBypass: false`.
+The JSON must report `"version": "13.3"`, login session state, ICE state, realtime endpoint state, service-worker site-origin state, DRM/EME passthrough state, `deployment.serverless`, `limits.effectiveBinaryLimitBytes` / `limits.effectiveMediaLimitBytes` and `schoolNetworkBypass: false`.
 
 ## 2. Long-running WARP + WebSocket gateway
 
@@ -284,13 +286,15 @@ The panel also shows `Connected`, `Disconnected`, `Failed`, `Unsupported` for WA
 npm test                         # offline suites, including sessions, realtime, features and gateway
 npm run test:browser             # Playwright: UI smoke, Anix smoke and real feature browser test
 npm run build                    # Netlify build (runs test:netlify then writes dist/)
-LIVE_TESTS=1 npm run test:proxy:live  # opt-in live public-site checks after deploy
+LIVE_TESTS=1 npm run test:proxy:live  # opt-in live public-site checks
+node tests/web-proxy-compat-browser.mjs                         # local real-browser compatibility suite
+node tests/web-proxy-compat-browser.mjs --base https://koma-reader-hz.netlify.app  # live compatibility suite
 npm run test:compat              # optional live compatibility lab after deploy
 ```
 
 Before claiming the external features work on a deployment, verify each one in the real deployed browser:
 
-1. UI health reports version 12.0 and login sessions supported.
+1. UI health reports version 13.3 and login sessions supported.
 2. Diagnostics WebSocket row reports the gateway endpoint; a real WebSocket page connects and receives frames.
 3. Browser WebRTC page creates an `RTCPeerConnection`, reports the injected STUN/TURN servers and completes a data-channel/ICE test on your network.
 4. A supported login site keeps its session across navigation and reload; clearing logins removes it.

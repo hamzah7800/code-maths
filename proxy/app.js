@@ -46,6 +46,7 @@
     TOO_LARGE: 'The response is larger than the proxy size limit.',
     TOO_MANY_REDIRECTS: 'The website redirected too many times.',
     BAD_REDIRECT: 'The website returned an invalid redirect.',
+    REDIRECT_LOOP: 'The website entered a redirect loop, so the proxy stopped following it.',
     DISABLED: 'The web proxy is disabled on this deployment.',
     CANCELLED: 'The request was cancelled.',
     BAD_ENCODING: 'The website sent a compressed response the proxy could not read.',
@@ -53,6 +54,15 @@
     RATE_LIMITED: 'Too many requests from this client. Try again later.',
     REQUEST_TOO_LARGE: 'The request is larger than the proxy limit.',
     WARP_UNAVAILABLE: 'The WARP gateway could not establish a connection through Cloudflare WARP.',
+    METHOD_NOT_ALLOWED: 'The proxy does not allow that request method for this endpoint.',
+    UPSTREAM_ERROR: 'The upstream website returned an error response.',
+    INVALID_JSON: 'The website returned invalid JSON.',
+    LOGIN_SESSIONS_DISABLED: 'Login sessions are disabled because WEB_PROXY_SESSION_SECRET is not configured.',
+    SITE_TOKEN_INVALID: 'The page site token is missing or does not match this host.',
+    SESSION_TOO_LARGE: 'The website cookie jar is too large for the session cookie limit.',
+    INVALID_COOKIE: 'The website sent an invalid cookie value.',
+    INVALID_COOKIE_SYNC: 'The cookie sync request was invalid.',
+    SUGGEST_UNAVAILABLE: 'Search suggestions are temporarily unavailable.',
     WARP_NOT_CONFIGURED: 'Enter a valid WARP gateway URL in Settings, or switch to Normal proxy.',
     WARP_ROUTE_UNAVAILABLE: 'The WARP gateway is connected, but the page route is not ready yet. Check the gateway token or session.'
   };
@@ -1954,19 +1964,28 @@
     $('loader').classList.remove('hidden');
   }
 
-  function proxyFailureMeta(code, upstream, status, ok) {
-    if (code === 'DNS_FAILED') return { group: 'network', cause: 'The proxy backend could not resolve this hostname. School DNS filtering can block the site itself, but the backend performs its own DNS lookup.', fix: 'Ask the network administrator to allow the site and the backend host. Check the hostname spelling. Do not change DNS settings on a managed iPad.' };
-    if (code === 'TLS_FAILED') return { group: 'network', cause: 'TLS certificate validation failed for the upstream site. This can be a real certificate problem or a managed-network TLS inspection certificate.', fix: 'Do not disable certificate checks. Ask the administrator to allow the site and check its certificate. Use Open original if the school approves the site.' };
-    if (code === 'TIMEOUT') return { group: 'network', cause: 'The upstream site or the proxy backend did not answer before the timeout.', fix: 'Try again. If the school network blocks the backend or destination, ask the administrator to allowlist it. Large media may need Open original.' };
-    if (code === 'NETWORK') return { group: 'network', cause: 'The proxy backend could not reach the upstream site (connection refused, reset or network unreachable).', fix: 'Retry once. Check whether the site is online and allowed by the network administrator. Use Open original for protected sites.' };
-    if (code === 'HOST_NOT_ALLOWED') return { group: 'backend', cause: 'This proxy deployment uses a restricted host allowlist and the destination is not on it.', fix: 'The server operator must add the destination to WEB_PROXY_ALLOWED_HOSTS, or switch the deployment to general mode.' };
-    if (code === 'PRIVATE_IP' || code === 'LOCAL_HOST' || code === 'BAD_PORT' || code === 'INVALID_HOST' || code === 'INVALID_URL' || code === 'BAD_SCHEME' || code === 'CREDENTIALS_IN_URL') return { group: 'network', cause: 'The address was rejected by the proxy address policy.', fix: 'Use a normal public http(s) address on port 80 or 443. Local, private, metadata and credential URLs are blocked by design.' };
-    if (/BLOCKED|DANGEROUS/.test(code || '')) return { group: 'backend', cause: 'The proxy content policy blocked this destination or download.', fix: 'The server operator controls the content policy. This block is intentional and cannot be bypassed from the browser.' };
-    if (/RATE_LIMITED/.test(code || '')) return { group: 'backend', cause: 'This client sent too many requests in a short period.', fix: 'Wait and retry. Close extra tabs that are loading large pages.' };
-    if (/^WARP/.test(code || '')) return { group: 'warp', cause: 'The selected WARP gateway route could not be confirmed or reached.', fix: 'Check WARP settings, the gateway health endpoint and the optional access token. Switch to Normal proxy if WARP is not configured.' };
-    if (Number(upstream) >= 400) return { group: 'network', cause: 'The upstream website responded HTTP ' + upstream + '. This is the website response, not a proxy failure.', fix: 'Retry later, check the address, or use Open original if the site requires sign-in, cookies or anti-bot checks.' };
-    if (!ok) return { group: 'network', cause: 'The proxy returned HTTP ' + status + ' without an upstream response.', fix: 'Retry. Run Diagnostics and copy the report if the problem continues.' };
-    return { group: 'network', cause: '', fix: 'No action needed for this check.' };
+  function proxyFailureMeta(code, upstream, status, ok, limitScope) {
+    if (code === 'DNS_FAILED') return { category: 'DNS validation', group: 'network', cause: 'The proxy backend could not resolve this hostname. School DNS filtering can block the site itself, but the backend performs its own DNS lookup.', fix: 'Ask the network administrator to allow the site and the backend host. Check the hostname spelling. Do not change DNS settings on a managed iPad.' };
+    if (code === 'TLS_FAILED') return { category: 'TLS', group: 'network', cause: 'TLS certificate validation failed for the upstream site. This can be a real certificate problem or a managed-network TLS inspection certificate.', fix: 'Do not disable certificate checks. Ask the administrator to allow the site and check its certificate. Use Open original if the school approves the site.' };
+    if (code === 'TIMEOUT') return { category: 'Timeout', group: 'network', cause: 'The upstream site or the proxy backend did not answer before the timeout.', fix: 'Try again. If the school network blocks the backend or destination, ask the administrator to allowlist it. Large media may need Open original.' };
+    if (code === 'NETWORK') return { category: 'Upstream connectivity', group: 'network', cause: 'The proxy backend could not reach the upstream site (connection refused, reset or network unreachable).', fix: 'Retry once. Check whether the site is online and allowed by the network administrator. Use Open original for protected sites.' };
+    if (code === 'REDIRECT_LOOP' || code === 'BAD_REDIRECT' || code === 'TOO_MANY_REDIRECTS') return { category: 'Redirect validation', group: 'network', cause: 'The website returned a redirect loop, an invalid redirect or too many redirects. The proxy revalidates every redirect hop and stopped following it.', fix: 'Open the original address directly if it is trusted, or report the broken redirect to the website owner. The proxy will not follow unsafe redirects.' };
+    if (code === 'TOO_LARGE') {
+      if (limitScope === 'platform') return { category: 'Netlify platform limitation', group: 'network', cause: 'The response is larger than the Netlify Functions streamed-response limit (published 20 MB; the proxy caps at 19 MiB). The proxy returned an explicit error instead of a truncated download.', fix: 'Use Open original for very large files or run proxy-server.mjs on a long-lived host for larger downloads. Netlify Functions cannot stream responses above their platform limit.' };
+      return { category: 'Response size', group: 'network', cause: 'The response is larger than the proxy size limit for this content type or download.', fix: 'Use Open original for the full file or ask the operator to raise WEB_PROXY_MAX_MEDIA_BYTES / WEB_PROXY_MAX_BINARY_BYTES on a long-lived host.' };
+    }
+    if (code === 'REWRITE_FAILED' || code === 'BAD_ENCODING' || code === 'INVALID_JSON') return { category: 'Proxy rewriting', group: 'network', cause: 'The upstream content could not be safely decoded or rewritten by the proxy, so it was not served broken.', fix: 'Use Open original for this resource, or retry. Check Diagnostics for the rewrite error header.' };
+    if (code === 'HOST_NOT_ALLOWED') return { category: 'Destination policy', group: 'backend', cause: 'This proxy deployment uses a restricted host allowlist and the destination is not on it.', fix: 'The server operator must add the destination to WEB_PROXY_ALLOWED_HOSTS, or switch the deployment to general mode.' };
+    if (code === 'PRIVATE_IP' || code === 'LOCAL_HOST' || code === 'BAD_PORT' || code === 'INVALID_HOST' || code === 'INVALID_URL' || code === 'BAD_SCHEME' || code === 'CREDENTIALS_IN_URL') return { category: 'Destination policy', group: 'network', cause: 'The address was rejected by the proxy address policy.', fix: 'Use a normal public http(s) address on port 80 or 443. Local, private, metadata and credential URLs are blocked by design.' };
+    if (/BLOCKED|DANGEROUS/.test(code || '')) return { category: 'Content policy', group: 'backend', cause: 'The proxy content policy blocked this destination or download.', fix: 'The server operator controls the content policy. This block is intentional and cannot be bypassed from the browser.' };
+    if (/RATE_LIMITED/.test(code || '')) return { category: 'Rate limit', group: 'backend', cause: 'This client sent too many requests in a short period.', fix: 'Wait and retry. Close extra tabs that are loading large pages.' };
+    if (/^WARP/.test(code || '')) return { category: 'Optional gateway', group: 'warp', cause: 'The selected WARP gateway route could not be confirmed or reached.', fix: 'Check WARP settings, the gateway health endpoint and the optional access token. Switch to Normal proxy if WARP is not configured.' };
+    if (Number(upstream) >= 400) {
+      var restricted = [401, 403, 429, 503].indexOf(Number(upstream)) !== -1;
+      return { category: restricted ? 'Upstream anti-bot or access restriction' : 'Upstream website response', group: 'network', cause: 'The upstream website responded HTTP ' + upstream + '. This is the website response, not a proxy failure' + (restricted ? '; HTTP 401/403/429/503 often means sign-in, anti-bot, CAPTCHA or rate limiting.' : '.'), fix: 'Retry later, check the address, or use Open original if the site requires sign-in, cookies or anti-bot checks.' };
+    }
+    if (!ok) return { category: code ? 'Proxy failure' : 'Browser sandbox or network', group: 'network', cause: 'The proxy returned HTTP ' + status + ' without an upstream response.', fix: 'Retry. Run Diagnostics and copy the report if the problem continues.' };
+    return { category: '', group: 'network', cause: '', fix: 'No action needed for this check.' };
   }
   function browserReachFailureMeta() {
     return {
@@ -1978,6 +1997,7 @@
   function rowFromHeaders(target, res, ms, extra) {
     var upstream = res.headers.get('x-upstream-status') || '';
     var code = res.headers.get('x-proxy-error-code') || '';
+    var limitScope = res.headers.get('x-proxy-limit-scope') || '';
     var finalUrl = res.headers.get('x-proxy-final-url') || target;
     // Resolved IPs and DNS internals stay out of the UI and redacted diagnostics export.
     var resolved = finalUrl;
@@ -1990,13 +2010,13 @@
     if (code) error = 'Proxy/policy error ' + code + ': ' + (ERROR_MESSAGES[code] || 'blocked or failed in the proxy');
     else if (Number(upstream) >= 400) error = 'Upstream website responded HTTP ' + upstream + ' (not a proxy failure)';
     else if (!res.ok) error = 'Proxy responded HTTP ' + res.status;
-    var status = 'proxy ' + res.status + (upstream ? ' · upstream ' + upstream : '');
-    var meta = proxyFailureMeta(code, upstream, res.status, res.ok && !code);
+    var status = 'proxy ' + res.status + (upstream ? ' · upstream ' + upstream : '') + (limitScope === 'platform' ? ' · platform stream limit' : '');
+    var meta = proxyFailureMeta(code, upstream, res.status, res.ok && !code, limitScope);
     var group = (extra && extra.group) || meta.group || 'network';
     var proof = (extra && extra.proof) || 'live';
     var fix = (extra && extra.fix) || meta.fix;
     if (code || Number(upstream) >= 400 || !res.ok) {
-      if (meta.cause) error += (error ? ' — ' : '') + 'Likely cause: ' + meta.cause;
+      if (meta.cause) error += (error ? ' — ' : '') + 'Category: ' + (meta.category || 'unknown') + '. ' + meta.cause;
     }
     return {
       test: (extra && extra.label) || 'Navigation',
@@ -2012,6 +2032,8 @@
       redirects: redirects == null ? '' : redirects,
       error: error,
       code: code,
+      category: meta.category || '',
+      limitScope: limitScope,
       ok: res.ok && !code,
       group: group,
       proof: proof,
@@ -2836,6 +2858,7 @@
           if (!res.ok || !data || data.ok === false) {
             var err = new Error((data && data.error) || ('Inspection failed with HTTP ' + res.status));
             err.code = (data && data.code) || '';
+            err.limitScope = (data && data.limitScope) || '';
             throw err;
           }
           data.__clientMs = Math.round(performance.now() - started);
@@ -2879,8 +2902,8 @@
     lines.push('Final URL: ' + (data.finalUrl || data.requestedUrl || ''));
     lines.push('Kind: ' + data.kind + ' · HTTP ' + data.status + ' · ' + (data.mime || '') + ' · ' + (data.sizeBytes == null ? '?' : data.sizeBytes) + ' B · ' + (data.timing && data.timing.totalMs != null ? data.timing.totalMs : data.__clientMs || 0) + ' ms' + (data.cached ? ' (cached)' : ''));
     if (data.dns) {
-      var addresses = (data.dns.addresses || []).map(function (a) { return a.address; }).join(', ');
-      lines.push('DNS: ' + (data.dns.host || '') + ' → ' + (addresses || 'no address'));
+      var addressCount = Array.isArray(data.dns.addresses) ? data.dns.addresses.length : 0;
+      lines.push('DNS: ' + (data.dns.host || '') + ' → validated (' + addressCount + ' record' + (addressCount === 1 ? '' : 's') + ')');
     }
     if (data.compatibility) {
       lines.push('Compatibility: ' + data.compatibility.primary + ' · ' + data.compatibility.status);
@@ -2908,7 +2931,7 @@
       lines.push('Analysis: scripts=' + a.scriptCount + ' (modules ' + a.moduleScripts + '), stylesheets=' + a.stylesheetCount + ', images=' + a.imageCount + ', links=' + a.linkCount + ', forms=' + a.formCount + ', WebGL=' + a.hasWebGL + ', WebSocket=' + a.hasWebSocket + ', WebRTC=' + a.hasWebRTC + ', serviceWorker=' + a.hasServiceWorker);
     }
     if (data.json) lines.push('JSON: ' + data.json.type + ' · keys=' + (data.json.keys || []).join(', '));
-    out.textContent = lines.join('\n');
+    out.textContent = redactDiagnosticText(lines.join('\n'));
     box.classList.remove('hidden');
   }
   function inspectCurrentPage() {
@@ -2925,7 +2948,7 @@
       var box = $('inspectBox');
       var out = $('inspectOutput');
       if (box) box.classList.remove('hidden');
-      if (out) out.textContent = 'Inspection failed: ' + (err && err.message ? err.message : 'unknown error');
+      if (out) out.textContent = redactDiagnosticText('Inspection failed: ' + (err && err.message ? err.message : 'unknown error'));
       $('diagStatus').textContent = 'Inspection failed for ' + current + '.';
       showToast('Inspection failed');
     });
@@ -3588,7 +3611,7 @@
     };
   }
 
-  /* ---------- Web Proxy 13.2 diagnostic groups: proxy, compatibility, storage, security ---------- */
+  /* ---------- Web Proxy 13.3 diagnostic groups: proxy, compatibility, storage, security ---------- */
   function routeBaseFor(target) {
     var route = resolvedProxyBase(target);
     var base = '';
@@ -3603,18 +3626,24 @@
   function classifyCompatibilityResult(info, err) {
     if (err) {
       var code = err.code || '';
-      if (err.name === 'AbortError' || code === 'TIMEOUT' || /timed out/i.test(err.message || '')) return { state: 'timed_out', label: 'Timed out', reason: err.message || 'The request timed out.' };
-      if (/PRIVATE_IP|LOCAL_HOST|BAD_PORT|CREDENTIALS|BLOCKED|RATE_LIMITED|HOST_NOT_ALLOWED/.test(code)) return { state: 'blocked_upstream', label: 'Blocked upstream', reason: (err.message || 'Blocked by proxy policy or address policy.') };
-      if (code === 'CONTENT_BLOCKED_ADULT' || code === 'CONTENT_BLOCKED_MALICIOUS') return { state: 'blocked_upstream', label: 'Blocked upstream', reason: (err.message || 'Blocked by content policy.') };
-      if (code === 'DNS_FAILED' || code === 'NETWORK' || code === 'TLS_FAILED' || err.name === 'TypeError') return { state: 'network_failure', label: 'Network failure', reason: err.message || 'Network request failed.' };
-      return { state: 'network_failure', label: 'Network failure', reason: err.message || String(err) };
+      var msg = err.message || '';
+      if (err.name === 'AbortError' || code === 'TIMEOUT' || /timed out/i.test(msg)) return { state: 'timed_out', label: 'Timed out', reason: 'Timeout: ' + (msg || 'The request timed out.') };
+      if (code === 'REDIRECT_LOOP' || code === 'BAD_REDIRECT' || code === 'TOO_MANY_REDIRECTS') return { state: 'network_failure', label: 'Redirect validation failed', reason: 'Redirect validation: ' + (msg || 'The proxy stopped an unsafe redirect.') };
+      if (code === 'TOO_LARGE') return { state: 'blocked_upstream', label: 'Response too large', reason: (err.limitScope === 'platform' ? 'Netlify platform limitation: ' : 'Response size limit: ') + (msg || 'The response exceeds the size limit.') };
+      if (code === 'DNS_FAILED') return { state: 'network_failure', label: 'DNS validation failed', reason: 'DNS validation: ' + (msg || 'DNS lookup failed.') };
+      if (code === 'TLS_FAILED') return { state: 'network_failure', label: 'TLS failure', reason: 'TLS: ' + (msg || 'Certificate validation failed.') };
+      if (code === 'NETWORK') return { state: 'network_failure', label: 'Upstream connectivity failure', reason: 'Upstream connectivity: ' + (msg || 'Network request failed.') };
+      if (code === 'CONTENT_BLOCKED_ADULT' || code === 'CONTENT_BLOCKED_MALICIOUS') return { state: 'blocked_upstream', label: 'Blocked upstream', reason: 'Content policy: ' + (msg || 'Blocked by content policy.') };
+      if (/PRIVATE_IP|LOCAL_HOST|BAD_PORT|CREDENTIALS|BLOCKED|RATE_LIMITED|HOST_NOT_ALLOWED/.test(code)) return { state: 'blocked_upstream', label: 'Blocked upstream', reason: 'Destination policy: ' + (msg || 'Blocked by proxy policy or address policy.') };
+      if (err.name === 'TypeError') return { state: 'network_failure', label: 'Network failure', reason: 'Browser sandbox or network: ' + (msg || 'Network request failed.') };
+      return { state: 'network_failure', label: 'Network failure', reason: (code ? 'Proxy failure: ' : 'Network failure: ') + (msg || String(err)) };
     }
     if (!info) return { state: 'not_tested', label: 'Not tested', reason: 'No inspection result.' };
     var compat = info.compatibility || null;
     var status = Number(info.status) || 0;
     if (status === 0) return { state: 'network_failure', label: 'Network failure', reason: 'No upstream status was returned.' };
     if (compat && compat.primary === 'restricted') return { state: 'blocked_upstream', label: 'Blocked upstream', reason: (compat.limitations && compat.limitations[0]) || 'CAPTCHA, anti-bot challenge or access restriction detected.' };
-    if ([401, 403, 429, 503].indexOf(status) !== -1) return { state: 'blocked_upstream', label: 'Blocked upstream', reason: 'Upstream returned HTTP ' + status + ' (login, anti-bot, CAPTCHA, rate limit or access restriction).' };
+    if ([401, 403, 429, 503].indexOf(status) !== -1) return { state: 'blocked_upstream', label: 'Blocked upstream', reason: 'Upstream anti-bot or access restriction: HTTP ' + status + ' (login, anti-bot, CAPTCHA, rate limit or access restriction).' };
     if (compat && compat.status === 'unsupported') return { state: 'unsupported', label: 'Unsupported', reason: (compat.limitations && compat.limitations[0]) || 'Unsupported feature detected.' };
     if (status >= 400) return { state: 'blocked_upstream', label: 'Blocked upstream', reason: 'Upstream returned HTTP ' + status + '.' };
     if (compat && compat.status === 'limited') return { state: 'partial', label: 'Partially compatible', reason: (compat.limitations && compat.limitations[0]) || 'Limited compatibility.' };
@@ -3693,7 +3722,7 @@
         cache: res.headers.get('x-proxy-cache') || '', redirects: res.headers.get('x-proxy-redirects') || '',
         error: ok ? '' : (code ? 'Proxy error ' + code : 'Missing X-Code-Maths-Proxy or X-Proxy-Policy header; the backend may be outdated or a different service.'),
         ok: ok, group: 'proxy', proof: 'live',
-        fix: ok ? 'No action needed for this check.' : 'Check the backend URL in Settings and confirm the deployed backend reports Web Proxy 13.2.'
+        fix: ok ? 'No action needed for this check.' : 'Check the backend URL in Settings and confirm the deployed backend reports Web Proxy 13.3.'
       };
     }).catch(function (err) {
       return { component: 'component:proxy-policy', retestable: true, tone: 'fail', test: 'Proxy policy headers ✗', requested: target, resolved: '', status: 'network error', ms: Math.round(performance.now() - started), mime: '', size: '', cache: '', redirects: '', error: 'Policy header request failed: ' + (err && err.message ? err.message : 'network error') + ' — Likely cause: ' + browserReachFailureMeta().cause, ok: false, group: 'proxy', proof: 'inferred', fix: browserReachFailureMeta().fix };
@@ -3711,11 +3740,11 @@
         return {
           component: 'component:proxy-shim', retestable: true, tone: ok ? 'ok' : 'fail',
           test: 'Compatibility shim ' + (ok ? '✓ Supported' : '✗ Failed'), requested: url, resolved: state.health && state.health.service ? state.health.service : 'proxy backend',
-          status: 'HTTP ' + res.status + ' · ' + text.length + ' B · ' + (hasCore ? 'core shim' : 'missing shim') + (hasV12 ? ' · v13.2 hooks Supported' : ' · v13.2 hooks missing'),
+          status: 'HTTP ' + res.status + ' · ' + text.length + ' B · ' + (hasCore ? 'core shim' : 'missing shim') + (hasV12 ? ' · v13.3 hooks Supported' : ' · v13.3 hooks missing'),
           ms: Math.round(performance.now() - started), mime: res.headers.get('content-type') || '', size: text.length + ' B',
           cache: res.headers.get('x-proxy-cache') || '', redirects: '',
-          error: ok ? '' : 'The compatibility shim endpoint did not return the expected Web Proxy 13.2 shim.', ok: ok, group: 'proxy', proof: 'live',
-          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Code Maths Web Proxy 13.2 and the shim endpoint is not blocked by the network.'
+          error: ok ? '' : 'The compatibility shim endpoint did not return the expected Web Proxy 13.3 shim.', ok: ok, group: 'proxy', proof: 'live',
+          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Code Maths Web Proxy 13.3 and the shim endpoint is not blocked by the network.'
         };
       });
     }).catch(function (err) {
@@ -3739,7 +3768,7 @@
           ms: Math.round(performance.now() - started), mime: res.headers.get('content-type') || '', size: buf.byteLength + ' B',
           cache: res.headers.get('x-proxy-cache') || '', redirects: res.headers.get('x-proxy-redirects') || '',
           error: ok ? '' : 'The backend did not report an HTML rewrite (header: ' + (rewrite || 'none') + ').', ok: ok, group: 'proxy', proof: 'live',
-          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Web Proxy 13.2 and the requested page returns HTML.'
+          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Web Proxy 13.3 and the requested page returns HTML.'
         };
       });
     }).catch(function (err) {
@@ -3820,20 +3849,22 @@
       error: '', ok: false, group: 'proxy', proof: 'inferred', fix: 'Run health/backend check and retry.'
     };
     function configured(rowObj, ok, label, status, proof, group, fix) {
-      rowObj.ok = Boolean(ok);
-      rowObj.tone = ok ? 'ok' : 'note';
-      rowObj.test = label + (ok ? ' ✓' : ' — not verified');
-      rowObj.status = status;
+      // Health-derived checks are reported as configured notes, never as green passes: this
+      // diagnostics run did not exercise the feature itself.
+      rowObj.ok = false;
+      rowObj.tone = 'note';
+      rowObj.test = label + (ok ? ' — configured (not live-verified)' : ' — not verified');
+      rowObj.status = ok ? ('Inferred from backend health (not live-tested in this run): ' + status) : status;
       rowObj.proof = proof || 'inferred';
       rowObj.group = group || 'proxy';
-      rowObj.fix = ok ? 'No action needed for this check.' : (fix || 'Check the backend version, health metadata and configuration.');
+      rowObj.fix = ok ? 'Configuration is present in backend health. Automated tests cover this behaviour; no live probe was run by this row.' : (fix || 'Check the backend version, health metadata and configuration.');
       return rowObj;
     }
     if (kind === 'redirect') {
       var redirectOk = health && features.redirectValidation === true && features.redirectLoopDetection !== false;
       return Promise.resolve(configured(row, redirectOk, 'Redirect validation',
         'Supported — every redirect hop is revalidated and DNS re-pinned; loops and excess hops are blocked (hop cap ' + (limits.maxRedirects != null ? limits.maxRedirects : 5) + '); sensitive headers are stripped across host changes.',
-        'inferred', 'security', 'Confirm the deployed backend is Web Proxy 13.2 and health reports redirectValidation/redirectLoopDetection.'));
+        'inferred', 'security', 'Confirm the deployed backend is Web Proxy 13.3 and health reports redirectValidation/redirectLoopDetection.'));
     }
     if (kind === 'tls') {
       var tlsOk = health && features.tlsVerification === true;
@@ -3844,13 +3875,16 @@
     if (kind === 'binary-stream') {
       var streamOk = health && (features.binaryStreaming === true || features.streamingBinary === true);
       return Promise.resolve(configured(row, streamOk, 'Binary streaming',
-        'Supported — images, fonts, audio, video, PDF, ZIP/CBZ, WASM and large downloads stream through the proxy; 206/Range headers and missing Content-Length binaries are preserved.',
+        'Supported — images, fonts, audio, video, PDF, ZIP/CBZ, WASM and large downloads stream through the proxy; 206/Range headers and missing Content-Length binaries are preserved. Streaming is capped by the deployment platform limit.',
         'inferred', 'proxy', 'Confirm the deployed backend reports binaryStreaming/streamingBinary.'));
     }
     if (kind === 'size-limit') {
       var sizeOk = health && (features.responseSizeLimits === true || (Number(limits.maxBinaryBytes) > 0));
+      var effectiveBinary = limits.effectiveBinaryLimitBytes || limits.maxBinaryBytes;
+      var effectiveMedia = limits.effectiveMediaLimitBytes || limits.maxMediaBytes;
+      var platformNote = health && health.deployment && health.deployment.serverless ? ' · Netlify stream cap ' + (health.deployment.streamedResponseLimitBytes || limits.platformStreamLimitBytes || '19000000') + ' B (explicit TOO_LARGE instead of truncation)' : '';
       return Promise.resolve(configured(row, sizeOk, 'Response size limit',
-        'Enforced — rewritten HTML/JS/JSON and binary responses have bounded size caps with env overrides; oversized responses fail honestly (HTTP 502 TOO_LARGE). Binary cap ' + (limits.maxBinaryBytes || 'configured') + ' B · media cap ' + (limits.maxMediaBytes || 'configured') + ' B.',
+        'Enforced — rewritten HTML/JS/JSON and binary responses have bounded size caps with env overrides; oversized responses fail honestly (HTTP 502 TOO_LARGE). Effective binary cap ' + (effectiveBinary || 'configured') + ' B · media cap ' + (effectiveMedia || 'configured') + ' B' + platformNote + '.',
         'inferred', 'proxy', 'Confirm the deployed backend reports responseSizeLimits and size limits in health.'));
     }
     if (kind === 'session-isolation') {
@@ -3887,7 +3921,7 @@
       row.component = 'component:audit-native';
       return Promise.resolve(configured(row, nativeOk, 'Native Browser Mode',
         nativeOk ? 'Supported — opens the official upstream URL directly in a normal browser tab using its real origin, cookies, sign-in, WebRTC and DRM. Clearly labelled not proxied (outside the proxy sandbox); it does not bypass network filters, MDM or DRM.' : 'Not supported by this backend version — update the backend or open the original site directly.',
-        'capability', 'browser', 'Update the backend to Web Proxy 13.2 to enable Native Browser Mode.'));
+        'capability', 'browser', 'Update the backend to Web Proxy 13.3 to enable Native Browser Mode.'));
     }
     return Promise.resolve(row);
   }
@@ -4093,13 +4127,16 @@
   function redactDiagnosticText(value) {
     var text = String(value == null ? '' : value);
     // Credentials in URLs (proxy site tokens, OAuth/session query params) and well-known secrets.
-    text = text.replace(/([?&](?:__ps|__ref|token|access_token|refresh_token|id_token|auth|authorization|key|api_key|apikey|secret|password|passwd|sig|signature|session|sessionid|sid|cookie)=)[^&#\s]*/gi, '$1[redacted]');
+    text = text.replace(/([?&](?:__ps|__ref|token|access_token|refresh_token|id_token|oauth_token|oauth_verifier|auth_token|auth|authorization|key|api_key|api-key|apikey|secret|secret_key|client_secret|password|passwd|sig|signature|session|sessionid|sid|cookie|code|ticket|jwt|assertion|saml|samlresponse|x-amz-security-token|x-amz-signature|x-amz-credential|remember|otp|mfa)=)[^&#\s]*/gi, '$1[redacted]');
     text = text.replace(/(cm_proxy_session=)[^;\s,&]+/gi, '$1[redacted]');
     text = text.replace(/((?:set-)?cookie\s*:\s*)[^\r\n]+/gi, '$1[redacted]');
-    text = text.replace(/(authorization\s*:\s*)[^\r\n]+/gi, '$1[redacted]');
+    text = text.replace(/((?:proxy-)?authorization\s*:\s*)[^\r\n]+/gi, '$1[redacted]');
     text = text.replace(/\bBearer\s+[A-Za-z0-9._~+\/=-]{6,}/g, 'Bearer [redacted]');
+    text = text.replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{6,}\b/g, '[jwt]');
     text = text.replace(/(WEB_PROXY_SESSION_SECRET\s*[=:]\s*)\S+/g, '$1[redacted]');
     text = text.replace(/(\b(?:https?|wss?|turn|turns):\/\/)[^\/\s@]+@/gi, '$1[redacted]@');
+    // Redact any remaining long opaque token-like query value under an unknown parameter name.
+    text = text.replace(/([?&][A-Za-z0-9_.~-]+=)([A-Za-z0-9._~+/-]{20,})/g, '$1[redacted]');
     // Omit resolved IPv4/IPv6 addresses (private or public) from UI and exports.
     text = text.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, '[ip]');
     text = text.replace(/\[[0-9a-f:]+\]/gi, function (m) { return m.indexOf(':') >= 0 ? '[ipv6]' : m; });
@@ -4113,7 +4150,7 @@
     if (value && typeof value === 'object') {
       var out = {};
       Object.keys(value).forEach(function (key) {
-        if (/^(?:authorization|cookie|cookies|set-cookie|x-cm-proxy-site|token|access_token|refresh_token|secret|sessionSecret|clientSecret|password|credential|credentials|turnCredential|turnUsername)$/i.test(key)) return;
+        if (/^(?:authorization|proxy-authorization|cookie|cookies|set-cookie|x-cm-proxy-site|x-warp-gateway-token|x-api-key|apikey|api_key|token|access_token|refresh_token|id_token|jwt|assertion|secret|sessionSecret|clientSecret|password|credential|credentials|turnCredential|turnUsername)$/i.test(key)) return;
         out[key] = redactDiagnosticValue(value[key], depth + 1);
       });
       return out;
@@ -4149,7 +4186,7 @@
     if (backendHost && !localHost(backendHost) && !services.some(function (s) { return (s.hosts || []).indexOf(backendHost) !== -1; })) {
       services.unshift({ service: 'Current proxy backend', hosts: [backendHost], reason: 'Backend endpoint: ' + endpoint(), required: true });
     }
-    lines.push('CODE MATHS — WEB PROXY 13.2 SCHOOL / MANAGED-NETWORK ALLOWLIST REPORT');
+    lines.push('CODE MATHS — WEB PROXY 13.3 SCHOOL / MANAGED-NETWORK ALLOWLIST REPORT');
     lines.push('Generated: ' + new Date().toISOString());
     lines.push('Page: ' + location.origin + location.pathname);
     lines.push('Proxy backend: ' + endpoint() + ' (' + (state.backendOnline ? 'online' : 'offline') + ')');
@@ -4202,7 +4239,7 @@
     lines.push('  2. Permit WebSockets only if a site needs them. WebSockets require the separately hosted long-running gateway, not Netlify Functions.');
     lines.push('  3. Do not disable certificate checks. If TLS inspection is enabled, allow the Code Maths hosts explicitly.');
     lines.push('  4. If Safari/MDM web-content filtering blocks the site, allow the category or URL in the management console.');
-    return lines.join('\n');
+    return redactDiagnosticText(lines.join('\n'));
   }
   function showAllowlistReport() {
     var box = $('allowlistBox');
@@ -4360,6 +4397,8 @@
   }
 
   function rowClass(row) {
+    // A health-derived (inferred) configuration check is never shown as a green pass.
+    if (row.ok && row.proof === 'inferred') return 'note';
     return row.tone === 'ok' ? 'ok' : row.tone === 'fail' ? 'fail' : row.tone === 'note' ? 'note' : (row.ok ? 'ok' : (/design limit|Upstream website|Inferred only:|Capability detected only:|not tested/i.test(row.error || '') ? 'note' : 'fail'));
   }
   function renderDiagSummary() {

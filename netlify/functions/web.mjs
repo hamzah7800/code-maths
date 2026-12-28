@@ -81,8 +81,12 @@ const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 200;
 const RETRY_DELAY_MAX_MS = 1500;
 const ALLOWED_PORTS = new Set(['80', '443']);
-const PROXY_VERSION = '13.2';
-const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36 CodeMathsProxy/13.2';
+const PROXY_VERSION = '13.3';
+const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36 CodeMathsProxy/13.3';
+// Netlify Functions publish a 20 MB streamed-response limit. Keep a small safety margin so a
+// large response is rejected by the proxy before Netlify can cut it off mid-stream.
+const SERVERLESS_STREAM_LIMIT_BYTES = 19 * 1024 * 1024;
+const SERVERLESS_EXECUTION_LIMIT_SECONDS = 60;
 const DYNAMIC_IMPORT_HELPER = '__cmProxyResolveDynamicImport_12_0';
 const ICE_TTL_SECONDS = 6 * 60 * 60;
 const SUGGEST_ENDPOINT = 'https://duckduckgo.com/ac/';
@@ -118,6 +122,14 @@ function idleTimeoutMs() {
 function mediaMaxBytes() {
   const configured = Number(process.env.WEB_PROXY_MAX_MEDIA_BYTES);
   return Number.isFinite(configured) && configured > 0 ? configured : DEFAULT_MEDIA_MAX_BYTES;
+}
+
+function isServerlessRuntime() {
+  return Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.LAMBDA_TASK_ROOT || process.env.NETLIFY || process.env.NETLIFY_DEV);
+}
+
+function effectiveStreamLimit(configuredLimit) {
+  return isServerlessRuntime() ? Math.min(configuredLimit, SERVERLESS_STREAM_LIMIT_BYTES) : configuredLimit;
 }
 
 function rateLimitConfig() {
@@ -331,7 +343,7 @@ function corsHeaders(extra = {}, origin = '') {
     ...(safe ? { 'Access-Control-Allow-Credentials': 'true' } : {}),
     'Access-Control-Allow-Methods': 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Accept, Range, X-Requested-With, Authorization, X-CM-Proxy-Site',
-    'Access-Control-Expose-Headers': `Content-Type, Content-Length, Content-Range, Accept-Ranges, Content-Disposition, ETag, Last-Modified, X-Code-Maths-Proxy, X-Upstream-Status, X-Proxy-Error-Code, X-Proxy-Cache, X-Proxy-Redirects, X-Proxy-Resolved-Ip, X-Proxy-Response-Size, X-Proxy-Policy, X-Proxy-Final-Url, X-Proxy-Rewrite, X-Proxy-Rewrite-Error, X-Proxy-Compatibility, X-Proxy-Mime-Source, X-Proxy-Session, X-Inspect-Cache, ${TIMING_EXPOSE_HEADERS}`,
+    'Access-Control-Expose-Headers': `Content-Type, Content-Length, Content-Range, Accept-Ranges, Content-Disposition, ETag, Last-Modified, X-Code-Maths-Proxy, X-Upstream-Status, X-Proxy-Error-Code, X-Proxy-Limit-Scope, X-Proxy-Stream-Limit, X-Proxy-Cache, X-Proxy-Redirects, X-Proxy-Resolved-Ip, X-Proxy-Response-Size, X-Proxy-Policy, X-Proxy-Final-Url, X-Proxy-Rewrite, X-Proxy-Rewrite-Error, X-Proxy-Compatibility, X-Proxy-Mime-Source, X-Proxy-Session, X-Inspect-Cache, ${TIMING_EXPOSE_HEADERS}`,
     'Vary': 'Origin',
     ...extra
   };
@@ -475,7 +487,9 @@ a{color:#8fdcf5}
 }
 
 function proxyError(status, code, message) {
-  return Object.assign(new Error(message), { status, code });
+  const error = Object.assign(new Error(message), { status, code });
+  try { Object.defineProperty(error, 'isProxyError', { value: true, enumerable: false }); } catch {}
+  return error;
 }
 
 function isPrivateIpv4(ip) {
@@ -3600,13 +3614,23 @@ async function readUpTo(response, limit) {
   return { buffer: Buffer.concat(chunks, total), overflow: false };
 }
 
-function limitedStream(body, maxBytes, label) {
+function streamTooLargeError(label, maxBytes, platformCapped) {
+  const message = platformCapped
+    ? `${label} exceeds the ${maxBytes}-byte streamed-response cap used on this deployment to stay below Netlify's 20 MB streamed-response limit. Open the original address or run proxy-server.mjs for larger downloads.`
+    : `${label} is larger than the proxy size limit.`;
+  const error = proxyError(502, 'TOO_LARGE', message);
+  error.limitScope = platformCapped ? 'platform' : 'proxy';
+  error.limitBytes = maxBytes;
+  return error;
+}
+
+function limitedStream(body, maxBytes, label, platformCapped = false) {
   let seen = 0;
   return body.pipeThrough(new TransformStream({
     transform(chunk, controller) {
       seen += chunk.byteLength;
       if (seen > maxBytes) {
-        controller.error(proxyError(502, 'TOO_LARGE', `${label} is larger than the proxy size limit.`));
+        controller.error(streamTooLargeError(label, maxBytes, platformCapped));
         return;
       }
       controller.enqueue(chunk);
@@ -3617,7 +3641,7 @@ function limitedStream(body, maxBytes, label) {
 // Stream a pass-through response immediately with backpressure, while collecting a bounded copy
 // for the cache. The cache is written only after the upstream body completes cleanly; cancelled,
 // failed or oversized responses are never cached.
-function streamWithCache(body, maxBytes, label, cacheMeta) {
+function streamWithCache(body, maxBytes, label, cacheMeta, platformCapped = false) {
   const reader = body.getReader();
   const chunks = [];
   let total = 0;
@@ -3643,7 +3667,7 @@ function streamWithCache(body, maxBytes, label, cacheMeta) {
       total += size;
       if (total > maxBytes) {
         try { await reader.cancel(); } catch {}
-        controller.error(proxyError(502, 'TOO_LARGE', `${label} is larger than the proxy size limit.`));
+        controller.error(streamTooLargeError(label, maxBytes, platformCapped));
         return;
       }
       if (collect) {
@@ -5028,30 +5052,61 @@ async function handleProxyFetch(request, targetUrl, context, initialTarget = nul
   const upstreamLength = parseContentLength(upstreamHeaders.get('content-length'));
   const hasLength = Number.isFinite(upstreamLength) && upstreamLength >= 0;
   const encoding = upstreamHeaders.get('content-encoding');
-  const streamLimit = types.isMedia ? mediaMaxBytes() : (types.isJson ? MAX_JSON_BYTES : MAX_BINARY_BYTES);
+  const configuredStreamLimit = types.isMedia ? mediaMaxBytes() : (types.isJson ? MAX_JSON_BYTES : MAX_BINARY_BYTES);
+  const streamLimit = effectiveStreamLimit(configuredStreamLimit);
+  const platformCapped = streamLimit < configuredStreamLimit;
+  const tooLargeResult = (message) => {
+    const limitScope = platformCapped ? 'platform' : 'proxy';
+    if (wantsJson) {
+      return json(502, { ok: false, error: message, code: 'TOO_LARGE', limitScope, limitBytes: streamLimit }, { ...baseDiag, 'X-Proxy-Limit-Scope': limitScope, 'X-Proxy-Stream-Limit': String(streamLimit) }, origin);
+    }
+    const page = errorPage(502, 'Response too large', message, finalUrl.href, 'TOO_LARGE', origin);
+    page.headers.set('X-Proxy-Limit-Scope', limitScope);
+    page.headers.set('X-Proxy-Stream-Limit', String(streamLimit));
+    return page;
+  };
   if (hasLength && upstreamLength > streamLimit) {
     try { await streamResponse.body?.cancel(); } catch {}
-    const message = types.isMedia
-      ? 'The media file is larger than the proxy size limit.'
-      : 'The file is larger than the proxy size limit for non-media downloads.';
-    if (wantsJson) return json(502, { ok: false, error: message, code: 'TOO_LARGE' }, baseDiag, origin);
-    return errorPage(502, 'Response too large', message, finalUrl.href, 'TOO_LARGE', origin);
+    const message = platformCapped
+      ? `This response (${upstreamLength} bytes) exceeds the ${streamLimit}-byte streamed-response cap used on this deployment to stay below Netlify's 20 MB streamed-response limit. Open the original address or run proxy-server.mjs for larger downloads.`
+      : types.isMedia
+        ? 'The media file is larger than the proxy size limit.'
+        : 'The file is larger than the proxy size limit for non-media downloads.';
+    return tooLargeResult(message);
+  }
+  // On a serverless runtime, chunked non-media responses have no Content-Length to check.
+  // Buffer them up to the effective limit so an oversized download returns an explicit
+  // TOO_LARGE error instead of being cut off after the 200 status has been sent. Sizeable
+  // media streams keep streaming immediately because players use Range requests and expect
+  // low time-to-first-byte.
+  let preBufferedStream = null;
+  if (isServerlessRuntime() && !hasLength && !rangeMode && !types.isMedia && streamResponse.body) {
+    const preRead = await readUpTo(streamResponse, streamLimit);
+    if (preRead.overflow) {
+      try { await preRead.reader.cancel(); } catch {}
+      return tooLargeResult(streamTooLargeError('This response', streamLimit, platformCapped).message);
+    }
+    preBufferedStream = preRead.buffer;
   }
   outHeaders['Content-Type'] = effectiveUpstreamType;
   outHeaders['Cache-Control'] = binaryResponseCacheControl(upstreamHeaders, types, loginPrivate);
   outHeaders['Vary'] = mergedVary(upstreamHeaders, Boolean(encoding));
   if (encoding) outHeaders['Content-Encoding'] = safeHeaderValue(encoding);
-  if (hasLength) {
+  if (preBufferedStream) {
+    outHeaders['Content-Length'] = String(preBufferedStream.byteLength);
+    outHeaders['X-Proxy-Response-Size'] = String(preBufferedStream.byteLength);
+  } else if (hasLength) {
     outHeaders['Content-Length'] = String(upstreamLength);
     outHeaders['X-Proxy-Response-Size'] = String(upstreamLength);
   }
-  timing.streaming = true;
+  timing.streaming = !preBufferedStream;
   Object.assign(outHeaders, timingHeaders(timing, result.cache || 'BYPASS'));
+  if (preBufferedStream) return new Response(preBufferedStream, { status: upstreamStatus, headers: outHeaders });
   if (!streamResponse.body) return new Response(Buffer.alloc(0), { status: upstreamStatus, headers: outHeaders });
   const streamLabel = types.isMedia ? 'This media file' : 'This response';
   const bodyStream = result.streamCache
-    ? streamWithCache(streamResponse.body, streamLimit, streamLabel, result.streamCache)
-    : limitedStream(streamResponse.body, streamLimit, streamLabel);
+    ? streamWithCache(streamResponse.body, streamLimit, streamLabel, result.streamCache, platformCapped)
+    : limitedStream(streamResponse.body, streamLimit, streamLabel, platformCapped);
   return new Response(bodyStream, { status: upstreamStatus, headers: outHeaders });
 }
 
@@ -5101,8 +5156,11 @@ export async function handleWebProxy(request, context = {}) {
   if (url.searchParams.get('__proxy_logout') === '1') {
     return handleLogout(request, origin);
   }
-  const policy = contentPolicy();
-  if (url.searchParams.get('health') === '1') {
+      const policy = contentPolicy();
+    const serverlessRuntime = isServerlessRuntime();
+    const effectiveBinaryLimit = effectiveStreamLimit(MAX_BINARY_BYTES);
+    const effectiveMediaLimit = effectiveStreamLimit(mediaMaxBytes());
+    if (url.searchParams.get('health') === '1') {
     const approved = approvedHosts();
     const rateCfg = rateLimitConfig();
     const sessionCfg = sessionConfig();
@@ -5126,6 +5184,10 @@ export async function handleWebProxy(request, context = {}) {
         maxPostBytes: MAX_POST_BYTES,
         maxRedirects: MAX_REDIRECTS,
         maxMediaBytes: mediaMaxBytes(),
+        effectiveBinaryLimitBytes: effectiveBinaryLimit,
+        effectiveMediaLimitBytes: effectiveMediaLimit,
+        platformStreamLimitBytes: SERVERLESS_STREAM_LIMIT_BYTES,
+        streamLimitScope: serverlessRuntime ? 'serverless-19MiB-safety-cap-below-netlify-20MB' : 'configured',
         timeoutMs: FETCH_TIMEOUT_MS,
         idleTimeoutMs: idleTimeoutMs(),
         inspectConcurrency: INSPECT_CONCURRENCY,
@@ -5269,7 +5331,14 @@ export async function handleWebProxy(request, context = {}) {
         { feature: 'schoolNetworkBypass', supported: false, note: 'The proxy does not bypass MDM, Securly, LGfL, DNS filtering, DPI or other school network controls. Use the diagnostics allowlist report and ask the network administrator.' }
       ],
       deployment: {
-        note: 'Netlify Functions are short-lived: connections, DNS cache and response cache are per-instance. Netlify response size/time limits also cap very large streamed media. Run proxy-server.mjs for persistent keep-alive and unlimited streaming.'
+        serverless: serverlessRuntime,
+        platform: serverlessRuntime ? 'netlify-functions' : 'node-server',
+        streamedResponseLimitBytes: serverlessRuntime ? SERVERLESS_STREAM_LIMIT_BYTES : null,
+        publishedPlatformStreamLimitBytes: 20 * 1024 * 1024,
+        executionLimitSeconds: serverlessRuntime ? SERVERLESS_EXECUTION_LIMIT_SECONDS : null,
+        note: serverlessRuntime
+          ? 'Netlify Functions are short-lived: connections, DNS cache and response cache are per-instance. Netlify caps streamed responses at 20 MB and synchronous execution at 60 seconds. The proxy caps streamed responses at 19 MiB with an explicit TOO_LARGE error instead of a truncated download. Run proxy-server.mjs for persistent keep-alive and larger streaming.'
+          : 'Netlify Functions are short-lived: connections, DNS cache and response cache are per-instance. Netlify response size/time limits also cap very large streamed media. Run proxy-server.mjs for persistent keep-alive and unlimited streaming.'
       }
     }, {}, origin);
   }
@@ -5337,12 +5406,21 @@ export async function handleWebProxy(request, context = {}) {
     timing.validateMs = performance.now() - validateStarted;
     return await handleProxyFetch(request, targetUrl, context, target, timing);
   } catch (error) {
-    const status = Number(error && error.status) || 502;
-    const code = (error && error.code) || 'PROXY_ERROR';
-    const message = error && error.message ? error.message : 'The proxy could not load that page.';
+    const explicitCode = error && typeof error.code === 'string' ? error.code : '';
+    const statusValue = Number(error && error.status);
+    // Only proxyError-style failures (status + uppercase error code) expose their message.
+    // Raw Node/zlib errors can also carry a .code (for example ECONNRESET or Z_DATA_ERROR)
+    // and must not leak internal error text or addresses to the client.
+    const knownFailure = Boolean(error && error.isProxyError === true) && Number.isFinite(statusValue) && statusValue >= 400 && statusValue <= 599 && /^[A-Z][A-Z0-9_]*$/.test(explicitCode);
+    const status = knownFailure ? statusValue : 502;
+    const code = knownFailure ? explicitCode : 'PROXY_ERROR';
+    const message = knownFailure && error.message
+      ? String(error.message)
+      : 'The proxy could not complete that request because of an internal error.';
     let safeTarget = targetUrl;
     try { const parsed = new URL(targetUrl); safeTarget = `${parsed.origin}${parsed.pathname}`; } catch {}
-    if (code !== 'CANCELLED') console.error('Web proxy error:', status, code, safeTarget, message);
+    if (!knownFailure) console.error('Web proxy internal error:', safeTarget, error && error.name ? String(error.name) : 'Error');
+    else if (code !== 'CANCELLED') console.error('Web proxy error:', status, code, safeTarget, message);
     if (wantsJson) return json(status, { ok: false, error: message, code }, {}, origin);
     const titles = {
       400: 'Invalid address',

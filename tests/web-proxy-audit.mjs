@@ -16,7 +16,7 @@ import {
   encryptJar
 } from '../proxy-lib/sessions.mjs';
 
-// Offline Web Proxy 13.2 security/reliability audit tests. No real DNS or network is used.
+// Offline Web Proxy 13.3 security/reliability audit tests. No real DNS or network is used.
 const SECRET = 'audit-session-secret-0123456789abcdef';
 const BASE = 'https://proxy.test/api/web';
 const proxied = (target, extra = '') => `${BASE}?url=${encodeURIComponent(target)}${extra}`;
@@ -82,6 +82,27 @@ __setTransportForTests(async (spec) => {
   if (url.hostname === 'stream.test' && url.pathname === '/big-declared') {
     return upstream('should not be read', { headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(999999999) } });
   }
+  if (url.hostname === 'stream.test' && url.pathname === '/chunked-over') {
+    const chunk = new Uint8Array(1024 * 1024);
+    let sent = 0;
+    const body = new ReadableStream({ pull(controller) { if (sent >= 20) { controller.close(); return; } sent++; controller.enqueue(chunk); } });
+    return new Response(body, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' } });
+  }
+  if (url.hostname === 'stream.test' && url.pathname === '/chunked-small') {
+    let sent = 0;
+    const body = new ReadableStream({ pull(controller) { if (sent >= 2) { controller.close(); return; } sent++; controller.enqueue(new Uint8Array(1024)); } });
+    return new Response(body, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' } });
+  }
+  if (url.hostname === 'stream.test' && url.pathname === '/interrupted') {
+    let sent = 0;
+    const body = new ReadableStream({
+      pull(controller) {
+        if (sent === 0) { sent++; controller.enqueue(Uint8Array.from([1, 2, 3, 4])); return; }
+        controller.error(new Error('upstream socket reset'));
+      }
+    });
+    return new Response(body, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' } });
+  }
   if (url.hostname === 'abort.test') {
     return await new Promise((resolve, reject) => {
       spec.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })), { once: true });
@@ -89,6 +110,7 @@ __setTransportForTests(async (spec) => {
     });
   }
   if (url.hostname === 'timeout.test') throw Object.assign(new Error('connect ETIMEDOUT'), { code: 'ETIMEDOUT' });
+  if (url.hostname === 'internal.test') throw Object.assign(new Error('raw internal detail 10.9.8.7 socket failure'), { status: 500, code: 'ECONNRESET' });
   if (url.hostname === 'tlsbad.test') throw Object.assign(new Error('certificate has expired'), { code: 'CERT_HAS_EXPIRED' });
   return upstream('not-found', { status: 404, headers: { 'Content-Type': 'text/plain' } });
 });
@@ -174,6 +196,7 @@ try {
   setDns('abort.test', [{ address: '93.184.216.75', family: 4 }]);
   setDns('timeout.test', [{ address: '93.184.216.76', family: 4 }]);
   setDns('tlsbad.test', [{ address: '93.184.216.77', family: 4 }]);
+  setDns('internal.test', [{ address: '93.184.216.78', family: 4 }]);
 
   // ---------- Redirect validation: loops, revalidation, cross-host header stripping ----------
   __resetProxyInternalState();
@@ -215,6 +238,12 @@ try {
   const timeoutRes = await handler(new Request(proxied('https://timeout.test/', '&format=json')), { ip: '198.51.100.24' });
   assert.equal(timeoutRes.status, 504);
   assert.equal((await timeoutRes.json()).code, 'TIMEOUT');
+  const internalRes = await handler(new Request(proxied('https://internal.test/', '&format=json')), { ip: '198.51.100.26' });
+  assert.equal(internalRes.status, 502, 'unexpected internal errors use the generic 502 error path');
+  const internalBody = await internalRes.json();
+  assert.equal(internalBody.code, 'PROXY_ERROR');
+  assert.equal(internalBody.error, 'The proxy could not complete that request because of an internal error.');
+  assert.equal(JSON.stringify(internalBody).includes('10.9.8.7'), false, 'raw internal error details and addresses are not exposed');
 
   // ---------- Streaming, Range, missing Content-Length, size caps, abort ----------
   calls.length = 0;
@@ -236,9 +265,53 @@ try {
   const wasmBody = Buffer.from(await wasmRes.arrayBuffer());
   assert.deepEqual(Array.from(wasmBody), [0, 97, 115, 109, 1, 0, 0, 0, 1, 7, 1, 96, 2, 127, 127, 1, 127], 'binary body is complete, never an empty binary');
 
+  // An upstream that cuts off mid-body must surface an error instead of a silent 200 success.
+  const interruptedRes = await handler(new Request(proxied('https://stream.test/interrupted')), { ip: '198.51.100.25' });
+  assert.equal(interruptedRes.status, 200);
+  await assert.rejects(() => interruptedRes.arrayBuffer(), 'an interrupted upstream stream errors the client body instead of returning fake success');
+
   const bigRes = await handler(new Request(proxied('https://stream.test/big-declared', '&format=json')), { ip: '198.51.100.25' });
   assert.equal(bigRes.status, 502);
-  assert.equal((await bigRes.json()).code, 'TOO_LARGE');
+  const bigBody = await bigRes.json();
+  assert.equal(bigBody.code, 'TOO_LARGE');
+  assert.equal(bigBody.limitScope, 'proxy', 'a local/node deployment reports the proxy size limit, not a platform limit');
+
+  // ---------- Serverless (Netlify Functions) streamed-response limit guard ----------
+  const previousLambdaName = process.env.AWS_LAMBDA_FUNCTION_NAME;
+  process.env.AWS_LAMBDA_FUNCTION_NAME = 'test-web-proxy';
+  try {
+    __resetProxyInternalState();
+    const platformHealth = await (await handler(new Request(BASE + '?health=1'), { ip: '198.51.100.30' })).json();
+    assert.equal(platformHealth.deployment.serverless, true, 'serverless runtime is detected for stream limits');
+    assert.equal(platformHealth.deployment.platform, 'netlify-functions');
+    assert.equal(platformHealth.limits.effectiveBinaryLimitBytes, 19 * 1024 * 1024, 'serverless binary streaming is capped below Netlify\'s 20 MB platform limit');
+    assert.equal(platformHealth.limits.effectiveMediaLimitBytes, 19 * 1024 * 1024, 'serverless media streaming uses the same safety cap');
+    assert.equal(platformHealth.limits.platformStreamLimitBytes, 19 * 1024 * 1024);
+    const platformRes = await handler(new Request(proxied('https://stream.test/big-declared', '&format=json')), { ip: '198.51.100.31' });
+    assert.equal(platformRes.status, 502, 'an oversized response fails before streaming on a serverless runtime');
+    const platformBody = await platformRes.json();
+    assert.equal(platformBody.code, 'TOO_LARGE');
+    assert.equal(platformBody.limitScope, 'platform');
+    assert.equal(platformBody.limitBytes, 19 * 1024 * 1024);
+    assert.match(platformBody.error, /Netlify.*20 MB/i, 'the error names the Netlify platform limitation');
+    assert.equal(platformRes.headers.get('x-proxy-limit-scope'), 'platform');
+    assert.equal(platformRes.headers.get('x-proxy-stream-limit'), String(19 * 1024 * 1024));
+    assert.equal(platformRes.headers.get('access-control-expose-headers').includes('X-Proxy-Limit-Scope'), true, 'diagnostics can read the limit scope header');
+    const chunkedOverRes = await handler(new Request(proxied('https://stream.test/chunked-over', '&format=json')), { ip: '198.51.100.32' });
+    assert.equal(chunkedOverRes.status, 502, 'an oversized chunked non-media download fails before the 200 status is sent on serverless');
+    const chunkedOverBody = await chunkedOverRes.json();
+    assert.equal(chunkedOverBody.code, 'TOO_LARGE');
+    assert.equal(chunkedOverBody.limitScope, 'platform');
+    assert.equal(chunkedOverRes.headers.get('x-proxy-limit-scope'), 'platform');
+    const chunkedSmallRes = await handler(new Request(proxied('https://stream.test/chunked-small')), { ip: '198.51.100.33' });
+    assert.equal(chunkedSmallRes.status, 200);
+    assert.equal(chunkedSmallRes.headers.get('content-length'), '2048', 'buffered chunked responses get an explicit Content-Length');
+    assert.equal((await chunkedSmallRes.arrayBuffer()).byteLength, 2048);
+  } finally {
+    if (previousLambdaName === undefined) delete process.env.AWS_LAMBDA_FUNCTION_NAME;
+    else process.env.AWS_LAMBDA_FUNCTION_NAME = previousLambdaName;
+  }
+  __resetProxyInternalState();
 
   const controller = new AbortController();
   const abortPromise = handler(new Request(proxied('https://abort.test/', '&format=json'), { signal: controller.signal }), { ip: '198.51.100.26' });
@@ -322,7 +395,7 @@ try {
   }
   assert.equal(sessionConfig({ WEB_PROXY_SESSION_SECRET: SECRET }).limits.maxCookiesPerHost, limits.maxCookiesPerHost, 'health config exposes cookie limits');
 
-  console.log('Web Proxy 13.2 audit tests passed: SSRF reserved ranges/IPv6/encoded IPs, multi-record/changing/invalid DNS with pinning, redirect loops/private targets/cross-host header stripping, TLS/timeout classification, Range/206 and missing-Content-Length streams, abort cancellation, Connection-nominated hop header stripping, and bounded/tamper-resistant cookie jar limits.');
+  console.log('Web Proxy 13.3 audit tests passed: SSRF reserved ranges/IPv6/encoded IPs, multi-record/changing/invalid DNS with pinning, redirect loops/private targets/cross-host header stripping, TLS/timeout classification, Range/206 and missing-Content-Length streams, serverless/Netlify stream-limit enforcement, abort cancellation, Connection-nominated hop header stripping, and bounded/tamper-resistant cookie jar limits.');
 } finally {
   __setTransportForTests(null);
   __setDnsLookupForTests(null);
