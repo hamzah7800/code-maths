@@ -193,24 +193,33 @@ async function probeContext(contextName, options = {}) {
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
         gl.enableVertexAttribArray(0);
         gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-        const frames = 30;
         for (let w = 0; w < 2; w += 1) { gl.clearColor(0.05, 0.1, 0.25, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.finish(); }
-        const start = now();
-        for (let f = 0; f < frames; f += 1) {
-          gl.clear(gl.COLOR_BUFFER_BIT);
-          gl.drawArrays(gl.TRIANGLES, 0, 3);
-          gl.finish();
-          renderReport.frames += 1;
+        // Fast GPUs/timers can finish 30 tiny draws in 0 ms; repeat small batches until the
+        // timer reports measurable elapsed time, with a hard cap so a broken timer cannot hang.
+        const minFrames = 30;
+        const maxFrames = 6000;
+        let frames = 0;
+        let elapsed = 0;
+        while (frames < minFrames || (elapsed < 1 && frames < maxFrames)) {
+          const batchStart = now();
+          const batchFrames = 10;
+          for (let f = 0; f < batchFrames; f += 1) {
+            gl.clear(gl.COLOR_BUFFER_BIT);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+            gl.finish();
+          }
+          elapsed += now() - batchStart;
+          frames += batchFrames;
         }
-        const elapsed = now() - start;
+        renderReport.frames = frames;
         const err = gl.getError();
         gl.deleteBuffer(buffer);
         if (err !== gl.NO_ERROR) {
           renderReport.reason = 'WebGL error during draw 0x' + Number(err).toString(16);
         } else if (!(elapsed > 0)) {
-          renderReport.reason = 'Rendering timer returned no measurable duration';
+          renderReport.reason = 'Rendering timer returned no measurable duration after ' + frames + ' short draw probes';
         } else {
-          renderReport.averageFrameMs = round(elapsed / frames);
+          renderReport.averageFrameMs = round((elapsed / frames) * 1000) / 1000;
           renderReport.estimatedFps = Math.round((frames * 1000 / elapsed) * 10) / 10;
           renderReport.state = 'available';
         }

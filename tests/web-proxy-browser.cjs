@@ -798,6 +798,10 @@ async function scenarioDiagnostics(browser) {
   assert.match(gpuText, /WebGL 1/);
   assert.match(gpuText, /WebGL 2/);
   assert.notEqual(await page.locator('#techWebgl').textContent(), 'Not tested');
+  if (/\[WebGL 1\] available/.test(gpuText)) {
+    assert.match(gpuText, /rendering: available/);
+    assert.equal(/null ms\/frame/.test(gpuText), false, 'rendering timing is measured when WebGL is available');
+  }
 
   // Group filter hides non-matching rows, then All restores every row.
   await page.click('#diagGroups [data-diag-group="browser"]');
