@@ -58,7 +58,7 @@ check('Byte Runner supports keyboard, touch/pointer and gamepad input', br.inclu
 check('Byte Runner is self-contained (no external URLs, storage or network)', !/https?:\/\//i.test(br) && !/localStorage|sessionStorage|indexedDB|fetch\(|XMLHttpRequest|WebSocket/.test(br));
 check('store item kinds cover web app, web game, native package and wine-compatible', ['web-app', 'web-game', 'native-package', 'wine-compatible'].every((k) => catalog.STORE_ITEMS.some((i) => i.kind === k)));
 check('store categories cover required categories', ['Games', 'Native Linux applications', 'Utilities', 'Productivity', 'Development', 'Entertainment', 'Browsers'].every((c) => catalog.STORE_CATEGORIES.includes(c)));
-check('native package allowlist in store matches catalog package IDs', catalog.PACKAGE_IDS.length === 7 && catalog.STORE_ITEMS.filter((i) => i.kind === 'native-package').every((i) => i.packageId));
+check('native package allowlist in store matches catalog package IDs', catalog.PACKAGE_IDS.length === 8 && catalog.STORE_ITEMS.filter((i) => i.kind === 'native-package').every((i) => i.packageId));
 check('wine helper is explicitly labelled no bundled Windows software', /No Windows applications, downloads or Microsoft files are included/i.test(catalog.getStoreItem('wine-runner').details));
 
 /* ---------- VFS path helpers ---------- */

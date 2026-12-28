@@ -1684,6 +1684,13 @@
     return { url: engine.url + encodeURIComponent(value), display: value };
   }
 
+  function isYouTubeUrl(url) {
+    try {
+      var u = new URL(url);
+      var host = String(u.hostname || '').toLowerCase().replace(/^www\./, '');
+      return host === 'youtube.com' || host === 'youtu.be' || host === 'm.youtube.com' || host.endsWith('.youtube.com');
+    } catch (e) { return false; }
+  }
   function isObviouslyPrivate(url) {
     try {
       var u = new URL(url);
@@ -2202,6 +2209,24 @@
     $('addressInput').value = target;
     $('homeInput').value = '';
     setSecurity(target);
+    if (isYouTubeUrl(target)) {
+      state.loading = false;
+      clearTimeout(state.loadTimer);
+      state.loadTimer = 0;
+      setProgress(false);
+      $('loader').classList.add('hidden');
+      $('frame').classList.remove('show');
+      $('frame').src = 'about:blank';
+      state.embedFallback = target;
+      showEmbedFallback(target);
+      if (state.compatDismissed && state.compatDismissed[target]) { /* keep dismissed */ }
+      if (!state.compatDismissed[target]) {
+        openDirectTab(target);
+        showToast('YouTube blocks embedding in this proxy. Opened the original website in a new browser tab.');
+      }
+      if (state.diagnosticsOpen) closeDiagnostics();
+      return;
+    }
     if (state.diagnosticsOpen) closeDiagnostics();
     $('stage').classList.add('hidden');
     $('frame').classList.remove('show');
@@ -2335,6 +2360,23 @@
     }
     if (data.type !== 'cm-proxy-url') return;
     setProgress(false);
+    if (isYouTubeUrl(newUrl)) {
+      state.loading = false;
+      clearTimeout(state.loadTimer);
+      state.loadTimer = 0;
+      setProgress(false);
+      state.current = { url: newUrl, display: newUrl, title: '' };
+      $('addressInput').value = newUrl;
+      setSecurity(newUrl);
+      updateHistoryButtons();
+      saveSession();
+      renderPageTabs();
+      state.embedFallback = newUrl;
+      showEmbedFallback(newUrl);
+      openDirectTab(newUrl);
+      showToast('YouTube blocks embedding in this proxy. Opened the original website in a new browser tab.');
+      return;
+    }
     var currentUrl = state.current && state.current.url;
     if (currentUrl === newUrl) { $('addressInput').value = newUrl; setSecurity(newUrl); return; }
     if (data.replace && state.index >= 0 && state.history[state.index]) {

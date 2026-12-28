@@ -191,7 +191,7 @@ fn meminfo_kb() -> (u64, u64) {
     (total, available)
 }
 
-fn detect_environment() -> &'static str {
+pub fn detect_environment() -> &'static str {
     let proc_version = read_text_limited(Path::new("/proc/version"), 16 * 1024).unwrap_or_default().to_ascii_lowercase();
     let is_wsl = env::var_os("WSL_DISTRO_NAME").is_some() || env::var_os("WSL_INTEROP").is_some() || proc_version.contains("microsoft");
     let is_crostini = env::var_os("CROS_USER_ID_HASH").is_some()

@@ -39,7 +39,7 @@ const preflights = [];
 let activeToken = null;
 let procSeq = 1;
 let processes = [];
-const PACKAGES = { firefox: { name: 'Firefox', installed: true, version: '120.0' }, gimp: { name: 'gimp', installed: false, version: null }, vlc: { name: 'vlc', installed: false, version: null }, htop: { name: 'htop', installed: true, version: '3.3' }, code: { name: 'code', installed: false, version: null }, libreoffice: { name: 'libreoffice', installed: false, version: null }, supertuxkart: { name: 'supertuxkart', installed: false, version: null } };
+const PACKAGES = { firefox: { name: 'Firefox', installed: true, version: '120.0' }, gimp: { name: 'gimp', installed: false, version: null }, vlc: { name: 'vlc', installed: false, version: null }, htop: { name: 'htop', installed: true, version: '3.3' }, code: { name: 'code', installed: false, version: null }, libreoffice: { name: 'libreoffice', installed: false, version: null }, supertuxkart: { name: 'supertuxkart', installed: false, version: null }, 'google-chrome-stable': { name: 'Google Chrome', installed: false, version: null } };
 const APPROVED_APPS = ['firefox', 'gimp', 'vlc', 'htop', 'code', 'libreoffice', 'supertuxkart'];
 const fsData = {
   documents: {
@@ -139,7 +139,8 @@ const mockServer = http.createServer(async (req, res) => {
     return ok({ apps: [
       { id: 'firefox', name: 'Firefox', description: 'Mock browser', category: 'Browsers', kind: 'native', installed: true, binary: '/usr/bin/firefox', allowed: true },
       { id: 'gimp', name: 'GIMP', description: 'Mock image editor', category: 'Entertainment', kind: 'native', installed: false, binary: null, allowed: true },
-      { id: 'htop', name: 'htop', description: 'Mock process viewer', category: 'Utilities', kind: 'native', installed: true, binary: '/usr/bin/htop', allowed: true }
+      { id: 'htop', name: 'htop', description: 'Mock process viewer', category: 'Utilities', kind: 'native', installed: true, binary: '/usr/bin/htop', allowed: true },
+      { id: 'google-chrome-stable', name: 'Google Chrome', description: 'Mock Chrome browser', category: 'Browsers', kind: 'native', installed: false, binary: null, allowed: true }
     ], scope: 'approved allowlist only (mock)' });
   }
   if (method === 'POST' && url.pathname === '/api/apps/launch') {

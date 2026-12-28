@@ -106,6 +106,11 @@ export const STORE_ITEMS = [
     details: 'Installed through the host package manager with explicit approval. Launching requires the native runtime.'
   },
   {
+    id: 'google-chrome', name: 'Google Chrome', kind: 'native-package', category: 'Browsers', version: 'host package', packageId: 'google-chrome-stable', icon: 'store',
+    description: 'Google Chrome stable browser for supported x86-64 Linux hosts.',
+    details: 'Installed from the official Google Chrome stable Linux package after explicit approval. Supported on x86-64 Linux, WSL2 and Crostini where the native runtime runs. HZ OS detects the real executable and never installs silently.'
+  },
+  {
     id: 'wine-runner', name: 'Wine .exe / .bat Runner', kind: 'wine-compatible', category: 'Utilities', version: '0.1.0', appId: 'wine', icon: 'wine',
     description: 'Wine-compatible helper for running your own .exe files and reviewed .bat scripts on Linux.',
     details: 'No Windows applications, downloads or Microsoft files are included. Opens the HZ OS Wine & BAT app. It shows BAT source and requires explicit confirmation before execution; Linux shell scripts are distinguished and never run as BAT.'
