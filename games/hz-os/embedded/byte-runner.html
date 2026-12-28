@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Byte Runner — HZ OS built-in game</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #040b18; color: #e6f0ff; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+  #game { display: flex; flex-direction: column; height: 100%; }
+  header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #07142a; border-bottom: 1px solid #1b3760; flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0; font-weight: 700; letter-spacing: .02em; }
+  .pill { padding: 2px 9px; border-radius: 999px; background: #0e2344; border: 1px solid #1e3c68; font-size: 12px; color: #9fc0ee; }
+  .pill strong { color: #fff; }
+  .spacer { flex: 1; }
+  button { background: #12305a; color: #e6f0ff; border: 1px solid #2d5a9c; border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
+  button:hover { background: #1a4279; }
+  button:focus-visible { outline: 2px solid #67b7ff; outline-offset: 2px; }
+  #stageWrap { position: relative; flex: 1; min-height: 0; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba(4, 11, 24, .78); padding: 16px; text-align: center; }
+  #overlay.hidden { display: none; }
+  #overlay h2 { margin: 0; font-size: 22px; }
+  #overlay p { margin: 0; max-width: 460px; color: #9fc0ee; font-size: 13px; line-height: 1.5; }
+  #overlay button { font-size: 15px; padding: 10px 22px; background: #2f7cff; border-color: #6aa9ff; }
+  #touchPads { position: absolute; right: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 8px; touch-action: none; }
+  #touchPads button { width: 52px; height: 44px; opacity: .72; font-size: 18px; padding: 0; }
+  .legend { display: flex; gap: 12px; align-items: center; font-size: 12px; color: #9fc0ee; flex-wrap: wrap; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+  @media (max-width: 520px) { header h1 { font-size: 13px; } .legend { display: none; } }
+</style>
+</head>
+<body>
+<div id="game">
+  <header>
+    <h1>Byte Runner</h1>
+    <span class="pill">Score <strong id="score">0</strong></span>
+    <span class="pill">Best <strong id="best">0</strong></span>
+    <span class="pill">Speed <strong id="speed">1.0×</strong></span>
+    <span class="legend"><span><i class="dot" style="background:#35d6ff"></i>collect bits</span><span><i class="dot" style="background:#ff5f7a"></i>avoid errors</span></span>
+    <span class="spacer"></span>
+    <button type="button" id="pauseBtn" aria-pressed="false">Pause</button>
+    <button type="button" id="restartBtn">Restart</button>
+  </header>
+  <div id="stageWrap">
+    <canvas id="canvas" width="900" height="480" aria-label="Byte Runner canvas game"></canvas>
+    <div id="touchPads" aria-label="Touch movement controls">
+      <button type="button" data-move="up" aria-label="Move up">▲</button>
+      <button type="button" data-move="down" aria-label="Move down">▼</button>
+    </div>
+    <div id="overlay">
+      <h2 id="overlayTitle">Byte Runner</h2>
+      <p id="overlayText">Collect glowing data bits and avoid red errors. Move with Arrow keys or W/S, drag on the canvas, use the touch buttons, or a connected gamepad (left stick / D-pad / A).</p>
+      <button type="button" id="startBtn">Start</button>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  'use strict';
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const overlay = document.getElementById('overlay');
+  const overlayTitle = document.getElementById('overlayTitle');
+  const overlayText = document.getElementById('overlayText');
+  const startBtn = document.getElementById('startBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const scoreEl = document.getElementById('score');
+  const bestEl = document.getElementById('best');
+  const speedEl = document.getElementById('speed');
+  const touchPads = document.getElementById('touchPads');
+  const W = () => canvas.width, H = () => canvas.height;
+  let state = 'ready'; // ready | playing | paused | over
+  let player, bits, errors, particles, elapsed, spawnBit, spawnError, score, best = 0, lastTime = 0, raf = 0;
+  let inputY = 0; // -1 up, 1 down, 0 none
+  let pointerActive = false, pointerY = null, touchDir = 0;
+  const keys = new Set();
+
+  function reset() {
+    player = { x: 68, y: H() / 2, w: 30, h: 30, vy: 0 };
+    bits = []; errors = []; particles = [];
+    elapsed = 0; spawnBit = 0.25; spawnError = 1.1; score = 0; lastTime = 0;
+    scoreEl.textContent = '0'; speedEl.textContent = '1.0×';
+    pointerY = null; keys.clear(); inputY = 0;
+    draw();
+  }
+  function setState(next) {
+    state = next;
+    if (state === 'playing') {
+      overlay.classList.add('hidden');
+      pauseBtn.textContent = 'Pause'; pauseBtn.setAttribute('aria-pressed', 'false');
+      lastTime = 0;
+      if (!raf) raf = requestAnimationFrame(frame);
+    } else if (state === 'paused') {
+      overlayTitle.textContent = 'Paused';
+      overlayText.textContent = 'Game paused. Press Space, P or Resume to continue.';
+      startBtn.textContent = 'Resume';
+      overlay.classList.remove('hidden');
+      pauseBtn.textContent = 'Resume'; pauseBtn.setAttribute('aria-pressed', 'true');
+      cancelFrame();
+    } else if (state === 'over') {
+      overlayTitle.textContent = 'Game over';
+      overlayText.textContent = 'You collected ' + score + ' data bit' + (score === 1 ? '' : 's') + '. Best this session: ' + best + '. Press Space/Enter or Play again to retry.';
+      startBtn.textContent = 'Play again';
+      overlay.classList.remove('hidden');
+      cancelFrame();
+    } else {
+      overlayTitle.textContent = 'Byte Runner';
+      overlayText.textContent = 'Collect glowing data bits and avoid red errors. Move with Arrow keys or W/S, drag on the canvas, use the touch buttons, or a connected gamepad.';
+      startBtn.textContent = 'Start';
+      overlay.classList.remove('hidden');
+      pauseBtn.textContent = 'Pause'; pauseBtn.setAttribute('aria-pressed', 'false');
+    }
+  }
+  function cancelFrame() { if (raf) { cancelAnimationFrame(raf); raf = 0; } }
+  function begin() { reset(); setState('playing'); }
+  function togglePause() {
+    if (state === 'playing') setState('paused');
+    else if (state === 'paused') { setState('playing'); }
+    else if (state === 'ready' || state === 'over') begin();
+  }
+  function gamepadInput() {
+    let dir = 0;
+    try {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      for (const pad of pads) {
+        if (!pad) continue;
+        const axis = pad.axes && typeof pad.axes[1] === 'number' ? pad.axes[1] : 0;
+        if (axis < -0.35 || (pad.buttons[12] && pad.buttons[12].pressed)) dir = -1;
+        else if (axis > 0.35 || (pad.buttons[13] && pad.buttons[13].pressed)) dir = 1;
+      }
+    } catch {}
+    return dir;
+  }
+  function spawn(kind) {
+    const y = 36 + Math.random() * (H() - 72 - 26);
+    const obj = { x: W() + 24, y, r: kind === 'bit' ? 11 : 16, w: kind === 'bit' ? 22 : 32, h: kind === 'bit' ? 22 : 32, spin: Math.random() * 6 };
+    if (kind === 'bit') bits.push(obj); else errors.push(obj);
+  }
+  function burst(x, y, color) {
+    for (let i = 0; i < 10; i += 1) {
+      const a = Math.random() * Math.PI * 2, s = 40 + Math.random() * 120;
+      particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: .45, max: .45, color });
+    }
+  }
+  function update(dt) {
+    elapsed += dt;
+    const speedFactor = 1 + Math.min(2.6, elapsed * 0.035);
+    const speed = 250 * speedFactor;
+    speedEl.textContent = speedFactor.toFixed(1) + '×';
+    const padDir = gamepadInput();
+    let dir = 0;
+    if (keys.has('ArrowUp') || keys.has('w') || keys.has('W')) dir -= 1;
+    if (keys.has('ArrowDown') || keys.has('s') || keys.has('S')) dir += 1;
+    if (touchDir) dir = touchDir;
+    if (padDir) dir = padDir;
+    if (pointerActive && pointerY != null) {
+      const target = Math.max(18, Math.min(H() - 18, pointerY));
+      player.vy = (target - player.y) * 12;
+      player.y += player.vy * dt;
+    } else {
+      const accel = dir !== 0 ? 2300 : 0;
+      const targetV = dir * 340;
+      player.vy += (targetV - player.vy) * Math.min(1, dt * 14);
+      player.y += player.vy * dt;
+    }
+    player.y = Math.max(player.h / 2 + 4, Math.min(H() - player.h / 2 - 4, player.y));
+    spawnBit -= dt; spawnError -= dt;
+    if (spawnBit <= 0) { spawn('bit'); spawnBit = Math.max(0.38, 0.8 - elapsed * 0.012) + Math.random() * 0.25; }
+    if (spawnError <= 0) { spawn('error'); spawnError = Math.max(0.5, 1.45 - elapsed * 0.018) + Math.random() * 0.5; }
+    const move = (arr) => {
+      for (let i = arr.length - 1; i >= 0; i -= 1) {
+        arr[i].x -= (speed + (arr[i].kind === 'error' ? 30 : 0)) * dt;
+        arr[i].spin += dt * 5;
+        if (arr[i].x < -40) arr.splice(i, 1);
+      }
+    };
+    move(bits); move(errors);
+    const px = player.x - player.w / 2, py = player.y - player.h / 2;
+    for (let i = bits.length - 1; i >= 0; i -= 1) {
+      const b = bits[i];
+      if (Math.abs(b.x - player.x) < (b.w + player.w) / 2 && Math.abs(b.y - player.y) < (b.h + player.h) / 2) {
+        bits.splice(i, 1); score += 1; if (score > best) best = score;
+        scoreEl.textContent = String(score); bestEl.textContent = String(best);
+        burst(b.x, b.y, '#35d6ff');
+        fillAudio(true);
+      }
+    }
+    for (const e of errors) {
+      if (Math.abs(e.x - player.x) < (e.w + player.w) / 2 - 3 && Math.abs(e.y - player.y) < (e.h + player.h) / 2 - 3) {
+        burst(e.x, e.y, '#ff5f7a');
+        setState('over'); return;
+      }
+    }
+    for (let i = particles.length - 1; i >= 0; i -= 1) {
+      const p = particles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+  }
+  function fillAudio(ok) {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!fillAudio.ctx) fillAudio.ctx = new Ctx();
+      const ac = fillAudio.ctx; const osc = ac.createOscillator(); const gain = ac.createGain();
+      osc.type = 'sine'; osc.frequency.value = ok ? 760 : 150;
+      gain.gain.value = .04; osc.connect(gain); gain.connect(ac.destination);
+      osc.start(); gain.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + .09); osc.stop(ac.currentTime + .1);
+    } catch {}
+  }
+  function draw() {
+    const w = W(), h = H();
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, '#061329'); g.addColorStop(.55, '#071b36'); g.addColorStop(1, '#030916');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(57, 118, 205, .15)'; ctx.lineWidth = 1;
+    const cell = 42;
+    for (let x = 0; x < w; x += cell) { ctx.beginPath(); ctx.moveTo(x + .5, 0); ctx.lineTo(x + .5, h); ctx.stroke(); }
+    for (let y = 0; y < h; y += cell) { ctx.beginPath(); ctx.moveTo(0, y + .5); ctx.lineTo(w, y + .5); ctx.stroke(); }
+    if (state !== 'ready') {
+      for (const b of bits) {
+        ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.spin * .4);
+        ctx.shadowColor = '#35d6ff'; ctx.shadowBlur = 14;
+        ctx.fillStyle = '#35d6ff'; ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
+        ctx.shadowBlur = 0; ctx.fillStyle = '#c9f5ff'; ctx.fillRect(-b.w / 2 + 5, -b.h / 2 + 5, 6, 6); ctx.fillRect(0, 0, 6, 6);
+        ctx.restore();
+      }
+      for (const e of errors) {
+        ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.spin * .25);
+        ctx.shadowColor = '#ff5f7a'; ctx.shadowBlur = 12;
+        ctx.fillStyle = '#ff5f7a'; ctx.fillRect(-e.w / 2, -e.h / 2, e.w, e.h);
+        ctx.shadowBlur = 0; ctx.strokeStyle = '#3d0714'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-7, -7); ctx.lineTo(7, 7); ctx.moveTo(7, -7); ctx.lineTo(-7, 7); ctx.stroke();
+        ctx.restore();
+      }
+      for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); }
+      ctx.globalAlpha = 1;
+      // player (a little data disk)
+      ctx.save(); ctx.translate(player.x, player.y);
+      ctx.shadowColor = '#5aa9ff'; ctx.shadowBlur = 18;
+      ctx.fillStyle = '#2f7cff'; roundRect(-player.w / 2, -player.h / 2, player.w, player.h, 8); ctx.fill();
+      ctx.shadowBlur = 0; ctx.fillStyle = '#bfe1ff'; roundRect(-8, -8, 16, 16, 4); ctx.fill();
+      ctx.fillStyle = '#0b2a66'; ctx.fillRect(-4, -4, 8, 8);
+      ctx.restore();
+      ctx.fillStyle = 'rgba(159, 192, 238, .75)'; ctx.font = '600 13px system-ui, sans-serif';
+      ctx.fillText(state === 'over' ? 'Run ended — press Play again' : state === 'paused' ? 'Paused' : 'Move up/down · collect cyan bits · avoid red errors', 16, 24);
+    }
+  }
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function frame(t) {
+    raf = 0;
+    if (state !== 'playing') return;
+    if (!lastTime) lastTime = t;
+    const dt = Math.min(0.05, Math.max(0, (t - lastTime) / 1000)); lastTime = t;
+    update(dt); draw();
+    if (state === 'playing') raf = requestAnimationFrame(frame);
+  }
+  // input: keyboard
+  window.addEventListener('keydown', (e) => {
+    const k = e.key;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(k)) e.preventDefault();
+    if (k === 'ArrowUp' || k === 'ArrowDown' || k === 'w' || k === 'W' || k === 's' || k === 'S') keys.add(k);
+    if (k === ' ' || k === 'Enter') {
+      if (state === 'ready' || state === 'over') begin();
+      else if (state === 'playing') setState('paused');
+      else if (state === 'paused') setState('playing');
+    }
+    if (k === 'p' || k === 'P' || k === 'Escape') togglePause();
+  });
+  window.addEventListener('keyup', (e) => keys.delete(e.key));
+  window.addEventListener('blur', () => { keys.clear(); if (state === 'playing') setState('paused'); });
+  // pointer/touch drag
+  function pointerPos(e) { const r = canvas.getBoundingClientRect(); return (e.clientY - r.top) * (canvas.height / r.height); }
+  canvas.addEventListener('pointerdown', (e) => { pointerActive = true; pointerY = pointerPos(e); try { canvas.setPointerCapture(e.pointerId); } catch {} });
+  canvas.addEventListener('pointermove', (e) => { if (pointerActive) pointerY = pointerPos(e); });
+  const endPointer = () => { pointerActive = false; pointerY = null; };
+  canvas.addEventListener('pointerup', endPointer); canvas.addEventListener('pointercancel', endPointer); canvas.addEventListener('pointerleave', () => { if (!pointerActive) pointerY = null; });
+  touchPads.querySelectorAll('[data-move]').forEach((btn) => {
+    const dir = btn.dataset.move === 'up' ? -1 : 1;
+    const start = (e) => { e.preventDefault(); touchDir = dir; };
+    const end = (e) => { e.preventDefault(); if (touchDir === dir) touchDir = 0; };
+    btn.addEventListener('pointerdown', start); btn.addEventListener('pointerup', end); btn.addEventListener('pointercancel', end); btn.addEventListener('pointerleave', end);
+  });
+  startBtn.addEventListener('click', () => { if (state === 'paused') setState('playing'); else begin(); });
+  pauseBtn.addEventListener('click', togglePause);
+  restartBtn.addEventListener('click', begin);
+  window.addEventListener('gamepadconnected', () => {});
+  document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') setState('paused'); });
+  reset(); setState('ready');
+})();
+</script>
+</body>
+</html>

@@ -285,6 +285,9 @@ section { scroll-margin-top: 88px; }
 .feature-glow { position: absolute; z-index: -1; width: 320px; height: 320px; right: -110px; top: -150px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, var(--tone-soft), transparent 68%); }
 .feature-card:hover { transform: translateY(-3px); border-color: rgba(125, 211, 252, 0.55); box-shadow: 0 22px 44px rgba(0, 0, 0, 0.42); }
 .feature-anix:hover { border-color: rgba(251, 113, 133, 0.5); }
+.feature-hz-os { background: linear-gradient(140deg, rgba(10, 30, 62, 0.96), rgba(4, 10, 20, 0.99)); border-color: rgba(90, 162, 255, 0.3); }
+.feature-hz-os:hover { border-color: rgba(90, 162, 255, 0.6); }
+.feature-hz-os .feature-tag.hot { border-color: rgba(90, 162, 255, 0.35); background: rgba(47, 124, 255, 0.16); color: #cfe4ff; }
 .feature-card:active { transform: translateY(-1px) scale(0.997); }
 .feature-inner { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 20px 22px 20px; }
 .feature-head { display: flex; align-items: center; gap: 15px; }

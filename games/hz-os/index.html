@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" data-theme="navy" data-accent="blue" data-wallpaper="aurora">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#040a14">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="HZ OS 0.1 — browser-first desktop environment with an optional native Linux runtime.">
+  <title>HZ OS 0.1</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./assets/icons/icon-192.png">
+  <link rel="stylesheet" href="./css/os.css">
+</head>
+<body>
+  <div id="bootScreen" role="status" aria-live="polite">
+    <div class="boot-logo">HZ</div>
+    <div class="boot-title">HZ OS 0.1</div>
+    <div class="boot-status" id="bootStatus">Starting desktop…</div>
+    <div class="boot-bar"><i></i></div>
+    <div class="note" style="max-width:300px;text-align:center;color:#7f96b6">Browser-first desktop. Not a bootable Linux distribution; optional native Linux runtime.</div>
+  </div>
+
+  <div id="desktop" aria-label="HZ OS desktop">
+    <div id="wallpaper" aria-hidden="true"></div>
+    <div id="desktopIcons" aria-label="Desktop shortcuts"></div>
+    <div id="windowsLayer" aria-label="Open windows"></div>
+    <div id="snapPreview" class="hidden" aria-hidden="true"></div>
+  </div>
+
+  <div id="startMenu" class="hidden" role="dialog" aria-label="Start menu">
+    <div class="start-head">
+      <div class="start-search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8ba6cb" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5" stroke-linecap="round"/></svg>
+        <input id="startSearch" type="search" placeholder="Search apps and installed items…" autocomplete="off" spellcheck="false" aria-label="Search apps">
+        <span class="badge">Esc</span>
+      </div>
+    </div>
+    <div class="start-body" id="startBody"></div>
+    <div class="start-foot">
+      <div class="start-user"><span class="avatar">HZ</span><span>HZ OS 0.1</span></div>
+      <div class="start-actions">
+        <button id="installAppBtn" class="btn small" type="button" title="Install HZ OS as a PWA when the browser offers it">Install</button>
+        <button id="openSettingsBtn" class="btn small" type="button">Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <nav id="taskbar" aria-label="Taskbar">
+    <button id="startBtn" type="button" aria-label="Open start menu" aria-expanded="false" aria-controls="startMenu">
+      <span class="start-logo">HZ</span><span class="start-text">Start</span>
+    </button>
+    <div id="taskbarApps" aria-label="Open applications"></div>
+    <div id="tray">
+      <button id="nativeIndicator" class="tray-btn" type="button" title="Native runtime status — open Linux Native">
+        <span class="dot" aria-hidden="true"></span><span class="tray-label" id="nativeIndicatorText">Native: not paired</span>
+      </button>
+      <span id="lowMemBadge" class="tray-btn" title="Low-memory mode is on"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v18M5 8l7-5 7 5M5 16l7 5 7-5"/></svg><span class="tray-label">Low RAM</span></span>
+      <button id="fullscreenBtn" class="tray-btn" type="button" title="Toggle fullscreen" aria-label="Toggle fullscreen">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>
+      </button>
+      <button id="clockBtn" class="tray-btn" type="button" title="Clock and date" aria-label="Clock and date">
+        <span id="clockText">--:--</span><span id="dateText">—</span>
+      </button>
+    </div>
+  </nav>
+
+  <div id="contextMenu" class="hidden" role="menu" aria-label="Context menu"></div>
+  <div id="dialogLayer" role="presentation"></div>
+  <div id="toastWrap" aria-live="polite" aria-atomic="false"></div>
+  <input id="hiddenFileInput" type="file" class="hidden" aria-hidden="true" tabindex="-1">
+
+  <noscript>HZ OS 0.1 needs JavaScript. It is a browser application and cannot run native Linux commands from a plain tab.</noscript>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

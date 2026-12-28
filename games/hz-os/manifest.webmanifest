@@ -1,0 +1,24 @@
+{
+  "id": "./",
+  "name": "HZ OS 0.1",
+  "short_name": "HZ OS",
+  "description": "Browser-first desktop environment with an optional native Linux runtime. Not a bootable Linux distribution.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "background_color": "#040a14",
+  "theme_color": "#040a14",
+  "orientation": "any",
+  "categories": ["productivity", "utilities", "games"],
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "assets/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Files", "short_name": "Files", "url": "./?app=files", "description": "Open HZ OS Files" },
+    { "name": "Web Games", "short_name": "Games", "url": "./?app=games", "description": "Open the web games library" },
+    { "name": "App Store", "short_name": "Store", "url": "./?app=store", "description": "Open the HZ OS App Store" }
+  ]
+}

@@ -1,0 +1,16 @@
+[package]
+name = "hz-os-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Small computational WebAssembly module for HZ OS 0.1 (checksums, feature flags, memory helpers)."
+
+[lib]
+crate-type = ["cdylib"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

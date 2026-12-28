@@ -36,10 +36,29 @@ window.GAME_CATALOGUE = [
     "source": "Code Maths project app",
     "licence": "Existing project asset",
     "popularity": 98,
-    "added": "2026-11"
-  },
-  {
-    "id": "2048",
+          "added": "2026-11"
+    },
+    {
+      "id": "hz-os",
+      "name": "HZ OS 0.1 — Browser Desktop",
+      "category": "Desktop",
+      "tags": [
+        "Desktop",
+        "Apps",
+        "Tools"
+      ],
+      "description": "Browser-first desktop PWA with virtual files, an app store, sandboxed web games, WASM and WebGL labs plus an optional native Linux companion.",
+      "url": "games/hz-os/index.html",
+      "thumbnail": "games/thumbnails/hz-os.svg",
+      "kind": "app",
+      "status": "available",
+      "source": "Code Maths project app",
+      "licence": "Existing project asset",
+      "popularity": 96,
+      "added": "2026-12"
+    },
+    {
+      "id": "2048",
     "name": "2048",
     "category": "Puzzle",
     "tags": [

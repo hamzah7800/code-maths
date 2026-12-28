@@ -539,7 +539,13 @@ function renderFeaturedApps() {
   const apps = CATALOGUE.filter((game) => game.kind === 'app');
   const frag = document.createDocumentFragment();
   apps.forEach((app) => {
-    const isKoma = app.id === 'koma';
+    const meta = app.id === 'koma'
+      ? { tagHot: 'Manga · Manhwa · Books', tag: 'CBZ / ZIP / CBR', desc: app.description, action: 'Open Koma Reader' }
+      : app.id === 'anix'
+        ? { tagHot: 'TV series · Public-domain films', tag: 'Native video playback', desc: 'Search TV series and watch public-domain films with real playback, plus watch history, favourites and continue watching.', action: 'Open Anix Player' }
+        : app.id === 'hz-os'
+          ? { tagHot: 'Browser desktop · PWA', tag: 'Files · Store · Games · WASM · WebGL', desc: app.description, action: 'Open HZ OS' }
+          : { tagHot: app.category || 'Code Maths app', tag: 'Project app', desc: app.description, action: `Open ${app.name}` };
     const card = document.createElement('article');
     card.className = `feature-card feature-${app.id}`;
     card.dataset.appId = app.id;
@@ -567,7 +573,9 @@ function renderFeaturedApps() {
     headText.className = 'feature-headtext';
     const tagRow = document.createElement('div');
     tagRow.className = 'feature-tag-row';
-    tagRow.innerHTML = `<span class="feature-tag hot">${isKoma ? 'Manga · Manhwa · Books' : 'TV series · Public-domain films'}</span><span class="feature-tag">${isKoma ? 'CBZ / ZIP / CBR' : 'Native video playback'}</span>`;
+    const hotTag = document.createElement('span'); hotTag.className = 'feature-tag hot'; hotTag.textContent = meta.tagHot;
+    const secondTag = document.createElement('span'); secondTag.className = 'feature-tag'; secondTag.textContent = meta.tag;
+    tagRow.append(hotTag, secondTag);
     headText.appendChild(tagRow);
 
     const title = document.createElement('h3');
@@ -577,9 +585,7 @@ function renderFeaturedApps() {
     inner.appendChild(head);
 
     const desc = document.createElement('p');
-    desc.textContent = isKoma
-      ? app.description
-      : 'Search TV series and watch public-domain films with real playback, plus watch history, favourites and continue watching.';
+    desc.textContent = meta.desc;
     inner.appendChild(desc);
 
     const actions = document.createElement('div');
@@ -588,7 +594,7 @@ function renderFeaturedApps() {
     open.type = 'button';
     open.className = 'btn btn-primary';
     open.dataset.openId = app.id;
-    open.innerHTML = `${PLAY_SVG}<span>${isKoma ? 'Open Koma Reader' : 'Open Anix Player'}</span>`;
+    open.innerHTML = `${PLAY_SVG}<span>${meta.action}</span>`;
     actions.appendChild(open);
     inner.appendChild(actions);
 
