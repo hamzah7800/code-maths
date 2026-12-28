@@ -1819,10 +1819,21 @@
       showToast(state.warp.enabled && state.warp.mode === 'warp' ? 'WARP gateway is not ready. Open WARP settings.' : 'No proxy route is available.');
       return false;
     }
+    var destination = buildProxyUrl(route.base, target);
     var opened = null;
-    try { opened = window.open(buildProxyUrl(route.base, target), '_blank', 'noopener'); } catch (e) { opened = null; }
-    if (!opened) { showToast('The browser blocked the new tab. Allow pop-ups for this site and try again.'); return false; }
+    try { opened = window.open('about:blank', '_blank'); } catch (e) { opened = null; }
+    if (!opened) {
+      showToast('The browser blocked the new tab. Allow pop-ups for this site and try again.');
+      return false;
+    }
     try { opened.opener = null; } catch (e) {}
+    try {
+      opened.location.href = destination;
+    } catch (e) {
+      try { opened.close(); } catch (err) {}
+      showToast('The browser blocked the new tab. Allow pop-ups for this site and try again.');
+      return false;
+    }
     return true;
   }
 
@@ -2243,7 +2254,7 @@
       var opened = openProxiedTab(target);
       state.embedFallback = '';
       hideCompatBanner();
-      showToast(opened ? 'Opened YouTube through the proxy in a new browser tab.' : 'YouTube could not be opened through the proxy.');
+      if (opened) showToast('Opened YouTube through the proxy in a new browser tab.');
       if (state.diagnosticsOpen) closeDiagnostics();
       return;
     }
@@ -2301,8 +2312,8 @@
       $('loader').classList.add('hidden');
       $('frame').classList.remove('show');
       clearFrameNavigation();
-      openProxiedTab(target);
-      showToast('Opened YouTube through the proxy in a new browser tab.');
+      var openedActually = openProxiedTab(target);
+      if (openedActually) showToast('Opened YouTube through the proxy in a new browser tab.');
       return;
     }
     var frame = $('frame');
@@ -2405,8 +2416,8 @@
       updateHistoryButtons();
       saveSession();
       renderPageTabs();
-      openProxiedTab(newUrl);
-      showToast('Opened YouTube through the proxy in a new browser tab.');
+      var openedNav = openProxiedTab(newUrl);
+      if (openedNav) showToast('Opened YouTube through the proxy in a new browser tab.');
       return;
     }
     var currentUrl = state.current && state.current.url;
@@ -2500,8 +2511,8 @@
   function openCloak() {
     var current = currentUrl();
     if (isYouTubeUrl(current)) {
-      openProxiedTab(current);
-      showToast('Opened YouTube through the proxy in a new browser tab.');
+      var openedCloak = openProxiedTab(current);
+      if (openedCloak) showToast('Opened YouTube through the proxy in a new browser tab.');
       return;
     }
     var route = current ? resolvedProxyBase(current) : null;
