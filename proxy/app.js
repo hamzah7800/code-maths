@@ -1688,8 +1688,19 @@
     try {
       var u = new URL(url);
       var host = String(u.hostname || '').toLowerCase().replace(/^www\./, '');
-      return host === 'youtube.com' || host === 'youtu.be' || host === 'm.youtube.com' || host.endsWith('.youtube.com');
+      return host === 'youtube.com' || host === 'youtu.be' || host === 'm.youtube.com' ||
+        host === 'youtube-nocookie.com' || host.endsWith('.youtube.com') || host.endsWith('.youtube-nocookie.com');
     } catch (e) { return false; }
+  }
+  function openYouTubeFallback(target, message) {
+    state.loading = false;
+    clearTimeout(state.loadTimer);
+    state.loadTimer = 0;
+    setProgress(false);
+    state.embedFallback = target;
+    showEmbedFallback(target);
+    openDirectTab(target);
+    if (message) showToast(message);
   }
   function isObviouslyPrivate(url) {
     try {
@@ -2216,10 +2227,9 @@
       setProgress(false);
       $('loader').classList.add('hidden');
       $('frame').classList.remove('show');
-      $('frame').src = 'about:blank';
+      clearFrameNavigation();
       state.embedFallback = target;
       showEmbedFallback(target);
-      if (state.compatDismissed && state.compatDismissed[target]) { /* keep dismissed */ }
       if (!state.compatDismissed[target]) {
         openDirectTab(target);
         showToast('YouTube blocks embedding in this proxy. Opened the original website in a new browser tab.');
@@ -2273,6 +2283,20 @@
   }
 
   function actuallyLoad(target, routeBase) {
+    if (isYouTubeUrl(target)) {
+      state.loading = false;
+      clearTimeout(state.loadTimer);
+      state.loadTimer = 0;
+      setProgress(false);
+      $('loader').classList.add('hidden');
+      $('frame').classList.remove('show');
+      clearFrameNavigation();
+      state.embedFallback = target;
+      showEmbedFallback(target);
+      openDirectTab(target);
+      showToast('YouTube blocks embedding in this proxy. Opened the original website in a new browser tab.');
+      return;
+    }
     var frame = $('frame');
     var base = routeBase || state.activeProxyBase || activeProxyBaseFor(target) || endpoint();
     frame.src = buildProxyUrl(base, target);
@@ -2365,6 +2389,8 @@
       clearTimeout(state.loadTimer);
       state.loadTimer = 0;
       setProgress(false);
+      $('frame').classList.remove('show');
+      clearFrameNavigation();
       state.current = { url: newUrl, display: newUrl, title: '' };
       $('addressInput').value = newUrl;
       setSecurity(newUrl);
@@ -2467,6 +2493,11 @@
 
   function openCloak() {
     var current = currentUrl();
+    if (isYouTubeUrl(current)) {
+      openDirectTab(current);
+      showToast('YouTube blocks embedding in this proxy. Opened the original website in a new browser tab.');
+      return;
+    }
     var route = current ? resolvedProxyBase(current) : null;
     if (current && !route.base) {
       showToast(state.warp.enabled && state.warp.mode === 'warp' ? 'WARP gateway is not ready. Open WARP settings.' : 'No proxy route is available.');
@@ -4343,6 +4374,7 @@
   }
   function renderCompatibilityProbe(target, base) {
     return new Promise(function (resolve) {
+      if (isYouTubeUrl(target)) { resolve({ attempted: false, loaded: false, report: null, errors: [], reason: 'youtube blocks embedding' }); return; }
       if (!base) { resolve({ attempted: false, loaded: false, report: null, errors: [], reason: 'no route' }); return; }
       state.frameErrors = state.frameErrors.filter(function (e) { return !e.lab; });
       var previousReport = state.lastRenderReport;

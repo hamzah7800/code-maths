@@ -2286,6 +2286,7 @@ try {
   try { Object.defineProperty(window, 'parent', { configurable: true, get: function(){ return (window.__cmProxyParentFacade || (window.__cmProxyParentFacade = makeParentFacade())); } }); } catch(e){}
   function base(){ return document.baseURI || initialBase; }
   function abs(v){ try { return new URL(String(v), base()).href; } catch(e){ return null; } }
+  function isYouTubeHost(v){ try { var u = new URL(String(v), base()); var h = String(u.hostname || '').toLowerCase().replace(/^www\./, ''); return h === 'youtube.com' || h === 'youtu.be' || h === 'm.youtube.com' || h === 'youtube-nocookie.com' || h.endsWith('.youtube.com') || h.endsWith('.youtube-nocookie.com'); } catch(e){ return false; } }
   function absPage(v){ try { return new URL(String(v), pageUrl() || base()).href; } catch(e){ return null; } }
   function syncBase(url){
     try {
@@ -3249,6 +3250,11 @@ try {
           try {
             Location.prototype[methodName] = function(url){
               try {
+                var absoluteLoc = abs(url) || String(url || '');
+                if (isYouTubeHost(absoluteLoc)) {
+                  try { window.open(absoluteLoc, '_blank', 'noopener'); } catch(err) {}
+                  return;
+                }
                 var mappedLoc = proxify(url);
                 if (mappedLoc !== url) notify({ source: 'cm-proxy', type: 'cm-proxy-nav-start' });
                 return nativeLoc.call(window.location, mappedLoc);
@@ -3302,6 +3308,14 @@ try {
       if (!el || el.nodeType !== 1) return;
       var raw = el.getAttribute('href');
       if (raw == null || raw === '' || /^(#|javascript:|mailto:|tel:|data:|blob:|about:)/i.test(raw)) return;
+      var absoluteRaw = abs(raw);
+      if (absoluteRaw && isYouTubeHost(absoluteRaw)) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+        try { window.open(absoluteRaw, '_blank', 'noopener'); } catch(err) {}
+        return;
+      }
       var mapped = isProxied(raw) ? raw : proxify(raw);
       if (!mapped || !/^https?:/i.test(mapped)) return;
       if (el.hasAttribute('download')) { if (mapped !== raw) { try { nativeSetAttribute.call(el, 'href', mapped); } catch(err){} } return; }
