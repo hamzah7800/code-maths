@@ -16,7 +16,7 @@ import {
   encryptJar
 } from '../proxy-lib/sessions.mjs';
 
-// Offline Web Proxy 13.3 security/reliability audit tests. No real DNS or network is used.
+// Offline Web Proxy 13.4 security/reliability audit tests. No real DNS or network is used.
 const SECRET = 'audit-session-secret-0123456789abcdef';
 const BASE = 'https://proxy.test/api/web';
 const proxied = (target, extra = '') => `${BASE}?url=${encodeURIComponent(target)}${extra}`;
@@ -395,7 +395,7 @@ try {
   }
   assert.equal(sessionConfig({ WEB_PROXY_SESSION_SECRET: SECRET }).limits.maxCookiesPerHost, limits.maxCookiesPerHost, 'health config exposes cookie limits');
 
-  console.log('Web Proxy 13.3 audit tests passed: SSRF reserved ranges/IPv6/encoded IPs, multi-record/changing/invalid DNS with pinning, redirect loops/private targets/cross-host header stripping, TLS/timeout classification, Range/206 and missing-Content-Length streams, serverless/Netlify stream-limit enforcement, abort cancellation, Connection-nominated hop header stripping, and bounded/tamper-resistant cookie jar limits.');
+  console.log('Web Proxy 13.4 audit tests passed: SSRF reserved ranges/IPv6/encoded IPs, multi-record/changing/invalid DNS with pinning, redirect loops/private targets/cross-host header stripping, TLS/timeout classification, Range/206 and missing-Content-Length streams, serverless/Netlify stream-limit enforcement, abort cancellation, Connection-nominated hop header stripping, and bounded/tamper-resistant cookie jar limits.');
 } finally {
   __setTransportForTests(null);
   __setDnsLookupForTests(null);

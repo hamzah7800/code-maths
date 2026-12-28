@@ -11,3 +11,9 @@ node_modules/
 *.log
 
 test-results/
+
+# Project-local Rust toolchain (never commit or deploy)
+.toolchain/
+
+# Rust build directories
+target/

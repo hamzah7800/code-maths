@@ -1931,6 +1931,7 @@
         updateConnectionStatus();
         updateHomeNote();
         renderWarpUi();
+        renderTechStatus();
         if (!silent) showToast('Proxy backend is online');
         return true;
       })
@@ -1949,6 +1950,7 @@
         state.backendOnline = false;
         state.health = null;
         updateConnectionStatus();
+        renderTechStatus();
         var msg = (err && err.name === 'AbortError') ? 'The proxy backend did not answer in time.' : 'The proxy backend could not be reached.';
         state.offlineNote = msg + ' Deploy this site on Netlify, run "node proxy-server.mjs" locally, or set a backend URL in Settings.';
         updateHomeNote();
@@ -3611,7 +3613,7 @@
     };
   }
 
-  /* ---------- Web Proxy 13.3 diagnostic groups: proxy, compatibility, storage, security ---------- */
+  /* ---------- Web Proxy 13.4 diagnostic groups: proxy, compatibility, storage, security ---------- */
   function routeBaseFor(target) {
     var route = resolvedProxyBase(target);
     var base = '';
@@ -3722,7 +3724,7 @@
         cache: res.headers.get('x-proxy-cache') || '', redirects: res.headers.get('x-proxy-redirects') || '',
         error: ok ? '' : (code ? 'Proxy error ' + code : 'Missing X-Code-Maths-Proxy or X-Proxy-Policy header; the backend may be outdated or a different service.'),
         ok: ok, group: 'proxy', proof: 'live',
-        fix: ok ? 'No action needed for this check.' : 'Check the backend URL in Settings and confirm the deployed backend reports Web Proxy 13.3.'
+        fix: ok ? 'No action needed for this check.' : 'Check the backend URL in Settings and confirm the deployed backend reports Web Proxy 13.4.'
       };
     }).catch(function (err) {
       return { component: 'component:proxy-policy', retestable: true, tone: 'fail', test: 'Proxy policy headers ✗', requested: target, resolved: '', status: 'network error', ms: Math.round(performance.now() - started), mime: '', size: '', cache: '', redirects: '', error: 'Policy header request failed: ' + (err && err.message ? err.message : 'network error') + ' — Likely cause: ' + browserReachFailureMeta().cause, ok: false, group: 'proxy', proof: 'inferred', fix: browserReachFailureMeta().fix };
@@ -3740,11 +3742,11 @@
         return {
           component: 'component:proxy-shim', retestable: true, tone: ok ? 'ok' : 'fail',
           test: 'Compatibility shim ' + (ok ? '✓ Supported' : '✗ Failed'), requested: url, resolved: state.health && state.health.service ? state.health.service : 'proxy backend',
-          status: 'HTTP ' + res.status + ' · ' + text.length + ' B · ' + (hasCore ? 'core shim' : 'missing shim') + (hasV12 ? ' · v13.3 hooks Supported' : ' · v13.3 hooks missing'),
+          status: 'HTTP ' + res.status + ' · ' + text.length + ' B · ' + (hasCore ? 'core shim' : 'missing shim') + (hasV12 ? ' · v13.4 hooks Supported' : ' · v13.4 hooks missing'),
           ms: Math.round(performance.now() - started), mime: res.headers.get('content-type') || '', size: text.length + ' B',
           cache: res.headers.get('x-proxy-cache') || '', redirects: '',
-          error: ok ? '' : 'The compatibility shim endpoint did not return the expected Web Proxy 13.3 shim.', ok: ok, group: 'proxy', proof: 'live',
-          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Code Maths Web Proxy 13.3 and the shim endpoint is not blocked by the network.'
+          error: ok ? '' : 'The compatibility shim endpoint did not return the expected Web Proxy 13.4 shim.', ok: ok, group: 'proxy', proof: 'live',
+          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Code Maths Web Proxy 13.4 and the shim endpoint is not blocked by the network.'
         };
       });
     }).catch(function (err) {
@@ -3768,7 +3770,7 @@
           ms: Math.round(performance.now() - started), mime: res.headers.get('content-type') || '', size: buf.byteLength + ' B',
           cache: res.headers.get('x-proxy-cache') || '', redirects: res.headers.get('x-proxy-redirects') || '',
           error: ok ? '' : 'The backend did not report an HTML rewrite (header: ' + (rewrite || 'none') + ').', ok: ok, group: 'proxy', proof: 'live',
-          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Web Proxy 13.3 and the requested page returns HTML.'
+          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Web Proxy 13.4 and the requested page returns HTML.'
         };
       });
     }).catch(function (err) {
@@ -3837,6 +3839,260 @@
       { component: 'component:security-credentials', label: 'Destination validation: credentials rejected', url: 'https://user:pass@example.com/', expect: 'CREDENTIALS_IN_URL' }
     ];
   }
+  /* ---------- Web Proxy 13.4 technology status, transport/WASM/GPU diagnostics ---------- */
+  function transportStateLabel(value) {
+    var text = String(value || 'unavailable');
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+  function setTechStatus(id, text, tone) {
+    var el = $(id);
+    if (!el) return;
+    el.textContent = text;
+    el.className = 'tech-value ' + (tone || 'note');
+  }
+  function renderTechStatus() {
+    var health = state.health || null;
+    var transports = (health && health.transports) || null;
+    var features = (health && health.features) || {};
+    var engine = (health && health.rewriteEngine) || null;
+    var results = state.techResults || {};
+    if (transports) {
+      var http = transports.http || {};
+      setTechStatus('techHttp', http.operational ? ('Available \u2014 HTTP transport configured' + (state.backendOnline ? ' \u00b7 backend online' : '')) : 'Unavailable \u2014 HTTP transport not reported', http.operational ? 'note' : 'fail');
+      var unavailableParts = [];
+      ['wisp', 'epoxy', 'libcurl'].forEach(function (key) {
+        var item = transports[key];
+        if (item && item.operational) unavailableParts.push(key + ' available');
+        else if (item) unavailableParts.push(key + ' ' + transportStateLabel(item.state));
+      });
+      if (unavailableParts.length) setTechStatus('techTransports', unavailableParts.join(' \u00b7 '), 'warn');
+      else setTechStatus('techTransports', 'Not tested', 'note');
+      if (engine && engine.experimental && !results.wasm) setTechStatus('techWasm', 'Experimental WASM kernel available \u2014 not loaded (not tested)', 'note');
+      if (engine && engine.production && engine.production.operational) setTechStatus('techJs', 'Stable production rewriter configured (not live-tested here)', 'note');
+      var sw = health.serviceWorkers || {};
+      setTechStatus('techSw', sw.siteOrigins && sw.siteOrigins.enabled ? 'Site-origin gateway configured (not live-tested here)' : 'Unsupported in sandboxed iframe \u2014 no site-origin gateway configured', 'warn');
+      var streamOk = features.binaryStreaming === true || features.streamingBinary === true;
+      setTechStatus('techStreaming', streamOk ? 'Supported \u2014 binary/media streaming configured (not live-tested here)' : (health ? 'Not verified' : 'Not tested'), streamOk ? 'note' : 'warn');
+    } else {
+      setTechStatus('techHttp', 'Not tested \u2014 backend health unavailable', 'note');
+      setTechStatus('techTransports', 'Not tested \u2014 backend health unavailable', 'note');
+      if (!results.wasm) setTechStatus('techWasm', 'Not tested', 'note');
+      if (!results.wasm) setTechStatus('techJs', 'Not tested \u2014 backend health unavailable', 'note');
+      setTechStatus('techSw', 'Not tested \u2014 backend health unavailable', 'note');
+      setTechStatus('techStreaming', 'Not tested \u2014 backend health unavailable', 'note');
+    }
+    if (!results.gpu) setTechStatus('techWebgl', 'Not tested', 'note');
+    if (!results.wasm || !results.wasm.worker) setTechStatus('techWorkers', typeof Worker === 'function' ? 'Worker API available \u2014 not tested' : 'Unavailable in this browser', typeof Worker === 'function' ? 'note' : 'warn');
+    var r = results.wasm;
+    if (r) {
+      if (r.wasm && r.ok) {
+        setTechStatus('techWasm', 'Available \u2014 ' + (r.module || 'WASM') + (r.moduleFeatures && r.moduleFeatures.simd ? ' \u00b7 SIMD build' : '') + ' \u00b7 fixtures match JS', 'ok');
+        setTechStatus('techJs', 'JS fallback tested \u2014 output matches WASM', 'ok');
+      } else if (r.ok === true && !r.wasm) {
+        setTechStatus('techWasm', 'Unavailable \u2014 ' + (r.reason || 'WebAssembly not available'), 'warn');
+        setTechStatus('techJs', 'JS fallback tested \u2014 works (fallback active)', 'note');
+      } else {
+        setTechStatus('techWasm', 'Failed \u2014 ' + (r.reason || 'self-test did not pass'), 'fail');
+        if (r.fixtures) setTechStatus('techJs', 'JS fallback tested \u2014 HTML ' + (r.fixtures.htmlMatch ? 'match' : 'MISMATCH') + ' \u00b7 CSS ' + (r.fixtures.cssMatch ? 'match' : 'MISMATCH'), (r.fixtures.htmlMatch && r.fixtures.cssMatch) ? 'note' : 'fail');
+      }
+      if (r.worker) setTechStatus('techWorkers', r.worker.available ? 'Available \u2014 WASM worker self-check passed' : ('Blocked or failed \u2014 ' + (r.worker.reason || r.worker.state || 'worker self-check failed')), r.worker.available ? 'ok' : 'warn');
+    }
+    var g = results.gpu;
+    if (g) {
+      var w1 = g.webgl1 ? g.webgl1.state : 'not tested';
+      var w2 = g.webgl2 ? g.webgl2.state : 'not tested';
+      var accel = g.summary ? g.summary.hardwareAcceleration : 'unknown';
+      var loss = g.summary ? g.summary.contextLossRecovery : 'not tested';
+      var tone = (w1 === 'available' || w2 === 'available') ? (loss === 'available' && accel !== 'software' ? 'ok' : 'warn') : (w1 === 'failed' || w2 === 'failed' ? 'fail' : 'warn');
+      setTechStatus('techWebgl', 'WebGL 1 ' + w1 + ' \u00b7 WebGL 2 ' + w2 + ' \u00b7 ' + accel + ' acceleration (inferred) \u00b7 context loss ' + loss, tone);
+    }
+  }
+  function ensureTechBox() {
+    var box = $('techDiagBox');
+    if (box) box.classList.remove('hidden');
+    if (box && box.scrollIntoView) { try { box.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
+  }
+  function pushTechDiagRow(row) {
+    if (!row) return;
+    state.diagRows.push(row);
+    if (state.diagRows.length > DIAG_ROWS_MAX) state.diagRows = state.diagRows.slice(-DIAG_ROWS_MAX);
+    if (typeof renderDiagnostics === 'function') renderDiagnostics();
+  }
+  function runWasmDiagnostics() {
+    if (state.techRunning) return Promise.resolve(null);
+    state.techRunning = true;
+    var btn = $('wasmDiagBtn');
+    if (btn) btn.disabled = true;
+    ensureTechBox();
+    var out = $('techDiagOutput');
+    if (out) out.textContent = 'Loading experimental WASM rewriter module lazily\u2026';
+    var started = performance.now();
+    var modUrl = new URL('rewriter-engine.js', location.href).href;
+    return import(modUrl).then(function (mod) {
+      return mod.runSelfTest({ iterations: 150, testWorker: true });
+    }).then(function (report) {
+      state.techResults = state.techResults || {};
+      state.techResults.wasm = report;
+      renderTechStatus();
+      var lines = [];
+      lines.push('WASM rewriter self-test \u2014 ' + report.checkedAt + ' (isolated experimental module; production engine unchanged)');
+      lines.push('Engine: ' + report.engine + (report.module ? ' \u00b7 module: ' + report.module + (report.wasmBytes ? ' (' + report.wasmBytes + ' B)' : '') : '') + (report.reason ? ' \u00b7 ' + report.reason : ''));
+      lines.push('Feature detection: SIMD ' + (report.features.simd ? 'supported' : 'unsupported') + ' \u00b7 threads ' + (report.features.threads ? 'supported' : 'unsupported') + ' (SharedArrayBuffer=' + Boolean(report.features.sharedArrayBuffer) + ', crossOriginIsolated=' + Boolean(report.features.crossOriginIsolated) + ') \u00b7 Worker API=' + Boolean(report.features.worker));
+      lines.push('Module features: ' + (report.moduleFeatures ? ('SIMD ' + (report.moduleFeatures.simd ? 'compiled in' : 'not compiled in') + ' \u00b7 atomics ' + (report.moduleFeatures.atomics ? 'yes' : 'no')) : 'JavaScript fallback (no WASM module)'));
+      lines.push('Timing: fetch ' + (report.fetchMs != null ? report.fetchMs + ' ms' : 'n/a') + ' \u00b7 WASM init ' + (report.initMs != null ? report.initMs + ' ms' : 'n/a') + ' \u00b7 self-test total ' + report.loadMs + ' ms');
+      lines.push('Fixture agreement: HTML ' + (report.fixtures.htmlMatch ? 'match' : 'MISMATCH') + ' \u00b7 CSS ' + (report.fixtures.cssMatch ? 'match' : 'MISMATCH') + ' (WASM/selected engine output vs JavaScript fallback)');
+      lines.push('Measured benchmark (' + report.benchmark.iterations + ' runs, ' + report.benchmark.inputBytes + ' input bytes): ' + report.engine + ' ' + report.benchmark.engineMs + ' ms total / ' + report.benchmark.engineMsPerRun + ' ms/run \u00b7 JS fallback ' + report.benchmark.jsMs + ' ms total / ' + report.benchmark.jsMsPerRun + ' ms/run' + (report.benchmark.measuredSpeedup != null ? ' \u00b7 measured ratio ' + report.benchmark.measuredSpeedup + '\u00d7' : '') + '. ' + report.benchmark.note);
+      if (report.worker) lines.push('WASM in Worker: ' + report.worker.state + (report.worker.reason ? ' \u2014 ' + report.worker.reason : '') + (report.worker.output ? ' \u00b7 worker output: ' + report.worker.output : ''));
+      lines.push('Component plan: HTML WASM kernel + JS fallback \u00b7 CSS WASM kernel + JS fallback \u00b7 URL root-relative rule \u00b7 JavaScript: ' + report.components.javascript.fallback + ' (Oxc/WASM JS rewriting not adopted) \u00b7 workers: ' + report.components.workers.scope);
+      lines.push('Production path: diagnostics-only; proxied responses continue to use the stable server rewriter and validated HTTP transport.');
+      if (out) out.textContent = lines.join('\n');
+      pushTechDiagRow({
+        component: 'component:tech-wasm', retestable: true, tone: report.ok ? (report.wasm ? 'ok' : 'note') : 'fail',
+        test: 'WASM rewriter (experimental) ' + (report.wasm ? (report.ok ? '\u2713' : '\u2717') : '\u25d0 JS fallback'),
+        requested: 'proxy/rewriter-core(.simd).wasm', resolved: report.module || 'JavaScript fallback',
+        status: report.ok ? (report.wasm ? 'Available \u2014 fixtures match; ' + report.benchmark.engineMs + ' ms vs JS ' + report.benchmark.jsMs + ' ms over ' + report.benchmark.iterations + ' runs' : 'WASM unavailable \u2014 JS fallback works') : 'Failed \u2014 ' + (report.reason || 'fixture mismatch'),
+        ms: Math.round(performance.now() - started), mime: 'application/wasm', size: report.wasmBytes ? report.wasmBytes + ' B' : '', cache: 'HIT', redirects: '0',
+        error: report.ok ? '' : (report.reason || 'WASM/JS fixture mismatch'), ok: Boolean(report.wasm && report.ok), group: 'proxy', proof: 'live',
+        fix: report.wasm && report.ok ? 'No action needed for this check.' : 'WASM is optional: the JavaScript fallback and stable production rewriter remain active. Check CSP/static asset serving if WASM is expected.'
+      });
+      $('diagStatus').textContent = 'WASM rewriter self-test finished: ' + (report.wasm ? (report.ok ? 'WASM available and fixture-equivalent' : 'WASM test failed') : 'JS fallback active (WASM unavailable)') + '.';
+      showToast('WASM rewriter test finished');
+      state.techRunning = false;
+      if (btn) btn.disabled = false;
+      return report;
+    }).catch(function (err) {
+      state.techResults = state.techResults || {};
+      state.techResults.wasm = { ok: false, wasm: false, reason: 'WASM module failed to load: ' + (err && err.message ? err.message : String(err)) };
+      renderTechStatus();
+      if (out) out.textContent = 'WASM rewriter test failed to run: ' + (err && err.message ? err.message : String(err)) + '\nProduction rewriting is unaffected; the stable server rewriter remains active.';
+      pushTechDiagRow({ component: 'component:tech-wasm', retestable: true, tone: 'fail', test: 'WASM rewriter (experimental) \u2717', requested: 'proxy/rewriter-core(.simd).wasm', resolved: '', status: 'failed to load', ms: Math.round(performance.now() - started), mime: '', size: '', cache: '', redirects: '', error: err && err.message ? err.message : String(err), ok: false, group: 'proxy', proof: 'live', fix: 'Optional experimental module failed to load; production rewriter unaffected. Check static asset path/CSP.' });
+      state.techRunning = false;
+      if (btn) btn.disabled = false;
+      return null;
+    });
+  }
+  function runGpuDiagnostics() {
+    if (state.techRunning) return Promise.resolve(null);
+    state.techRunning = true;
+    var btn = $('gpuDiagBtn');
+    if (btn) btn.disabled = true;
+    ensureTechBox();
+    var out = $('techDiagOutput');
+    if (out) out.textContent = 'Loading graphics diagnostics module lazily\u2026';
+    var started = performance.now();
+    var modUrl = new URL('gpu-diagnostics.js', location.href).href;
+    var gpuMod = null;
+    return import(modUrl).then(function (mod) {
+      gpuMod = mod;
+      return mod.runGpuDiagnostics();
+    }).then(function (report) {
+      state.techResults = state.techResults || {};
+      state.techResults.gpu = report;
+      renderTechStatus();
+      if (out) out.textContent = gpuMod && gpuMod.formatGpuDiagnostics ? gpuMod.formatGpuDiagnostics(report) : JSON.stringify(report, null, 2);
+      var available = (report.webgl1 && report.webgl1.state === 'available') || (report.webgl2 && report.webgl2.state === 'available');
+      var lossOk = report.summary && report.summary.contextLossRecovery === 'available';
+      pushTechDiagRow({
+        component: 'component:tech-gpu', retestable: true,
+        tone: !available ? (report.webgl1 && report.webgl1.state === 'blocked by browser' ? 'note' : 'fail') : (lossOk ? 'ok' : 'note'),
+        test: 'Graphics diagnostics (WebGL 1/2, shaders, textures, context loss) ' + (available ? (lossOk ? '\u2713' : '\u25d0') : '\u2717'),
+        requested: 'local Canvas 2D / WebGL 1 / WebGL 2 probe', resolved: 'this browser',
+        status: report.summary ? ('Canvas 2D ' + report.summary.canvas2d + ' \u00b7 WebGL 1 ' + report.summary.webgl1 + ' \u00b7 WebGL 2 ' + report.summary.webgl2 + ' \u00b7 acceleration ' + report.summary.hardwareAcceleration + ' (inferred) \u00b7 context loss ' + report.summary.contextLossRecovery) : 'no summary',
+        ms: Math.round(performance.now() - started), mime: '', size: '', cache: '', redirects: '',
+        error: available ? (lossOk ? '' : 'WebGL context loss/recovery was not confirmed; see details.') : ((report.webgl1 && report.webgl1.reason) || 'No WebGL context could be created.'),
+        ok: Boolean(available && lossOk), group: 'browser', proof: 'live',
+        fix: available ? 'No action needed for this check.' : 'Enable hardware acceleration / WebGL in the browser or device. School policy may block WebGL. The proxy cannot spoof WebGL.'
+      });
+      $('diagStatus').textContent = 'Graphics diagnostics finished: Canvas 2D ' + report.summary.canvas2d + ' \u00b7 WebGL 1 ' + report.summary.webgl1 + ' \u00b7 WebGL 2 ' + report.summary.webgl2 + ' \u00b7 context loss recovery ' + report.summary.contextLossRecovery + '.';
+      showToast('Graphics diagnostics finished');
+      state.techRunning = false;
+      if (btn) btn.disabled = false;
+      return report;
+    }).catch(function (err) {
+      state.techResults = state.techResults || {};
+      state.techResults.gpu = { ok: false, summary: { canvas2d: 'failed', webgl1: 'failed', webgl2: 'failed', hardwareAcceleration: 'unknown', contextLossRecovery: 'failed' }, webgl1: { state: 'failed', label: 'WebGL 1', reason: err && err.message ? err.message : String(err) }, webgl2: { state: 'not tested', label: 'WebGL 2', reason: '' } };
+      renderTechStatus();
+      if (out) out.textContent = 'Graphics diagnostics failed to run: ' + (err && err.message ? err.message : String(err));
+      pushTechDiagRow({ component: 'component:tech-gpu', retestable: true, tone: 'fail', test: 'Graphics diagnostics \u2717', requested: 'local Canvas 2D / WebGL probe', resolved: '', status: 'failed to run', ms: Math.round(performance.now() - started), mime: '', size: '', cache: '', redirects: '', error: err && err.message ? err.message : String(err), ok: false, group: 'browser', proof: 'live', fix: 'Could not load or run the graphics diagnostics module; check static assets and browser policy.' });
+      state.techRunning = false;
+      if (btn) btn.disabled = false;
+      return null;
+    });
+  }
+  function runTransportStatus() {
+    ensureTechBox();
+    var out = $('techDiagOutput');
+    function render() {
+      var health = state.health;
+      var transports = health && health.transports;
+      var engine = health && health.rewriteEngine;
+      var lines = [];
+      lines.push('Transport and engine status \u2014 read from backend health' + (state.backendOnline ? ' (backend online)' : ' (backend offline)') + ' at ' + new Date().toISOString());
+      if (!transports) {
+        lines.push('Transport status unavailable: backend health did not return transport metadata.');
+      } else {
+        ['http', 'wisp', 'epoxy', 'libcurl'].forEach(function (key) {
+          var t = transports[key];
+          if (!t) return;
+          lines.push((t.label || key) + ': ' + (t.operational ? 'Available' : transportStateLabel(t.state)));
+          if (t.operational) lines.push('  implementation: ' + (t.implementation || '') + ' \u00b7 serverless compatible: ' + Boolean(t.serverlessCompatible));
+          else lines.push('  ' + (t.note || 'Not configured.') + (t.requires ? ' (requires ' + t.requires + ')' : ''));
+        });
+      }
+      if (engine) {
+        lines.push('');
+        lines.push('Production rewriter: ' + (engine.production ? (engine.production.label || engine.production.id) + ' \u2014 operational=' + Boolean(engine.production.operational) : 'unknown'));
+        if (engine.experimental) lines.push('Experimental WASM engine: ' + engine.experimental.label + ' \u2014 loadedByDefault=' + Boolean(engine.experimental.loadedByDefault) + ' \u00b7 jsFallback=' + Boolean(engine.experimental.jsFallback));
+        if (engine.scramjet) lines.push('Scramjet: adopted=' + Boolean(engine.scramjet.adopted) + ' \u00b7 operational=' + Boolean(engine.scramjet.operational) + ' \u2014 ' + (engine.scramjet.note || ''));
+        lines.push('JavaScript rewriting: stable server-side rewriter; Oxc WASM JS rewriting not adopted.');
+      }
+      if (health && Array.isArray(health.transportResearch)) {
+        lines.push('');
+        lines.push('Library research decisions:');
+        health.transportResearch.forEach(function (r) {
+          lines.push('  - ' + r.name + (r.versionEvaluated ? ' ' + r.versionEvaluated : '') + (r.licence ? ' (' + r.licence + ')' : '') + ': ' + r.decision + ' \u2014 ' + r.reason);
+        });
+      }
+      lines.push('');
+      lines.push('No fake Wisp endpoint or UDP relay is present. Wisp v2/Epoxy/Libcurl remain unavailable until a real persistent Wisp backend is separately deployed and approved.');
+      if (out) out.textContent = lines.join('\n');
+      renderTechStatus();
+    }
+    render();
+    if (!state.health) return checkBackend(true).then(function () { render(); return null; });
+    return Promise.resolve(null);
+  }
+  function workerDiagRow() {
+    var base = { component: 'component:worker', retestable: true, tone: 'fail', test: 'Dedicated Worker', requested: 'Blob Worker postMessage', resolved: 'this browser', status: '', ms: 0, mime: '', size: '', cache: '', redirects: '', error: '', ok: false, group: 'browser', proof: 'live', fix: 'Worker API is unavailable or blocked by browser policy; proxied pages that need workers may fall back or fail.' };
+    if (typeof Worker !== 'function') {
+      return Promise.resolve(Object.assign({}, base, { test: 'Dedicated Worker \u2717', status: 'Unavailable', error: 'Worker API is not present in this browser.' }));
+    }
+    return new Promise(function (resolve) {
+      var started = performance.now();
+      var settled = false;
+      var worker = null;
+      var url = '';
+      var timer = null;
+      function finish(ok, status, error) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try { if (worker) worker.terminate(); } catch (e) {}
+        try { if (url) URL.revokeObjectURL(url); } catch (e) {}
+        resolve(Object.assign({}, base, { ok: ok, tone: ok ? 'ok' : 'fail', test: 'Dedicated Worker ' + (ok ? '\u2713' : '\u2717'), ms: Math.round(performance.now() - started), status: status || '', error: error || '', fix: ok ? 'No action needed for this check.' : 'Worker construction or messaging was blocked; check page policy/CSP and browser support.' }));
+      }
+      try {
+        url = URL.createObjectURL(new Blob(['self.onmessage=function(e){self.postMessage("pong:"+e.data);};'], { type: 'text/javascript' }));
+        worker = new Worker(url);
+        worker.onmessage = function (e) { finish(e.data === 'pong:hz13.4', e.data === 'pong:hz13.4' ? 'Connected \u2014 Blob Worker replied' : 'Failed \u2014 unexpected worker reply', e.data === 'pong:hz13.4' ? '' : 'Unexpected worker reply: ' + e.data); };
+        worker.onerror = function (e) { finish(false, 'Blocked by browser', (e && e.message) || 'Worker error'); };
+        worker.postMessage('hz13.4');
+        timer = setTimeout(function () { finish(false, 'Failed \u2014 timeout', 'Worker did not reply within 1500 ms'); }, 1500);
+      } catch (err) {
+        finish(false, 'Blocked by browser', err && err.message ? err.message : String(err));
+      }
+    });
+  }
   function auditDiagRow(kind) {
     var health = state.health || null;
     var features = (health && health.features) || {};
@@ -3864,7 +4120,7 @@
       var redirectOk = health && features.redirectValidation === true && features.redirectLoopDetection !== false;
       return Promise.resolve(configured(row, redirectOk, 'Redirect validation',
         'Supported — every redirect hop is revalidated and DNS re-pinned; loops and excess hops are blocked (hop cap ' + (limits.maxRedirects != null ? limits.maxRedirects : 5) + '); sensitive headers are stripped across host changes.',
-        'inferred', 'security', 'Confirm the deployed backend is Web Proxy 13.3 and health reports redirectValidation/redirectLoopDetection.'));
+        'inferred', 'security', 'Confirm the deployed backend is Web Proxy 13.4 and health reports redirectValidation/redirectLoopDetection.'));
     }
     if (kind === 'tls') {
       var tlsOk = health && features.tlsVerification === true;
@@ -3921,7 +4177,64 @@
       row.component = 'component:audit-native';
       return Promise.resolve(configured(row, nativeOk, 'Native Browser Mode',
         nativeOk ? 'Supported — opens the official upstream URL directly in a normal browser tab using its real origin, cookies, sign-in, WebRTC and DRM. Clearly labelled not proxied (outside the proxy sandbox); it does not bypass network filters, MDM or DRM.' : 'Not supported by this backend version — update the backend or open the original site directly.',
-        'capability', 'browser', 'Update the backend to Web Proxy 13.3 to enable Native Browser Mode.'));
+        'capability', 'browser', 'Update the backend to Web Proxy 13.4 to enable Native Browser Mode.'));
+    }
+    if (kind === 'transport-http' || kind === 'transport-wisp' || kind === 'transport-epoxy' || kind === 'transport-libcurl') {
+      var transportKey = kind.slice('transport-'.length);
+      var transport = health && health.transports ? health.transports[transportKey] : null;
+      row.component = 'component:audit-' + kind;
+      row.group = 'proxy';
+      row.proof = 'inferred';
+      row.ok = false;
+      row.tone = 'note';
+      row.requested = 'Transport: ' + transportKey;
+      row.resolved = 'backend transport status';
+      if (!transport) {
+        row.test = 'Transport: ' + transportKey + ' — not verified';
+        row.status = 'Not tested — backend health metadata is unavailable.';
+        row.fix = 'Run the backend health check.';
+      } else if (transport.operational) {
+        row.test = 'Transport: ' + transportKey + ' — configured';
+        row.status = 'Configured from backend health (not live-tested in this row): ' + (transport.label || transportKey) + ' — ' + (transport.note || 'operational');
+        row.fix = 'Run live proxy checks for that transport; this row is health-derived only.';
+      } else {
+        row.test = 'Transport: ' + transportKey + ' — ' + (transport.state || 'unavailable');
+        row.status = (transportKey === 'wisp' ? 'Unsupported by deployment' : 'Unavailable') + ' — ' + (transport.note || 'not configured');
+        row.fix = transportKey === 'wisp'
+          ? 'A Wisp v2 backend needs a separately deployed persistent WebSocket server; Netlify Functions cannot host it. No fake endpoint is configured.'
+          : 'Requires a configured Wisp v2 backend; the package is not bundled and no fake transport is reported.';
+      }
+      return Promise.resolve(row);
+    }
+    if (kind === 'engine-js' || kind === 'engine-wasm') {
+      var engine = health && health.rewriteEngine;
+      row.group = 'proxy';
+      row.proof = 'inferred';
+      if (kind === 'engine-js') {
+        var prod = engine && engine.production;
+        row.component = 'component:audit-engine-js';
+        return Promise.resolve(configured(row, Boolean(prod && prod.operational), 'Production rewriter engine',
+          'Stable server-side token-aware HTML/CSS/JavaScript/URL rewriter remains the production engine for every proxied response; the experimental WASM kernel is never used for production rewriting.',
+          'inferred', 'proxy', 'Confirm backend health reports rewriteEngine.production.operational.'));
+      }
+      var expEngine = engine && engine.experimental;
+      row.component = 'component:audit-engine-wasm';
+      return Promise.resolve(configured(row, Boolean(expEngine), 'Experimental WASM rewriter (lazy-loaded)',
+        'Rust/WASM URL-absolutization kernel is available in the build for diagnostics only; loaded by request via the WASM rewriter test, not at startup, with an identical JavaScript fallback. Run the WASM rewriter test for measured results.',
+        'inferred', 'proxy', 'Confirm static files /proxy/rewriter-core.wasm and /proxy/rewriter-core-simd.wasm are served, then run the WASM rewriter test.'));
+    }
+    if (kind === 'graphics-webgl') {
+      row.component = 'component:audit-graphics-webgl';
+      row.test = 'Graphics diagnostics (WebGL 1/2, shader, texture, context loss) — not tested in this row';
+      row.requested = 'local WebGL 1 / WebGL 2 probes';
+      row.resolved = 'this browser';
+      row.status = 'Not tested — press "Graphics diagnostics" in the diagnostics header to measure Canvas 2D, WebGL 1/2, shaders, textures, rendering timing and context-loss recovery.';
+      row.ok = false;
+      row.tone = 'note';
+      row.proof = 'capability';
+      row.group = 'browser';
+      row.fix = 'Run the Graphics diagnostics button; results are measured on this device. WebGL may be disabled by browser policy or hardware.';
+      return Promise.resolve(row);
     }
     return Promise.resolve(row);
   }
@@ -4102,6 +4415,7 @@
     list.push({ key: 'component:proxy-rewrite', group: 'proxy', run: function () { return proxyRewriteDiagRow(); } });
     list.push({ key: 'component:websocket', group: 'browser', run: function () { return Promise.resolve(websocketDiagRow()); } });
     list.push({ key: 'component:webgl', group: 'browser', run: function () { return Promise.resolve(webglRow()); } });
+    list.push({ key: 'component:worker', group: 'browser', run: function () { return workerDiagRow(); } });
     list.push({ key: 'component:webrtc', group: 'browser', run: function () { return webrtcRow(); } });
     list.push({ key: 'component:webrtc-ice', group: 'browser', run: function () { return Promise.resolve(webRtcIceDiagRow()); } });
     list.push({ key: 'component:drm-eme', group: 'browser', run: function () { return drmEmeDiagRow(); } });
@@ -4115,8 +4429,11 @@
     compatibilityTargets().forEach(function (test) {
       list.push({ key: 'compat:' + test.id, group: 'compatibility', run: function () { return compatibilityDiagRow(test); } });
     });
-    ['redirect', 'tls', 'binary-stream', 'size-limit', 'session-isolation', 'cookie-limits', 'webauthn', 'native'].forEach(function (kind) {
-      list.push({ key: 'component:audit-' + kind, group: kind === 'webauthn' || kind === 'native' ? 'browser' : (kind === 'binary-stream' || kind === 'size-limit' ? 'proxy' : 'security'), run: function () { return auditDiagRow(kind); } });
+    ['redirect', 'tls', 'binary-stream', 'size-limit', 'session-isolation', 'cookie-limits', 'webauthn', 'native', 'transport-http', 'transport-wisp', 'transport-epoxy', 'transport-libcurl', 'engine-js', 'engine-wasm', 'graphics-webgl'].forEach(function (kind) {
+      var group = 'security';
+      if (kind === 'webauthn' || kind === 'native' || kind === 'graphics-webgl') group = 'browser';
+      else if (kind === 'binary-stream' || kind === 'size-limit' || kind.indexOf('transport-') === 0 || kind.indexOf('engine-') === 0) group = 'proxy';
+      list.push({ key: 'component:audit-' + kind, group: group, run: function () { return auditDiagRow(kind); } });
     });
     securityDiagSpecs().forEach(function (spec) {
       list.push({ key: spec.component, group: 'security', run: function () { return securityBlockDiagRow(spec); } });
@@ -4165,6 +4482,9 @@
     lines.push('Log exported: ' + new Date().toISOString());
     lines.push('Backend: ' + endpoint() + ' · ' + (state.backendOnline ? 'online' : 'offline'));
     if (state.health) lines.push('Backend version: ' + (state.health.version || 'unknown') + ' · policy=' + ((state.health.policy && state.health.policy.mode) || 'unknown') + ' · rateLimit=' + ((state.health.rateLimit && state.health.rateLimit.limitPerMinute) || 'unknown/minute'));
+    lines.push('Technology status: ' + [['techHttp', 'HTTP transport'], ['techTransports', 'Wisp/Epoxy/Libcurl'], ['techWasm', 'WASM rewriter'], ['techJs', 'JS fallback/production'], ['techWebgl', 'WebGL/GPU'], ['techWorkers', 'Workers'], ['techSw', 'Service Workers'], ['techStreaming', 'Streaming']].map(function (pair) { var el = $(pair[0]); return pair[1] + ': ' + (el ? el.textContent : 'unknown'); }).join(' | '));
+    if (state.techResults && state.techResults.wasm) lines.push('WASM self-test result: ' + JSON.stringify({ engine: state.techResults.wasm.engine, wasm: state.techResults.wasm.wasm, ok: state.techResults.wasm.ok, module: state.techResults.wasm.module, fixtures: state.techResults.wasm.fixtures, benchmark: state.techResults.wasm.benchmark }).slice(0, 1200));
+    if (state.techResults && state.techResults.gpu) lines.push('Graphics diagnostics result: ' + JSON.stringify({ summary: state.techResults.gpu.summary, checkedAt: state.techResults.gpu.checkedAt }).slice(0, 600));
     if (state.lastInspect) lines.push('Last inspection: ' + (state.lastInspect.finalUrl || state.lastInspect.requestedUrl) + ' · ' + (state.lastInspect.compatibility ? state.lastInspect.compatibility.primary + ' (' + state.lastInspect.compatibility.status + ')' : state.lastInspect.kind));
     lines.push('Status: ' + $('diagStatus').textContent);
     lines.push('Note: School MDM, Securly, LGfL, DNS filtering and DPI are not bypassed.');
@@ -4186,7 +4506,7 @@
     if (backendHost && !localHost(backendHost) && !services.some(function (s) { return (s.hosts || []).indexOf(backendHost) !== -1; })) {
       services.unshift({ service: 'Current proxy backend', hosts: [backendHost], reason: 'Backend endpoint: ' + endpoint(), required: true });
     }
-    lines.push('CODE MATHS — WEB PROXY 13.3 SCHOOL / MANAGED-NETWORK ALLOWLIST REPORT');
+    lines.push('CODE MATHS — WEB PROXY 13.4 SCHOOL / MANAGED-NETWORK ALLOWLIST REPORT');
     lines.push('Generated: ' + new Date().toISOString());
     lines.push('Page: ' + location.origin + location.pathname);
     lines.push('Proxy backend: ' + endpoint() + ' (' + (state.backendOnline ? 'online' : 'offline') + ')');
@@ -4606,6 +4926,7 @@
     $('stage').classList.add('hidden');
     $('diagnosticsPanel').classList.remove('hidden');
     $('diagnosticsBtn').classList.add('active');
+    renderTechStatus();
     renderDiagnostics();
   }
   function closeDiagnostics() {
@@ -4743,6 +5064,9 @@
   });
   $('compatLabBtn').addEventListener('click', runCompatibilityLab);
   $('compareDiagBtn').addEventListener('click', renderDiagCompare);
+  if ($('transportDiagBtn')) $('transportDiagBtn').addEventListener('click', runTransportStatus);
+  if ($('wasmDiagBtn')) $('wasmDiagBtn').addEventListener('click', function () { runWasmDiagnostics(); });
+  if ($('gpuDiagBtn')) $('gpuDiagBtn').addEventListener('click', function () { runGpuDiagnostics(); });
   $('probePageBtn').addEventListener('click', probeCurrentPage);
   $('inspectPageBtn').addEventListener('click', inspectCurrentPage);
   $('allowlistBtn').addEventListener('click', showAllowlistReport);

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'dist');
 const excluded = new Set([
-  '.git', '.github', '.netlify', '.vercel', '.vscode', 'node_modules', 'dist', 'netlify', 'api', 'tests', 'scripts',
+  '.git', '.github', '.netlify', '.vercel', '.vscode', '.toolchain', 'node_modules', 'dist', 'netlify', 'api', 'tests', 'scripts',
   '.env', '.env.example', '.env.local', '.gitignore', 'netlify.toml', 'NETLIFY-SETUP.txt',
   'package.json', 'package-lock.json', 'package.json.example',
   'server.mjs', 'proxy-server.mjs', 'README.md', 'knowledge.md', 'start-koma.bat', 'test-koma.bat'

@@ -283,7 +283,7 @@ try {
     assert.equal(/requestMediaKeySystemAccess|MediaKeys/.test(html), false, 'proxy does not replace or wrap EME APIs');
 
     const health = await (await handler(new Request('https://proxy.test/api/web?health=1'), { ip: '203.0.113.5', realtimeEndpoint: 'wss://proxy.test/api/web/ws', siteOrigins: { enabled: true, scheme: 'https', domain: 'sites.example.test', port: '443' } })).json();
-    assert.equal(health.version, '13.3');
+    assert.equal(health.version, '13.4');
     assert.equal(health.features.udp, undefined);
     assert.equal(health.features.webRtcUdpRelay, true);
     assert.equal(health.features.drmEmePassthrough, true);

@@ -45,6 +45,7 @@ import zlib from 'node:zlib';
 import { Readable } from 'node:stream';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
+import { buildTransportStatus } from '../../proxy-lib/transport-status.mjs';
 import { promisify } from 'node:util';
 import {
   sessionConfig,
@@ -81,8 +82,8 @@ const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 200;
 const RETRY_DELAY_MAX_MS = 1500;
 const ALLOWED_PORTS = new Set(['80', '443']);
-const PROXY_VERSION = '13.3';
-const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36 CodeMathsProxy/13.3';
+const PROXY_VERSION = '13.4';
+const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36 CodeMathsProxy/13.4';
 // Netlify Functions publish a 20 MB streamed-response limit. Keep a small safety margin so a
 // large response is rejected by the proxy before Netlify can cut it off mid-stream.
 const SERVERLESS_STREAM_LIMIT_BYTES = 19 * 1024 * 1024;
@@ -5168,6 +5169,7 @@ export async function handleWebProxy(request, context = {}) {
     const wsEndpoint = realtimeEndpointFor(request, context);
     const siteOrigins = context && context.siteOrigins && typeof context.siteOrigins === 'object' ? context.siteOrigins : { enabled: false, note: 'Service workers require a separate site-origin gateway; the sandboxed /api/web iframe has an opaque origin.' };
     const warpOnHost = Boolean(context && context.warpGateway);
+    const transportStatus = buildTransportStatus();
     return json(200, {
       ok: true,
       service: 'Code Maths Web Proxy',
@@ -5267,8 +5269,23 @@ export async function handleWebProxy(request, context = {}) {
         nativeBrowserFallback: true,
         drmEmePassthrough: true,
         serviceWorkers: Boolean(siteOrigins && siteOrigins.enabled),
-        warpGateway: warpOnHost
+        warpGateway: warpOnHost,
+        experimentalWasmRewriter: true,
+        webglDiagnostics: true,
+        wispV2: false,
+        epoxyTransport: false,
+        libcurlTransport: false,
+        scramjetEngine: false
       },
+      transports: transportStatus.transports,
+      rewriteEngine: transportStatus.rewriteEngine,
+      graphicsCompatibility: {
+        diagnosticsModule: '/proxy/gpu-diagnostics.js',
+        probes: ['canvas2d', 'webgl1', 'webgl2', 'shaderCompile', 'textureReadback', 'renderingTiming', 'contextLossRecovery'],
+        spoofsDrivers: false,
+        note: 'WebGL/Canvas diagnostics run in the browser diagnostics panel and report measured status only; WebGL is graphics, not a network transport.'
+      },
+      transportResearch: transportStatus.research,
       login: summaryForHealth(sessionCfg),
       realtime: {
         gatewayConfigured: Boolean(wsEndpoint),

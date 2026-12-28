@@ -1,5 +1,5 @@
 'use strict';
-// Real-browser smoke test for the Web Proxy 13.3 UI using Playwright.
+// Real-browser smoke test for the Web Proxy 13.4 UI using Playwright.
 // - Serves the real site with proxy-server.mjs on a test port.
 // - Mocks ONLY /api/web responses (health, page navigations and diagnostics) so the UI can be
 //   tested deterministically. Live website tests are run separately and are not mocked.
@@ -18,7 +18,7 @@ const PAGE_PATH = '/proxy/';
 const MOCK_HEALTH = {
   ok: true,
   service: 'Code Maths Web Proxy',
-  version: '13.3',
+  version: '13.4',
   enabled: true,
   policy: { mode: 'general', allowlistMode: false, blockAdult: true, blockMalicious: true, blockDangerousDownloads: true, note: 'heuristic' },
   allowlist: { custom: false, hosts: ['archive.org', 'cinesrc.st', 'vidsrc.ir', 'vidsrc2.ru', 'vidsrc.sh'] },
@@ -30,7 +30,19 @@ const MOCK_HEALTH = {
   realtime: { gatewayConfigured: true, endpoint: 'wss://proxy.test/api/web/ws', note: 'Mock WebSocket relay' },
   ice: { stunConfigured: true, turnConfigured: true, udpRelay: true, ttlSeconds: 21600, serverCount: 2, error: '', note: 'Mock STUN/TURN' },
   drm: { emePassthrough: true, decryptionOrBypass: false, note: 'EME passthrough only' },
-  serviceWorkers: { sandboxedSupported: false, siteOrigins: { enabled: false, note: 'Not configured in this test' }, note: 'Sandboxed iframe is unsupported; site-origin gateway not configured' }
+  serviceWorkers: { sandboxedSupported: false, siteOrigins: { enabled: false, note: 'Not configured in this test' }, note: 'Sandboxed iframe is unsupported; site-origin gateway not configured' },
+  transports: {
+    http: { id: 'http', label: 'Validated HTTP/HTTPS proxy transport', available: true, operational: true, selected: true, serverlessCompatible: true, implementation: 'mock http', note: 'Mock HTTP transport' },
+    wisp: { id: 'wisp', label: 'Wisp v2 persistent WebSocket transport', available: false, operational: false, configured: false, state: 'unsupported by deployment', note: 'Netlify Functions cannot accept persistent WebSocket upgrades; mock has no Wisp backend.' },
+    epoxy: { id: 'epoxy', label: 'Epoxy WASM TLS transport', available: false, operational: false, configured: false, state: 'unavailable', requires: 'wisp-v2', licence: 'AGPL-3.0-only', note: 'Mock: requires a configured Wisp endpoint; not bundled.' },
+    libcurl: { id: 'libcurl', label: 'Libcurl.js WASM transport', available: false, operational: false, configured: false, state: 'unavailable', requires: 'wisp-v2', licence: 'AGPL-3.0-only', note: 'Mock: requires a configured Wisp endpoint; not bundled.' }
+  },
+  rewriteEngine: {
+    production: { id: 'stable-js', version: '13.3', label: 'Stable server-side token-aware JavaScript rewriter', operational: true },
+    experimental: { id: 'hz-wasm-root-url-kernel', version: '1.0.0', label: 'Lazy-loaded Rust/WASM URL-absolutization kernel (experimental, diagnostics only)', operational: false, loadedByDefault: false, jsFallback: true },
+    scramjet: { id: 'scramjet', versionEvaluated: '2.1.0', adopted: false, operational: false, licence: 'AGPL-3.0-only', note: 'Mock: evaluated, not adopted.' }
+  },
+  transportResearch: []
 };
 
 const MOCK_STATE = {
@@ -577,12 +589,12 @@ async function scenarioDiagnostics(browser) {
   await page.click('#runDiagBtn');
   await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed '), null, { timeout: 15000 });
   const status = await page.locator('#diagStatus').textContent();
-  assert.match(status, /Completed 55 checks/);
+  assert.match(status, /Completed 63 checks/);
   assert.match(status, /live HTTP requests through the selected proxy route/);
   assert.match(status, /browser capability checks/);
   assert.match(status, /WARP gateway health check/);
   const rows = await page.locator('#diagnosticsBody tr').evaluateAll((trs) => trs.map((tr) => [...tr.children].map((td) => td.textContent.trim())));
-  assert.ok(rows.length >= 55, 'diagnostics table has a row per check');
+  assert.ok(rows.length >= 63, 'diagnostics table has a row per check');
   const headerRow = await page.locator('#diagTable thead th').allTextContents();
   for (const expected of ['Requested website', 'Resolved destination', 'Status', 'Time', 'MIME type', 'Size', 'Cache', 'Redirects', 'Error details', 'Proof', 'Group', 'Suggested fix']) {
     assert.ok(headerRow.includes(expected), 'diagnostics header has ' + expected);
@@ -612,7 +624,7 @@ async function scenarioDiagnostics(browser) {
   const shimRow = findRow('Compatibility shim');
   assert.ok(shimRow && shimRow[0].includes('✓'), 'Compatibility shim row passes');
   assert.equal(shimRow[10], 'live'); assert.equal(shimRow[11], 'proxy');
-  assert.match(shimRow[3], /v13\.3 hooks Supported/);
+  assert.match(shimRow[3], /v13\.4 hooks Supported/);
   const rewriteRow = findRow('HTML rewrite header');
   assert.ok(rewriteRow && rewriteRow[0].includes('✓'), 'HTML rewrite header row passes');
   assert.equal(rewriteRow[10], 'live'); assert.equal(rewriteRow[11], 'proxy');
@@ -700,7 +712,7 @@ async function scenarioDiagnostics(browser) {
   assert.equal(httpRow[1], 'http://example.com/');
   const backendRow = findRow('Backend health');
   assert.ok(backendRow && backendRow[0].includes('✓'), 'backend health row passes');
-  assert.match(backendRow[2], /Code Maths Web Proxy v13.3/);
+  assert.match(backendRow[2], /Code Maths Web Proxy v13.4/);
   const dnsRow = findRow('DNS resolution');
   assert.ok(dnsRow && dnsRow[0].includes('✓'), 'DNS inspection row passes');
   assert.match(dnsRow[2], /example\.com → validated \(\d+ records?\)/);
@@ -754,11 +766,38 @@ async function scenarioDiagnostics(browser) {
   await page.click('#copyAllowlistReportBtn');
   await page.waitForFunction(() => document.getElementById('toast').textContent === 'Allowlist report copied');
   const allowClipboard = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
-  assert.match(allowClipboard, /CODE MATHS — WEB PROXY 13\.3 SCHOOL \/ MANAGED-NETWORK ALLOWLIST REPORT/);
+  assert.match(allowClipboard, /CODE MATHS — WEB PROXY 13\.4 SCHOOL \/ MANAGED-NETWORK ALLOWLIST REPORT/);
   const allowDownloadPromise = page.waitForEvent('download');
   await page.click('#downloadAllowlistBtn');
   const allowDownload = await allowDownloadPromise;
   assert.match(allowDownload.suggestedFilename(), /^code-maths-school-allowlist-.*\.txt$/);
+
+  // Web Proxy 13.4: transport status, lazy WASM rewriter self-test, lazy graphics diagnostics.
+  await page.click('#transportDiagBtn');
+  await page.waitForSelector('#techDiagBox:not(.hidden)');
+  const transportText = await page.locator('#techDiagOutput').textContent();
+  assert.match(transportText, /Validated HTTP\/HTTPS proxy transport: Available/);
+  assert.match(transportText, /Wisp v2 persistent WebSocket transport: Unsupported by deployment/);
+  assert.match(transportText, /Epoxy WASM TLS transport: Unavailable/);
+  assert.match(transportText, /Libcurl\.js WASM transport: Unavailable/);
+  assert.match(transportText, /No fake Wisp endpoint or UDP relay is present/);
+  assert.match(await page.locator('#techTransports').textContent(), /wisp Unsupported by deployment/i);
+  await page.click('#wasmDiagBtn');
+  await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('WASM rewriter self-test finished'), null, { timeout: 20000 });
+  const wasmText = await page.locator('#techDiagOutput').textContent();
+  assert.match(wasmText, /Fixture agreement: HTML match/);
+  assert.match(wasmText, /CSS match/);
+  assert.match(wasmText, /Measured benchmark/);
+  assert.match(wasmText, /Production path: diagnostics-only/);
+  assert.notEqual(await page.locator('#techWasm').textContent(), 'Not tested');
+  await page.click('#gpuDiagBtn');
+  await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Graphics diagnostics finished'), null, { timeout: 20000 });
+  const gpuText = await page.locator('#techDiagOutput').textContent();
+  assert.match(gpuText, /Graphics diagnostics/);
+  assert.match(gpuText, /Summary: Canvas 2D/);
+  assert.match(gpuText, /WebGL 1/);
+  assert.match(gpuText, /WebGL 2/);
+  assert.notEqual(await page.locator('#techWebgl').textContent(), 'Not tested');
 
   // Group filter hides non-matching rows, then All restores every row.
   await page.click('#diagGroups [data-diag-group="browser"]');
@@ -766,7 +805,7 @@ async function scenarioDiagnostics(browser) {
   assert.ok(browserOnly.length >= 1 && browserOnly.every((group) => group === 'browser'), 'Browser group filter only shows browser rows');
   await page.click('#diagGroups [data-diag-group="all"]');
   const allRowsAgain = await page.locator('#diagnosticsBody tr').count();
-  assert.ok(allRowsAgain >= 55, 'All group restores every diagnostics row');
+  assert.ok(allRowsAgain >= 63, 'All group restores every diagnostics row');
 
   // Run a single group, compare runs, then run all again and compare again.
   await page.click('#diagGroups [data-diag-group="security"]');
@@ -780,11 +819,11 @@ async function scenarioDiagnostics(browser) {
   let compareText = await page.locator('#diagCompareOutput').textContent();
   assert.match(compareText, /Comparing latest run/);
   assert.match(compareText, /security, 8 checks/);
-  assert.match(compareText, /0 status changes, 0 new, 47 removed/);
+  assert.match(compareText, /0 status changes, 0 new, 55 removed/);
   await page.click('#diagGroups [data-diag-group="all"]');
   assert.equal(await page.locator('#runGroupBtn').textContent(), 'Run all tests');
   await page.click('#runDiagBtn');
-  await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed 55 checks'), null, { timeout: 15000 });
+  await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed 63 checks'), null, { timeout: 15000 });
   await page.click('#runDiagBtn');
   await page.waitForFunction(() => JSON.parse(sessionStorage.getItem('cm.proxy.diagSnapshots.v1') || '[]').length >= 4, null, { timeout: 15000 });
   await page.click('#compareDiagBtn');
@@ -796,8 +835,8 @@ async function scenarioDiagnostics(browser) {
   const download = await downloadPromise;
   assert.match(download.suggestedFilename(), /^code-maths-proxy-diagnostics-.*\.json$/);
   const exported = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
-  assert.equal(exported.health.version, '13.3');
-  assert.ok(exported.rows.length >= 55, 'exported diagnostics include every row');
+  assert.equal(exported.health.version, '13.4');
+  assert.ok(exported.rows.length >= 63, 'exported diagnostics include every row');
   assert.ok(exported.rows.some((row) => String(row.test).startsWith('HTML')));
   assert.equal(/\b(?:\d{1,3}\.){3}\d{1,3}\b/.test(JSON.stringify(exported)), false, 'exported diagnostics redact resolved IP addresses');
   assert.equal(/cm_proxy_session=[A-Za-z0-9._-]{10,}/.test(JSON.stringify(exported)), false, 'exported diagnostics never contain a session cookie value');
@@ -1107,7 +1146,7 @@ async function scenarioWarp(browser) {
   await page.click('#runDiagBtn');
   await page.waitForFunction(() => document.getElementById('diagStatus').textContent.startsWith('Completed '), null, { timeout: 20000 });
   const status = await page.locator('#diagStatus').textContent();
-  assert.match(status, /Completed 55 checks/);
+  assert.match(status, /Completed 63 checks/);
   const rows = await page.locator('#diagnosticsBody tr').evaluateAll((trs) => trs.map((tr) => [...tr.children].map((td) => td.textContent.trim())));
   const warpRow = rows.find((row) => row[0].startsWith('WARP gateway'));
   assert.ok(warpRow, 'diagnostics includes a WARP row');
