@@ -261,7 +261,7 @@ try {
   const healthRes = await handler(req('?health=1'), { ip: '127.0.0.60' });
   assert.equal(healthRes.status, 200);
   const health = await healthRes.json();
-  assert.equal(health.version, '13.5');
+  assert.equal(health.version, '13.6');
   assert.equal(health.features.inspectionEngine, true);
   assert.equal(health.features.rateLimiting, true);
   assert.equal(health.features.contentNegotiationCache, true);

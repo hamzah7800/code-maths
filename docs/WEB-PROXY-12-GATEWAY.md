@@ -111,7 +111,7 @@ After deploying Netlify, verify:
 GET https://koma-reader-hz.netlify.app/api/web?health=1
 ```
 
-The JSON must report `"version": "13.5"`, login session state, ICE state, realtime endpoint state, service-worker site-origin state, DRM/EME passthrough state, `deployment.serverless`, `limits.effectiveBinaryLimitBytes` / `limits.effectiveMediaLimitBytes` and `schoolNetworkBypass: false`.
+The JSON must report `"version": "13.6"`, login session state, ICE state, realtime endpoint state, service-worker site-origin state, DRM/EME passthrough state, `deployment.serverless`, `limits.effectiveBinaryLimitBytes` / `limits.effectiveMediaLimitBytes` and `schoolNetworkBypass: false`.
 
 ## 2. Long-running WARP + WebSocket gateway
 

@@ -3,7 +3,7 @@ name = "hz-proxy-rewriter"
 version = "1.0.0"
 edition = "2021"
 license = "MIT"
-description = "Small WebAssembly URL-absolutization kernel used by the Web Proxy 13.5 experimental rewriter engine."
+description = "Small WebAssembly URL-absolutization kernel used by the Web Proxy 13.6 experimental rewriter engine."
 
 [lib]
 crate-type = ["cdylib"]

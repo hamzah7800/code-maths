@@ -1,4 +1,4 @@
-// Web Proxy 13.5 WebAssembly rewriting kernel (experimental, isolated from the stable
+// Web Proxy 13.6 WebAssembly rewriting kernel (experimental, isolated from the stable
 // production backend rewriter). It only performs the narrow, deterministic operation of
 // absolutizing root-relative URLs (`/path` but not `//host`) in HTML attributes and CSS
 // `url(...)` values. It never resolves DNS, fetches URLs, runs JavaScript, or replaces the

@@ -82,8 +82,8 @@ const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 200;
 const RETRY_DELAY_MAX_MS = 1500;
 const ALLOWED_PORTS = new Set(['80', '443']);
-const PROXY_VERSION = '13.5';
-const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36 CodeMathsProxy/13.5';
+const PROXY_VERSION = '13.6';
+const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36 CodeMathsProxy/13.6';
 // Netlify Functions publish a 20 MB streamed-response limit. Keep a small safety margin so a
 // large response is rejected by the proxy before Netlify can cut it off mid-stream.
 const SERVERLESS_STREAM_LIMIT_BYTES = 19 * 1024 * 1024;

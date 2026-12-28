@@ -3509,7 +3509,7 @@
       status: status, ms: 0, mime: '', size: '', cache: '', redirects: '',
       error: target && !matched ? 'No proxy render message was received. The page may still be loading, or the site blocked embedding or navigated directly to its original origin.' : '',
       ok: matched || !target, tone: matched ? (errors.length ? 'warn' : 'ok') : 'note', group: 'browser', proof: 'live',
-      fix: matched ? (errors.length ? 'Review page script errors in Diagnostics; many are upstream script or sandbox issues.' : 'No action needed. Direct location.href assignments by site scripts remain a sandbox limitation; use Open original if a link fails.') : 'If the page is blank or refused to connect, click Open original. Confirm the backend is Web Proxy 13.5 and the compatibility shim is reachable.'
+      fix: matched ? (errors.length ? 'Review page script errors in Diagnostics; many are upstream script or sandbox issues.' : 'No action needed. Direct location.href assignments by site scripts remain a sandbox limitation; use Open original if a link fails.') : 'If the page is blank or refused to connect, click Open original. Confirm the backend is Web Proxy 13.6 and the compatibility shim is reachable.'
     };
   }
   function suggestDiagRow() {
@@ -3785,7 +3785,7 @@
         cache: res.headers.get('x-proxy-cache') || '', redirects: res.headers.get('x-proxy-redirects') || '',
         error: ok ? '' : (code ? 'Proxy error ' + code : 'Missing X-Code-Maths-Proxy or X-Proxy-Policy header; the backend may be outdated or a different service.'),
         ok: ok, group: 'proxy', proof: 'live',
-        fix: ok ? 'No action needed for this check.' : 'Check the backend URL in Settings and confirm the deployed backend reports Web Proxy 13.5.'
+        fix: ok ? 'No action needed for this check.' : 'Check the backend URL in Settings and confirm the deployed backend reports Web Proxy 13.6.'
       };
     }).catch(function (err) {
       return { component: 'component:proxy-policy', retestable: true, tone: 'fail', test: 'Proxy policy headers ✗', requested: target, resolved: '', status: 'network error', ms: Math.round(performance.now() - started), mime: '', size: '', cache: '', redirects: '', error: 'Policy header request failed: ' + (err && err.message ? err.message : 'network error') + ' — Likely cause: ' + browserReachFailureMeta().cause, ok: false, group: 'proxy', proof: 'inferred', fix: browserReachFailureMeta().fix };
@@ -3803,11 +3803,11 @@
         return {
           component: 'component:proxy-shim', retestable: true, tone: ok ? 'ok' : 'fail',
           test: 'Compatibility shim ' + (ok ? '✓ Supported' : '✗ Failed'), requested: url, resolved: state.health && state.health.service ? state.health.service : 'proxy backend',
-          status: 'HTTP ' + res.status + ' · ' + text.length + ' B · ' + (hasCore ? 'core shim' : 'missing shim') + (hasV12 ? ' · v13.5 hooks Supported' : ' · v13.5 hooks missing'),
+          status: 'HTTP ' + res.status + ' · ' + text.length + ' B · ' + (hasCore ? 'core shim' : 'missing shim') + (hasV12 ? ' · v13.6 hooks Supported' : ' · v13.6 hooks missing'),
           ms: Math.round(performance.now() - started), mime: res.headers.get('content-type') || '', size: text.length + ' B',
           cache: res.headers.get('x-proxy-cache') || '', redirects: '',
-          error: ok ? '' : 'The compatibility shim endpoint did not return the expected Web Proxy 13.5 shim.', ok: ok, group: 'proxy', proof: 'live',
-          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Code Maths Web Proxy 13.5 and the shim endpoint is not blocked by the network.'
+          error: ok ? '' : 'The compatibility shim endpoint did not return the expected Web Proxy 13.6 shim.', ok: ok, group: 'proxy', proof: 'live',
+          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Code Maths Web Proxy 13.6 and the shim endpoint is not blocked by the network.'
         };
       });
     }).catch(function (err) {
@@ -3831,7 +3831,7 @@
           ms: Math.round(performance.now() - started), mime: res.headers.get('content-type') || '', size: buf.byteLength + ' B',
           cache: res.headers.get('x-proxy-cache') || '', redirects: res.headers.get('x-proxy-redirects') || '',
           error: ok ? '' : 'The backend did not report an HTML rewrite (header: ' + (rewrite || 'none') + ').', ok: ok, group: 'proxy', proof: 'live',
-          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Web Proxy 13.5 and the requested page returns HTML.'
+          fix: ok ? 'No action needed for this check.' : 'Confirm the backend is Web Proxy 13.6 and the requested page returns HTML.'
         };
       });
     }).catch(function (err) {
@@ -4145,9 +4145,9 @@
       try {
         url = URL.createObjectURL(new Blob(['self.onmessage=function(e){self.postMessage("pong:"+e.data);};'], { type: 'text/javascript' }));
         worker = new Worker(url);
-        worker.onmessage = function (e) { finish(e.data === 'pong:hz13.5', e.data === 'pong:hz13.5' ? 'Connected \u2014 Blob Worker replied' : 'Failed \u2014 unexpected worker reply', e.data === 'pong:hz13.5' ? '' : 'Unexpected worker reply: ' + e.data); };
+        worker.onmessage = function (e) { finish(e.data === 'pong:hz13.6', e.data === 'pong:hz13.6' ? 'Connected \u2014 Blob Worker replied' : 'Failed \u2014 unexpected worker reply', e.data === 'pong:hz13.6' ? '' : 'Unexpected worker reply: ' + e.data); };
         worker.onerror = function (e) { finish(false, 'Blocked by browser', (e && e.message) || 'Worker error'); };
-        worker.postMessage('hz13.5');
+        worker.postMessage('hz13.6');
         timer = setTimeout(function () { finish(false, 'Failed \u2014 timeout', 'Worker did not reply within 1500 ms'); }, 1500);
       } catch (err) {
         finish(false, 'Blocked by browser', err && err.message ? err.message : String(err));
@@ -4181,7 +4181,7 @@
       var redirectOk = health && features.redirectValidation === true && features.redirectLoopDetection !== false;
       return Promise.resolve(configured(row, redirectOk, 'Redirect validation',
         'Supported — every redirect hop is revalidated and DNS re-pinned; loops and excess hops are blocked (hop cap ' + (limits.maxRedirects != null ? limits.maxRedirects : 5) + '); sensitive headers are stripped across host changes.',
-        'inferred', 'security', 'Confirm the deployed backend is Web Proxy 13.5 and health reports redirectValidation/redirectLoopDetection.'));
+        'inferred', 'security', 'Confirm the deployed backend is Web Proxy 13.6 and health reports redirectValidation/redirectLoopDetection.'));
     }
     if (kind === 'tls') {
       var tlsOk = health && features.tlsVerification === true;
@@ -4238,7 +4238,7 @@
       row.component = 'component:audit-native';
       return Promise.resolve(configured(row, nativeOk, 'Native Browser Mode',
         nativeOk ? 'Supported — opens the official upstream URL directly in a normal browser tab using its real origin, cookies, sign-in, WebRTC and DRM. Clearly labelled not proxied (outside the proxy sandbox); it does not bypass network filters, MDM or DRM.' : 'Not supported by this backend version — update the backend or open the original site directly.',
-        'capability', 'browser', 'Update the backend to Web Proxy 13.5 to enable Native Browser Mode.'));
+        'capability', 'browser', 'Update the backend to Web Proxy 13.6 to enable Native Browser Mode.'));
     }
     if (kind === 'transport-http' || kind === 'transport-wisp' || kind === 'transport-epoxy' || kind === 'transport-libcurl') {
       var transportKey = kind.slice('transport-'.length);
@@ -4568,7 +4568,7 @@
     if (backendHost && !localHost(backendHost) && !services.some(function (s) { return (s.hosts || []).indexOf(backendHost) !== -1; })) {
       services.unshift({ service: 'Current proxy backend', hosts: [backendHost], reason: 'Backend endpoint: ' + endpoint(), required: true });
     }
-    lines.push('CODE MATHS — WEB PROXY 13.5 SCHOOL / MANAGED-NETWORK ALLOWLIST REPORT');
+    lines.push('CODE MATHS — WEB PROXY 13.6 SCHOOL / MANAGED-NETWORK ALLOWLIST REPORT');
     lines.push('Generated: ' + new Date().toISOString());
     lines.push('Page: ' + location.origin + location.pathname);
     lines.push('Proxy backend: ' + endpoint() + ' (' + (state.backendOnline ? 'online' : 'offline') + ')');

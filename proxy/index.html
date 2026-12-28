@@ -853,7 +853,7 @@
   <header class="topbar" aria-label="Browser toolbar">
     <a class="brand" href="../index.html" title="Back to the games hub" aria-label="Code Maths home">
       <span class="brand-mark" aria-hidden="true">CM</span>
-      <span class="brand-text"><strong>Web Proxy</strong><span>13.5</span></span>
+      <span class="brand-text"><strong>Web Proxy</strong><span>13.6</span></span>
     </a>
     <div class="nav-btns primary-controls" role="group" aria-label="Browser controls">
       <button id="backBtn" class="icon-btn" type="button" title="Back" aria-label="Back" disabled><span aria-hidden="true">←</span></button>
@@ -947,7 +947,7 @@
 
     <div class="stage" id="stage">
       <div class="home" id="home">
-        <span class="cm-pill">Web Proxy 13.5</span>
+        <span class="cm-pill">Web Proxy 13.6</span>
         <h1>Browse the web</h1>
         <p>Enter a web address or search words. Proxy loads pages through Web Proxy; Native opens the real site directly in your browser (not proxied). Private networks and dangerous downloads are blocked.</p>
         <form class="home-form" id="homeForm">
@@ -983,7 +983,7 @@
 
     <section class="diag-panel hidden" id="diagnosticsPanel" aria-label="Proxy diagnostics">
       <div class="diag-head">
-        <h2>Proxy diagnostics 13.5</h2>
+        <h2>Proxy diagnostics 13.6</h2>
         <button id="runDiagBtn" class="cm-btn cm-btn-primary" type="button">Run all tests</button>
         <button id="runGroupBtn" class="cm-btn" type="button">Run selected group</button>
         <button id="compatLabBtn" class="cm-btn" type="button">Run compatibility lab</button>
@@ -1157,7 +1157,7 @@
       <strong>Netlify:</strong> deploy this repo. <code>/api/web</code> is served by <code>netlify/functions/web.mjs</code>.<br>
       <strong>Local / own server:</strong> run <code>node proxy-server.mjs</code> and open <code>http://localhost:8787/proxy/</code>.<br>
       <strong>GitHub Pages:</strong> GitHub Pages cannot run server code. Deploy the same repo to Netlify (or host the backend anywhere) and paste its full endpoint URL above.<br>
-      <strong>Web Proxy 13.5:</strong> keeps the validated HTTP transport and server rewriter; Wisp v2, Epoxy and Libcurl are documented as unsupported on Netlify Functions with no fake backend, the experimental Rust/WASM URL kernel and WebGL/GPU diagnostics lazy-load from the diagnostics panel, and fallbacks are reported honestly. Encrypted host-isolated login sessions require <code>WEB_PROXY_SESSION_SECRET</code> on the backend (local gateway generates an ephemeral secret). WebSockets need a long-running gateway (local <code>proxy-server.mjs</code>, <code>warp-gateway.mjs</code> or <code>WEB_PROXY_WS_GATEWAY_URL</code>). WebRTC uses browser ICE with STUN and optional TURN/coturn UDP relay. DRM/EME is passthrough only and is never decrypted or bypassed. Service workers need the isolated site-origin gateway (<code>PROXY_SITE_DOMAIN</code>). Netlify Functions stay the normal fallback and cannot host persistent tunnels. External games use the proxy player, except Street Fighter which opens directly. <strong>Proxy Mode</strong> keeps the sandboxed opaque-origin iframe. <strong>Native Browser Mode</strong> opens the real upstream site in a normal browser tab using its own origin, cookies, sign-in, WebRTC and DRM; it is not proxied and does not bypass network filters. YouTube watch pages and CrazyGames games are supported in Proxy Mode where browser policy allows. GeForce NOW cloud gaming needs its original origin, IndexedDB, service workers, TURN/WebRTC media and device DRM, so use Native Browser Mode for that site.
+      <strong>Web Proxy 13.6:</strong> keeps the validated HTTP transport and server rewriter; Wisp v2, Epoxy and Libcurl are documented as unsupported on Netlify Functions with no fake backend, the experimental Rust/WASM URL kernel and WebGL/GPU diagnostics lazy-load from the diagnostics panel, and fallbacks are reported honestly. Encrypted host-isolated login sessions require <code>WEB_PROXY_SESSION_SECRET</code> on the backend (local gateway generates an ephemeral secret). WebSockets need a long-running gateway (local <code>proxy-server.mjs</code>, <code>warp-gateway.mjs</code> or <code>WEB_PROXY_WS_GATEWAY_URL</code>). WebRTC uses browser ICE with STUN and optional TURN/coturn UDP relay. DRM/EME is passthrough only and is never decrypted or bypassed. Service workers need the isolated site-origin gateway (<code>PROXY_SITE_DOMAIN</code>). Netlify Functions stay the normal fallback and cannot host persistent tunnels. External games use the proxy player, except Street Fighter which opens directly. <strong>Proxy Mode</strong> keeps the sandboxed opaque-origin iframe. <strong>Native Browser Mode</strong> opens the real upstream site in a normal browser tab using its own origin, cookies, sign-in, WebRTC and DRM; it is not proxied and does not bypass network filters. YouTube watch pages and CrazyGames games are supported in Proxy Mode where browser policy allows. GeForce NOW cloud gaming needs its original origin, IndexedDB, service workers, TURN/WebRTC media and device DRM, so use Native Browser Mode for that site.
     </div>
     <div class="dialog-actions">
       <button id="testBackendBtn" class="cm-btn" type="button">Test connection</button>
