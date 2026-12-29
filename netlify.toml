@@ -38,6 +38,13 @@
 [build.environment]
   NODE_VERSION = "22"
 
+# Enable SharedArrayBuffer for the HZ OS WebAssembly worker pool.
+[[headers]]
+  for = "/games/hz-os/*"
+  [headers.values]
+    Cross-Origin-Opener-Policy = "same-origin"
+    Cross-Origin-Embedder-Policy = "require-corp"
+
 # Open the dedicated Koma app at the Netlify domain root.
 [[redirects]]
   from = "/"
