@@ -4,6 +4,7 @@ import {
   detectWasmFeatures, loadWasmEngine, createJsFallback, makeBenchmarkInput, benchmarkEngine,
   testWasmInWorker, crc32Js, fnv1a32Js, sumBytesJs
 } from '../wasm.js';
+import { runWorkerPool } from '../worker-pool.js';
 
 export async function render(container, ctx) {
   const { escapeHtml, getIcon } = ctx;
@@ -23,6 +24,7 @@ export async function render(container, ctx) {
         '<button class="btn small" type="button" id="wasmRunBtn">Run test</button>' +
         '<button class="btn small" type="button" id="wasmBenchBtn">Benchmark WASM vs JS</button>' +
         '<button class="btn small" type="button" id="wasmWorkerBtn">Test in Worker</button>' +
+        '<button class="btn small" type="button" id="wasmPoolBtn">Run worker pool</button>' +
         '<button class="btn small danger" type="button" id="wasmReleaseBtn">Release WASM</button>' +
         '<span class="grow"></span>' +
         '<select class="field wasm-size" id="wasmInputSize" aria-label="Benchmark input size">' +
@@ -40,6 +42,7 @@ export async function render(container, ctx) {
         '<div class="panel"><h3>Test result</h3><div id="wasmTestResult" class="result-box"><span class="note">No test run yet. Press Run test; it lazy-loads the engine when needed.</span></div></div>' +
         '<div class="panel"><h3>Measured performance (same input, same run)</h3><div id="wasmBenchResult" class="result-box"><span class="note">No benchmark run yet. Measurements are timed in this browser tab and are not estimates.</span></div></div>' +
         '<div class="panel"><h3>Worker test</h3><div id="wasmWorkerResult" class="result-box"><span class="note">No worker test yet. Press Test in Worker after loading WASM from HTTP(S).</span></div></div>' +
+        '<div class="panel"><h3>Worker pool</h3><div id="wasmPoolResult" class="result-box"><span class="note">No worker-pool run yet. Press Run worker pool to split a 1 MB task across CPU threads.</span></div></div>' +
       '</div>' +
     '</div>';
   const statusEl = container.querySelector('#wasmStatus');
@@ -48,6 +51,7 @@ export async function render(container, ctx) {
   const testEl = container.querySelector('#wasmTestResult');
   const benchEl = container.querySelector('#wasmBenchResult');
   const workerEl = container.querySelector('#wasmWorkerResult');
+  const poolEl = container.querySelector('#wasmPoolResult');
   const noteEl = container.querySelector('#wasmNote');
   const sizeSelect = container.querySelector('#wasmInputSize');
 
@@ -217,6 +221,23 @@ export async function render(container, ctx) {
   container.querySelector('#wasmRunBtn').addEventListener('click', runTest);
   container.querySelector('#wasmBenchBtn').addEventListener('click', runBench);
   container.querySelector('#wasmWorkerBtn').addEventListener('click', runWorker);
+  container.querySelector('#wasmPoolBtn').addEventListener('click', async () => {
+    poolEl.innerHTML = '<span class="note">Running worker pool…</span>';
+    try {
+      const input = makeBenchmarkInput(1024 * 1024);
+      const result = await runWorkerPool(input);
+      poolEl.innerHTML =
+        '<div class="result-grid">' +
+          '<div><span class="note">Threads</span><strong>' + result.threads + '</strong></div>' +
+          '<div><span class="note">Bytes</span><strong>' + result.bytes + '</strong></div>' +
+          '<div><span class="note">Shared memory</span><strong>' + (result.shared ? 'SharedArrayBuffer' : 'transferred buffers') + '</strong></div>' +
+          '<div><span class="note">Total</span><strong>' + result.total + '</strong></div>' +
+          '<div><span class="note">Time</span><strong>' + result.elapsedMs.toFixed(2) + ' ms</strong></div>' +
+        '</div>';
+    } catch (error) {
+      poolEl.innerHTML = '<span class="err-text">' + escapeHtml(error && error.message ? error.message : String(error)) + '</span>';
+    }
+  });
   container.querySelector('#wasmReleaseBtn').addEventListener('click', release);
 
   renderFeatures(); renderEngine(); renderTest(); renderBench(); renderWorker();
