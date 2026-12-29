@@ -10,7 +10,7 @@ export const STORE_APP_IDS = ['calculator', 'notes'];
 
 export function defaultState() {
   return {
-    version: 1,
+    version: 2,
     wallpaper: 'aurora',
     theme: 'navy',
     accent: 'blue',
@@ -44,8 +44,9 @@ function mergeLoaded(loaded) {
   out.preferences = { ...base.preferences, ...(loaded.preferences || {}) };
   out.favourites = { ...base.favourites, ...(loaded.favourites || {}) };
   out.recents = { apps: [], games: [], ...(loaded.recents || {}) };
-  out.iconPositions = loaded.iconPositions && typeof loaded.iconPositions === 'object' ? loaded.iconPositions : {};
-  out.windowSettings = loaded.windowSettings && typeof loaded.windowSettings === 'object' ? loaded.windowSettings : {};
+  const migrated = loaded.version === base.version;
+  out.iconPositions = migrated && loaded.iconPositions && typeof loaded.iconPositions === 'object' ? loaded.iconPositions : {};
+  out.windowSettings = migrated && loaded.windowSettings && typeof loaded.windowSettings === 'object' ? loaded.windowSettings : {};
   out.installedApps = Array.isArray(loaded.installedApps) ? loaded.installedApps.filter((id) => STORE_APP_IDS.includes(id)) : [];
   out.installedGames = Array.isArray(loaded.installedGames) ? loaded.installedGames.filter((id) => typeof id === 'string') : base.installedGames;
   out.installedStore = loaded.installedStore && typeof loaded.installedStore === 'object' ? loaded.installedStore : {};

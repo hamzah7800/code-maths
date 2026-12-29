@@ -57,7 +57,7 @@ html[data-wallpaper="none"] #wallpaper{background:#03080f}
 .hz-window{position:absolute;min-width:300px;min-height:190px;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line-2);border-radius:var(--radius);box-shadow:0 24px 70px rgba(0,0,0,.55),0 0 0 1px rgba(0,0,0,.4);overflow:visible;pointer-events:auto;animation:hzWinIn .16s ease-out}
 .hz-window.closing{animation:hzWinOut .12s ease-in forwards}
 .hz-window.minimized{display:none}
-.hz-window.maximized{border-radius:0}
+.hz-window.maximized{left:0!important;top:0!important;width:100%!important;height:calc(100% - var(--taskbar-h))!important;border-radius:0}
 .hz-window.maximized .hz-window-titlebar,.hz-window.maximized .hz-window-content{border-radius:0}
 .hz-window.active{border-color:rgba(90,162,255,.55);box-shadow:0 30px 80px rgba(0,0,0,.62),0 0 0 1px rgba(47,124,255,.25)}
 @keyframes hzWinIn{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}

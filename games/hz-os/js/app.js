@@ -432,6 +432,7 @@ function showDesktopContextMenu(x, y) {
     } },
     { label: (getState().preferences.lowMemoryMode ? 'Turn off' : 'Turn on') + ' low-memory mode', icon: 'chip', action: toggleLowMemory },
     { separator: true },
+    { label: 'Arrange icons', icon: 'refresh', action: () => { mutate((s) => { s.iconPositions = {}; }, { reason: 'icon-layout', immediate: true }); renderDesktopIcons(); toast('Icons arranged', 'ok'); } },
     { label: 'Refresh desktop', icon: 'refresh', action: () => { renderDesktopIcons(); toast('Desktop refreshed'); } },
     { label: 'About HZ OS', icon: 'about', action: () => openApp('about') }
   ]);
@@ -620,10 +621,20 @@ async function openApp(appId, params = {}, options = {}) {
     }
   }
   if (!options.skipRecent) recordRecent('apps', appId);
-  const geometry = options.geometry || (state.windowSettings && state.windowSettings[appId]) || null;
+  const geometry = appId === 'browser' ? null : (options.geometry || (state.windowSettings && state.windowSettings[appId]) || null);
   const win = await wm.open(appId, params, geometry);
   if (win && params && params.play && appId === 'games') { /* games module handles play param */ }
-  if (win && appId === 'browser' && !win.maximized) { try { wm.toggleMaximize(win); } catch (error) {} }
+  if (win && appId === 'browser') {
+    try {
+      const area = wm.workArea();
+      win.maximized = true; win.snapped = null;
+      win.restoreRect = null;
+      win.el.classList.add('maximized'); win.el.classList.remove('snapped');
+      win.rect = { x: 0, y: 0, w: area.w, h: area.h };
+      wm.applyRect(win, win.rect);
+      wm.focus(win);
+    } catch (error) {}
+  }
   return win;
 }
 async function renderApp(win, contentEl) {
