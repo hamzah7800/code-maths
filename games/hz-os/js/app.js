@@ -43,6 +43,11 @@ const APP_DEFS = {
     description: 'Open web pages in a sandboxed browser view. Many sites block embedding; use Open in system browser when needed.', size: [980, 680], minSize: [480, 360],
     desktop: true, heavy: true, keywords: ['browser', 'web', 'internet', 'url', 'iframe'], loader: () => import('./apps/browser.js')
   },
+  python: {
+    id: 'python', name: 'Python (Lazy)', icon: 'chip', category: 'Development',
+    description: 'Load Pyodide on demand and run Python in a Web Worker.', size: [760, 560], minSize: [420, 360],
+    desktop: false, heavy: true, keywords: ['python', 'pyodide', 'code', 'worker'], loader: () => import('./apps/python.js')
+  },
   linux: {
     id: 'linux', name: 'Linux Native', icon: 'linux', category: 'Native Linux applications',
     description: 'Pair with the optional Rust native companion for genuine Linux features.', size: [940, 630], minSize: [460, 340],
