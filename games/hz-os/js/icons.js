@@ -31,7 +31,8 @@ const P = {
   monitor: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
   java: '<path d="M8 16c-2 1-1 3 1 3h6c2 0 3-2 1-3"/><path d="M9 12c-1 2 1 3 3 3s4-1 3-3"/><path d="M12 3c2 3-1 4 1 7M15 4c1 2-1 3 0 5"/>',
   shield: '<path d="M12 2 4 5v6c0 5 3.5 9 8 11 4.5-2 8-6 8-11V5Z"/><path d="M9 12l2 2 4-4"/>',
-  terminal: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/>'
+  terminal: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/>',
+  browser: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'
 };
 export function getIcon(name, cls = '', size = 20) {
   const body = P[name] || P.file;

@@ -38,6 +38,11 @@ const APP_DEFS = {
     description: 'WebGL 1/2 diagnostics, 3D demo and context-loss recovery.', size: [900, 640], minSize: [440, 380],
     desktop: true, heavy: true, keywords: ['webgl', 'gpu', '3d', 'graphics', 'shader'], loader: () => import('./apps/webgl-lab.js')
   },
+  browser: {
+    id: 'browser', name: 'Web Browser', icon: 'browser', category: 'Internet',
+    description: 'Open web pages in a sandboxed browser view. Many sites block embedding; use Open in system browser when needed.', size: [980, 680], minSize: [480, 360],
+    desktop: true, heavy: true, keywords: ['browser', 'web', 'internet', 'url', 'iframe'], loader: () => import('./apps/browser.js')
+  },
   linux: {
     id: 'linux', name: 'Linux Native', icon: 'linux', category: 'Native Linux applications',
     description: 'Pair with the optional Rust native companion for genuine Linux features.', size: [940, 630], minSize: [460, 340],

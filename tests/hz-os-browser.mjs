@@ -764,7 +764,7 @@ try {
     assert(after.theme === 'navy' && after.accent === 'blue' && after.wallpaper === 'aurora', 'root appearance not reset');
     assert(after.state.installedApps.length === 0, 'installed apps not reset');
     assert(after.state.preferences.lowMemoryMode === false && after.state.preferences.reduceMotion === false, 'preferences not reset');
-    assert(after.icons.length === 10 && after.icons.includes('game:byte-runner') && !after.icons.includes('notes') && !after.icons.includes('calculator'), 'desktop icons after reset: ' + after.icons.join(','));
+    assert(after.icons.length === 11 && after.icons.includes('game:byte-runner') && !after.icons.includes('notes') && !after.icons.includes('calculator'), 'desktop icons after reset: ' + after.icons.join(','));
     await closeAll();
     // VFS cleared after reset
     await openApp('files');
