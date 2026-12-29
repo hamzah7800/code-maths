@@ -1,17 +1,33 @@
 /* HZ OS 0.1 Web Browser: opens a URL in a sandboxed iframe.
  * URL identifiers use the lazy Rust/WebAssembly core when available.
- * Many sites refuse to be embedded; in that case use Open in system browser. */
+ * YouTube and other frame-blocking sites are opened through the Code Maths proxy. */
 import { detectWasmFeatures, loadWasmEngine } from '../wasm.js';
+
+const HOME_URL = 'https://example.com';
+
+function isYouTubeUrl(value) {
+  try {
+    const host = new URL(value).hostname.toLowerCase();
+    return host === 'youtube.com' || host === 'www.youtube.com' || host === 'm.youtube.com' ||
+      host === 'youtube-nocookie.com' || host === 'www.youtube-nocookie.com' ||
+      host.endsWith('.youtube.com') || host.endsWith('.youtube-nocookie.com') ||
+      host === 'youtu.be' || host.endsWith('.youtu.be');
+  } catch (error) {
+    return false;
+  }
+}
 
 export async function render(container, ctx) {
   const { escapeHtml, getIcon } = ctx;
   const features = detectWasmFeatures();
-  let currentUrl = 'https://example.com';
+  let currentUrl = HOME_URL;
   let engine = null;
   let loadingWasm = false;
   container.innerHTML =
     '<div class="app-view">' +
       '<div class="app-toolbar">' +
+        '<button class="btn small" type="button" id="browserHomeBtn" title="Home">' + getIcon('files', '', 14) + '</button>' +
+        '<button class="btn small" type="button" id="browserReloadBtn" title="Reload">' + getIcon('refresh', '', 14) + '</button>' +
         '<input class="field browser-url" id="browserUrl" type="url" value="' + escapeHtml(currentUrl) + '" placeholder="https://example.com" aria-label="Web address">' +
         '<button class="btn small primary" type="button" id="browserGoBtn">' + getIcon('refresh', '', 14) + ' Go</button>' +
         '<button class="btn small" type="button" id="browserWasmBtn">' + getIcon('chip', '', 14) + ' Load WASM</button>' +
@@ -72,11 +88,17 @@ export async function render(container, ctx) {
     return 'https://' + text;
   }
 
-  async function loadUrl() {
-    const next = normalizeUrl(urlInput.value);
+  async function loadUrl(value) {
+    const next = normalizeUrl(value == null ? urlInput.value : value);
     if (!next) { status.textContent = 'Enter a web address'; return; }
     currentUrl = next;
     urlInput.value = next;
+    if (isYouTubeUrl(next)) {
+      status.textContent = 'YouTube blocks embedding. Opening through the Code Maths proxy…';
+      const proxyUrl = '/api/web?url=' + encodeURIComponent(next);
+      try { window.open(proxyUrl, '_blank', 'noopener'); } catch (error) {}
+      return;
+    }
     status.textContent = 'Loading ' + next;
     const wasm = await ensureWasm();
     const bytes = new TextEncoder().encode(next);
@@ -92,13 +114,18 @@ export async function render(container, ctx) {
     catch (error) { status.textContent = 'Could not open system browser'; }
   }
 
-  container.querySelector('#browserGoBtn').addEventListener('click', loadUrl);
+  container.querySelector('#browserHomeBtn').addEventListener('click', () => loadUrl(HOME_URL));
+  container.querySelector('#browserReloadBtn').addEventListener('click', () => { frame.src = currentUrl; status.textContent = 'Reloading ' + currentUrl; });
+  container.querySelector('#browserGoBtn').addEventListener('click', () => loadUrl());
   wasmBtn.addEventListener('click', async () => { await ensureWasm(); status.textContent = engine && engine.wasm ? 'Rust/WebAssembly loaded' : 'JavaScript fallback active'; });
   container.querySelector('#browserOpenSystemBtn').addEventListener('click', openSystem);
-  urlInput.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); loadUrl(); } });
+  urlInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') { event.preventDefault(); loadUrl(); }
+    if (event.key.toLowerCase() === 'l' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); urlInput.focus(); urlInput.select(); }
+  });
   frame.addEventListener('load', () => { status.textContent = 'Loaded'; });
   renderWasmStatus();
-  frame.src = currentUrl;
+  loadUrl(currentUrl);
   return {
     cleanup() {
       try { frame.src = 'about:blank'; } catch (error) {}

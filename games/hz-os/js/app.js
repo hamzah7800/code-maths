@@ -623,6 +623,7 @@ async function openApp(appId, params = {}, options = {}) {
   const geometry = options.geometry || (state.windowSettings && state.windowSettings[appId]) || null;
   const win = await wm.open(appId, params, geometry);
   if (win && params && params.play && appId === 'games') { /* games module handles play param */ }
+  if (win && appId === 'browser' && !win.maximized) { try { wm.toggleMaximize(win); } catch (error) {} }
   return win;
 }
 async function renderApp(win, contentEl) {
