@@ -80,8 +80,13 @@ export function createJsFallback(reason = 'JavaScript fallback') {
 export async function instantiateWasmFromBytes(source, fileName = 'hz-core.wasm') {
   const bytes = source instanceof Uint8Array ? source : new Uint8Array(source);
   const started = performance.now();
-  const { instance } = await WebAssembly.instantiate(bytes, {});
+  const sharedMemory = (typeof SharedArrayBuffer === 'function' && (typeof crossOriginIsolated === 'undefined' || crossOriginIsolated))
+    ? new WebAssembly.Memory({ initial: 1, maximum: 32, shared: true })
+    : null;
+  const imports = sharedMemory ? { env: { memory: sharedMemory } } : {};
+  const { instance } = await WebAssembly.instantiate(bytes, imports);
   const ex = instance.exports;
+  const wasmMemory = ex.memory || sharedMemory;
   if (!ex || typeof ex.crc32 !== 'function' || typeof ex.fnv1a32 !== 'function' || typeof ex.alloc !== 'function') {
     throw new Error('WASM module exports do not match HZ OS core');
   }
