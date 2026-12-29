@@ -17,7 +17,8 @@ export default async function handler(request, context) {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Range',
-    'Vary': 'Origin'
+    'Vary': 'Origin',
+    'Cross-Origin-Resource-Policy': 'cross-origin'
   });
   let responseBody = null;
   const res = {

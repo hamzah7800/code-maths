@@ -2,7 +2,7 @@
  * keyboard shortcuts, lazy app loading and persistence. */
 import { getIcon } from './icons.js';
 import { HZ_VERSION, loadState, getState, mutate, saveStateNow, exportBackup, applyBackupState, resetState, recordRecent, toggleFavourite, clearRecents, applyAppearance, onStateChange, validateBackup, STORE_APP_IDS } from './state.js';
-import { ensureSeed, exportVfs, importVfs, clearVfs, formatBytes } from './fs.js';
+import { ensureSeed, exportVfs, importVfs, clearVfs, formatBytes, stat, baseName, dataUrlToText } from './fs.js';
 import { GAMES, STORE_ITEMS, getGame, getStoreItem } from './catalog.js';
 import { WindowManager } from './wm.js';
 import {
@@ -47,6 +47,16 @@ const APP_DEFS = {
     id: 'python', name: 'Python (Lazy)', icon: 'chip', category: 'Development',
     description: 'Load Pyodide on demand and run Python in a Web Worker.', size: [760, 560], minSize: [420, 360],
     desktop: false, heavy: true, keywords: ['python', 'pyodide', 'code', 'worker'], loader: () => import('./apps/python.js')
+  },
+  'task-manager': {
+    id: 'task-manager', name: 'Task Manager', icon: 'chip', category: 'System',
+    description: 'System monitor for memory, isolation, and workers.', size: [520, 420], minSize: [360, 300],
+    desktop: true, heavy: false, keywords: ['task', 'manager', 'memory', 'workers'], loader: () => import('./apps/task-manager.js')
+  },
+  'media-studio': {
+    id: 'media-studio', name: 'Media & Paint', icon: 'files', category: 'Creative',
+    description: 'Canvas paint studio and image viewer.', size: [760, 480], minSize: [420, 320],
+    desktop: true, heavy: false, keywords: ['paint', 'canvas', 'image', 'media'], loader: () => import('./apps/media-studio.js')
   },
   linux: {
     id: 'linux', name: 'Linux Native', icon: 'linux', category: 'Native Linux applications',
@@ -105,6 +115,7 @@ function toast(message, type = '', timeout = 3200) {
   wrap.appendChild(node);
   setTimeout(() => { node.remove(); }, timeout);
 }
+window.hzNotify = (title, message, type = 'ok') => toast((title ? title + ': ' : '') + (message || ''), type);
 function downloadBlobUrl(name, url) {
   const a = document.createElement('a');
   a.href = url; a.download = name; a.rel = 'noopener'; a.style.display = 'none';
@@ -578,7 +589,7 @@ function makeAppContext(win) {
     app: APP_DEFS[win.appId], appId: win.appId, win, params: win.params || {},
     restoring: Boolean(win.params && win.params.restoring),
     getState, mutate, saveStateNow, recordRecent, toggleFavourite, clearRecents,
-    openApp, closeWindow: () => wm.close(win), toast,
+    openApp, openFileInOs, closeWindow: () => wm.close(win), toast,
     showDialog, confirmDialog, promptDialog, showContextMenu,
     escapeHtml, getIcon, formatBytes, formatNumber,
     downloadText, downloadDataUrl, downloadBlobUrl, toggleFullscreen,
@@ -642,6 +653,56 @@ async function openApp(appId, params = {}, options = {}) {
   }
   return win;
 }
+function openCommandPalette() {
+  const existing = document.getElementById('hzCommandPalette');
+  if (existing) { existing.remove(); return; }
+  const overlay = document.createElement('div');
+  overlay.id = 'hzCommandPalette';
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;display:grid;place-items:start center;padding-top:12vh;background:rgba(2,6,14,.55)';
+  const panel = document.createElement('div');
+  panel.style.cssText = 'width:min(560px,92vw);background:var(--surface);border:1px solid var(--line-2);border-radius:12px;padding:10px;box-shadow:0 20px 60px rgba(0,0,0,.5)';
+  const input = document.createElement('input');
+  input.className = 'field'; input.placeholder = 'Search apps, files, themes…'; input.style.width = '100%';
+  const list = document.createElement('div'); list.style.cssText = 'max-height:320px;overflow:auto;margin-top:8px';
+  panel.append(input, list);
+  overlay.appendChild(panel);
+  document.body.appendChild(overlay);
+  const apps = Object.values(APP_DEFS);
+  function renderList(q) {
+    const needle = String(q || '').trim().toLowerCase();
+    list.innerHTML = '';
+    const matches = apps.filter((a) => !needle || (a.name + ' ' + (a.description || '') + ' ' + (a.category || '')).toLowerCase().includes(needle));
+    matches.slice(0, 12).forEach((app, index) => {
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'list-item' + (index === 0 ? ' active' : ''); btn.style.width = '100%'; btn.textContent = app.name;
+      btn.addEventListener('click', () => { overlay.remove(); openApp(app.id); });
+      list.appendChild(btn);
+    });
+    if (!matches.length) { const empty = document.createElement('div'); empty.className = 'empty'; empty.textContent = 'No matches'; list.appendChild(empty); }
+  }
+  input.addEventListener('input', () => renderList(input.value));
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { overlay.remove(); }
+    if (e.key === 'Enter') { const first = list.querySelector('button'); if (first) first.click(); }
+  });
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+  renderList('');
+  input.focus();
+}
+
+async function openFileInOs(path) {
+  const record = await stat(path);
+  if (!record || record.type !== 'file') return null;
+  const name = baseName(path);
+  const ext = name.includes('.') ? name.split('.').pop().toLowerCase() : '';
+  let content = '';
+  try { content = dataUrlToText(record.dataUrl); } catch (error) { content = ''; }
+  if (ext === 'py') return openApp('python', { path, content });
+  if (['txt', 'md', 'json', 'js', 'css', 'rs'].includes(ext)) return openApp('notes', { path, content });
+  if (ext === 'html' || ext === 'htm') return openApp('browser', { url: record.dataUrl });
+  if (['png', 'jpg', 'jpeg', 'webp', 'svg', 'gif'].includes(ext)) return openApp('media-studio', { path });
+  return openApp('files', { path });
+}
+
 async function renderApp(win, contentEl) {
   try {
     const mod = await loadAppModule(win.appId);
@@ -699,6 +760,7 @@ function onKeyDown(event) {
   }
   if (event.ctrlKey && event.altKey && event.key.toLowerCase() === 'm') { event.preventDefault(); toggleLowMemory(); return; }
   if (event.ctrlKey && event.altKey && event.key.toLowerCase() === 'f') { event.preventDefault(); toggleFullscreen(); return; }
+  if ((event.altKey && event.code === 'Space') || (event.ctrlKey && event.key.toLowerCase() === 'k')) { event.preventDefault(); openCommandPalette(); return; }
   if (typing) return;
 }
 

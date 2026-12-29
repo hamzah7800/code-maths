@@ -156,6 +156,7 @@ export const DEFAULT_ALLOWED_HOSTS = Object.freeze([
   'archive.org',
   'tvmaze.com',
   'youtube.com',
+  'youtube-nocookie.com',
   'youtu.be',
   'ytimg.com',
   'googlevideo.com',
@@ -346,6 +347,7 @@ function corsHeaders(extra = {}, origin = '') {
     'Access-Control-Allow-Headers': 'Content-Type, Accept, Range, X-Requested-With, Authorization, X-CM-Proxy-Site',
     'Access-Control-Expose-Headers': `Content-Type, Content-Length, Content-Range, Accept-Ranges, Content-Disposition, ETag, Last-Modified, X-Code-Maths-Proxy, X-Upstream-Status, X-Proxy-Error-Code, X-Proxy-Limit-Scope, X-Proxy-Stream-Limit, X-Proxy-Cache, X-Proxy-Redirects, X-Proxy-Resolved-Ip, X-Proxy-Response-Size, X-Proxy-Policy, X-Proxy-Final-Url, X-Proxy-Rewrite, X-Proxy-Rewrite-Error, X-Proxy-Compatibility, X-Proxy-Mime-Source, X-Proxy-Session, X-Inspect-Cache, ${TIMING_EXPOSE_HEADERS}`,
     'Vary': 'Origin',
+    'Cross-Origin-Resource-Policy': 'cross-origin',
     ...extra
   };
 }

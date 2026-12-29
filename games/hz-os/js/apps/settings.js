@@ -16,7 +16,7 @@ export async function render(container, ctx) {
         '<section class="panel" id="settingsAppearance">' +
           '<h3>Appearance</h3>' +
           '<div class="settings-row"><span class="settings-label">Wallpaper</span><div class="wallpaper-grid" id="settingsWallpapers"></div></div>' +
-          '<div class="settings-row"><label class="settings-label" for="settingsTheme">Theme</label><select class="field" id="settingsTheme"><option value="navy">Navy</option><option value="black">Black</option><option value="slate">Slate</option></select></div>' +
+          '<div class="settings-row"><label class="settings-label" for="settingsTheme">Theme</label><select class="field" id="settingsTheme"><option value="midnight">Midnight Dark</option><option value="neon">Cyber Neon</option><option value="glass">Classic Glass</option><option value="light">Clean Light</option><option value="navy">Navy (legacy)</option><option value="black">Black</option><option value="slate">Slate</option></select></div>' +
           '<div class="settings-row"><label class="settings-label" for="settingsAccent">Accent colour</label><select class="field" id="settingsAccent"><option value="blue">Blue</option><option value="cyan">Cyan</option><option value="violet">Violet</option></select></div>' +
           '<div class="settings-row"><label class="settings-label" for="settingsReduceMotion">Reduce motion</label><input type="checkbox" id="settingsReduceMotion"></div>' +
           '<div class="settings-row"><label class="settings-label" for="settingsShowSeconds">Show seconds in clock</label><input type="checkbox" id="settingsShowSeconds"></div>' +

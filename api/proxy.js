@@ -89,6 +89,7 @@ function sendBytes(res, status, bytes, contentType, cacheControl = 'public, max-
   res.setHeader('Content-Type', contentType);
   res.setHeader('Cache-Control', cacheControl);
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   res.setHeader('Content-Length', String(bytes.length));
   res.end(bytes);
 }
@@ -2702,6 +2703,7 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Range');
   res.setHeader('Vary', 'Origin');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   if (req.method === 'OPTIONS') { res.statusCode = 204; return res.end(); }
   if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed.' });
   if (rateLimited(req)) return sendJson(res, 429, { error: 'Request limit reached. Try again in a minute.' });

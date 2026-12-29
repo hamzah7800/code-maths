@@ -19,6 +19,7 @@ export async function render(container, ctx) {
     '</div>';
   const status = container.querySelector('#pythonStatus');
   const codeEl = container.querySelector('#pythonCode');
+  if (ctx.params && ctx.params.content) codeEl.value = ctx.params.content;
   const outputEl = container.querySelector('#pythonOutput');
   let worker = null;
   let loading = false;

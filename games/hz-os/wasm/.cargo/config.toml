@@ -1,4 +1,2 @@
 [target.wasm32-unknown-unknown]
-rustflags = [
-  "-C", "target-feature=+atomics,+bulk-memory,+mutable-globals",
-]
+rustflags = ["-C", "target-feature=+bulk-memory,+mutable-globals"]

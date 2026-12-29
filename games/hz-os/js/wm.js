@@ -176,9 +176,9 @@ export class WindowManager {
       this.applyRect(win, { x, y, w: start.w, h: start.h });
       const lx = ev.clientX - layerRect.left, ly = ev.clientY - layerRect.top;
       dropDir = null;
-      if (ly <= 10) dropDir = 'top';
-      else if (lx <= 10) dropDir = ly < area.h * 0.3 ? 'topleft' : (ly > area.h * 0.7 ? 'bottomleft' : 'left');
-      else if (lx >= area.w - 10) dropDir = ly < area.h * 0.3 ? 'topright' : (ly > area.h * 0.7 ? 'bottomright' : 'right');
+      if (ly <= 20) dropDir = 'top';
+      else if (lx <= 20) dropDir = ly < area.h * 0.3 ? 'topleft' : (ly > area.h * 0.7 ? 'bottomleft' : 'left');
+      else if (lx >= area.w - 20) dropDir = ly < area.h * 0.3 ? 'topright' : (ly > area.h * 0.7 ? 'bottomright' : 'right');
       else if (ly >= area.h - 8) dropDir = 'bottom';
       this.showSnapPreview(dropDir, area);
     };
