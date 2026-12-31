@@ -504,7 +504,17 @@ let sessionPath = '';
     assert.equal(res.headers['x-proxy-error-code'], 'PRIVATE_IP', `${path} redirect is blocked`);
     assertNoToken(res.text, `redirect ${path} response`);
   }
-  assert.equal(httpProxy.stats.connects.length, before, 'blocked targets, DNS rebinding and blocked redirects never open a WARP tunnel');
+  // The two public /redirect-* requests must be sent through WARP to discover their
+  // 302 response. That public first-hop tunnel is legitimate. The security invariant is
+  // that no tunnel is opened to the blocked redirect destination (127.0.0.1 / rebind.test).
+  // Count and inspect the actual CONNECT authorities instead of asserting that no public
+  // first-hop tunnel was needed; keep-alive may reuse one connection for both requests.
+  const newTunnelTargets = httpProxy.stats.connects.slice(before);
+  assert.ok(
+    newTunnelTargets.every((target) => target === '93.184.216.34:80'),
+    'blocked targets and redirect destinations never open a tunnel; only the validated public first-hop IP is permitted'
+  );
+  assert.ok(newTunnelTargets.length <= 2, 'public redirect first hops use no more than one tunnel per redirect');
 }
 
 // ---------- WARP trace not on/plus, and tunnel failure, never show connected ----------
