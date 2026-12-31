@@ -72,5 +72,15 @@
 
   <noscript>HZ OS 0.1 needs JavaScript. It is a browser application and cannot run native Linux commands from a plain tab.</noscript>
   <script type="module" src="./js/app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && window.isSecureContext) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
+          .catch(function (error) {
+            console.warn('HZ OS offline support could not be registered:', error && error.message ? error.message : error);
+          });
+      }, { once: true });
+    }
+  </script>
 </body>
 </html>

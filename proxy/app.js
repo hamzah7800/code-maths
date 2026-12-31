@@ -792,8 +792,10 @@
     var loginOn = Boolean(state.health && state.health.features && state.health.features.loginSessions);
     var relayOn = Boolean(state.health && state.health.features && state.health.features.webSockets);
     var siteOn = Boolean(siteOriginInfo());
+    var appWorkersOn = Boolean(window.isSecureContext && 'serviceWorker' in navigator && navigator.serviceWorker);
     note.textContent = 'Route: ' + routingModeLabel() + ' · ' + policyText +
-      ' Logins: ' + (loginOn ? 'on' : 'off') + ' · WebSockets: ' + (relayOn ? 'on' : 'off') + ' · Service workers: ' + (siteOn ? 'on' : 'off') + '.';
+      ' Logins: ' + (loginOn ? 'on' : 'off') + ' · WebSockets: ' + (relayOn ? 'on' : 'off') +
+      ' · Service workers: ' + (appWorkersOn ? 'apps on' : 'apps unavailable') + ' / ' + (siteOn ? 'external proxy on' : 'external proxy restricted') + '.';
   }
 
   function showWarpNotice(kind, text) {
@@ -3711,23 +3713,24 @@
   }
   function serviceWorkerDiagRow() {
     var api = false; try { api = 'serviceWorker' in navigator && Boolean(navigator.serviceWorker); } catch (e) { api = false; }
+    var secure = Boolean(window.isSecureContext);
+    var appReady = api && secure;
     var info = siteOriginInfo();
     var siteReady = Boolean(info && info.enabled);
-    var ok = api && siteReady;
-    var sample = '';
-    try { sample = siteOriginUrlFor('https://example.com/'); } catch (e) { sample = ''; }
     var status;
-    if (!api) status = 'Unsupported — browser has no Service Worker API';
-    else if (siteReady) status = 'Supported — isolated site-origin gateway configured; register on a site origin tab (sandboxed iframe remains unsupported)';
-    else status = 'Unsupported — sandboxed iframe has an opaque origin and no site-origin gateway is configured';
+    if (!api) status = 'Unavailable — browser has no Service Worker API';
+    else if (!secure) status = 'Unavailable — first-party service workers require a secure context';
+    else status = 'Supported for first-party apps (Koma Reader and HZ OS). External proxied pages still need isolated site origins.';
     return {
-      component: 'component:serviceworker', retestable: false, tone: ok ? 'ok' : 'note', test: 'Service Workers ' + (ok ? '✓ Supported' : '✗ Unsupported'),
-      requested: 'navigator.serviceWorker + isolated site origin', resolved: siteReady ? (info.scheme + '://s-<base32-host>.' + info.domain + (info.port && !((info.scheme === 'https' && String(info.port) === '443') || (info.scheme === 'http' && String(info.port) === '80')) ? ':' + info.port : '') + '/') : 'this browser (sandboxed iframe)',
+      component: 'component:serviceworker', retestable: false, tone: appReady ? 'ok' : 'note',
+      test: 'App Service Workers ' + (appReady ? '✓ Supported' : '✗ Unsupported'),
+      requested: 'secure first-party origin + navigator.serviceWorker',
+      resolved: appReady ? '/games/koma/ and /games/hz-os/' : 'this browser context',
       status: status,
       ms: 0, mime: '', size: '', cache: '', redirects: '',
-      error: ok ? '' : (!api ? 'Service workers are not available in this browser or context.' : 'Real service workers need an isolated site origin: set PROXY_SITE_DOMAIN and run site-origin-gateway.mjs or the site-origin listener on warp-gateway.mjs. The /api/web iframe stays sandboxed without allow-same-origin.'),
-      ok: ok, group: 'browser', proof: 'capability',
-      fix: ok ? (sample ? 'Open a page in the service-worker tab (' + sample + ' pattern) and register the site SW on that isolated origin.' : 'Open a page in the service-worker tab.') : 'Configure PROXY_SITE_DOMAIN (wildcard DNS + TLS in production) and run the site-origin gateway; or use Open original for service workers.'
+      error: appReady ? (siteReady ? '' : 'First-party app workers are available. External proxied websites remain restricted because the sandboxed /api/web iframe has an opaque origin and no wildcard site-origin domain is configured.') : (!api ? 'Service workers are not available in this browser.' : 'Open Code Maths over HTTPS to enable first-party service workers.'),
+      ok: appReady, group: 'browser', proof: 'capability',
+      fix: appReady ? (siteReady ? 'First-party and isolated site-origin service workers are configured.' : 'Koma Reader and HZ OS use their own first-party service workers. External proxy-page workers require a separate wildcard domain.') : 'Use the HTTPS Code Maths deployment in a browser that supports service workers.'
     };
   }
   function browserCompatDiagRow() {
