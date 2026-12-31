@@ -15,3 +15,8 @@
 
 /games/koma/*.svg
   Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+# HZ OS service worker: revalidate its script after each application release.
+/games/hz-os/sw.js
+  Cache-Control: public, max-age=0, must-revalidate
+  Service-Worker-Allowed: /games/hz-os/

@@ -2065,6 +2065,7 @@ function rewriteHtml(html, finalUrl, endpoint, runtime = {}) {
   if (runtime.sessions) metaTags.push('<meta name="cm-proxy-session" content="1">');
   if (Array.isArray(runtime.clientCookies) && runtime.clientCookies.length) metaTags.push(`<meta name="cm-proxy-cookies" content="${escapeAttr(JSON.stringify(runtime.clientCookies))}">`);
   if (runtime.realtimeEndpoint) metaTags.push(`<meta name="cm-proxy-realtime" content="${escapeAttr(runtime.realtimeEndpoint)}">`);
+  if (runtime.realtimeAuthToken) metaTags.push(`<meta name="cm-proxy-realtime-auth" content="${escapeAttr(runtime.realtimeAuthToken)}">`);
   if (runtime.referrer) metaTags.push(`<meta name="cm-proxy-referrer" content="${escapeAttr(runtime.referrer)}">`);
   if (Array.isArray(runtime.iceServers) && runtime.iceServers.length) metaTags.push(`<meta name="cm-proxy-ice" content="${escapeAttr(JSON.stringify(runtime.iceServers))}">`);
   if (runtime.eme) metaTags.push('<meta name="cm-proxy-eme" content="1">');
@@ -2223,6 +2224,7 @@ try {
   var siteToken = metaContent('cm-proxy-site');
   var sessionEnabled = metaContent('cm-proxy-session') === '1';
   var realtimeEndpoint = metaContent('cm-proxy-realtime');
+  var realtimeAuthToken = metaContent('cm-proxy-realtime-auth');
   var iceServers = [];
   try { var rawIce = metaContent('cm-proxy-ice'); if (rawIce) { var parsedIce = JSON.parse(rawIce); if (Array.isArray(parsedIce)) iceServers = parsedIce; } } catch(e){}
   var clientCookieState = Object.create(null);
@@ -2749,7 +2751,7 @@ try {
           if (wsUrl.protocol === 'ws:' || wsUrl.protocol === 'wss:') {
             var pageHost = '';
             try { pageHost = new URL(pageUrl()).hostname; } catch(e2){}
-            target = realtimeEndpoint + (realtimeEndpoint.indexOf('?') === -1 ? '?' : '&') + 'url=' + encodeURIComponent(wsUrl.href) + (siteToken ? '&__ps=' + encodeURIComponent(siteToken) + '&__ph=' + encodeURIComponent(pageHost) : '');
+            target = realtimeEndpoint + (realtimeEndpoint.indexOf('?') === -1 ? '?' : '&') + 'url=' + encodeURIComponent(wsUrl.href) + '&__ph=' + encodeURIComponent(pageHost) + (realtimeAuthToken ? '&__auth=' + encodeURIComponent(realtimeAuthToken) : '') + (siteToken ? '&__ps=' + encodeURIComponent(siteToken) : '');
           }
         } catch(e){}
         if (protocols !== undefined) return new NativeWebSocket(target, protocols);
@@ -3415,8 +3417,8 @@ function shimResponse(origin = '') {
 // Wrapper for classic and module workers. It runs before the real (rewritten) worker script and
 // keeps relative network calls, importScripts(), nested workers and WebSocket URLs pointed at
 // the proxy. Worker code itself is never simulated: the browser still executes the real script.
-function proxyWorkerSource({ endpoint, targetUrl, siteToken = '', realtimeEndpoint = '', moduleMode = false }) {
-  const cfg = JSON.stringify({ endpoint, target: targetUrl, token: siteToken, realtime: realtimeEndpoint, moduleMode: Boolean(moduleMode) });
+function proxyWorkerSource({ endpoint, targetUrl, siteToken = '', realtimeEndpoint = '', realtimeAuthToken = '', moduleMode = false }) {
+  const cfg = JSON.stringify({ endpoint, target: targetUrl, token: siteToken, realtime: realtimeEndpoint, realtimeAuthToken, moduleMode: Boolean(moduleMode) });
   const tail = moduleMode
     ? "self.__cmProxyWorkerScript = proxyScript;\n})();\nawait import(self.__cmProxyWorkerScript);\n"
     : "self.importScripts(proxyScript);\n})();";
@@ -3427,6 +3429,7 @@ var endpoint = __cmWorker.endpoint;
 var loadedUrl = __cmWorker.target;
 var siteToken = __cmWorker.token;
 var realtimeEndpoint = __cmWorker.realtime;
+var realtimeAuthToken = __cmWorker.realtimeAuthToken;
 function unwrap(value){
   try {
     var s = String(value);
@@ -3541,7 +3544,7 @@ if (typeof self.WebSocket === 'function' && realtimeEndpoint) {
       if (wsUrl.protocol === 'ws:' || wsUrl.protocol === 'wss:') {
         var pageHost = '';
         try { pageHost = new URL(loadedUrl).hostname; } catch(e){}
-        target = realtimeEndpoint + (realtimeEndpoint.indexOf('?') === -1 ? '?' : '&') + 'url=' + encodeURIComponent(wsUrl.href) + (siteToken ? '&__ps=' + encodeURIComponent(siteToken) + '&__ph=' + encodeURIComponent(pageHost) : '');
+        target = realtimeEndpoint + (realtimeEndpoint.indexOf('?') === -1 ? '?' : '&') + 'url=' + encodeURIComponent(wsUrl.href) + '&__ph=' + encodeURIComponent(pageHost) + (realtimeAuthToken ? '&__auth=' + encodeURIComponent(realtimeAuthToken) : '') + (siteToken ? '&__ps=' + encodeURIComponent(siteToken) : '');
       }
     } catch(e){}
     return protocols === undefined ? new NativeWS(target) : new NativeWS(target, protocols);
@@ -3597,6 +3600,7 @@ async function proxyWorkerResponse(url, request, context, origin) {
     targetUrl: target.url.href,
     siteToken: url.searchParams.get('__ps') || '',
     realtimeEndpoint: realtime,
+    realtimeAuthToken: sessionConfig().enabled ? createWebSocketRelayToken(sessionConfig(), target.url.hostname) : '',
     moduleMode: url.searchParams.get('__pw_module') === '1'
   });
   return new Response(source, { status: 200, headers });
@@ -4984,6 +4988,20 @@ function realtimeEndpointFor(request, context) {
   }
 }
 
+// Five-minute HMAC ticket: authorises WSS only to the exact upstream page hostname.
+// The Cloudflare Worker verifies this with the shared WEB_PROXY_SESSION_SECRET.
+export function createWebSocketRelayToken(config, pageHost, now = Date.now()) {
+  const secret = String(config && config.secret || '');
+  const host = String(pageHost || '').toLowerCase().replace(/\.$/, '');
+  if (secret.length < 16 || !host || host.length > 253 || isIP(host)
+    || !/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)
+    || host === 'localhost' || host.endsWith('.localhost')) return '';
+  const expires = Math.floor(now / 1000) + 300;
+  const payload = 'cm-ws-v1|' + host + '|' + expires;
+  const signature = createHmac('sha256', secret).update(payload).digest('base64url');
+  return expires + '.' + signature;
+}
+
 function buildIceConfig() {
   const stunUrls = String(process.env.WEB_PROXY_STUN_URLS || 'stun:stun.cloudflare.com:3478').split(/[\s,]+/).map((v) => v.trim()).filter((v) => /^stuns?:/i.test(v));
   const turnUrls = String(process.env.WEB_PROXY_TURN_URLS || '').split(/[\s,]+/).map((v) => v.trim()).filter((v) => /^turns?:/i.test(v));
@@ -5213,12 +5231,14 @@ async function handleProxyFetch(request, targetUrl, context, initialTarget = nul
   const loginPrivate = Boolean(sessionCfg.enabled && (targetCookies || hasClientAuth || types.isHtml));
   const htmlClientCookies = types.isHtml && sessionCfg.enabled ? cookiesForClient(cookieJar, finalUrl.href) : [];
   const htmlRealtimeEndpoint = types.isHtml ? realtimeEndpointFor(request, context) : '';
+  const htmlRealtimeAuthToken = types.isHtml && htmlRealtimeEndpoint && sessionCfg.enabled ? createWebSocketRelayToken(sessionCfg, finalHost) : '';
   const htmlIce = types.isHtml ? buildIceConfig() : null;
   const htmlRuntime = types.isHtml ? {
     siteToken,
     sessions: sessionCfg.enabled,
     clientCookies: htmlClientCookies,
     realtimeEndpoint: htmlRealtimeEndpoint,
+    realtimeAuthToken: htmlRealtimeAuthToken,
     iceServers: htmlIce.iceServers,
     referrer: pageReferrer,
     eme: true
@@ -5683,8 +5703,9 @@ export async function handleWebProxy(request, context = {}) {
         duckDuckGoSuggestions: true,
         cookieJar: sessionCfg.enabled,
         loginSessions: sessionCfg.enabled,
-        webSockets: Boolean(wsEndpoint),
-        websocketRelay: Boolean(wsEndpoint),
+        webSockets: Boolean(wsEndpoint && sessionCfg.enabled),
+        websocketRelay: Boolean(wsEndpoint && sessionCfg.enabled),
+        applicationServiceWorkers: true,
         webRtcIce: true,
         webRtcUdpRelay: ice.turnConfigured,
         webRtcProxy: false,
@@ -5733,6 +5754,11 @@ export async function handleWebProxy(request, context = {}) {
         decryptionOrBypass: false,
         note: 'EME APIs are left intact and the proxy iframe allows encrypted-media. Actual playback needs a browser CDM supported on this device and the site license server. DRM is never decrypted or bypassed.'
       },
+      applicationServiceWorkers: {
+        supported: true,
+        apps: ['Koma Reader', 'HZ OS'],
+        note: 'First-party application service workers run on the normal HTTPS Netlify origin. This does not enable service workers inside sandboxed third-party proxy pages.'
+      },
       serviceWorkers: {
         sandboxedSupported: false,
         siteOrigins: siteOrigins,
@@ -5756,7 +5782,8 @@ export async function handleWebProxy(request, context = {}) {
       limitations: [
         { feature: 'websocket', supported: Boolean(wsEndpoint), note: wsEndpoint ? 'WebSocket upgrades are relayed by the configured gateway for ws:// and wss:// targets.' : 'WebSocket upgrades need a long-running gateway (WEB_PROXY_WS_GATEWAY_URL, proxy-server.mjs or warp-gateway.mjs). Serverless functions cannot accept upgrades.' },
         { feature: 'webRtc', supported: true, note: ice.turnConfigured ? 'RTCPeerConnection receives STUN and TURN relay servers; media/UDP is relayed by the configured TURN gateway, never by the HTTP proxy.' : 'RTCPeerConnection receives STUN servers only. Configure WEB_PROXY_TURN_URLS and WEB_PROXY_TURN_SECRET for UDP relay through coturn.' },
-        { feature: 'serviceWorkers', supported: Boolean(siteOrigins && siteOrigins.enabled), note: siteOrigins && siteOrigins.enabled ? 'Real service workers are available through the isolated per-site origin gateway.' : 'Service workers cannot register inside the sandboxed opaque-origin iframe. Use the isolated site-origin gateway where browser origin rules permit it.' },
+        { feature: 'applicationServiceWorkers', supported: true, note: 'Koma Reader and HZ OS use first-party service workers on the normal HTTPS application origin.' },
+        { feature: 'serviceWorkers', supported: Boolean(siteOrigins && siteOrigins.enabled), note: siteOrigins && siteOrigins.enabled ? 'Real service workers are available through the isolated per-site origin gateway.' : 'External proxied websites still cannot register service workers inside the sandboxed opaque-origin iframe; no wildcard site-origin domain is configured.' },
         { feature: 'sandboxCookieAccess', supported: false, note: 'The proxied iframe stays sandboxed without allow-same-origin so upstream content stays isolated. A browser extension that reads document.cookie inside the sandbox can report a SecurityError; that is an extension error, not a proxy failure.' },
         { feature: 'workerSubresources', supported: true, note: 'Workers start through a same-origin blob bootstrap and a proxy wrapper that patches fetch, XMLHttpRequest, importScripts, nested Worker, WebSocket, EventSource and a fake location. Tested in Chromium for classic workers, importScripts and worker fetch.' },
         { feature: 'sharedWorkers', supported: false, note: 'SharedWorker constructor URLs are routed toward the wrapper, but sandboxed opaque-origin browsers can still reject SharedWorker. Use Worker, the isolated site-origin gateway, or Native Browser Mode for SharedWorker-dependent sites.' },

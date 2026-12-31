@@ -1,6 +1,6 @@
 /* HZ OS 0.1 service worker (scope: games/hz-os/). Offline shell cache for the PWA.
  * No API/native requests are cached. No credentials are stored by this worker. */
-const CACHE_NAME = 'hz-os-shell-v0.1.0';
+const CACHE_NAME = 'hz-os-shell-v0.1.1';
 const SHELL = [
   './',
   './index.html',
@@ -17,6 +17,12 @@ const SHELL = [
   './js/wm.js',
   './js/catalog.js',
   './js/apps/files.js',
+  './js/apps/browser.js',
+  './js/apps/python.js',
+  './js/apps/task-manager.js',
+  './js/apps/media-studio.js',
+  './js/worker-pool.js',
+  './js/python-worker.js',
   './js/apps/store.js',
   './js/apps/games.js',
   './js/apps/wasm-lab.js',
