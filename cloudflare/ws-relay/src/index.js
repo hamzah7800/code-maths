@@ -15,7 +15,7 @@ function json(data, status = 200, headers = {}) {
   });
 }
 
-function normaliseHost(value) {
+export function normaliseHost(value) {
   const host = String(value || "").toLowerCase().replace(/\.$/, "");
   if (!host || host.length > 253 || host.includes(":") || host.startsWith("[")
     || /^(?:\d{1,3}\.){3}\d{1,3}$/.test(host)
