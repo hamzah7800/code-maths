@@ -9,16 +9,11 @@ function assert(cond, msg) {
   if (!cond) { console.error('FAIL:', msg); process.exitCode = 1; }
 }
 
-assert(/function isYouTubeUrl/.test(app), 'isYouTubeUrl helper exists');
-assert(/function openProxiedTab/.test(app), 'openProxiedTab helper exists');
-assert(/function buildProxyUrl/.test(app), 'buildProxyUrl helper exists');
-
-const cmBlock = app.match(/if \(isYouTubeUrl\(newUrl\)\) \{[\s\S]*?return;\s*\n\s*\}/);
-assert(cmBlock, 'cm-proxy-url YouTube branch exists');
-assert(!/state\.current = \{ url: newUrl/.test(cmBlock[0]), 'cm-proxy-url YouTube branch does not adopt the real URL');
-assert(/openProxiedTab\(newUrl\)/.test(cmBlock[0]), 'cm-proxy-url YouTube branch opens a proxied tab');
-
-assert((app.match(/openProxiedTab/g) || []).length >= 3, 'openProxiedTab is used in all YouTube entry points');
+// YouTube is now loaded through the proxy like any other site, so the browser
+// address bar stays on the Code Maths proxy instead of escaping to youtube.com.
+assert((app.match(/openProxiedTab\([^)]*\)/g) || []).length <= 1, 'YouTube no longer calls openProxiedTab to open a separate top-level tab');
+assert(!/isYouTubeUrl\(target\)[\s\S]{0,80}openProxiedTab/.test(app), 'loadTarget does not special-case YouTube into a new tab');
+assert(!/isYouTubeUrl\(newUrl\)/.test(app), 'cm-proxy-url handler treats YouTube like any other site');
 
 const min = fs.readFileSync(path.join(__dirname, '..', 'proxy', 'app.min.js'), 'utf8');
 assert(min === app, 'app.min.js is kept in sync with app.js');

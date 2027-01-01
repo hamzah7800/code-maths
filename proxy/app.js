@@ -2245,21 +2245,8 @@
     $('addressInput').value = target;
     $('homeInput').value = '';
     setSecurity(target);
-    if (isYouTubeUrl(target)) {
-      state.loading = false;
-      clearTimeout(state.loadTimer);
-      state.loadTimer = 0;
-      setProgress(false);
-      $('loader').classList.add('hidden');
-      $('frame').classList.remove('show');
-      clearFrameNavigation();
-      var opened = openProxiedTab(target);
-      state.embedFallback = '';
-      hideCompatBanner();
-      if (opened) showToast('Opened YouTube through the proxy in a new browser tab.');
-      if (state.diagnosticsOpen) closeDiagnostics();
-      return;
-    }
+    // YouTube now loads through the proxy like any other site, so the browser
+    // address bar stays on the Code Maths proxy instead of escaping to youtube.com.
     if (state.diagnosticsOpen) closeDiagnostics();
     $('stage').classList.add('hidden');
     $('frame').classList.remove('show');
@@ -2306,18 +2293,7 @@
   }
 
   function actuallyLoad(target, routeBase) {
-    if (isYouTubeUrl(target)) {
-      state.loading = false;
-      clearTimeout(state.loadTimer);
-      state.loadTimer = 0;
-      setProgress(false);
-      $('loader').classList.add('hidden');
-      $('frame').classList.remove('show');
-      clearFrameNavigation();
-      var openedActually = openProxiedTab(target);
-      if (openedActually) showToast('Opened YouTube through the proxy in a new browser tab.');
-      return;
-    }
+    // YouTube now loads through the proxy like any other site.
     var frame = $('frame');
     var base = routeBase || state.activeProxyBase || activeProxyBaseFor(target) || endpoint();
     frame.src = buildProxyUrl(base, target);
@@ -2405,19 +2381,7 @@
     }
     if (data.type !== 'cm-proxy-url') return;
     setProgress(false);
-    if (isYouTubeUrl(newUrl)) {
-      state.loading = false;
-      clearTimeout(state.loadTimer);
-      state.loadTimer = 0;
-      setProgress(false);
-      $('frame').classList.remove('show');
-      clearFrameNavigation();
-      // YouTube is opened in its own proxied tab. Keep this page's address inside
-      // the proxy instead of adopting the real YouTube URL from the proxied frame.
-      var openedNav = openProxiedTab(newUrl);
-      if (openedNav) showToast('Opened YouTube through the proxy in a new browser tab.');
-      return;
-    }
+    // YouTube now uses the normal proxy navigation path (no special-cased new tab).
     var currentUrl = state.current && state.current.url;
     if (currentUrl === newUrl) { $('addressInput').value = newUrl; setSecurity(newUrl); return; }
     if (data.replace && state.index >= 0 && state.history[state.index]) {
@@ -2508,11 +2472,6 @@
 
   function openCloak() {
     var current = currentUrl();
-    if (isYouTubeUrl(current)) {
-      var openedCloak = openProxiedTab(current);
-      if (openedCloak) showToast('Opened YouTube through the proxy in a new browser tab.');
-      return;
-    }
     var route = current ? resolvedProxyBase(current) : null;
     if (current && !route.base) {
       showToast(state.warp.enabled && state.warp.mode === 'warp' ? 'WARP gateway is not ready. Open WARP settings.' : 'No proxy route is available.');
