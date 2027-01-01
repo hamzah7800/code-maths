@@ -612,7 +612,7 @@ async function scenarioDiagnostics(browser) {
   assert.equal(findRow('Backend health')[11], 'backend', 'backend group is labelled');
   assert.equal(findRow('WARP gateway')[11], 'warp', 'WARP row is reported in the WARP group');
   assert.equal(findRow('WebGL')[10], 'capability', 'WebGL capability detection is labelled capability');
-  assert.equal(findRow('Service Workers')[10], 'capability', 'Service Worker check is labelled capability');
+  assert.equal(findRow('App Service Workers')[10], 'capability', 'Service Worker check is labelled capability');
   const storageQuotaRow = findRow('Storage quota');
   assert.ok(storageQuotaRow, 'Storage quota row exists');
   assert.equal(storageQuotaRow[10], 'capability');

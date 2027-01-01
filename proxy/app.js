@@ -2412,12 +2412,8 @@
       setProgress(false);
       $('frame').classList.remove('show');
       clearFrameNavigation();
-      state.current = { url: newUrl, display: newUrl, title: '' };
-      $('addressInput').value = newUrl;
-      setSecurity(newUrl);
-      updateHistoryButtons();
-      saveSession();
-      renderPageTabs();
+      // YouTube is opened in its own proxied tab. Keep this page's address inside
+      // the proxy instead of adopting the real YouTube URL from the proxied frame.
       var openedNav = openProxiedTab(newUrl);
       if (openedNav) showToast('Opened YouTube through the proxy in a new browser tab.');
       return;
